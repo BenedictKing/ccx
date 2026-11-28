@@ -14,17 +14,17 @@
 
 ## Go 依赖方向
 
-`go list -e` 在缺失嵌入目录时仍能解析后端模块的 32 个包。当前主路径为：
+`go list -e` 可解析后端模块的 33 个包，其中 G-004 新增的 `channeladmin` 保持为只依赖 Gin 的叶包。当前主路径为：
 
 ```text
 main → config / handlers / scheduler / metrics / middleware / siteaccess / session
-protocol handlers → handlers / handlers/common / scheduler / config / providers
+protocol handlers → handlers/common / channeladmin / scheduler / config / providers
 handlers/common → config / metrics / providers / scheduler / session / ratelimit / keypool
 scheduler → config / metrics / conversation / session / ratelimit / warmup / transitions
 providers → config / converters / session / thinkingcache / types
 ```
 
-`internal/handlers` 根包被多个协议子包导入，且承载大量共享管理逻辑。该依赖形态是后续边界复审对象，不能仅凭包名判断是否应拆分。Go 语言禁止包导入环，静态包图仍需检查高扇入和跨职责依赖。
+`internal/handlers` 根包聚合跨协议管理能力。渠道状态和促销 HTTP 契约现在由叶级 `internal/channeladmin` 持有，协议子包不再导入父 `handlers` 包。其他管理领域仍留在根包，后续按业务所有权逐域评估。
 
 ## 状态与持久化所有权
 

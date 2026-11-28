@@ -6,8 +6,8 @@
 - 源工作区：`main`，HEAD `3a2af51e`，相对 `origin/main` ahead 2；初始工作区干净。
 - 隔离 worktree：`/Users/petaflops/works/unsorted/ccx-architecture-governance`，分支 `codex/architecture-governance`。
 - 规模快照：Go 536 个文件、Web 134 个 TS/Vue 文件、Desktop 209 个 TS/Vue 文件、全仓约 365 个测试文件。计数包含测试文件，仅供趋势参考。
-- Go 模块包含 32 个包。`go list`/`go test ./...` 需要 `backend-go/frontend/dist`，该忽略目录在新 worktree 中不存在；尚未运行全量测试。
-- worktree 未安装 Web、Desktop 依赖。文档站已按 `docs/package-lock.json` 安装依赖；npm 提示 8 项审计告警（2 moderate、6 high），尚未核对具体 advisory 或修改依赖。
+- 初始 Go 模块包含 32 个包。G-004 新增叶级 `channeladmin` 后共 33 个包；`make embed-frontend` 已在隔离 worktree 生成忽略的嵌入产物，后端全量测试与构建均通过。
+- Web、Desktop 和 VitePress 依赖按各自权威锁文件在 worktree 安装。文档站安装时 npm 报告 8 项审计告警（2 moderate、6 high），尚未核对具体 advisory 或修改依赖。
 
 ## 批次记录
 
@@ -26,7 +26,7 @@
 - 基线：`bun install --frozen-lockfile` 成功；`bun run test` 通过 20 个文件、112 项测试；`bun run build` 中的 `vue-tsc` 与 Vite 生产构建通过。
 - 改进：在 `.github/workflows/pr-checks.yml` 增加 Desktop 前端依赖安装、测试和构建步骤；不再为这组已有脚本另造验证命令。
 - 验证：依赖安装、测试、完整 Desktop 生产构建和 workflow YAML 解析通过。构建输出有 VueUse PURE 注释与较大 chunk 警告，现有基线中存在，未改变代码。
-- 提交：待提交。
+- 提交：`f5711181`。
 
 ### G-001 共享生成物漂移检查
 
@@ -36,8 +36,25 @@
 - 验证：两个 `--check` 分别确认 3/3 与 11/11 产物同步；伪造过期 TS 产物后检查失败且原样保留；默认生成可重跑；`go test ./internal/config`、Node 语法检查、workflow YAML 解析和 `git diff --check` 通过。Go 注册表重建的差异经 `git diff -w` 验证仅含格式变化。
 - 全量 `go test ./...` 未运行，因为 worktree 缺少嵌入目录 `backend-go/frontend/dist`；`go test ./internal/config` 已覆盖本批 Go 产物所属包。
 - 生成脚本使用 `gofmt` 规范 Go 产物，两个生成命令均可再次运行且无差异。
+- 提交：`bd170745`。
+
+### G-003 服务组合根评估
+
+- 状态：评估完成，继续排队。
+- 方案比较：保持 `main` 作为单一组合根；把路由注册抽成需要传入大量服务的工厂；抽出负责启动、后台循环、服务器和关闭顺序的 application/runtime 模块。
+- 结论：暂不改动。路由工厂会将复杂度搬入宽依赖结构；runtime 模块有价值，但当前需要先建立独立的启动、取消和关闭契约，避免一次重构同时改变资源所有权。
+- 后续：补隔离端口启动、信号关闭、排空/flush 顺序和后台任务停止的契约测试后再选择方案。该评估不阻止其他模块独立降耦。
+
+### G-004 Handler 父子包依赖
+
+- 状态：完成。
+- 基线：六个协议 handler 包都导入父包 `internal/handlers`，仅为调用共享的渠道状态和促销 HTTP handler；父包存在重复的促销 setter interface，并承担请求解析和响应格式化。
+- 方案：将通用 HTTP 管理契约迁入叶级 `internal/channeladmin`，调用方传入窄 setter 函数；协议路由包装器保留各自文案和配置写入方法。
+- 删除范围：移除父包状态/促销 handler、重复 interface 和转发 wrapper，协议子包直接调用叶级能力。
+- 验证：协议子包不再导入父 `internal/handlers`；新模块 10 项表驱动场景通过；`go test ./internal/handlers/...`、`go test ./...`、`make build`、Web 嵌入构建和文档站构建均通过；文档相对链接与 `git diff --check` 通过。
+- 前端构建产生大型 chunk 警告，属于当前构建基线，与该批变更无关。
 - 提交：待提交。
 
 ## 下一步
 
-G-001 已完成。下一步预检 Desktop 前端依赖并建立当前 PR 验证基线，之后继续评估服务组合根和 Handler 包边界。每个改动批次开始前更新架构地图和本页状态。
+G-001、G-002 与 G-004 已完成。下一步为新确立的协议包边界添加 CI 可执行防回归检查，再继续处理其他高价值治理任务。每个改动批次开始前更新架构地图和本页状态。

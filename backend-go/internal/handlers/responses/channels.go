@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/copilot"
-	handlers "github.com/BenedictKing/ccx/internal/handlers"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -326,15 +326,25 @@ func buildPingRequest(upstream config.UpstreamConfig, baseURL string) (*http.Req
 
 // SetChannelStatus 设置 Responses 渠道状态
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	adapter := handlers.ChannelStatusConfigManagerFunc(func(index int, status string) error {
-		return cfgManager.SetResponsesChannelStatus(index, status)
-	})
-	return handlers.NamedChannelStatusHandler(adapter, "Responses 渠道状态已更新")
+	return channeladmin.NamedChannelStatusHandler(
+		func(index int, status string) error {
+			return cfgManager.SetResponsesChannelStatus(index, status)
+		},
+		"Responses 渠道状态已更新",
+	)
 }
 
 // SetChannelPromotion 设置 Responses 渠道促销期
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return handlers.SetResponsesChannelPromotion(cfgManager)
+	return channeladmin.NamedChannelPromotionHandler(
+		func(index int, duration time.Duration) error {
+			return cfgManager.SetResponsesChannelPromotion(index, duration)
+		},
+		"无效的渠道 ID",
+		"无效的请求参数",
+		"Responses 渠道促销期已清除",
+		"Responses 渠道促销期已设置",
+	)
 }
 
 // buildEndpointURL 构建带版本前缀的端点 URL

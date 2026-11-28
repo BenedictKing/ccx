@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
-	handlers "github.com/BenedictKing/ccx/internal/handlers"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -234,17 +234,24 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 }
 
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	adapter := handlers.ChannelStatusConfigManagerFunc(func(index int, status string) error {
-		return cfgManager.SetVectorsChannelStatus(index, status)
-	})
-	return handlers.NamedChannelStatusHandler(adapter, "Vectors channel status updated")
+	return channeladmin.NamedChannelStatusHandler(
+		func(index int, status string) error {
+			return cfgManager.SetVectorsChannelStatus(index, status)
+		},
+		"Vectors channel status updated",
+	)
 }
 
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	adapter := handlers.PromotionConfigManagerFunc(func(index int, duration time.Duration) error {
-		return cfgManager.SetVectorsChannelPromotion(index, duration)
-	})
-	return handlers.NamedChannelPromotionHandler(adapter, "Invalid channel ID", "Invalid request body", "Vectors promotion cleared", "Vectors promotion set")
+	return channeladmin.NamedChannelPromotionHandler(
+		func(index int, duration time.Duration) error {
+			return cfgManager.SetVectorsChannelPromotion(index, duration)
+		},
+		"Invalid channel ID",
+		"Invalid request body",
+		"Vectors promotion cleared",
+		"Vectors promotion set",
+	)
 }
 
 func PingChannel(cfgManager *config.ConfigManager) gin.HandlerFunc {

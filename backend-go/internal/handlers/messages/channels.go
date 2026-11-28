@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/copilot"
-	handlers "github.com/BenedictKing/ccx/internal/handlers"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -282,13 +282,19 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 
 // SetChannelStatus 设置渠道状态
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return handlers.NamedChannelStatusHandler(cfgManager, "渠道状态已更新")
+	return channeladmin.NamedChannelStatusHandler(cfgManager.SetChannelStatus, "渠道状态已更新")
 }
 
 // SetChannelPromotion 设置渠道促销期
 // 促销期内的渠道会被优先选择，忽略 trace 亲和性
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return handlers.SetChannelPromotion(cfgManager)
+	return channeladmin.NamedChannelPromotionHandler(
+		cfgManager.SetChannelPromotion,
+		"无效的渠道 ID",
+		"无效的请求参数",
+		"渠道促销期已清除",
+		"渠道促销期已设置",
+	)
 }
 
 // PingChannel Ping单个渠道

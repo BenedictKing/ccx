@@ -22,3 +22,10 @@
 - 背景：Go 网关、Web 和 Desktop 消费同一模型能力库及渠道预设。
 - 决策：`shared/model-registry/ccx_model_registry.json` 和 `shared/channel-presets/*.json` 作为数据权威来源，生成文件不得手工维护。
 - 后果：每个源数据修改都应重建所有对应产物，并由自动检查阻止提交过期产物。
+
+## ADR-004：跨协议渠道状态与促销 HTTP 语义归叶模块所有
+
+- 状态：已采纳
+- 背景：六个协议包通过导入父 `handlers` 包复用状态/促销请求解析、错误映射与响应形状，造成不必要的父子包耦合；setter interface 和函数适配器重复表达同一能力。
+- 决策：由 `internal/channeladmin` 持有这两个稳定 HTTP 契约，并接收窄 setter 函数。协议包装器保留渠道专属写入方法和成功/错误文案。
+- 后果：协议包可独立组合管理路由，父 `handlers` 不再转发这组行为；不同协议的文案与配置写入语义仍由各自包装器控制。

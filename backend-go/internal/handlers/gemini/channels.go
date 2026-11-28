@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
-	handlers "github.com/BenedictKing/ccx/internal/handlers"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -253,18 +253,25 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 
 // SetChannelStatus 设置 Gemini 渠道状态
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	adapter := handlers.ChannelStatusConfigManagerFunc(func(index int, status string) error {
-		return cfgManager.SetGeminiChannelStatus(index, status)
-	})
-	return handlers.NamedChannelStatusHandler(adapter, "Gemini 渠道状态已更新")
+	return channeladmin.NamedChannelStatusHandler(
+		func(index int, status string) error {
+			return cfgManager.SetGeminiChannelStatus(index, status)
+		},
+		"Gemini 渠道状态已更新",
+	)
 }
 
 // SetChannelPromotion 设置 Gemini 渠道促销期
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
-	adapter := handlers.PromotionConfigManagerFunc(func(index int, duration time.Duration) error {
-		return cfgManager.SetGeminiChannelPromotion(index, duration)
-	})
-	return handlers.NamedChannelPromotionHandler(adapter, "Invalid channel ID", "Invalid request body", "Gemini 渠道促销期已清除", "Gemini 渠道促销期已设置")
+	return channeladmin.NamedChannelPromotionHandler(
+		func(index int, duration time.Duration) error {
+			return cfgManager.SetGeminiChannelPromotion(index, duration)
+		},
+		"Invalid channel ID",
+		"Invalid request body",
+		"Gemini 渠道促销期已清除",
+		"Gemini 渠道促销期已设置",
+	)
 }
 
 // PingChannel 测试 Gemini 渠道连通性
