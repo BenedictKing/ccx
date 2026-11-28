@@ -13,7 +13,7 @@ help:
 	@echo "  make install        - 安装所有依赖（前端 + 后端 + 桌面端）"
 	@echo ""
 	@echo "$(YELLOW)开发:$(NC)"
-	@echo "  make dev            - Go 后端热重载开发(不含前端)"
+	@echo "  make dev            - 启动前端开发服务器和 Go 后端热重载"
 	@echo "  make run            - 构建前端并运行 Go 后端"
 	@echo "  make frontend-dev   - 前端开发服务器"
 	@echo "  make desktop-dev    - 构建 CCX 核心并启动桌面外壳开发模式"
@@ -35,7 +35,7 @@ install:
 	@cd desktop && go mod download
 	@echo "$(GREEN)📦 安装 Wails 3 CLI...$(NC)"
 	@bash ./scripts/install-wails3.sh
-	@if ! command -v air &> /dev/null; then \
+	@if ! command -v air >/dev/null 2>&1; then \
 		echo "$(GREEN)📦 安装 Air 热重载工具...$(NC)"; \
 		go install github.com/air-verse/air@latest; \
 	else \
@@ -48,11 +48,8 @@ dev:
 	@cd frontend && bun run dev &
 	@cd backend-go && $(MAKE) dev
 
-run: embed-frontend
-	@cd backend-go && $(MAKE) run
-
-build: embed-frontend
-	@cd backend-go && $(MAKE) build
+run build:
+	@$(MAKE) -C backend-go $@ FRONTEND_MODE=build
 
 desktop-dev: build
 	@echo "$(GREEN)启动桌面外壳开发模式...$(NC)"
@@ -74,4 +71,4 @@ frontend-dev:
 	@cd frontend && bun run dev
 
 frontend-build:
-	@cd frontend && bun run build
+	@bash scripts/embed-frontend.sh --web-only

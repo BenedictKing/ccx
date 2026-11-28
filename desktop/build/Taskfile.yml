@@ -4,23 +4,26 @@ tasks:
   go:mod:tidy:
     summary: Runs `go mod tidy`
     internal: true
+    run: once
     cmds:
       - go mod tidy
 
   install:frontend:deps:
     summary: Install frontend dependencies
+    run: once
     dir: frontend
     sources:
       - package.json
       - bun.lock
+      - bunfig.toml
       - ../../.bun-version
     generates:
-      - node_modules
+      - node_modules/vite/package.json
     preconditions:
       - sh: bun --version
         msg: "Looks like Bun isn't installed. Install Bun from https://bun.sh/docs/installation"
     cmds:
-      - bun install
+      - bun install --frozen-lockfile
 
   ensure:frontend:dist:
     summary: Ensures embedded frontend assets exist for development builds
@@ -34,10 +37,9 @@ tasks:
     label: build:frontend (PRODUCTION={{.PRODUCTION}})
     summary: Build the frontend project
     dir: frontend
-    sources:
-      - "**/*"
-    generates:
-      - dist/**/*
+    # dev / production 共用 dist，Task 的 generates 只检查是否匹配文件。
+    # 每次调用根据当前模式和完整依赖图重新构建，同一次任务图内复用相同调用。
+    run: when_changed
     deps:
       - task: install:frontend:deps
       - task: generate:bindings
@@ -53,13 +55,12 @@ tasks:
 
 
   generate:bindings:
+    run: when_changed
     label: generate:bindings (BUILD_FLAGS={{.BUILD_FLAGS}})
     summary: Generates bindings for the frontend
     deps:
       - task: go:mod:tidy
     sources:
-      - "**/*.[jt]s"
-      - exclude: frontend/**/*
       - frontend/bindings/**/*  # Rerun when switching between dev/production mode causes changes in output
       - "**/*.go"
       - go.mod
@@ -70,6 +71,7 @@ tasks:
       - wails3 generate bindings -f '{{.BUILD_FLAGS}}' -clean=true -ts . ./internal/backend ./internal/channelpreset ./internal/configservice ./internal/editor ./internal/uipreferences
 
   generate:icons:
+    run: once
     summary: Generates Windows `.ico` and Mac `.icns` files from an image
     dir: build
     sources:

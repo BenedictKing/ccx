@@ -13,6 +13,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -39,9 +44,10 @@ jobs:
           bun run build
 
       - name: Prepare embedded frontend
-        run: |
-          mkdir -p backend-go/frontend/dist
-          cp -R frontend/dist/. backend-go/frontend/dist/
+        run: bash scripts/embed-frontend.sh --copy-only
+
+      - name: Test frontend embedding
+        run: bash tests/embed-frontend.sh
 
       - name: Setup Go
         uses: actions/setup-go@v5

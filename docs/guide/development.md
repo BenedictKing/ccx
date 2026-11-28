@@ -11,10 +11,11 @@
 
 ### 前置依赖
 
-| 工具 | 最低版本 | 安装方式 (macOS) | 安装方式 (Linux) | 说明 |
+| 工具 | 项目版本 | 安装方式 (macOS) | 安装方式 (Linux) | 说明 |
 | --- | --- | --- | --- | --- |
 | **Go** | 后端 1.25.11；Desktop 1.27.3 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | 版本分别由 `backend-go/go.mod` 与 `desktop/go.mod` 声明 |
-| **Bun** | 1.4.5 | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 版本由仓库根目录 `.bun-version` 声明 |
+| **Node.js** | 24 | `brew install node@24` | [nodejs.org](https://nodejs.org/) | 前端 CI 使用的 Node 运行时 |
+| **Bun** | `.bun-version` | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 前端依赖管理与构建 |
 | **Git** | - | Xcode CLT 自带 | `apt install git` / `yum install git` | 版本管理 |
 | **Make** | - | Xcode CLT 自带 | 通常已预装 | 构建脚本 |
 
@@ -68,6 +69,8 @@ make clean
 - `make build`：构建前端并编译 Go 后端
 - `make frontend-dev`：仅启动前端开发服务器
 
+仅构建 Web 且需要与其他 Make 命令同时运行时，使用 `make frontend-build`。这些入口共用 worktree 锁，直到 Go 读取完嵌入资源。直接在 `frontend/` 执行 `bun run build` 时请单独运行。
+
 ## 方式二：backend-go 目录开发
 
 `backend-go/Makefile` 是后端命令的事实来源。
@@ -88,7 +91,7 @@ make deps
 说明：
 - `make dev`：使用 Air 热重载
 - `make run`：复制前端构建产物后直接运行
-- `make build`：构建生产二进制到 `dist/`
+- 后端 `build` 和 `build-local` 优先复制仓库根目录已有的 `frontend/dist`。该目录缺失时，要求已有可用的嵌入产物。后端 `make build` 的二进制位于仓库根目录的 `dist/`。
 - `make test`：运行所有 Go 测试
 - `make test-cover`：生成覆盖率报告
 

@@ -22,6 +22,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -40,10 +45,7 @@ jobs:
         working-directory: ./frontend
 
       - name: Copy Frontend to Backend
-        run: |
-          rm -rf backend-go/frontend/dist
-          mkdir -p backend-go/frontend/dist
-          cp -r frontend/dist/* backend-go/frontend/dist/
+        run: bash scripts/embed-frontend.sh --copy-only
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -129,6 +131,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -386,6 +393,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -404,18 +416,13 @@ jobs:
         working-directory: ./frontend
 
       - name: Copy Frontend to Backend
-        run: |
-          rm -rf backend-go/frontend/dist
-          mkdir -p backend-go/frontend/dist
-          cp -r frontend/dist/* backend-go/frontend/dist/
+        run: bash scripts/embed-frontend.sh --copy-only
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            desktop/go.sum
-            backend-go/go.sum
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -475,6 +482,12 @@ jobs:
           cd backend-go
           sha256sum ccx-windows-amd64.exe | awk '{print $1}' > ccx-windows-amd64.exe.sha256
           sha256sum ccx-windows-arm64.exe | awk '{print $1}' > ccx-windows-arm64.exe.sha256
+
+      - name: Setup Desktop Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
 
       - name: Install Wails3 CLI
         run: bash ./scripts/install-wails3.sh
@@ -748,6 +761,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -766,18 +784,13 @@ jobs:
         working-directory: ./frontend
 
       - name: Copy Frontend to Backend
-        run: |
-          rm -rf backend-go/frontend/dist
-          mkdir -p backend-go/frontend/dist
-          cp -r frontend/dist/* backend-go/frontend/dist/
+        run: bash scripts/embed-frontend.sh --copy-only
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            desktop/go.sum
-            backend-go/go.sum
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -803,6 +816,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev webkitgtk-6.0 libfuse2 pkg-config build-essential
+
+      - name: Setup Desktop Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
 
       - name: Install Wails3 CLI
         run: bash ./scripts/install-wails3.sh
@@ -866,6 +885,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -884,18 +908,13 @@ jobs:
         working-directory: ./frontend
 
       - name: Copy Frontend to Backend
-        run: |
-          rm -rf backend-go/frontend/dist
-          mkdir -p backend-go/frontend/dist
-          cp -r frontend/dist/* backend-go/frontend/dist/
+        run: bash scripts/embed-frontend.sh --copy-only
 
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: |
-            desktop/go.sum
-            backend-go/go.sum
+          go-version-file: backend-go/go.mod
+          cache-dependency-path: backend-go/go.sum
 
       - name: Build Backend arm64
         run: |
@@ -907,6 +926,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev webkitgtk-6.0 libfuse2 pkg-config build-essential
+
+      - name: Setup Desktop Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
 
       - name: Install Wails3 CLI
         run: bash ./scripts/install-wails3.sh

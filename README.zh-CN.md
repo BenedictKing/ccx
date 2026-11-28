@@ -130,7 +130,7 @@ docker compose up -d ccx
 
 ### 方式三：源码构建
 
-前置依赖：[Go](https://go.dev/dl/)（后端 1.25.11+、Desktop 1.27.3+）、[Bun](https://bun.sh) 1.4.5、Make（macOS 需先执行 `xcode-select --install`）。
+前置依赖：[Go](https://go.dev/dl/)（后端 1.25.11+、Desktop 1.27.3+）、Node.js 24、[Bun](https://bun.sh)（版本见 `.bun-version`）、Make（macOS 需先执行 `xcode-select --install`）。
 
 ```bash
 git clone https://github.com/BenedictKing/ccx

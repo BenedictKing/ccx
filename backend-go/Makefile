@@ -16,7 +16,7 @@ GREEN=\033[0;32m
 YELLOW=\033[0;33m
 NC=\033[0m # No Color
 
-.PHONY: help dev build run clean install-air test copy-frontend
+.PHONY: help dev build build-local run clean install-air test copy-frontend
 
 # 默认目标 - 显示帮助
 help:
@@ -45,7 +45,7 @@ install-air:
 
 # 开发模式 - 使用 Air 热重载
 dev:
-	@if ! command -v air &> /dev/null; then \
+	@if ! command -v air >/dev/null 2>&1; then \
 		echo "$(YELLOW)⚠️  Air 未安装，正在自动安装...$(NC)"; \
 		$(MAKE) install-air; \
 	fi
@@ -60,22 +60,29 @@ dev-with-env:
 	@echo "$(GREEN)🚀 启动开发模式 (使用系统环境变量)$(NC)"
 	@ENV_MODE=development air
 
+# 根入口按源码构建，独立后端入口使用已有前端产物。
+build build-local: FRONTEND_MODE ?= --prebuilt
+run: FRONTEND_MODE ?= --copy-only
+EMBED = bash ../scripts/embed-frontend.sh $(FRONTEND_MODE) --
+
 # 构建生产版本
 build:
 	@echo "$(GREEN)📦 构建生产版本...$(NC)"
-	@CGO_ENABLED=0 go build -ldflags="$(LDFLAGS) -s -w" -o $(BUILD_DIR)/$(BINARY_NAME) $(MAIN_PATH)
+	@CGO_ENABLED=0 $(EMBED) go build -ldflags="$(LDFLAGS) -s -w" -o $(BUILD_DIR)/$(BINARY_NAME) $(MAIN_PATH)
 	@echo "$(GREEN)✅ 构建完成: $(BUILD_DIR)/$(BINARY_NAME)$(NC)"
 
 # 构建当前平台版本
 build-local:
 	@echo "$(GREEN)📦 构建本地版本...$(NC)"
-	@go build -o $(BINARY_NAME) $(MAIN_PATH)
+	@$(EMBED) go build -o $(BINARY_NAME) $(MAIN_PATH)
 	@echo "$(GREEN)✅ 构建完成: ./$(BINARY_NAME)$(NC)"
 
 # 直接运行 (带版本信息)
-run: copy-frontend
+run:
 	@echo "$(GREEN)▶️  直接运行...$(NC)"
-	@go run -ldflags="$(LDFLAGS)" $(MAIN_PATH)
+	@set -e; run_dir=$$(mktemp -d); trap 'rm -rf "$$run_dir"' EXIT; \
+		$(EMBED) go build -ldflags="$(LDFLAGS)" -o "$$run_dir/ccx" $(MAIN_PATH); \
+		"$$run_dir/ccx"
 
 # 运行测试
 test:
@@ -102,15 +109,7 @@ clean:
 
 # 复制前端资源
 copy-frontend:
-	@echo "$(GREEN)📦 复制前端资源...$(NC)"
-	@rm -rf frontend/dist
-	@mkdir -p frontend/dist
-	@if [ -d "../frontend/dist" ]; then \
-		cp -r ../frontend/dist/* frontend/dist/; \
-		echo "$(GREEN)✅ 前端资源复制完成$(NC)"; \
-	else \
-		echo "$(YELLOW)⚠️  前端构建产物不存在，请先构建前端: cd ../frontend && bun run build$(NC)"; \
-	fi
+	@bash ../scripts/embed-frontend.sh --copy-only
 
 # 代码格式化
 fmt:
@@ -121,7 +120,7 @@ fmt:
 # 代码检查
 lint:
 	@echo "$(GREEN)🔍 检查代码...$(NC)"
-	@if ! command -v golangci-lint &> /dev/null; then \
+	@if ! command -v golangci-lint >/dev/null 2>&1; then \
 		echo "$(YELLOW)安装 golangci-lint...$(NC)"; \
 		go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest; \
 	fi

@@ -11,10 +11,11 @@ This document explains how to set up CCX for local development, common commands,
 
 ### Prerequisites
 
-| Tool | Minimum Version | Install (macOS) | Install (Linux) | Notes |
+| Tool | Project Version | Install (macOS) | Install (Linux) | Notes |
 | --- | --- | --- | --- | --- |
-| **Go** | 1.25 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | Backend compilation and runtime |
-| **Bun** | 1.x | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | Frontend dependency management and build |
+| **Go** | Backend 1.25.11, Desktop 1.27.3 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | Backend compilation and runtime |
+| **Node.js** | 24 | `brew install node@24` | [nodejs.org](https://nodejs.org/) | Node runtime used in frontend CI |
+| **Bun** | `.bun-version` | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | Frontend dependency management and build |
 | **Git** | - | Comes with Xcode CLT | `apt install git` / `yum install git` | Version control |
 | **Make** | - | Comes with Xcode CLT | Usually pre-installed | Build scripts |
 
@@ -35,8 +36,8 @@ make install
 ### Verify Environment
 
 ```bash
-go version     # should be >= 1.25
-bun --version  # should be >= 1.x
+go version     # see backend-go/go.mod and desktop/go.mod for each module's minimum version
+bun --version  # match the root .bun-version
 make help      # confirm available commands
 ```
 
@@ -68,6 +69,8 @@ Details:
 - `make build`: Builds the frontend and compiles the Go backend
 - `make frontend-dev`: Starts only the frontend dev server
 
+Use `make frontend-build` for a Web-only build that can run alongside other Make targets. Web writers and Go compilation share a worktree lock. Run a direct `bun run build` in `frontend/` on its own.
+
 ## Method 2: backend-go Directory
 
 The `backend-go/Makefile` is the source of truth for backend commands.
@@ -88,7 +91,7 @@ make deps
 Details:
 - `make dev`: Uses Air for hot-reload
 - `make run`: Copies frontend build artifacts then runs directly
-- `make build`: Builds production binary to `dist/`
+- The backend `build` and `build-local` targets copy an existing `frontend/dist` from the repository root. If that directory is absent, they require a valid embedded frontend. `make build` writes the binary to the repository’s `dist/`.
 - `make test`: Runs all Go tests
 - `make test-cover`: Generates a coverage report
 

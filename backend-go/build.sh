@@ -3,6 +3,12 @@
 # CCX Go 版本构建脚本
 
 set -e
+cd "$(dirname "$0")"
+
+# 在同一次嵌入锁内完成全部平台编译。
+if [[ ${1-} != --embedded ]]; then
+    exec bash ../scripts/embed-frontend.sh --copy-only -- bash ./build.sh --embedded
+fi
 
 # 版本信息 - 从根目录 VERSION 文件读取
 VERSION=$(cat ../VERSION 2>/dev/null || echo "v0.0.0-dev")
@@ -18,23 +24,9 @@ echo "🕐 构建时间: ${BUILD_TIME}"
 echo "🔖 Git提交: ${GIT_COMMIT}"
 echo ""
 
-# 检查前端构建产物是否存在
-if [ ! -d "../frontend/dist" ]; then
-    echo "❌ 前端构建产物不存在，请先构建前端："
-    echo "   cd ../frontend && bun run build"
-    exit 1
-fi
-
-# 创建 frontend/dist 目录并复制前端资源
-echo "📦 复制前端资源..."
-rm -rf frontend/dist
-mkdir -p frontend/dist
-cp -r ../frontend/dist/* frontend/dist/
-
 # 下载依赖
 echo "📥 下载 Go 依赖..."
 go mod download
-go mod tidy
 
 # 创建输出目录
 mkdir -p dist

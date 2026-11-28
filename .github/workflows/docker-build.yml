@@ -17,6 +17,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Read build tool versions
+        id: tools
+        run: |
+          echo "bun=$(cat .bun-version)" >> "$GITHUB_OUTPUT"
+          echo "go=$(awk '$1 == "go" { print $2 }' backend-go/go.mod)" >> "$GITHUB_OUTPUT"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -55,5 +61,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ github.ref_name }}
+            BUN_VERSION=${{ steps.tools.outputs.bun }}
+            GO_VERSION=${{ steps.tools.outputs.go }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

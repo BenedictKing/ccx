@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'desktop/**/*.go'
+      - 'desktop/frontend/bindings/**'
+      - 'desktop/build/Taskfile.yml'
       - 'desktop/go.mod'
       - 'desktop/go.sum'
       - 'scripts/install-wails3.sh'
@@ -28,14 +30,12 @@ jobs:
 
       - name: Generate bindings
         working-directory: ./desktop
-        run: |
-          go mod tidy
-          wails3 generate bindings -clean=true -ts
+        run: wails3 task common:generate:bindings
 
       - name: Check for uncommitted changes
         run: |
           if [ -n "$(git status --porcelain desktop/frontend/bindings/)" ]; then
-            echo "::error::Bindings are out of date. Run 'wails3 generate bindings -clean=true -ts' in desktop/ and commit the result."
+            echo "::error::Bindings are out of date. Run 'wails3 task common:generate:bindings' in desktop/ and commit the result."
             git diff --stat desktop/frontend/bindings/
             exit 1
           fi
