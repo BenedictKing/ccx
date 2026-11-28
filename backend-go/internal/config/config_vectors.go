@@ -128,9 +128,11 @@ func (cm *ConfigManager) AddVectorsUpstream(upstream UpstreamConfig) error {
 	upstream.BaseURLs = deduplicateBaseURLs(upstream.BaseURLs, upstream.ServiceType)
 
 	upstream.ChannelUID = newChannelUID()
-	cm.config.VectorsUpstream = append([]UpstreamConfig{upstream}, cm.config.VectorsUpstream...)
+	next := cm.config
+	next.VectorsUpstream = append([]UpstreamConfig{upstream}, next.VectorsUpstream...)
+	next.cloneOtherChannelLists(&next.VectorsUpstream)
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return err
 	}
 

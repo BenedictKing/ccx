@@ -100,10 +100,12 @@ func (cm *ConfigManager) AddChatUpstream(upstream UpstreamConfig) error {
 	applyDefaultBaseURL(&upstream)
 
 	upstream.ChannelUID = newChannelUID()
-	cm.config.ChatUpstream = append([]UpstreamConfig{upstream}, cm.config.ChatUpstream...)
-	appendSubagentChannelLocked(&cm.config, "chat", upstream.ChannelUID)
+	next := cm.config
+	next.ChatUpstream = append([]UpstreamConfig{upstream}, next.ChatUpstream...)
+	next.cloneOtherChannelLists(&next.ChatUpstream)
+	appendSubagentChannelLocked(&next, "chat", upstream.ChannelUID)
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return err
 	}
 

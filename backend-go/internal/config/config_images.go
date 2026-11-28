@@ -119,9 +119,11 @@ func (cm *ConfigManager) AddImagesUpstream(upstream UpstreamConfig) error {
 	upstream.BaseURLs = deduplicateBaseURLs(upstream.BaseURLs, upstream.ServiceType)
 
 	upstream.ChannelUID = newChannelUID()
-	cm.config.ImagesUpstream = append([]UpstreamConfig{upstream}, cm.config.ImagesUpstream...)
+	next := cm.config
+	next.ImagesUpstream = append([]UpstreamConfig{upstream}, next.ImagesUpstream...)
+	next.cloneOtherChannelLists(&next.ImagesUpstream)
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return err
 	}
 

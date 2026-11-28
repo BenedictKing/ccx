@@ -273,6 +273,7 @@ func appendSubagentChannelLocked(cfg *Config, protocol, uid string) {
 		return
 	}
 	policy.Channels = append(policy.Channels, SubagentRoutingChannel{ChannelUID: uid, Enabled: true})
+	cfg.SubagentRouting = maps.Clone(cfg.SubagentRouting)
 	cfg.SubagentRouting[protocol] = *policy
 }
 

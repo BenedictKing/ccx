@@ -531,13 +531,19 @@ func IsChannelInPromotion(upstream *UpstreamConfig) bool {
 
 // withClonedChannelLists 隔离渠道列表，saveConfigLocked 可能补齐任意协议的旧渠道 UID。
 func (cfg Config) withClonedChannelLists() Config {
-	cfg.Upstream = slices.Clone(cfg.Upstream)
-	cfg.ChatUpstream = slices.Clone(cfg.ChatUpstream)
-	cfg.ResponsesUpstream = slices.Clone(cfg.ResponsesUpstream)
-	cfg.GeminiUpstream = slices.Clone(cfg.GeminiUpstream)
-	cfg.ImagesUpstream = slices.Clone(cfg.ImagesUpstream)
-	cfg.VectorsUpstream = slices.Clone(cfg.VectorsUpstream)
+	cfg.cloneOtherChannelLists(nil)
 	return cfg
+}
+
+// 新增渠道已为目标列表分配新数组；其余列表也需隔离，以免保存时补 UID 影响原配置。
+func (cfg *Config) cloneOtherChannelLists(replaced *[]UpstreamConfig) {
+	for _, channels := range [...]*[]UpstreamConfig{
+		&cfg.Upstream, &cfg.ChatUpstream, &cfg.ResponsesUpstream, &cfg.GeminiUpstream, &cfg.ImagesUpstream, &cfg.VectorsUpstream,
+	} {
+		if channels != replaced {
+			*channels = slices.Clone(*channels)
+		}
+	}
 }
 
 func (cfg Config) forChannelUpdate(protocol string, index int) (Config, *UpstreamConfig) {

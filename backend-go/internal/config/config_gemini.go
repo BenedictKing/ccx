@@ -100,10 +100,12 @@ func (cm *ConfigManager) AddGeminiUpstream(upstream UpstreamConfig) error {
 	applyDefaultBaseURL(&upstream)
 
 	upstream.ChannelUID = newChannelUID()
-	cm.config.GeminiUpstream = append([]UpstreamConfig{upstream}, cm.config.GeminiUpstream...)
-	appendSubagentChannelLocked(&cm.config, "gemini", upstream.ChannelUID)
+	next := cm.config
+	next.GeminiUpstream = append([]UpstreamConfig{upstream}, next.GeminiUpstream...)
+	next.cloneOtherChannelLists(&next.GeminiUpstream)
+	appendSubagentChannelLocked(&next, "gemini", upstream.ChannelUID)
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return err
 	}
 
