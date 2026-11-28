@@ -257,36 +257,31 @@ func (c ThinkingCacheConfig) EffectiveTTL() time.Duration {
 	return time.Duration(c.EffectiveTTLHours()) * time.Hour
 }
 
-// IsAutoRecoverableDisabledReason 判断是否属于可自动恢复的拉黑原因。
+// normalizeAPIKeyConfigs 先按活跃 Key 顺序占位，再按配置顺序追加非活跃项。重复项只覆盖值。
 func normalizeAPIKeyConfigs(apiKeys []string, configs []APIKeyConfig) []APIKeyConfig {
 	keys := deduplicateStrings(apiKeys)
 	if len(keys) == 0 && len(configs) == 0 {
 		return nil
 	}
 
-	byKey := make(map[string]APIKeyConfig, len(configs))
+	normalized := make([]APIKeyConfig, len(keys))
+	indexByKey := make(map[string]int, len(keys))
+	for i, key := range keys {
+		normalized[i].Key = key
+		indexByKey[key] = i
+	}
 	for _, cfg := range configs {
-		key := strings.TrimSpace(cfg.Key)
-		if key == "" {
+		cfg.Key = strings.TrimSpace(cfg.Key)
+		if cfg.Key == "" {
 			continue
 		}
-		cfg.Key = key
 		cfg.Name = strings.TrimSpace(cfg.Name)
 		cfg.QuotaGroup = strings.TrimSpace(cfg.QuotaGroup)
-		byKey[key] = cfg
-	}
-
-	normalized := make([]APIKeyConfig, 0, len(keys))
-	for _, key := range keys {
-		if cfg, ok := byKey[key]; ok {
-			normalized = append(normalized, cfg)
-		} else {
-			normalized = append(normalized, APIKeyConfig{Key: key})
+		if i, ok := indexByKey[cfg.Key]; ok {
+			normalized[i] = cfg
+			continue
 		}
-		delete(byKey, key)
-	}
-	// 保留已知但不在 active APIKeys 中的 key 配置，避免 blacklist/restore 丢失 quota/rpm 语义。
-	for _, cfg := range byKey {
+		indexByKey[cfg.Key] = len(normalized)
 		normalized = append(normalized, cfg)
 	}
 	return normalized

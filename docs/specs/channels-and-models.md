@@ -33,6 +33,8 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 - 新增或复制渠道生成新 UID；普通列表拖拽修改顺序，不改变 UID。删除渠道同时清理其子代理引用，历史观测仍保留调用时名称。
 - Web/Desktop 必须共享后端字段校验和 API 类型；前端预览模型时复用精确优先、最长包含、同长度字典序的规则，不另造匹配语义。
 - 管理接口返回渠道视图时不得暴露完整上游 Key；真实 Key 只在新增/编辑所需的最小范围内处理。
+- 六协议按 `apiKeys` 中首次出现的顺序排列活跃 Key 的 `apiKeyConfigs`，缺少附加配置的活跃 Key 补一个仅含 Key 的条目。其余配置追加在活跃项之后，保留各 Key 在配置列表中首次出现的相对顺序。仅提交 `apiKeys` 时沿用渠道已有的配置列表，显式提交 `apiKeyConfigs` 时使用提交的列表。
+- 配置条目的 `key`、`name`、`quotaGroup` 去除首尾空白，忽略空白配置 Key。同一 Key 的后续条目在原位置覆盖整条配置，以最后一条为准。
 - Vectors 的 `serviceType` 固定为 OpenAI 兼容；没有默认模型候选，模型可拉取或手工输入。Embedding 配置键匹配映射后的实际模型。
 - 编辑渠道的 GLM 一键模型重定向模板按入口分层：Messages 入口将 `fable`/`opus` 映射到 `glm-5.4`，将 `haiku`/`sonnet` 映射到 `glm-5.3-flash`，推理档位分别为 `max`/`max`/`high`/`max`；Responses 入口将 `astra`/`codex-auto-review`/`luna`/`sol`/`terra` 映射到 `glm-5.4`。GLM 的 Messages、Responses、Chat 模板均不得设置 `noVision`，图片输入直接透传至当前模型。应用模板只更新当前表单草稿，不改写已保存渠道，其他厂商模板保持原映射。
 - Messages 的 DeepSeek 模板将四个源模型映射到 `deepseek-flash`，并将 `haiku` 推理档位设为 `high`、其余源模型设为 `max`；Kimi 模板将 `haiku` 映射到 `kimi-for-coding`，其余源模型映射到 `k3.1-pro`，其中 `haiku`/`sonnet` 推理档位为 `high`，`fable`/`opus` 为 `max`。Responses 模板保持原映射与推理配置。
@@ -85,6 +87,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 ## 5. 状态、异常与兼容边界
 
 - 渠道保存必须先完成协议、URL、Key、模型规则、能力、超时和限速校验；写盘失败不得发布半更新的内存配置。
+- 六协议重复提交 Key 更新时，在通过渠道身份、快照及字段校验后，若归一化结果与已保存的配置等价，则跳过写盘和备份，并返回无需重置指标。
 - `/models` 不可用时，发现可以降级到内置候选，但必须显示来源和 warning；协议全部失败时不得生成可应用的自动推荐。
 - 鉴权或额度失败应停止不必要的大量探测；部分兼容测试超时保留其他结果并标记 inconclusive/未知。
 - 无 Key 的连通性测试返回明确失败任务，不伪造兼容协议；取消只影响当前任务，运行中任务不得被重复执行。
@@ -101,6 +104,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 | 白名单包含/排除              | 空列表放行，排除优先，分隔输入和通配符按校验规则执行。                       |
 | 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；输出上限和上下文不足时无候选。      |
 | 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。         |
+| Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。 |
 | 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。 |
 | 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。         |
 | 连通性任务                   | 自定义/配置模型、取消、重试、缓存和复用状态正确；日志与默认业务统计隔离。    |
@@ -112,6 +116,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 
 - 配置字段：`backend-go/internal/config/config.go`；渠道倍率迁移与回归见 `key_group_multiplier.go`、`key_group_multiplier_test.go`。费用报表用本地 SQLite 验证，尚未使用托管站点真实账号验证。
 - 映射与白名单：`config_utils.go`及对应测试。
+- Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。
 - 连通性测试：`capability_test_handler.go`、`capability_test_jobs.go`、`capability_test_http_test.go`。

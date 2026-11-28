@@ -137,6 +137,83 @@ func TestChannelUpdateKeyMigrationContract(t *testing.T) {
 	}
 }
 
+func TestChannelUpdateKeyConfigReplay(t *testing.T) {
+	update := UpstreamUpdate{
+		APIKeys: []string{"live-b", "live-a", "live-b"},
+		APIKeyConfigs: []APIKeyConfig{
+			{Key: " retired-z ", Weight: 5},
+			{Key: " live-a", Weight: 7},
+			{Key: "retired-a", Name: "kept"},
+			{Key: "  ", Name: "ignored"},
+			{Key: "retired-m", RateLimitRPM: 10},
+			{Key: "retired-z", Name: " last ", QuotaGroup: " group "},
+			{Key: "live-a ", RateLimitRPM: 30},
+		},
+	}
+	want := []APIKeyConfig{
+		{Key: "live-b"}, {Key: "live-a", RateLimitRPM: 30},
+		{Key: "retired-z", Name: "last", QuotaGroup: "group"},
+		{Key: "retired-a", Name: "kept"}, {Key: "retired-m", RateLimitRPM: 10},
+	}
+	for _, entry := range allChannelUpdateEntries() {
+		t.Run(entry.protocol, func(t *testing.T) {
+			cm := newChannelUpdateManager(t, entry.protocol, UpstreamConfig{Name: "replay", APIKeys: []string{"live-a"}})
+			readFile := func(path string) []byte {
+				t.Helper()
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return data
+			}
+			if err := cm.SaveConfig(); err != nil {
+				t.Fatal(err)
+			}
+			original := readFile(cm.configFile)
+			if reset, err := entry.update(cm, 0, update); err != nil || reset {
+				t.Fatalf("首次更新: reset=%v err=%v", reset, err)
+			}
+			saved := readFile(cm.configFile)
+			var stored Config
+			if err := json.Unmarshal(saved, &stored); err != nil {
+				t.Fatal(err)
+			}
+			if got := channelForUpdateKind(stored, entry.protocol).APIKeyConfigs; !reflect.DeepEqual(got, want) {
+				t.Errorf("保存的 Key 配置 = %+v，期望 %+v", got, want)
+			}
+
+			// 即使误写入相同字节，也能通过固定修改时间检测到。
+			stamp := time.Unix(1000000000, 0)
+			if err := os.Chtimes(cm.configFile, stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
+			for _, replay := range []UpstreamUpdate{update, {APIKeys: update.APIKeys}, {APIKeyConfigs: update.APIKeyConfigs}} {
+				if reset, err := entry.update(cm, 0, replay); err != nil || reset {
+					t.Fatalf("重放更新: reset=%v err=%v", reset, err)
+				}
+			}
+			info, err := os.Stat(cm.configFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !info.ModTime().Equal(stamp) || !bytes.Equal(readFile(cm.configFile), saved) {
+				t.Error("等价重放重新写入了配置文件")
+			}
+			if got := channelForUpdateKind(cm.GetConfig(), entry.protocol).APIKeyConfigs; !reflect.DeepEqual(got, want) {
+				t.Errorf("重放后的 Key 配置 = %+v，期望 %+v", got, want)
+			}
+			dir := filepath.Join(filepath.Dir(cm.configFile), "backups")
+			backups, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(backups) != 1 || !bytes.Equal(readFile(filepath.Join(dir, backups[0].Name())), original) {
+				t.Errorf("应仅保留首次更新前的配置备份，实际备份数 %d", len(backups))
+			}
+		})
+	}
+}
+
 func TestChannelUpdateSingleKeyResetContract(t *testing.T) {
 	for _, entry := range allChannelUpdateEntries() {
 		for _, tc := range []struct {
