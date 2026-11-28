@@ -156,6 +156,50 @@ describe('切换协议时的渠道编排', () => {
     expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(33)
   })
 
+  it('切换协议后不回写旧的单渠道延迟', async () => {
+    const { router, store } = await openChannels()
+    const late = deferred<Awaited<ReturnType<typeof api.pingChannel>>>()
+    vi.spyOn(api, 'pingChannel').mockReturnValueOnce(late.promise)
+    const work = store.pingChannel(0)
+    await router.push('/channels/vectors')
+    late.resolve({ success: true, latency: 123, status: 'ok' })
+    await work
+    expect(store.currentChannelsData.channels[0].latency).toBeUndefined()
+  })
+
+  it('新页面可立即批量测延迟，旧请求不能结束新请求的加载状态', async () => {
+    const { router, store } = await openChannels()
+    const oldRead = deferred<Awaited<ReturnType<typeof api.pingAllChannels>>>()
+    const newRead = deferred<Awaited<ReturnType<typeof api.pingAllChannels>>>()
+    const ping = vi.spyOn(api, 'pingAllChannels').mockReturnValueOnce(oldRead.promise).mockReturnValueOnce(newRead.promise)
+    const first = store.pingAllChannels()
+    await router.push('/channels/vectors')
+    const second = store.pingAllChannels()
+    oldRead.resolve([{ id: 0, name: 'images', latency: 111, status: 'ok' }])
+    await first
+    expect(ping.mock.calls).toEqual([['images'], ['vectors']])
+    expect(store.currentChannelsData.channels[0].latency).toBeUndefined()
+    expect(store.isPingingAll).toBe(true)
+    newRead.resolve([{ id: 0, name: 'vectors', latency: 222, status: 'ok' }])
+    await second
+    expect(store.isPingingAll).toBe(false)
+    expect(store.currentChannelsData.channels[0].latency).toBe(222)
+  })
+
+  it('注销后在途 dashboard 不能恢复数据或触发排队的刷新', async () => {
+    const { store } = await openChannels()
+    const late = deferred<ReturnType<typeof dashboard>>()
+    const read = vi.mocked(api.getChannelDashboard).mockClear().mockReturnValueOnce(late.promise)
+    const first = store.refreshChannels()
+    const second = store.refreshChannels()
+    store.clearChannels()
+    late.resolve(dashboard('images'))
+    await Promise.all([first, second])
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(store.currentChannelsData.channels).toEqual([])
+    expect(store.currentDashboardMetrics).toEqual([])
+  })
+
   it.each(['top', 'bottom'] as const)('快速添加在原协议读回并完成 %s 放置', async placement => {
     const { router, store, pinia } = await openChannels()
     const preferences = usePreferencesStore(pinia)

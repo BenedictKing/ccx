@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, unref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePreferencesStore } from '@/stores/preferences'
-import { api, channelKindFromRoute, type ChannelKind, type Channel, type ChannelsResponse, type ChannelMetrics, type ChannelDashboardResponse } from '@/services/api'
+import { api, channelKindFromRoute, type ChannelKind, type Channel, type ChannelsResponse, type ChannelDashboardResponse } from '@/services/api'
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { registerGlobalTick } from '@/composables/useGlobalTick'
@@ -12,7 +12,7 @@ import { mergeChannelsWithLocalData } from '@/utils/channelMerge'
  * 渠道数据管理 Store
  *
  * 职责：
- * - 管理三种 API 类型的渠道数据（Messages/Responses/Gemini）
+ * - 管理六种协议的渠道数据与 dashboard 缓存
  * - 管理渠道指标和统计数据
  * - 提供渠道操作方法（添加、编辑、删除、测试延迟等）
  * - 管理自动刷新定时器
@@ -24,93 +24,16 @@ export const useChannelStore = defineStore('channel', () => {
   }
   // ===== 状态 =====
 
-  // 当前选中的 API 类型
-  const activeTab = ref<ChannelKind>('messages')
-  const channelPageVersion = ref(0)
-
-  // 路由同步：从路由读取当前类型
   const router = useRouter()
-  const currentChannelType = computed(() => channelKindFromRoute(router.currentRoute.value.params.type))
-
-  // 监听路由变化，同步 activeTab（确保兼容性）
-  watch(currentChannelType, (newType) => {
-    channelPageVersion.value++
-    activeTab.value = newType
-  }, { immediate: true, flush: 'sync' })
-
-  // 三种 API 类型的渠道数据
-  const channelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  const responsesChannelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  const geminiChannelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  const chatChannelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  const imagesChannelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  const vectorsChannelsData = ref<ChannelsResponse>({
-    channels: [],
-    current: -1
-  })
-
-  // Dashboard 数据缓存结构（每个 tab 独立缓存）
-  interface DashboardCache {
-    metrics: ChannelMetrics[]
-    stats: ChannelDashboardResponse['stats'] | undefined
-    recentActivity: ChannelDashboardResponse['recentActivity'] | undefined
-  }
-
-  const dashboardCache = ref<Record<ChannelKind, DashboardCache>>({
-    messages: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    },
-    chat: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    },
-    responses: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    },
-    gemini: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    },
-    images: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    },
-    vectors: {
-      metrics: [],
-      stats: undefined,
-      recentActivity: undefined
-    }
-  })
-
-  // 批量延迟测试加载状态
+  const activeTab = computed(() => channelKindFromRoute(router.currentRoute.value.params.type))
+  const channelPageVersion = ref(0)
+  const dashboards = ref<Partial<Record<ChannelKind, ChannelDashboardResponse>>>({})
   const isPingingAll = ref(false)
+
+  watch(() => router.currentRoute.value.params.type, () => {
+    channelPageVersion.value++
+    isPingingAll.value = false
+  }, { flush: 'sync' })
 
   // 最后一次刷新状态（用于 systemStatus 更新）
   const lastRefreshSuccess = ref(true)
@@ -126,23 +49,14 @@ export const useChannelStore = defineStore('channel', () => {
 
   // ===== 计算属性 =====
 
-  // 根据当前 Tab 返回对应的渠道数据
-  const currentChannelsData = computed(() => {
-    switch (activeTab.value) {
-      case 'messages': return channelsData.value
-      case 'chat': return chatChannelsData.value
-      case 'responses': return responsesChannelsData.value
-      case 'gemini': return geminiChannelsData.value
-      case 'images': return imagesChannelsData.value
-      case 'vectors': return vectorsChannelsData.value
-      default: return channelsData.value
-    }
-  })
-
-  // 根据当前 Tab 返回对应的 Dashboard 数据（独立缓存，避免切换闪烁）
-  const currentDashboardMetrics = computed(() => dashboardCache.value[activeTab.value].metrics)
-  const currentDashboardStats = computed(() => dashboardCache.value[activeTab.value].stats)
-  const currentDashboardRecentActivity = computed(() => dashboardCache.value[activeTab.value].recentActivity)
+  const currentDashboard = computed(() => dashboards.value[activeTab.value])
+  const currentChannelsData = computed<ChannelsResponse>(() => ({
+    channels: currentDashboard.value?.channels ?? [],
+    current: -1
+  }))
+  const currentDashboardMetrics = computed(() => currentDashboard.value?.metrics ?? [])
+  const currentDashboardStats = computed(() => currentDashboard.value?.stats)
+  const currentDashboardRecentActivity = computed(() => currentDashboard.value?.recentActivity)
 
   // 活跃渠道数（仅 active 状态）
   const activeChannelCount = computed(() => {
@@ -178,81 +92,10 @@ export const useChannelStore = defineStore('channel', () => {
         const dashboard = await api.getChannelDashboard(tab)
         if (page !== channelPageVersion.value) return
 
-        // 根据 tab 更新对应的数据和缓存
-        switch (tab) {
-          case 'gemini':
-            geminiChannelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, geminiChannelsData.value.channels),
-              current: geminiChannelsData.value.current
-            }
-            dashboardCache.value.gemini = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
-
-          case 'chat':
-            chatChannelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, chatChannelsData.value.channels),
-              current: chatChannelsData.value.current
-            }
-            dashboardCache.value.chat = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
-
-          case 'images':
-            imagesChannelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, imagesChannelsData.value.channels),
-              current: imagesChannelsData.value.current
-            }
-            dashboardCache.value.images = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
-
-          case 'vectors':
-            vectorsChannelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, vectorsChannelsData.value.channels),
-              current: vectorsChannelsData.value.current
-            }
-            dashboardCache.value.vectors = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
-
-          case 'messages':
-            channelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, channelsData.value.channels),
-              current: channelsData.value.current
-            }
-            dashboardCache.value.messages = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
-
-          case 'responses':
-            responsesChannelsData.value = {
-              channels: mergeChannelsWithLocalData(dashboard.channels, responsesChannelsData.value.channels),
-              current: responsesChannelsData.value.current
-            }
-            dashboardCache.value.responses = {
-              metrics: dashboard.metrics,
-              stats: dashboard.stats,
-              recentActivity: dashboard.recentActivity
-            }
-            break
+        dashboards.value[tab] = {
+          ...dashboard,
+          channels: mergeChannelsWithLocalData(dashboard.channels, dashboards.value[tab]?.channels)
         }
-
         lastRefreshSuccess.value = true
       } catch (error) {
         if (page !== channelPageVersion.value) return
@@ -395,29 +238,11 @@ export const useChannelStore = defineStore('channel', () => {
    * 测试单个渠道延迟
    */
   async function pingChannel(channelId: number) {
-    const result = activeTab.value === 'chat'
-      ? await api.pingChatChannel(channelId)
-      : activeTab.value === 'vectors'
-        ? await api.pingVectorsChannel(channelId)
-      : activeTab.value === 'images'
-        ? await api.pingImagesChannel(channelId)
-        : activeTab.value === 'gemini'
-          ? await api.pingGeminiChannel(channelId)
-          : activeTab.value === 'responses'
-            ? await api.pingResponsesChannel(channelId)
-            : await api.pingChannel(channelId)
+    const page = channelPageVersion.value
+    const result = await api.pingChannel(activeTab.value, channelId)
+    if (page !== channelPageVersion.value) return { success: true }
 
-    const data = activeTab.value === 'chat'
-      ? chatChannelsData.value
-      : activeTab.value === 'vectors'
-        ? vectorsChannelsData.value
-      : activeTab.value === 'images'
-        ? imagesChannelsData.value
-        : activeTab.value === 'gemini'
-          ? geminiChannelsData.value
-          : (activeTab.value === 'messages' ? channelsData.value : responsesChannelsData.value)
-
-    const channel = data.channels?.find(c => c.index === channelId)
+    const channel = currentChannelsData.value.channels.find(c => c.index === channelId)
     if (channel) {
       channel.latency = result.latency
       channel.latencyTestTime = Date.now()  // 记录测试时间，用于 5 分钟后清除
@@ -432,30 +257,13 @@ export const useChannelStore = defineStore('channel', () => {
   async function pingAllChannels() {
     if (isPingingAll.value) return { success: false, message: t('store.channel.pinging') }
 
+    const page = channelPageVersion.value
     isPingingAll.value = true
     try {
-      const results = activeTab.value === 'chat'
-        ? await api.pingAllChatChannels()
-        : activeTab.value === 'vectors'
-          ? await api.pingAllVectorsChannels()
-        : activeTab.value === 'images'
-          ? await api.pingAllImagesChannels()
-          : activeTab.value === 'gemini'
-            ? await api.pingAllGeminiChannels()
-            : activeTab.value === 'responses'
-              ? await api.pingAllResponsesChannels()
-              : await api.pingAllChannels()
+      const results = await api.pingAllChannels(activeTab.value)
+      if (page !== channelPageVersion.value) return { success: true }
 
-      const data = activeTab.value === 'chat'
-        ? chatChannelsData.value
-        : activeTab.value === 'vectors'
-          ? vectorsChannelsData.value
-        : activeTab.value === 'images'
-          ? imagesChannelsData.value
-          : activeTab.value === 'gemini'
-            ? geminiChannelsData.value
-            : (activeTab.value === 'messages' ? channelsData.value : responsesChannelsData.value)
-
+      const data = currentChannelsData.value
       const now = Date.now()
       results.forEach(result => {
         const channel = data.channels?.find(c => c.index === result.id)
@@ -467,7 +275,7 @@ export const useChannelStore = defineStore('channel', () => {
 
       return { success: true }
     } finally {
-      isPingingAll.value = false
+      if (page === channelPageVersion.value) isPingingAll.value = false
     }
   }
 
@@ -504,64 +312,9 @@ export const useChannelStore = defineStore('channel', () => {
    * 清空所有渠道数据（用于注销）
    */
   function clearChannels() {
-    channelsData.value = {
-      channels: [],
-      current: -1
-    }
-    chatChannelsData.value = {
-      channels: [],
-      current: -1
-    }
-    imagesChannelsData.value = {
-      channels: [],
-      current: -1
-    }
-    vectorsChannelsData.value = {
-      channels: [],
-      current: -1
-    }
-    responsesChannelsData.value = {
-      channels: [],
-      current: -1
-    }
-    geminiChannelsData.value = {
-      channels: [],
-      current: -1
-    }
-
-    // 清空所有 tab 的独立缓存
-    dashboardCache.value = {
-      messages: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      },
-      chat: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      },
-      images: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      },
-      vectors: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      },
-      responses: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      },
-      gemini: {
-        metrics: [],
-        stats: undefined,
-        recentActivity: undefined
-      }
-    }
+    channelPageVersion.value++
+    refreshRequested = false
+    dashboards.value = {}
 
     // 重置状态标志，避免注销后状态残留
     lastRefreshSuccess.value = true
@@ -573,12 +326,6 @@ export const useChannelStore = defineStore('channel', () => {
     // 状态
     activeTab,
     channelPageVersion,
-    channelsData,
-    chatChannelsData,
-    imagesChannelsData,
-    vectorsChannelsData,
-    responsesChannelsData,
-    geminiChannelsData,
     isPingingAll,
     lastRefreshSuccess,
 

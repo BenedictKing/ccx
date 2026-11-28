@@ -148,17 +148,18 @@ export function useAppController() {
   }
 
   const deleteChannel = async (channelId: number) => {
+    const page = channelStore.channelPageVersion
     const ok = await dialogStore.confirm({
       message: t('toast.confirmDeleteChannel'),
       confirmText: t('app.actions.delete'),
     })
-    if (!ok) return
+    if (!ok || page !== channelStore.channelPageVersion) return
 
     try {
       const result = await channelStore.deleteChannel(channelId)
-      showToast(result.message, 'success')
+      if (page === channelStore.channelPageVersion) showToast(result.message, 'success')
     } catch (error) {
-      handleAuthError(error)
+      if (page === channelStore.channelPageVersion) handleAuthError(error)
     }
   }
 
@@ -224,10 +225,12 @@ export function useAppController() {
   }
 
   const pingChannel = async (channelId: number) => {
+    const page = channelStore.channelPageVersion
     try {
       await channelStore.pingChannel(channelId)
       // 不再使用 Toast，延迟结果直接显示在渠道列表中
     } catch (error) {
+      if (page !== channelStore.channelPageVersion) return
       showToast(t('toast.latencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     }
   }
@@ -255,10 +258,12 @@ export function useAppController() {
   } = useCapabilityTestManager(channelStore, dialogStore, showToast, t, refreshChannels)
 
   const pingAllChannels = async () => {
+    const page = channelStore.channelPageVersion
     try {
       await channelStore.pingAllChannels()
       // 不再使用 Toast，延迟结果直接显示在渠道列表中
     } catch (error) {
+      if (page !== channelStore.channelPageVersion) return
       showToast(t('toast.batchLatencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     }
   }

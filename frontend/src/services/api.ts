@@ -307,12 +307,16 @@ export class ApiService {
     })
   }
 
-  async pingChannel(id: number): Promise<PingResult> {
-    return this.request(`/messages/ping/${id}`)
+  async pingChannel(type: ChannelKind, id: number): Promise<PingResult> {
+    return this.request(`/${type}/ping/${id}`)
   }
 
-  async pingAllChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    return this.request('/messages/ping')
+  async pingAllChannels(type: ChannelKind): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
+    const response = await this.request(`/${type}/ping`)
+    if (type === 'messages' || type === 'responses') return response
+    return (response.channels ?? []).map((channel: { index: number; name: string; latency: number; success: boolean }) => ({
+      id: channel.index, name: channel.name, latency: channel.latency, status: channel.success ? 'healthy' : 'error'
+    }))
   }
 
   async getChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
@@ -423,14 +427,6 @@ export class ApiService {
       method: 'POST',
       body: JSON.stringify(channel)
     })
-  }
-
-  async pingResponsesChannel(id: number): Promise<PingResult> {
-    return this.request(`/responses/ping/${id}`)
-  }
-
-  async pingAllResponsesChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    return this.request('/responses/ping')
   }
 
   async updateResponsesChannel(id: number, channel: Partial<Channel>): Promise<void> {
@@ -725,20 +721,6 @@ export class ApiService {
     return this.request(`/chat/global/stats/history?${this.historyQuery(duration, interval)}`)
   }
 
-  async pingChatChannel(id: number): Promise<PingResult> {
-    return this.request(`/chat/ping/${id}`)
-  }
-
-  async pingAllChatChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    const resp = await this.request('/chat/ping')
-    return (resp.channels || []).map((ch: { index: number; name: string; latency: number; success: boolean }) => ({
-      id: ch.index,
-      name: ch.name,
-      latency: ch.latency,
-      status: ch.success ? 'healthy' : 'error'
-    }))
-  }
-
   async getChatChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
     return this.request(`/chat/channels/${id}/models`, {
       method: 'POST',
@@ -830,20 +812,6 @@ export class ApiService {
     return this.request(`/images/global/stats/history?${this.historyQuery(duration, interval)}`)
   }
 
-  async pingImagesChannel(id: number): Promise<PingResult> {
-    return this.request(`/images/ping/${id}`)
-  }
-
-  async pingAllImagesChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    const resp = await this.request('/images/ping')
-    return (resp.channels || []).map((ch: { index: number; name: string; latency: number; success: boolean }) => ({
-      id: ch.index,
-      name: ch.name,
-      latency: ch.latency,
-      status: ch.success ? 'healthy' : 'error'
-    }))
-  }
-
   async getImagesChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
     return this.request(`/images/channels/${id}/models`, {
       method: 'POST',
@@ -933,20 +901,6 @@ export class ApiService {
 
   async getVectorsGlobalStats(duration: string = '24h', interval?: string): Promise<GlobalStatsHistoryResponse> {
     return this.request(`/vectors/global/stats/history?${this.historyQuery(duration, interval)}`)
-  }
-
-  async pingVectorsChannel(id: number): Promise<PingResult> {
-    return this.request(`/vectors/ping/${id}`)
-  }
-
-  async pingAllVectorsChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    const resp = await this.request('/vectors/ping')
-    return (resp.channels || []).map((ch: { index: number; name: string; latency: number; success: boolean }) => ({
-      id: ch.index,
-      name: ch.name,
-      latency: ch.latency,
-      status: ch.success ? 'healthy' : 'error'
-    }))
   }
 
   async getVectorsChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
@@ -1043,21 +997,6 @@ export class ApiService {
   // 获取 Gemini 全局统计历史
   async getGeminiGlobalStats(duration: string = '24h', interval?: string): Promise<GlobalStatsHistoryResponse> {
     return this.request(`/gemini/global/stats/history?${this.historyQuery(duration, interval)}`)
-  }
-
-  async pingGeminiChannel(id: number): Promise<PingResult> {
-    return this.request(`/gemini/ping/${id}`)
-  }
-
-  async pingAllGeminiChannels(): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    const resp = await this.request('/gemini/ping')
-    // 后端返回 { channels: [...] }，需要提取并转换字段名
-    return (resp.channels || []).map((ch: { index: number; name: string; latency: number; success: boolean }) => ({
-      id: ch.index,
-      name: ch.name,
-      latency: ch.latency,
-      status: ch.success ? 'healthy' : 'error'
-    }))
   }
 
   async getGeminiChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
