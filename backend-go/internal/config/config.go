@@ -925,9 +925,10 @@ func (cm *ConfigManager) GetFuzzyModeEnabled() bool {
 func (cm *ConfigManager) SetFuzzyModeEnabled(enabled bool) error {
 	cm.mu.Lock()
 
-	cm.config.FuzzyModeEnabled = enabled
+	next := cm.config.withClonedChannelLists()
+	next.FuzzyModeEnabled = enabled
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		cm.mu.Unlock()
 		return err
 	}
@@ -1062,10 +1063,11 @@ func (cm *ConfigManager) GetCircuitBreakerConfig() CircuitBreakerConfig {
 func (cm *ConfigManager) SetCircuitBreakerConfig(update CircuitBreakerConfig) error {
 	cm.mu.Lock()
 
-	if cm.config.CircuitBreaker == nil {
-		cm.config.CircuitBreaker = &CircuitBreakerConfig{}
+	next := cm.config.withClonedChannelLists()
+	var cb CircuitBreakerConfig
+	if next.CircuitBreaker != nil {
+		cb = *next.CircuitBreaker
 	}
-	cb := cm.config.CircuitBreaker
 	if update.WindowSize != nil {
 		v := *update.WindowSize
 		if v < 3 {
@@ -1129,7 +1131,8 @@ func (cm *ConfigManager) SetCircuitBreakerConfig(update CircuitBreakerConfig) er
 		cb.StreamToolCallIdleTimeoutMs = &v
 	}
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	next.CircuitBreaker = &cb
+	if err := cm.saveConfigLocked(next); err != nil {
 		cm.mu.Unlock()
 		return err
 	}

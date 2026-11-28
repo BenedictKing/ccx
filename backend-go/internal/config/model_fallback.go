@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 )
 
@@ -24,25 +25,22 @@ func (cm *ConfigManager) ReplaceAgentModelFallbackPolicies(agent, protocol strin
 	}
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
-	before := cm.config.deepCopy()
-	if cm.config.ModelFallbackPolicies == nil {
-		cm.config.ModelFallbackPolicies = map[string]ModelFallbackPolicy{}
+	next := cm.config.withClonedChannelLists()
+	next.ModelFallbackPolicies = maps.Clone(next.ModelFallbackPolicies)
+	if next.ModelFallbackPolicies == nil {
+		next.ModelFallbackPolicies = map[string]ModelFallbackPolicy{}
 	}
-	for key, p := range cm.config.ModelFallbackPolicies {
+	for key, p := range next.ModelFallbackPolicies {
 		if p.Agent == agent && p.Protocol == protocol {
-			delete(cm.config.ModelFallbackPolicies, key)
+			delete(next.ModelFallbackPolicies, key)
 		}
 	}
 	for _, p := range policies {
 		p.Agent = agent
 		p.Models = append([]string(nil), p.Models...)
-		cm.config.ModelFallbackPolicies[protocol+":"+p.RequestModel] = p
+		next.ModelFallbackPolicies[protocol+":"+p.RequestModel] = p
 	}
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		cm.config = before
-		return err
-	}
-	return nil
+	return cm.saveConfigLocked(next)
 }
 
 func (cm *ConfigManager) ResolveModelFallbackPolicy(protocol, model string) *ModelFallbackPolicy {
