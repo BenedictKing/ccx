@@ -295,6 +295,10 @@ func main() {
 		os.Exit(0)
 	}
 
+	runGateway(cliOpts, startHTTPServer)
+}
+
+func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) error) {
 	// 加载环境变量
 	if err := godotenv.Load(); err != nil {
 		log.Println("没有找到 .env 文件，使用环境变量或默认值")
@@ -512,8 +516,7 @@ func main() {
 	// 启动 loadShed 后台 reaper（30s 推进到期状态）
 	channelScheduler.Start()
 
-	scheduledRecoveryStop := make(chan struct{})
-	go runScheduledRecoveryLoop(scheduledRecoveryStop, paths.ScheduledRecoveryStatePath, channelScheduler.RunScheduledRecoveries)
+	stopScheduledRecovery := startScheduledRecoveryLoop(paths.ScheduledRecoveryStatePath, channelScheduler.RunScheduledRecoveries)
 
 	// 设置 Gin 模式
 	if envCfg.IsProduction() {
@@ -949,10 +952,10 @@ func main() {
 	// 用于传递关闭结果
 	shutdownDone := make(chan struct{})
 
-	// 优雅关闭：监听系统信号
+	// 开始接收请求前注册信号，健康检查成功后即可安全请求关闭。
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
-		sigChan := make(chan os.Signal, 1)
-		signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 		<-sigChan
 		signal.Stop(sigChan) // 停止信号监听，避免资源泄漏
 
@@ -968,7 +971,8 @@ func main() {
 			log.Println("[Server-Shutdown] 服务器已安全关闭")
 		}
 
-		// 关闭指标持久化存储
+		// 恢复扫描可能更新配置及指标，先等最后一轮完成再关闭这些依赖。
+		stopScheduledRecovery()
 		cfgManager.SetKeyOperationObserver(nil)
 		keyOperationStore.Close()
 		routingStore.Close()
@@ -990,12 +994,11 @@ func main() {
 		// 停止限速器后台清理协程
 		rateLimitManager.Stop()
 
-		close(scheduledRecoveryStop)
 		close(shutdownDone)
 	}()
 
 	// 启动服务器（阻塞直到关闭）
-	if err := startHTTPServer(srv, envCfg); err != nil && err != http.ErrServerClosed {
+	if err := serve(srv, envCfg); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("服务器启动失败: %v", err)
 	}
 

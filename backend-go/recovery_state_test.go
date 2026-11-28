@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -40,11 +41,9 @@ func TestScheduledRecoveryLoop(t *testing.T) {
 					}
 					time.Sleep(slot.Sub(start) + time.Second)
 				}
-				stop := make(chan struct{})
-				defer close(stop)
 				var mu sync.Mutex
 				var calls []time.Time
-				go runScheduledRecoveryLoop(stop, path, func(at time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+				stop := startScheduledRecoveryLoop(path, func(at time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
 					mu.Lock()
 					defer mu.Unlock()
 					calls = append(calls, at)
@@ -53,6 +52,7 @@ func TestScheduledRecoveryLoop(t *testing.T) {
 					}
 					return nil, nil
 				})
+				defer stop()
 				assertState := func(wantTime time.Time, wantSlots ...time.Time) {
 					t.Helper()
 					synctest.Wait()
@@ -79,6 +79,105 @@ func TestScheduledRecoveryLoop(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestScheduledRecoveryDelayedFallback(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(7*time.Hour + 59*time.Minute) // 07:59 UTC
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		slot := scheduler.NextScheduledRecoveryTimeUTC(time.Now())
+		stop := make(chan struct{})
+		defer close(stop)
+		fallback := make(chan time.Time)
+		var calls atomic.Int32
+		go runScheduledRecoveryLoop(stop, fallback, path, func(at time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+			if !at.Equal(slot) {
+				t.Errorf("恢复槽位=%v, want %v", at, slot)
+			}
+			calls.Add(1)
+			return nil, nil
+		})
+		synctest.Wait()
+
+		// 暂缓投递 08:00:00 的分钟 tick，直到 08:00:01 的槽位已执行并落盘。
+		tick := <-ticker.C
+		time.Sleep(time.Until(slot.Add(time.Second)))
+		synctest.Wait()
+		if got, err := loadScheduledRecoveryLastCheck(path); err != nil || !got.Equal(slot) || calls.Load() != 1 {
+			t.Fatalf("投递前 checkpoint=%v err=%v calls=%d, want %v / 1", got, err, calls.Load(), slot)
+		}
+		fallback <- tick
+		synctest.Wait()
+		if got, err := loadScheduledRecoveryLastCheck(path); err != nil || !got.Equal(time.Now()) {
+			t.Errorf("过期 tick=%v 处理后 checkpoint=%v err=%v, want %v", tick.UTC(), got, err, time.Now().UTC())
+		}
+		fallback <- <-ticker.C
+		synctest.Wait()
+		if n := calls.Load(); n != 1 {
+			t.Errorf("下一分钟后恢复调用次数=%d, want 1 (%v)", n, slot)
+		}
+	})
+}
+
+func TestScheduledRecoveryClockRollback(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		slot := scheduler.NextScheduledRecoveryTimeUTC(time.Now())
+		checkpoint := slot.Add(time.Second)
+		if err := saveScheduledRecoveryLastCheck(path, checkpoint); err != nil {
+			t.Fatal(err)
+		}
+		stop := startScheduledRecoveryLoop(path, func(at time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+			t.Errorf("重复恢复已检查的槽位 %v", at)
+			return nil, nil
+		})
+		defer stop()
+		for _, at := range []time.Time{time.Now(), slot} {
+			time.Sleep(time.Until(at))
+			synctest.Wait()
+			if got, err := loadScheduledRecoveryLastCheck(path); err != nil || !got.Equal(checkpoint) {
+				t.Errorf("now=%v checkpoint=%v err=%v, want %v", at, got, err, checkpoint)
+			}
+		}
+		time.Sleep(time.Until(slot.Truncate(time.Minute).Add(time.Minute)))
+		synctest.Wait()
+		if got, err := loadScheduledRecoveryLastCheck(path); err != nil || !got.Equal(time.Now()) {
+			t.Errorf("时钟追上后 checkpoint=%v err=%v, want %v", got, err, time.Now().UTC())
+		}
+	})
+}
+
+func TestScheduledRecoveryStopWaitsForScan(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		slot := scheduler.NextScheduledRecoveryTimeUTC(time.Now())
+		entered, release := make(chan struct{}), make(chan struct{})
+		stop := startScheduledRecoveryLoop(path, func(time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+			close(entered)
+			<-release
+			return nil, nil
+		})
+		<-entered
+		stopped := make(chan struct{})
+		go func() {
+			stop()
+			close(stopped)
+		}()
+		synctest.Wait()
+		select {
+		case <-stopped:
+			t.Error("恢复扫描仍在运行，停止操作已返回")
+		default:
+		}
+		time.Sleep(2 * time.Minute) // 停止期间另一个分钟 tick 已到期。
+		close(release)
+		<-stopped
+		if got, err := loadScheduledRecoveryLastCheck(path); err != nil || !got.Equal(slot) {
+			t.Fatalf("退出时 checkpoint=%v err=%v, want %v", got, err, slot)
+		}
+	})
 }
 
 func TestSaveScheduledRecoveryLastCheck_RoundTrip(t *testing.T) {

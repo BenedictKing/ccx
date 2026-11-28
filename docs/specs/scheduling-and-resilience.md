@@ -76,7 +76,7 @@
 - 手动暂停/恢复、自动拉黑、Key×模型限制和 quota group×模型限制是不同状态，不得用一个布尔值互相覆盖。
 - 自动定时恢复在 UTC 每日 00:00:01、08:00:01、16:00:01 扫描六类渠道；`disabled` 渠道跳过，Key×模型到期限制独立清理。
 - 整 Key 只恢复允许自动恢复的原因，并尊重显式 `recoverAt`；无该时间时，禁用不足 1 小时不恢复。满足条件且渠道因无 Key 而 suspended 时可重新激活并转 half-open。
-- `scheduled_recovery_state.json` 保存最近检查点。启动或分钟级兜底发现错过槽位时补跑最近槽位；本轮失败保留旧检查点以便重试，不能提前报告成功。
+- `scheduled_recovery_state.json` 保存最近成功检查的 UTC 时间。首次启动只建立检查点。启动、槽位定时器和分钟兜底均按实际处理时刻检查，只补跑上次检查后最近的槽位。延迟送达的 tick 或系统时钟回拨不能回退检查点，也不能重跑已成功的槽位。恢复执行失败保留原检查点，下次唤醒时重试。
 - 手动 Resume 只恢复其职责范围内的渠道和运行状态，不应复活人工删除、明确排除的站点分组或仍处永久限制的对象。
 - 所有候选不可用必须返回可诊断原因；degraded 兜底不是绕过 `failedChannels`、硬模型约束或显式指定渠道的理由。
 - 配置重载不丢失现有限速 cooldown；后台恢复、指标写入或观测失败不得直接中断正常代理，但必须留下日志和诊断。
@@ -100,7 +100,7 @@
 ## 7. 实现与测试索引
 
 - 候选过滤与选择：`backend-go/internal/scheduler/select.go`及 `channel_scheduler_test.go`。
-- 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。
+- 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。网关循环、检查点和延迟 tick 回归见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`。
 - 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。
 - 熔断：`metrics/channel_metrics_circuit.go`、`channel_metrics_circuit_breaker_test.go`。
 - 主动限速：`ratelimit/limiter.go`、`hints.go`、`keypool/keyconfig.go`及包内测试。Messages 假上游覆盖按 Key 独立计数、共享配额组、已有与新对话分流。原生 Responses WebSocket 和上游 compact 的独立传输路径不在此规则内。智谱 429/1308 的出站次数、共享配额组和 5xx 渠道退避见 `upstream_failover_test.go` 的本地假上游测试；未再次请求真实上游。

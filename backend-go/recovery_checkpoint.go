@@ -7,22 +7,33 @@ import (
 	"github.com/BenedictKing/ccx/internal/scheduler"
 )
 
-// runScheduledRecoveryLoop 由主服务启动和停止，检查点记录最近成功检查的时刻。
-func runScheduledRecoveryLoop(stop <-chan struct{}, statePath string, recoverKeys func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)) {
+func startScheduledRecoveryLoop(statePath string, recoverKeys func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)) func() {
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		fallback := time.NewTicker(time.Minute)
+		defer fallback.Stop()
+		runScheduledRecoveryLoop(stop, fallback.C, statePath, recoverKeys)
+	}()
+	return func() {
+		close(stop)
+		<-done
+	}
+}
+
+func runScheduledRecoveryLoop(stop <-chan struct{}, fallback <-chan time.Time, statePath string, recoverKeys func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)) {
 	lastCheck, err := loadScheduledRecoveryLastCheck(statePath)
 	if err != nil {
 		log.Printf("[Scheduler-Recovery] 警告: 读取恢复检查时间失败: %v", err)
 		lastCheck = time.Time{}
 	}
-	check := func(now, slot time.Time) {
-		// 首次启动只建立检查点。启动补跑、分钟检查和延迟的定时器都取最近错过的槽位。
-		if !lastCheck.IsZero() && (slot.IsZero() || now.After(slot.Add(time.Second))) {
-			if missed, ok := scheduler.MissedScheduledRecoveryTimeUTC(lastCheck, now); ok {
-				slot = missed
-				log.Printf("[Scheduler-Recovery] 检测到错过 UTC 恢复槽位 %s，立即补跑", missed.Format(time.RFC3339))
-			}
+	check := func(now time.Time) {
+		if !now.After(lastCheck) {
+			return
 		}
-		if !slot.IsZero() {
+		// 首次启动只建立检查点，之后只扫描 (lastCheck, now] 中最近的槽位。
+		if slot, due := scheduler.MissedScheduledRecoveryTimeUTC(lastCheck, now); !lastCheck.IsZero() && due {
+			log.Printf("[Scheduler-Recovery] 检查 UTC 恢复槽位 %s", slot.Format(time.RFC3339))
 			results, err := recoverKeys(slot)
 			if err != nil {
 				log.Printf("[Scheduler-Recovery] 警告: 自动恢复执行失败: %v", err)
@@ -37,18 +48,20 @@ func runScheduledRecoveryLoop(stop <-chan struct{}, statePath string, recoverKey
 		}
 	}
 
-	check(time.Now().UTC(), time.Time{})
-	fallback := time.NewTicker(time.Minute)
-	defer fallback.Stop()
 	for {
+		select {
+		case <-stop:
+			return
+		default:
+		}
+		// 定时器只负责唤醒，排队的分钟 tick 可能早于已提交的检查点。
+		check(time.Now().UTC())
 		next := scheduler.NextScheduledRecoveryTimeUTC(time.Now())
 		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-timer.C:
-			check(time.Now().UTC(), next)
-		case tick := <-fallback.C:
+		case <-fallback:
 			timer.Stop()
-			check(tick.UTC(), time.Time{})
 		case <-stop:
 			timer.Stop()
 			return
