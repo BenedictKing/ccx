@@ -5,7 +5,7 @@ interface MergeableChannel {
   serviceType: string
   baseUrl: string
   baseUrls?: readonly string[]
-  latency?: number
+  latency?: number | null
   latencyTestTime?: number
   apiKeys: readonly string[]
   apiKeyConfigs?: readonly unknown[]
@@ -43,13 +43,32 @@ function channelIdentity(channel: MergeableChannel): string {
 }
 
 // 同一个身份在快照中出现多次时，无法把一次测速唯一归给其中一个渠道。
-function uniqueChannelsByIdentity<T extends MergeableChannel>(channels: readonly T[]): Map<string, T | null> {
+export function uniqueChannelsByIdentity<T extends MergeableChannel>(channels: readonly T[]): Map<string, T | null> {
   const unique = new Map<string, T | null>()
   for (const channel of channels) {
     const id = channelIdentity(channel)
     unique.set(id, unique.has(id) ? null : channel)
   }
   return unique
+}
+
+// 索引只用于解释本次请求的返回值；保存身份字符串，避免后续刷新改变目标。
+export function captureChannelPingTargets<T extends MergeableChannel>(channels: readonly T[]) {
+  const targets = new Map<number, { identity: string; name: string }>()
+  for (const [identity, channel] of uniqueChannelsByIdentity(channels)) {
+    if (channel) targets.set(channel.index, { identity, name: channel.name })
+  }
+  return targets
+}
+
+// 当前 ping 回包不含 UID，原索引换人时不能确认服务端实际测了哪个渠道。
+export function resolveChannelPingTarget<T extends MergeableChannel>(
+  current: ReadonlyMap<string, T | null>,
+  identity: string,
+  requestedIndex: number,
+): T | undefined {
+  const channel = current.get(identity)
+  return channel?.index === requestedIndex ? channel : undefined
 }
 
 export function mergeChannelsWithLocalData<T extends MergeableChannel>(

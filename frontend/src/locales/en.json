@@ -194,6 +194,7 @@
   "orchestration.firstContentLatency": "First content (after HTTP 200)",
   "orchestration.firstByteLatencyStats": "P50 ≈{p50} ms · P95 ≈{p95} ms · {samples} samples",
   "orchestration.latencyInsufficientStats": "Insufficient samples ({samples})",
+  "orchestration.probeFailed": "Probe failed",
   "orchestration.probeLatency": "Active probe latency",
   "orchestration.minutes15": "15 min",
   "orchestration.hour1": "1 hour",

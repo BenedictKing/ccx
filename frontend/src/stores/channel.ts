@@ -1,3 +1,4 @@
+import { applyPingResult } from '../../../shared/channel-ping'
 import { defineStore } from 'pinia'
 import { ref, computed, unref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -7,7 +8,7 @@ import { api, channelKindFromRoute, type ChannelKind, type Channel, type Channel
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { registerGlobalTick } from '@/composables/useGlobalTick'
-import { mergeChannelsWithLocalData } from '../../../shared/channel-merge'
+import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../shared/channel-merge'
 
 /**
  * 渠道数据管理 Store
@@ -221,45 +222,51 @@ export const useChannelStore = defineStore('channel', () => {
     return { success: true, message: t('store.channel.deleted') }
   }
 
-  /**
-   * 测试单个渠道延迟
-   */
-  async function pingChannel(channelId: number) {
-    const page = channelPageVersion.value
-    const result = await api.pingChannel(activeTab.value, channelId)
-    if (page !== channelPageVersion.value) return { success: true }
-
-    const channel = currentChannelsData.value.channels.find(c => c.index === channelId)
-    if (channel) {
-      channel.latency = result.latency
-      channel.latencyTestTime = Date.now()  // 记录测试时间，用于 5 分钟后清除
-    }
-
-    return { success: true }
+  async function waitForPingDashboard(page: number) {
+    // 加入已发出的读取，避免首次测速额外排队刷新。切页后的旧读取可能未发布本页数据。
+    if (refreshQueue.running) await refreshQueue.running
+    if (page === channelPageVersion.value && !currentDashboard.value) await refreshChannels()
   }
 
-  /**
-   * 批量测试所有渠道延迟
-   */
+  async function pingChannel(channelId: number) {
+    const page = channelPageVersion.value
+    if (!currentDashboard.value) await waitForPingDashboard(page)
+    if (page !== channelPageVersion.value) return { success: false }
+
+    const target = captureChannelPingTargets(currentChannelsData.value.channels).get(channelId)
+    if (!target) return { success: false }
+    const result = await api.pingChannel(activeTab.value, channelId)
+    if (page !== channelPageVersion.value) return { success: false }
+
+    const current = uniqueChannelsByIdentity(currentChannelsData.value.channels)
+    const channel = resolveChannelPingTarget(current, target.identity, channelId)
+    if (!channel) return { success: false }
+    applyPingResult(channel, result, Date.now())
+    return { success: channel.latency !== null }
+  }
+
   async function pingAllChannels() {
     if (isPingingAll.value) return { success: false, message: t('store.channel.pinging') }
 
     const page = channelPageVersion.value
     isPingingAll.value = true
     try {
+      if (!currentDashboard.value) await waitForPingDashboard(page)
+      if (page !== channelPageVersion.value) return { success: false }
+
+      const targets = captureChannelPingTargets(currentChannelsData.value.channels)
+      if (!targets.size) return { success: true }
       const results = await api.pingAllChannels(activeTab.value)
-      if (page !== channelPageVersion.value) return { success: true }
+      if (page !== channelPageVersion.value) return { success: false }
 
-      const data = currentChannelsData.value
+      const current = uniqueChannelsByIdentity(currentChannelsData.value.channels)
       const now = Date.now()
-      results.forEach(result => {
-        const channel = data.channels?.find(c => c.index === result.id)
-        if (channel) {
-          channel.latency = result.latency
-          channel.latencyTestTime = now  // 记录测试时间，用于 5 分钟后清除
-        }
-      })
-
+      for (const result of results) {
+        const target = targets.get(result.id)
+        if (!target || target.name !== result.name) continue
+        const channel = resolveChannelPingTarget(current, target.identity, result.id)
+        if (channel) applyPingResult(channel, result, now)
+      }
       return { success: true }
     } finally {
       if (page === channelPageVersion.value) isPingingAll.value = false

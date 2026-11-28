@@ -1,4 +1,5 @@
 // API服务模块
+import { normalizeChannelPings, type ChannelPingRow } from '../../../shared/channel-ping'
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -311,12 +312,8 @@ export class ApiService {
     return this.request(`/${type}/ping/${id}`)
   }
 
-  async pingAllChannels(type: ChannelKind): Promise<Array<{ id: number; name: string; latency: number; status: string }>> {
-    const response = await this.request(`/${type}/ping`)
-    if (type === 'messages' || type === 'responses') return response
-    return (response.channels ?? []).map((channel: { index: number; name: string; latency: number; success: boolean }) => ({
-      id: channel.index, name: channel.name, latency: channel.latency, status: channel.success ? 'healthy' : 'error'
-    }))
+  async pingAllChannels(type: ChannelKind): Promise<ChannelPingRow[]> {
+    return normalizeChannelPings(await this.request(`/${type}/ping`))
   }
 
   async getChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {

@@ -23,6 +23,7 @@ import {
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import {
   useConsoleSelection,
+  consoleSelectionChannelType,
   type ConsoleSelection,
 } from '@/composables/useConsoleSelection'
 import type { TabValue } from '@/types'
@@ -46,7 +47,7 @@ async function configureOnboardedAgent(platform: AgentPlatform) {
 const { t, initializeLanguage } = useLanguage()
 const { init: initTheme } = useTheme()
 const { consoleSelection, setConsoleSelection } = useConsoleSelection()
-const { refreshChannels } = useConsoleChannels()
+const { readDashboard } = useConsoleChannels()
 const {
   windowVisible,
   isConsoleChannelsActive,
@@ -54,7 +55,6 @@ const {
 
 const CONSOLE_CHANNEL_REFRESH_INTERVAL_MS = 5000
 let channelRefreshTimer: ReturnType<typeof setInterval> | undefined
-let channelRefreshPromise: Promise<void> | null = null
 
 useWailsEvents(activeTab, actionError, syncStatus)
 
@@ -83,13 +83,9 @@ const handleConsoleSelectionUpdate = (selection: ConsoleSelection) => {
   setConsoleSelection(selection)
 }
 
-async function refreshVisibleChannels() {
-  if (!status.value.running || !isConsoleChannelsActive.value || channelRefreshPromise) return
-  channelRefreshPromise = refreshChannels()
-    .finally(() => {
-      channelRefreshPromise = null
-    })
-  return channelRefreshPromise
+function refreshVisibleChannels() {
+  if (!status.value.running || !isConsoleChannelsActive.value) return
+  return readDashboard(consoleSelectionChannelType(consoleSelection.value))
 }
 
 function updateDashboardPolling() {

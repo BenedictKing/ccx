@@ -490,8 +490,15 @@
     box-shadow: 3px 3px 0 0 rgb(var(--v-theme-on-surface));
   }
 
+  .channel-latency {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .channel-latency:empty,
   .channel-metrics,
-  .channel-latency,
   .channel-keys,
   .channel-rpm-tpm {
     display: none;

@@ -29,6 +29,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
 - Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - 单渠道和批量延迟只更新发起请求时的页面。切换协议可立即测试新页面，退出登录会丢弃在途请求的回写和已排队的刷新。删除渠道的确认弹窗跨协议失效。
+- Web 测速等待本页首次 dashboard 成功载入后再发出请求。单渠道和批量测速均记录发起时的目标。当前测速响应没有渠道 UID，回写要求原索引在发起和返回时均对应同一唯一身份；索引已换人即丢弃该次结果。已确认的历史测量仍可随渠道重排保留。成功显示毫秒数，业务失败显示本地化的探测失败标记，两种结果均在 5 分钟后失效。
 - 显式注销、当前登录会话收到 401 或重新登录时清空渠道缓存并隔离刷新队列；新会话可立即刷新，旧响应（含 401）及未发出的恢复、启用、促销和快速添加后续请求随原会话失效，同一会话切换协议仍可完成原渠道的操作。
 - 快速添加创建成功后，若无法唯一识别新渠道或完成排序、促销，提示渠道已创建及放置未完成，结束创建表单。用户可在编排列表继续操作。
 - Web 的 TypeScript `target`/`lib` 与 Vite `build.target` 统一为 ES2022。Web 使用的排序逻辑保留复制后 `sort()`，确认对话框保留 `new Promise()`，避免引入 `toSorted()`、`Promise.withResolvers()` 或对应的 polyfill。Vite 8 的 CSS 目标映射包含 Safari/iOS 16.4；实际运行仍取决于浏览器 API（如 `AbortSignal.timeout()`）及依赖，iOS 15 未经验证。
@@ -37,6 +38,8 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 侧边栏包含状态、Agent、渠道、站点/订阅、控制台和环境页；Tab 使用 `v-show` 保留内部状态和滚动位置。状态页提供服务状态、端口、运行时长、日志、Web 地址和数据目录；控制台只在可见且后端运行时轮询。
 
+- 六协议单渠道与批量测速分别调用 `GET /api/{type}/ping/{index}` 和 `GET /api/{type}/ping`。Messages、Responses 的批量结果为数组，Chat、Gemini、Images、Vectors 返回 `{ channels }`；两端共用批量结果转换，各自负责请求与鉴权。Desktop 通过 `useConsoleChannels` 提供单项与批量操作。当前控制台工具栏和渠道卡片均未接入测速操作，也未渲染渠道测速失败标记。
+- 测速以本次协议页访问和请求发出时的渠道为准。首次 dashboard 成功前的调用等待读取渠道，同页共用正在进行的读取；已有 dashboard 时轮询不阻塞测速。测速响应不带渠道 UID，原索引在请求与返回时必须指向同一唯一身份（UID 优先，旧渠道用上述身份规则），批量结果还需与发起时的名称一致。换位、删除、身份重复或名称冲突时均丢弃该项。成功保留毫秒数（含 0），业务失败记录 `null` 和测速时间，未测试保持 `undefined`。切页（含离开再返回）使旧结果失效，新页可立即开始批量测速，旧请求结束不会清除新页的加载状态。
 - 首次设置引导生成/保存代理密钥，完成后才能按向导进入服务与 Agent 配置。
 - 渠道和站点操作使用管理密钥；打开 Web UI 或创建预设渠道需要服务时，先按 Desktop 管理器启动并报告真实错误。
 - 环境页编辑的是 Desktop 数据目录下实际生效的 `.env`，不是源码 `backend-go/.env`；保存后提示重启。
@@ -114,6 +117,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。
 - Desktop 页面：`desktop/frontend/src/App.vue`、`components/layout/Sidebar.vue`。
+- Desktop 测速：`useConsoleChannels.ts`、`utils/channel-type-api.ts`、`shared/channel-ping.ts`；六协议传输和延迟响应回归见 `desktop/frontend/src/composables/useConsoleChannels.test.ts`。
 - Desktop 服务桥：`desktop/app.go`、`internal/backend/` 的 Manager 实现。
 - Agent 配置：`configservice/service.go`、`preview.go`、`claude.go`、`codex.go`、`opencode.go`及测试。
 - Provider 预设：`desktop/internal/channelpreset/`和 `desktop/app.go` 的创建流程。

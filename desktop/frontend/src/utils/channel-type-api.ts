@@ -1,8 +1,10 @@
+import { normalizeChannelPings, type ChannelPingBatch, type ChannelPingRow } from '../../../../shared/channel-ping'
 import type {
   ChannelDashboardResponse,
   ChannelMetrics,
   ChannelStatus,
   ChannelsResponse,
+  PingResult,
   ResumeChannelResponse,
   SchedulerStatsResponse,
 } from '@/services/admin-api'
@@ -22,8 +24,8 @@ export interface ChannelTypeApi {
   addChannel: (channel: any) => Promise<any>
   updateChannel: (channelId: number, channel: any) => Promise<any>
   deleteChannel: (channelId: number) => Promise<void>
-  pingChannel: (channelId: number) => Promise<any>
-  pingAll: () => Promise<any>
+  pingChannel: (channelId: number) => Promise<PingResult>
+  pingAll: () => Promise<ChannelPingRow[]>
   addApiKey: (channelId: number, key: string) => Promise<any>
   removeApiKey: (channelId: number, key: string) => Promise<any>
   restoreApiKey: (channelId: number, key: string) => Promise<any>
@@ -57,8 +59,8 @@ export function getChannelTypeApi(channelType: ManagedChannelType): ChannelTypeA
     addChannel: (channel) => api.post(`${prefix}/channels`, channel),
     updateChannel: (channelId, channel) => api.put(`${prefix}/channels/${channelId}`, channel),
     deleteChannel: (channelId) => api.del(`${prefix}/channels/${channelId}`),
-    pingChannel: (channelId) => api.post(`${prefix}/ping/${channelId}`),
-    pingAll: () => api.post(`${prefix}/ping`),
+    pingChannel: (channelId) => api.get<PingResult>(`${prefix}/ping/${channelId}`),
+    pingAll: async () => normalizeChannelPings(await api.get<ChannelPingBatch>(`${prefix}/ping`)),
     addApiKey: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys`, { apiKey: key }),
     removeApiKey: (channelId, key) => api.del(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}`),
     restoreApiKey: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys/restore`, { apiKey: key }),

@@ -9,6 +9,7 @@ import { usePreferencesStore } from '../stores/preferences'
 import ChannelsView from '../views/ChannelsView.vue'
 import ChannelOrchestration from './ChannelOrchestration.vue'
 import ChannelStatusBadge from './ChannelStatusBadge.vue'
+import { LATENCY_VALID_DURATION } from '../../../shared/channel-merge'
 
 vi.mock('../i18n', async original => ({
   ...await original<typeof import('../i18n')>(),
@@ -187,6 +188,118 @@ describe('切换协议时的渠道编排', () => {
     await store.pingChannel(0)
     await flushPromises()
     expect(wrapper.get('.channel-latency').text()).toContain('123')
+  })
+
+  it.each(['uid', 'legacy'])('同页插入后，%s 目标已换索引时丢弃单测和批测，只更新原位渠道', async kind => {
+    const { store } = await openChannels()
+    const a = { ...channel('A'), channelUid: kind === 'uid' ? 'uid-a' : undefined }
+    const b = channel('B', 1)
+    const read = vi.mocked(api.getChannelDashboard)
+    read.mockResolvedValueOnce({ ...dashboard(), channels: [a, b] })
+    await store.refreshChannels()
+    const single = deferred<Awaited<ReturnType<typeof api.pingChannel>>>()
+    const batch = deferred<Awaited<ReturnType<typeof api.pingAllChannels>>>()
+    vi.spyOn(api, 'pingChannel').mockReturnValueOnce(single.promise)
+    vi.spyOn(api, 'pingAllChannels').mockReturnValueOnce(batch.promise)
+    const one = store.pingChannel(0)
+    const all = store.pingAllChannels()
+    const inserted = kind === 'uid' ? { ...channel('A'), channelUid: 'new' } : channel('new')
+    read.mockResolvedValueOnce({ ...dashboard(), channels: [inserted, { ...b, index: 1 }, {
+      ...a, index: 2, name: kind === 'uid' ? 'renamed' : a.name
+    }] })
+    await store.refreshChannels()
+    batch.resolve([
+      { id: 1, name: 'B', latency: 22, status: 'healthy' },
+      { id: 0, name: 'A', latency: 0, status: 'error' },
+      { id: 2, name: 'new', latency: 99, status: 'healthy' }
+    ])
+    await all
+    const latencies = () => store.currentChannelsData.channels.map(ch => ch.latency)
+    expect(latencies()).toEqual([undefined, 22, undefined])
+    single.resolve({ success: false, latency: 0, status: 'error' })
+    await one
+    expect(latencies()).toEqual([undefined, 22, undefined])
+    expect(store.currentChannelsData.channels.filter(ch => ch.latencyTestTime).map(ch => ch.index)).toEqual([1])
+  })
+
+  it('任一快照身份重复、目标被替换或批测返回名称冲突时丢弃结果', async () => {
+    const { store } = await openChannels()
+    const rows = (names: string[]) => names.map(channel)
+    const read = vi.mocked(api.getChannelDashboard)
+    read.mockResolvedValueOnce({ ...dashboard(), channels: rows(['dup', 'dup', 'A', 'gone', 'B']) })
+    await store.refreshChannels()
+    const batch = deferred<Awaited<ReturnType<typeof api.pingAllChannels>>>()
+    vi.spyOn(api, 'pingAllChannels').mockReturnValueOnce(batch.promise)
+    const all = store.pingAllChannels()
+    read.mockResolvedValueOnce({ ...dashboard(), channels: rows(['dup', 'A', 'A', 'new', 'B']) })
+    await store.refreshChannels()
+    batch.resolve(['dup', 'dup', 'A', 'gone', 'new'].map((name, id) => ({ id, name, latency: 42, status: 'ok' })))
+    await all
+    expect(store.currentChannelsData.channels.every(ch => ch.latencyTestTime === undefined)).toBe(true)
+  })
+
+  it.each([true, false])('首次 dashboard 完成前等待，共用读取=%s', async pending => {
+    const { router, store } = await openChannels()
+    await router.push('/channels/chat')
+    const first = deferred<ReturnType<typeof dashboard>>()
+    const read = vi.mocked(api.getChannelDashboard).mockClear().mockReturnValueOnce(first.promise)
+    const batch = vi.spyOn(api, 'pingAllChannels').mockResolvedValue([{ id: 0, name: 'chat', latency: 18, status: 'ok' }])
+    const refresh = pending ? store.refreshChannels() : undefined
+    const all = store.pingAllChannels()
+    expect(store.isPingingAll).toBe(true)
+    expect(read.mock.calls).toEqual([['chat']])
+    expect(batch).not.toHaveBeenCalled()
+    first.resolve(dashboard('chat'))
+    await Promise.all([all, refresh])
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(batch.mock.calls).toEqual([['chat']])
+    expect(store.currentChannelsData.channels[0].latency).toBe(18)
+  })
+
+  it('首次载入失败后可重试，等待期间切页不发出旧页测速', async () => {
+    const { router, store } = await openChannels()
+    await router.push('/channels/chat')
+    vi.mocked(api.getChannelDashboard).mockRejectedValueOnce(new Error('offline'))
+    const ping = vi.spyOn(api, 'pingAllChannels').mockResolvedValue([])
+    await expect(store.pingAllChannels()).rejects.toThrow('offline')
+    expect(store.isPingingAll).toBe(false)
+    const first = deferred<ReturnType<typeof dashboard>>()
+    vi.mocked(api.getChannelDashboard).mockReturnValueOnce(first.promise)
+    const work = store.pingAllChannels()
+    await router.push('/channels/images')
+    first.resolve(dashboard('chat'))
+    await work
+    expect(ping).not.toHaveBeenCalled()
+  })
+
+  it('业务失败显示错误标记，成功的 0ms 显示绿色，两者刷新保留且满五分钟失效', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      const { store, wrapper } = await openChannels()
+      const rows = [channel('A'), channel('B', 1), { ...channel('C', 2), status: 'disabled' as const }]
+      vi.mocked(api.getChannelDashboard).mockImplementation(async () => ({ ...dashboard(), channels: rows.map(ch => ({ ...ch })) }))
+      await store.refreshChannels()
+      vi.spyOn(api, 'pingChannel').mockResolvedValue({ success: false, latency: 0, status: 'error' })
+      await store.pingChannel(0)
+      await flushPromises()
+      const badges = () => wrapper.findAll('[title="orchestration.probeLatency"]')
+      expect(badges().map(el => [el.text(), el.attributes('color')])).toEqual([['orchestration.probeFailed', 'error']])
+      vi.spyOn(api, 'pingAllChannels').mockResolvedValue([
+        { id: 0, name: 'A', latency: 0, status: 'healthy' },
+        { id: 1, name: 'B', latency: 0, status: 'error' },
+        { id: 2, name: 'C', latency: 90, status: 'error' }
+      ])
+      await store.pingAllChannels()
+      await store.refreshChannels()
+      await vi.advanceTimersByTimeAsync(LATENCY_VALID_DURATION - 1)
+      expect(badges().map(el => [el.text(), el.attributes('color')])).toEqual([
+        ['0ms', 'success'], ['orchestration.probeFailed', 'error'], ['orchestration.probeFailed', 'error']
+      ])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(badges()).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('切换协议后不回写旧的单渠道延迟', async () => {

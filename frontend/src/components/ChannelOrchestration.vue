@@ -335,15 +335,7 @@
 
             <!-- Probe latency display（真实首字节/首内容 P95 已在指标 tooltip 中按时间窗展示） -->
             <div class="channel-latency" @click.stop>
-              <v-chip
-                v-if="isLatencyValid(element)"
-                size="x-small"
-                :color="getLatencyColor(element.latency!)"
-                variant="tonal"
-                :title="t('orchestration.probeLatency')"
-              >
-                {{ element.latency }}ms
-              </v-chip>
+              <ChannelProbeLatency :channel="element" :now="currentTime" />
             </div>
 
             <!-- API key count -->
@@ -572,6 +564,8 @@
             </div>
           </div>
 
+          <ChannelProbeLatency :channel="channel" :now="currentTime" />
+
           <!-- API key count -->
           <div class="channel-keys d-flex align-center ga-1">
             <v-chip size="x-small" variant="outlined" color="grey" class="keys-chip" @click="$emit('edit', channel)">
@@ -700,6 +694,7 @@ import { api, type Channel, type ChannelKind, type ChannelMetrics, type ChannelS
 import type { RoutingHistoryDuration, RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
+import ChannelProbeLatency from './channel-orchestration/ChannelProbeLatency.vue'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useChannelActivity } from '../composables/useChannelActivity'
 import ChannelStatusBadge from './ChannelStatusBadge.vue'
@@ -794,8 +789,6 @@ const handleRetestModel = (request: ChannelLogRetestRequest) => {
   emit('retestModel', request)
 }
 
-// Validity period for latency test results (5 minutes)
-const LATENCY_VALID_DURATION = 5 * 60 * 1000
 // Timestamp used to trigger reactive updates
 const currentTime = ref(Date.now())
 
@@ -1097,23 +1090,6 @@ const shouldShowCacheWriteWarning = (stats?: TimeWindowStats): boolean => {
   const denom = inputTokens + cacheReadTokens
   if (denom <= 0 || cacheCreationTokens < CACHE_WRITE_WARNING_MIN_TOKENS) return false
   return (cacheCreationTokens / denom) >= CACHE_WRITE_WARNING_RATIO
-}
-
-// Get latency color
-const getLatencyColor = (latency: number): string => {
-  if (latency < 500) return 'success'
-  if (latency < 1000) return 'warning'
-  return 'error'
-}
-
-// Check whether the latency test result is still valid (within 5 minutes)
-const isLatencyValid = (channel: Channel): boolean => {
-  // Do not display when there is no latency value
-  if (channel.latency === undefined || channel.latency === null) return false
-  // Do not display when there is no test timestamp (for compatibility with old data)
-  if (!channel.latencyTestTime) return false
-  // Check whether it is within the validity period (use currentTime.value to trigger reactive updates)
-  return (currentTime.value - channel.latencyTestTime) < LATENCY_VALID_DURATION
 }
 
 // Check whether the channel is in a promotion period

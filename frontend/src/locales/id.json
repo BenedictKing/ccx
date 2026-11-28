@@ -194,6 +194,7 @@
   "orchestration.firstContentLatency": "Konten pertama (setelah HTTP 200)",
   "orchestration.firstByteLatencyStats": "P50 ≈{p50} ms · P95 ≈{p95} ms · {samples} sampel",
   "orchestration.latencyInsufficientStats": "Sampel tidak cukup ({samples})",
+  "orchestration.probeFailed": "Uji latensi gagal",
   "orchestration.probeLatency": "Latensi probe aktif",
   "orchestration.minutes15": "15 menit",
   "orchestration.hour1": "1 jam",

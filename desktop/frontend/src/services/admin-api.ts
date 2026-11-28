@@ -166,6 +166,7 @@ export interface ModelPricingTier {
 }
 
 export interface Channel {
+  channelUid?: string
   siteAccountUid?: string
   siteGroup?: string
   groupMultiplier?: number | null
@@ -209,7 +210,7 @@ export interface Channel {
   normalizeNonstandardChatRoles?: boolean
   stripCodexClientTools?: boolean
   stripImageGenerationTool?: boolean
-  latency?: number
+  latency?: number | null
   status?: ChannelStatus | 'healthy' | 'error' | 'unknown' | ''
   index: number
   pinned?: boolean

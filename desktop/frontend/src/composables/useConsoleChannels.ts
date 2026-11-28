@@ -1,7 +1,9 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useDesktopActivity } from '@/composables/useDesktopActivity'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
-import { mergeChannelsWithLocalData } from '../../../../shared/channel-merge'
+import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../../shared/channel-merge'
+import { applyPingResult } from '../../../../shared/channel-ping'
 import { getChannelTypeApi, type ManagedChannelType } from '@/utils/channel-type-api'
 import type {
   Channel,
@@ -10,7 +12,6 @@ import type {
   ChannelDashboardResponse,
   ChannelRecentActivity,
   SchedulerStatsResponse,
-  PingResult,
 } from '@/services/admin-api'
 
 /**
@@ -55,8 +56,19 @@ const dashboardCache = ref<Record<ChannelType, DashboardCache>>({
 
 const isPingingAll = ref(false)
 const refreshError = ref('')
-let refreshLoopPromise: Promise<void> | null = null
-let refreshRequested = false
+type DashboardReads = {
+  read?: Promise<string | undefined>
+  refreshLoop?: Promise<void>
+  refreshRequested: boolean
+}
+const readsByType: Partial<Record<ChannelType, DashboardReads>> = {}
+let pingVisit = 0
+
+watch([activeTab, useDesktopActivity().isConsoleChannelsActive], () => {
+  pingVisit++
+  isPingingAll.value = false
+  refreshError.value = ''
+}, { flush: 'sync' })
 
 function translate(key: string, fallback: string): string {
   const i18n = (globalThis as any).__CCX_I18N__
@@ -84,6 +96,7 @@ const failoverChannelCount = computed(() => {
 // ===== 刷新逻辑 =====
 
 async function doRefresh(tab: ChannelType) {
+  const visit = pingVisit
   const api = useAdminApi()
   try {
     // 统一 dashboard 接口：GET /api/messages/channels/dashboard?type=<tab>
@@ -100,33 +113,41 @@ async function doRefresh(tab: ChannelType) {
       stats: dashboard.stats,
       recentActivity: dashboard.recentActivity,
     }
-    refreshError.value = ''
+    if (visit === pingVisit && tab === activeTab.value) refreshError.value = ''
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     // 网络层 TypeError 包装为友好提示
-    refreshError.value = msg.includes('Failed to fetch')
+    const message = msg.includes('Failed to fetch')
       ? translate('adminApi.error.networkUnavailable', '服务未运行或网络不可达，请检查后端是否已启动')
       : msg
+    if (visit === pingVisit && tab === activeTab.value) refreshError.value = message
+    return message
   }
+}
+
+function dashboardReads(tab: ChannelType) {
+  return readsByType[tab] ??= { refreshRequested: false }
+}
+
+function readDashboard(tab: ChannelType) {
+  const reads = dashboardReads(tab)
+  return reads.read ??= doRefresh(tab).finally(() => { reads.read = undefined })
 }
 
 async function refreshChannels(tab: ChannelType = activeTab.value) {
   activeTab.value = tab
-  refreshRequested = true
-  if (refreshLoopPromise) return refreshLoopPromise
-
-  refreshLoopPromise = (async () => {
+  const reads = dashboardReads(tab)
+  reads.refreshRequested = true
+  return reads.refreshLoop ??= (async () => {
     try {
-      while (refreshRequested) {
-        refreshRequested = false
-        await doRefresh(activeTab.value)
+      while (reads.refreshRequested) {
+        reads.refreshRequested = false
+        await readDashboard(tab)
       }
     } finally {
-      refreshLoopPromise = null
+      reads.refreshLoop = undefined
     }
   })()
-
-  return refreshLoopPromise
 }
 
 // ===== 频道 CRUD 操作 =====
@@ -185,34 +206,56 @@ async function deleteChannel(channelId: number, channelType: ChannelType = activ
   await refreshChannels(channelType)
 }
 
+// 首次测速需要渠道身份。直接等当前 dashboard 读取，后续排队的轮询无需等待。
+function firstDashboard(tab: ChannelType, visit: number) {
+  if (dashboardCache.value[tab].stats) return
+  return readDashboard(tab).then(error => {
+    if (visit === pingVisit && error !== undefined) throw new Error(error)
+  })
+}
+
 async function pingChannel(channelId: number) {
-  const typeApi = getChannelTypeApi(activeTab.value)
-  const result = await typeApi.pingChannel(channelId) as PingResult
-  const channel = channelsByType.value[activeTab.value].channels.find(c => c.index === channelId)
-  if (channel) {
-    channel.latency = result.latency
-    channel.latencyTestTime = Date.now()
-  }
+  const visit = pingVisit
+  const tab = activeTab.value
+  const first = firstDashboard(tab, visit)
+  if (first) await first
+  if (visit !== pingVisit) return
+
+  const target = captureChannelPingTargets(channelsByType.value[tab].channels).get(channelId)
+  if (!target) return
+  const result = await getChannelTypeApi(tab).pingChannel(channelId)
+  if (visit !== pingVisit) return
+  const current = uniqueChannelsByIdentity(channelsByType.value[tab].channels)
+  const channel = resolveChannelPingTarget(current, target.identity, channelId)
+  if (!channel) return
+  applyPingResult(channel, result, Date.now())
   return result
 }
 
 async function pingAllChannels() {
   if (isPingingAll.value) return
+  const visit = pingVisit
+  const tab = activeTab.value
   isPingingAll.value = true
   try {
-    const typeApi = getChannelTypeApi(activeTab.value)
-    const results = await typeApi.pingAll() as PingResult[]
+    const first = firstDashboard(tab, visit)
+    if (first) await first
+    if (visit !== pingVisit) return
+
+    const targets = captureChannelPingTargets(channelsByType.value[tab].channels)
+    if (!targets.size) return
+    const results = await getChannelTypeApi(tab).pingAll()
+    if (visit !== pingVisit) return
+    const current = uniqueChannelsByIdentity(channelsByType.value[tab].channels)
     const now = Date.now()
-    const channels = channelsByType.value[activeTab.value].channels
     for (const result of results) {
-      const ch = channels.find(c => c.index === (result as any).id)
-      if (ch) {
-        ch.latency = result.latency
-        ch.latencyTestTime = now
-      }
+      const target = targets.get(result.id)
+      if (!target || target.name !== result.name) continue
+      const channel = resolveChannelPingTarget(current, target.identity, result.id)
+      if (channel) applyPingResult(channel, result, now)
     }
   } finally {
-    isPingingAll.value = false
+    if (visit === pingVisit) isPingingAll.value = false
   }
 }
 
@@ -297,6 +340,7 @@ export function useConsoleChannels() {
     failoverChannelCount,
 
     // 操作
+    readDashboard,
     refreshChannels,
     saveChannel,
     deleteChannel,
