@@ -604,7 +604,7 @@ func TestModelsHandler_CollectsFivePopularChannelsPerProtocol(t *testing.T) {
 	}
 	wantIDs := map[string]bool{
 		"model-0": true, "model-4": true, "model-5": true, "model-6": true,
-		"model-messages": true, "short-response": true, "explicit-response": true, "native-tested": true,
+		"model-messages": true, "explicit-response": true, "native-tested": true,
 	}
 	for _, model := range resp.Data {
 		if !wantIDs[model.ID] {
@@ -892,7 +892,7 @@ func TestModelsHandler_ReturnsConfiguredModelsWhenUpstreamListIsEmpty(t *testing
 			APIKeys:         []string{"sk-configured"},
 			ServiceType:     "openai",
 			ModelMapping:    map[string]string{"agent": "upstream-agent"},
-			SupportedModels: []string{"gpt-5", "gpt-*", "!gpt-5-bad", "codex-mini，codex-pro"},
+			SupportedModels: []string{"agent", "gpt-5", "gpt-*", "!gpt-5-bad", "codex-mini，codex-pro"},
 		}},
 	})
 	sch := newModelsTestScheduler(cfgManager)
@@ -911,12 +911,12 @@ func TestModelsHandler_ReturnsConfiguredModelsWhenUpstreamListIsEmpty(t *testing
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("解析配置回退响应失败: %v", err)
 	}
-	for _, id := range []string{"agent", "gpt-5", "codex-mini", "codex-pro"} {
+	for _, id := range []string{"gpt-5", "codex-mini", "codex-pro"} {
 		if findModelEntry(resp.Data, id) == nil {
 			t.Fatalf("缺少配置回退模型 %q: %#v", id, resp.Data)
 		}
 	}
-	for _, id := range []string{"gpt-*", "!gpt-5-bad", "upstream-agent"} {
+	for _, id := range []string{"agent", "gpt-*", "!gpt-5-bad", "upstream-agent"} {
 		if findModelEntry(resp.Data, id) != nil {
 			t.Fatalf("不应暴露模型 %q: %#v", id, resp.Data)
 		}
@@ -1012,7 +1012,7 @@ func TestModelsDetailHandler_FallsBackToImages(t *testing.T) {
 func TestModelsHandler_EnrichesInputModalitiesAndVisionFallback(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"mimo-v2.5-pro","object":"model"}]}`))
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"mimo-v2.5-pro","object":"model"},{"id":"sonnet","object":"model"}]}`))
 	}))
 	defer upstream.Close()
 
@@ -1022,7 +1022,7 @@ func TestModelsHandler_EnrichesInputModalitiesAndVisionFallback(t *testing.T) {
 			BaseURL:             upstream.URL,
 			APIKeys:             []string{"sk-mimo"},
 			ServiceType:         "claude",
-			ModelMapping:        map[string]string{"opus": "mimo-v2.5-pro"},
+			ModelMapping:        map[string]string{"opus": "mimo-v2.5-pro", "sonnet": "mimo-v2.5-pro"},
 			NoVisionModels:      []string{"mimo-v2.5-pro"},
 			VisionFallbackModel: "mimo-v2.5",
 		}},
@@ -1057,12 +1057,15 @@ func TestModelsHandler_EnrichesInputModalitiesAndVisionFallback(t *testing.T) {
 		t.Fatalf("mimo-v2.5-pro input_modalities = %v, want [text]", pro.InputModalities)
 	}
 
-	opus, ok := modelsByID["opus"]
-	if !ok {
-		t.Fatalf("缺少请求模型别名 opus: %#v", resp.Data)
+	if _, ok := modelsByID["opus"]; ok {
+		t.Fatalf("不应根据重定向生成 opus 列表项: %#v", resp.Data)
 	}
-	if !sameStrings(opus.InputModalities, []string{"text", "image"}) {
-		t.Fatalf("opus input_modalities = %v, want [text image]", opus.InputModalities)
+	sonnet, ok := modelsByID["sonnet"]
+	if !ok {
+		t.Fatalf("缺少上游实际返回的 sonnet: %#v", resp.Data)
+	}
+	if !sameStrings(sonnet.InputModalities, []string{"text", "image"}) {
+		t.Fatalf("sonnet input_modalities = %v, want [text image]", sonnet.InputModalities)
 	}
 
 	fallback, ok := modelsByID["mimo-v2.5"]
@@ -1113,7 +1116,7 @@ func TestEnrichModelModalitiesForUpstream_MappedModelNeedsVisionFallback(t *test
 	}
 
 	upstream.VisionFallbackModel = "mimo-v2.5"
-	result = enrichModelModalitiesForUpstream([]ModelEntry{{ID: "mimo-v2.5-pro", Object: "model"}}, upstream)
+	result = enrichModelModalitiesForUpstream([]ModelEntry{{ID: "alias-pro", Object: "model"}}, upstream)
 
 	alias = findModelEntry(result, "alias-pro")
 	if alias == nil {

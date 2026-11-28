@@ -340,18 +340,6 @@ func enrichModelsForUpstream(models []ModelEntry, upstream *config.UpstreamConfi
 		addOrUpdate(model)
 	}
 
-	for requestModel := range upstream.ModelMapping {
-		requestModel = strings.TrimSpace(requestModel)
-		if requestModel == "" {
-			continue
-		}
-		addOrUpdate(ModelEntry{
-			ID:              requestModel,
-			Object:          "model",
-			InputModalities: inputModalitiesForRequestModel(upstream, requestModel),
-		})
-	}
-
 	if fallback := strings.TrimSpace(upstream.VisionFallbackModel); fallback != "" && !upstream.NoVision {
 		addOrUpdate(ModelEntry{
 			ID:              fallback,

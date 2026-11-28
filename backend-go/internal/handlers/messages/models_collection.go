@@ -171,6 +171,9 @@ func configuredModelsForUpstream(upstream *config.UpstreamConfig, globalCapabili
 	explicitModels := explicitSupportedModelIDs(upstream.SupportedModels)
 	models := make([]ModelEntry, 0, len(explicitModels))
 	for _, modelID := range explicitModels {
+		if _, isRedirectSource := upstream.ModelMapping[modelID]; isRedirectSource {
+			continue
+		}
 		models = append(models, ModelEntry{ID: modelID, Object: "model"})
 	}
 	return enrichModelsForUpstream(models, upstream, globalCapabilities)
