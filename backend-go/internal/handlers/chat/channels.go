@@ -526,7 +526,7 @@ func UpdateModelMapping(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.UpdateChatModelMapping(id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
+		if err := cfgManager.UpdateChannelModelMapping("chat", id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Channel not found"})
 			} else if strings.Contains(err.Error(), "不存在") {

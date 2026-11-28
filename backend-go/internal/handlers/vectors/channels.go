@@ -459,7 +459,7 @@ func UpdateModelMapping(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "target_model is required"})
 			return
 		}
-		if err := cfgManager.UpdateVectorsModelMapping(id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
+		if err := cfgManager.UpdateChannelModelMapping("vectors", id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
 			status := http.StatusBadRequest
 			if strings.Contains(err.Error(), "无效") || strings.Contains(err.Error(), "不存在") {
 				status = http.StatusNotFound
