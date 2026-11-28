@@ -58,37 +58,43 @@ func NewConfigManager(configFile string, backupDir string) (*ConfigManager, erro
 
 // loadConfig 加载配置
 // loadConfig 加载配置
-func (cm *ConfigManager) loadConfig() error {
+func (cm *ConfigManager) loadConfig() (loadErr error) {
 	cm.mu.Lock()
+	previousConfig := cm.config.deepCopy()
+	previousSelfWriteSum := cm.selfWriteSum
+	lockHeld := true
+	defer func() {
+		if loadErr != nil {
+			cm.config = previousConfig
+			cm.selfWriteSum = previousSelfWriteSum
+		}
+		if lockHeld {
+			cm.mu.Unlock()
+		}
+	}()
 
 	// 如果配置文件不存在，创建默认配置
 	if _, err := os.Stat(cm.configFile); os.IsNotExist(err) {
-		err := cm.createDefaultConfig()
-		cm.mu.Unlock()
-		return err
+		return cm.createDefaultConfig()
 	}
 
 	// 读取配置文件
 	data, err := os.ReadFile(cm.configFile)
 	if err != nil {
-		cm.mu.Unlock()
 		return err
 	}
 	var rawConfig map[string]json.RawMessage
 	if err := json.Unmarshal(data, &rawConfig); err != nil {
-		cm.mu.Unlock()
 		return err
 	}
 	_, hasChannelsV3 := rawConfig["channelsV3"]
 	_, hasAuthoritativeVersion := rawConfig["channelAuthoritativeVersion"]
 	if hasChannelsV3 || hasAuthoritativeVersion {
-		cm.mu.Unlock()
 		return fmt.Errorf("检测到 3.0 权威渠道配置：精简版只支持 2.9 协议渠道配置，已拒绝加载以保护原数据")
 	}
 
 	var loaded Config
 	if err := json.Unmarshal(data, &loaded); err != nil {
-		cm.mu.Unlock()
 		return err
 	}
 	cm.config = loaded
@@ -127,7 +133,6 @@ func (cm *ConfigManager) loadConfig() error {
 	if needSaveDefaults || needMigration {
 		if err := cm.saveConfigLocked(cm.config); err != nil {
 			log.Printf("[Config-Migration] 警告: 保存迁移后的配置失败: %v", err)
-			cm.mu.Unlock()
 			return err
 		}
 		if needMigration {
@@ -139,12 +144,12 @@ func (cm *ConfigManager) loadConfig() error {
 	if cm.validateChannelKeys() {
 		if err := cm.saveConfigLocked(cm.config); err != nil {
 			log.Printf("[Config-Validate] 警告: 保存自检后的配置失败: %v", err)
-			cm.mu.Unlock()
 			return err
 		}
 	}
 
 	// 成功加载后通知回调（在锁内构造快照，释放锁后通知）
+	lockHeld = false
 	cm.fireConfigChangeCallbacks()
 	return nil
 }
