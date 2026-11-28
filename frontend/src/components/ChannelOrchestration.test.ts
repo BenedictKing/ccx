@@ -156,6 +156,21 @@ describe('切换协议时的渠道编排', () => {
     expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(33)
   })
 
+  it('两个协议使用相同索引时各自保留渠道对象，刷新后显示本页延迟', async () => {
+    const { router, store, wrapper } = await openChannels()
+    const image = store.currentChannelsData.channels[0]
+    await router.push('/channels/vectors')
+    await flushPromises()
+    expect(image.name).toBe('images')
+    await router.push('/channels/images')
+    await store.refreshChannels()
+    await flushPromises()
+    vi.spyOn(api, 'pingChannel').mockResolvedValue({ success: true, latency: 123, status: 'healthy' })
+    await store.pingChannel(0)
+    await flushPromises()
+    expect(wrapper.get('.channel-latency').text()).toContain('123')
+  })
+
   it('切换协议后不回写旧的单渠道延迟', async () => {
     const { router, store } = await openChannels()
     const late = deferred<Awaited<ReturnType<typeof api.pingChannel>>>()

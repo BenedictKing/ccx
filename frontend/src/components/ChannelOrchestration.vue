@@ -994,25 +994,11 @@ const isMultiChannelMode = computed(() => {
 })
 
 // 初始化渠道编排列表 - 活跃与挂起渠道共同参与 failover 序列
-// 优化策略：仅在结构变化时重建数组，避免频繁重构导致子组件被销毁重建
+// 排序数组由组件持有，行数据始终来自当前 dashboard。
 const initActiveChannels = () => {
-  const filteredActive = props.channels.filter(ch => ch.status !== 'disabled')
-  const newActive = buildChannelOrder(filteredActive, lastKnownActiveOrder.value)
-  lastKnownActiveOrder.value = newActive.map(ch => ch.index)
-
-  // 通过索引列表比较，判断是否需要整体重建
-  const currentIndexes = activeChannels.value.map(ch => ch.index).join(',')
-  const newIndexes = newActive.map(ch => ch.index).join(',')
-
-  if (currentIndexes !== newIndexes) {
-    // 结构发生变更（新增/删除/重新排序），需要重建数组
-    activeChannels.value = [...newActive]
-  } else {
-    // 结构未变，仅更新已有对象的属性（保持引用稳定）
-    activeChannels.value.forEach((ch, i) => {
-      Object.assign(ch, newActive[i])
-    })
-  }
+  const enabled = props.channels.filter(ch => ch.status !== 'disabled')
+  activeChannels.value = buildChannelOrder(enabled, lastKnownActiveOrder.value)
+  lastKnownActiveOrder.value = activeChannels.value.map(ch => ch.index)
 }
 
 // Watch channel changes - 监听引用变化即可（store refresh 时 channels 是全新数组引用）
