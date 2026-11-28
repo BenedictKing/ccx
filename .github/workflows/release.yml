@@ -24,6 +24,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Cache Bun dependencies
         uses: actions/cache@v4
@@ -46,7 +48,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.x"
+          go-version-file: backend-go/go.mod
           cache-dependency-path: backend-go/go.sum
 
       - name: Import macOS signing certificate
@@ -130,6 +132,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Cache desktop Bun dependencies
         uses: actions/cache@v4
@@ -143,7 +147,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27.x"
+          go-version-file: desktop/go.mod
           cache-dependency-path: desktop/go.sum
 
       - name: Install Wails3 CLI
@@ -384,6 +388,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Cache Bun dependencies
         uses: actions/cache@v4
@@ -406,8 +412,10 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27.x"
-          cache-dependency-path: backend-go/go.sum
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            backend-go/go.sum
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -742,6 +750,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Cache Bun dependencies
         uses: actions/cache@v4
@@ -764,8 +774,10 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27.x"
-          cache-dependency-path: backend-go/go.sum
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            backend-go/go.sum
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v4.0.0
@@ -856,6 +868,8 @@ jobs:
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
 
       - name: Cache Bun dependencies
         uses: actions/cache@v4
@@ -878,8 +892,10 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.27.x"
-          cache-dependency-path: backend-go/go.sum
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            backend-go/go.sum
 
       - name: Build Backend arm64
         run: |

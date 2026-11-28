@@ -27,12 +27,15 @@ fi
 # 计算前端源码 hash
 compute_hash() {
   local source_paths=(
+    "$ROOT_DIR/.bun-version"
     "$FRONTEND_DIR/src"
     "$FRONTEND_DIR/public"
     "$FRONTEND_DIR/index.html"
+    "$FRONTEND_DIR/package.json"
     "$FRONTEND_DIR/vite.config.ts"
     "$FRONTEND_DIR/tsconfig.json"
     "$FRONTEND_DIR/tsconfig.app.json"
+    "$FRONTEND_DIR/scripts/check-icons.js"
     "$FRONTEND_DIR/bun.lock"
   )
   local existing_paths=()

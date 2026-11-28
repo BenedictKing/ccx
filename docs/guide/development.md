@@ -13,8 +13,8 @@
 
 | 工具 | 最低版本 | 安装方式 (macOS) | 安装方式 (Linux) | 说明 |
 | --- | --- | --- | --- | --- |
-| **Go** | 1.25 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | 后端编译与运行 |
-| **Bun** | 1.x | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 前端依赖管理与构建 |
+| **Go** | 后端 1.25.11；Desktop 1.27.3 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | 版本分别由 `backend-go/go.mod` 与 `desktop/go.mod` 声明 |
+| **Bun** | 1.4.5 | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 版本由仓库根目录 `.bun-version` 声明 |
 | **Git** | - | Xcode CLT 自带 | `apt install git` / `yum install git` | 版本管理 |
 | **Make** | - | Xcode CLT 自带 | 通常已预装 | 构建脚本 |
 
@@ -35,8 +35,8 @@ make install
 ### 验证环境
 
 ```bash
-go version     # 应 >= 1.25
-bun --version  # 应 >= 1.x
+go version     # 后端要求见 backend-go/go.mod；桌面端要求见 desktop/go.mod
+bun --version  # 应与根目录 .bun-version 一致
 make help      # 确认可用命令
 ```
 

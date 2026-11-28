@@ -13,7 +13,7 @@ tasks:
     sources:
       - package.json
       - bun.lock
-      - pnpm-lock.yaml
+      - ../../.bun-version
     generates:
       - node_modules
     preconditions:

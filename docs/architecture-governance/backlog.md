@@ -18,6 +18,6 @@
 
 - [x] **G-007 已确立依赖边界检查**。`internal/handlers/architecture_test.go` 禁止六个协议包直接导入父 `internal/handlers`，并由全量 Go 测试执行。
 - [ ] **G-008 系统性重复实现盘点**。从类型定义、转换、错误映射、重试、缓存和状态迁移逐域确认重复语义，保留有真实契约的兼容路径。
-- [ ] **G-009 构建与工具链权威版本**。核对根 Makefile、模块 Makefile、CI 与发布工作流的 Go/Bun/Wails 版本和入口是否一致。
+- [x] **G-009 构建与工具链权威版本**。Go CI 现从对应 `go.mod` 读取版本，六个 Bun 工作流统一读取根 `.bun-version`；开发文档说明模块版本；前端嵌入缓存跟踪 `package.json`、`bun.lock`、`.bun-version` 和图标检查器，Desktop 依赖缓存不再追踪兼容用途的 pnpm 锁文件。
 - [ ] **G-010 文档站依赖审计**。worktree 按 `docs/package-lock.json` 安装依赖时 npm 报告 8 项告警（2 moderate、6 high）；核实 advisory、可修复版本和兼容影响后再决定迁移范围。
 - [ ] **G-011 更广模块边界约束**。随着其他模块契约得到验证，再增补允许依赖测试；每条规则应对应已迁移并稳定的架构决策。

@@ -62,14 +62,8 @@ desktop-build: build
 	@echo "$(GREEN)构建桌面外壳...$(NC)"
 	@cd desktop && wails3 task package
 
-FRONTEND_SENTINEL=backend-go/frontend/dist/.build-sentinel
-FRONTEND_SOURCES=$(shell find frontend/src frontend/public frontend/index.html frontend/vite.config.ts frontend/tsconfig.json frontend/tsconfig.app.json -type f 2>/dev/null)
-
-embed-frontend: $(FRONTEND_SENTINEL)
-
-$(FRONTEND_SENTINEL): $(FRONTEND_SOURCES)
+embed-frontend:
 	@bash scripts/embed-frontend.sh
-	@touch $(FRONTEND_SENTINEL)
 
 clean:
 	@cd backend-go && $(MAKE) clean
