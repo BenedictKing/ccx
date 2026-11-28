@@ -78,7 +78,7 @@ func TestChannelKeyHistoryUsesConfiguredPriceForSQLiteSummary(t *testing.T) {
 	mm := metrics.NewMetricsManagerWithPersistence(50, 0.5, store, "chat")
 	defer mm.Stop()
 	router := gin.New()
-	router.GET("/channels/:id/history", getChannelKeyMetricsHistoryWithKind(mm, cfgManager, scheduler.ChannelKindChat, true, 0))
+	router.GET("/channels/:id/history", channelKeyMetricsHistory(mm, cfgManager, scheduler.ChannelKindChat))
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/channels/0/history?duration=7d", nil))
 	if w.Code != http.StatusOK {
@@ -217,7 +217,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 		serviceType string
 		baseURL     string
 		record      func(mm *metrics.MetricsManager, baseURL, apiKey, serviceType string)
-		register    func(r *gin.Engine, mm *metrics.MetricsManager, cfgManager *config.ConfigManager)
+		kind        scheduler.ChannelKind
 		requestPath string
 		buildConfig func(baseURL string) config.Config
 		assertBody  func(t *testing.T, body []byte)
@@ -231,9 +231,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 					mm.RecordFailure(baseURL, apiKey, serviceType)
 				}
 			},
-			register: func(r *gin.Engine, mm *metrics.MetricsManager, cfgManager *config.ConfigManager) {
-				r.GET("/gemini/channels/metrics", GetGeminiChannelMetrics(mm, cfgManager))
-			},
+			kind:        scheduler.ChannelKindGemini,
 			requestPath: "/gemini/channels/metrics",
 			buildConfig: func(baseURL string) config.Config {
 				return config.Config{GeminiUpstream: []config.UpstreamConfig{{Name: "gemini-legacy", BaseURL: baseURL, APIKeys: []string{"sk-test"}}}}
@@ -257,9 +255,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 					mm.RecordFailure(baseURL, apiKey, serviceType)
 				}
 			},
-			register: func(r *gin.Engine, mm *metrics.MetricsManager, cfgManager *config.ConfigManager) {
-				r.GET("/chat/channels/metrics", GetChatChannelMetrics(mm, cfgManager))
-			},
+			kind:        scheduler.ChannelKindChat,
 			requestPath: "/chat/channels/metrics",
 			buildConfig: func(baseURL string) config.Config {
 				return config.Config{ChatUpstream: []config.UpstreamConfig{{Name: "chat-legacy", BaseURL: baseURL, APIKeys: []string{"sk-test"}}}}
@@ -281,9 +277,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 			record: func(mm *metrics.MetricsManager, baseURL, apiKey, serviceType string) {
 				mm.RecordSuccess(baseURL, apiKey, serviceType)
 			},
-			register: func(r *gin.Engine, mm *metrics.MetricsManager, cfgManager *config.ConfigManager) {
-				r.GET("/gemini/channels/metrics/history", GetGeminiChannelMetricsHistory(mm, cfgManager))
-			},
+			kind:        scheduler.ChannelKindGemini,
 			requestPath: "/gemini/channels/metrics/history?duration=1h",
 			buildConfig: func(baseURL string) config.Config {
 				return config.Config{GeminiUpstream: []config.UpstreamConfig{{Name: "gemini-legacy", BaseURL: baseURL, APIKeys: []string{"sk-test"}}}}
@@ -307,9 +301,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 			record: func(mm *metrics.MetricsManager, baseURL, apiKey, serviceType string) {
 				mm.RecordSuccess(baseURL, apiKey, serviceType)
 			},
-			register: func(r *gin.Engine, mm *metrics.MetricsManager, cfgManager *config.ConfigManager) {
-				r.GET("/chat/channels/:id/keys/metrics/history", GetChatChannelKeyMetricsHistory(mm, cfgManager))
-			},
+			kind:        scheduler.ChannelKindChat,
 			requestPath: "/chat/channels/0/keys/metrics/history?duration=1h",
 			buildConfig: func(baseURL string) config.Config {
 				return config.Config{ChatUpstream: []config.UpstreamConfig{{Name: "chat-legacy", BaseURL: baseURL, APIKeys: []string{"sk-test"}}}}
@@ -351,7 +343,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 			tt.record(metricsManager, tt.baseURL, "sk-test", tt.serviceType)
 
 			r := gin.New()
-			tt.register(r, metricsManager, cfgManager)
+			RegisterChannelMetricsRoutes(&r.RouterGroup, metricsManager, cfgManager, tt.kind)
 
 			req := httptest.NewRequest(http.MethodGet, tt.requestPath, nil)
 			w := httptest.NewRecorder()
@@ -379,7 +371,7 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			name: "messages",
 			path: "/messages/channels/0/resume",
 			register: func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager) {
-				r.POST("/messages/channels/:id/resume", ResumeChannel(sch, cfgManager, false))
+				r.POST("/messages/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindMessages))
 			},
 			buildConfig: func() config.Config {
 				return config.Config{Upstream: []config.UpstreamConfig{{
@@ -424,7 +416,7 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			name: "responses",
 			path: "/responses/channels/0/resume",
 			register: func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager) {
-				r.POST("/responses/channels/:id/resume", ResumeChannel(sch, cfgManager, true))
+				r.POST("/responses/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindResponses))
 			},
 			buildConfig: func() config.Config {
 				return config.Config{ResponsesUpstream: []config.UpstreamConfig{{
@@ -469,7 +461,7 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			name: "chat",
 			path: "/chat/channels/0/resume",
 			register: func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager) {
-				r.POST("/chat/channels/:id/resume", ResumeChannelWithKind(sch, cfgManager, scheduler.ChannelKindChat))
+				r.POST("/chat/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindChat))
 			},
 			buildConfig: func() config.Config {
 				return config.Config{ChatUpstream: []config.UpstreamConfig{{
@@ -514,7 +506,7 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			name: "gemini",
 			path: "/gemini/channels/0/resume",
 			register: func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager) {
-				r.POST("/gemini/channels/:id/resume", ResumeChannelWithKind(sch, cfgManager, scheduler.ChannelKindGemini))
+				r.POST("/gemini/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindGemini))
 			},
 			buildConfig: func() config.Config {
 				return config.Config{GeminiUpstream: []config.UpstreamConfig{{
@@ -697,5 +689,89 @@ func TestFilterBucketsByURLsIncludesDisabledKeyStats(t *testing.T) {
 	}
 	if hit.SuccessCount != 3 {
 		t.Fatalf("success count = %d, want 3", hit.SuccessCount)
+	}
+}
+
+func TestChannelMetricsRouteContracts(t *testing.T) {
+	channels := func(name string) []config.UpstreamConfig {
+		return []config.UpstreamConfig{{Name: name, BaseURL: "https://example.test", APIKeys: []string{"test-key"}}}
+	}
+	cfg := config.Config{
+		Upstream: channels("messages"), ResponsesUpstream: channels("responses"), GeminiUpstream: channels("gemini"),
+		ChatUpstream: channels("chat"), ImagesUpstream: channels("images"), VectorsUpstream: channels("vectors"),
+	}
+	path := filepath.Join(t.TempDir(), "config.json")
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cm, err := config.NewConfigManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cm.Close() })
+	mm := metrics.NewMetricsManager()
+	t.Cleanup(mm.Stop)
+	router := gin.New()
+	for _, tc := range []struct {
+		kind                  scheduler.ChannelKind
+		hasRuntimeState       bool
+		invalidDurationStatus int
+	}{
+		{scheduler.ChannelKindMessages, false, 400},
+		{scheduler.ChannelKindResponses, false, 400},
+		{scheduler.ChannelKindGemini, false, 400},
+		{scheduler.ChannelKindChat, true, 200},
+		{scheduler.ChannelKindImages, true, 200},
+		{scheduler.ChannelKindVectors, true, 200},
+	} {
+		t.Run(string(tc.kind), func(t *testing.T) {
+			RegisterChannelMetricsRoutes(router.Group("/api"), mm, cm, tc.kind)
+			base := "/api/" + string(tc.kind) + "/channels"
+			request := func(suffix string, wantCode int) []byte {
+				t.Helper()
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base+suffix, nil))
+				if w.Code != wantCode {
+					t.Fatalf("%s: status %d, want %d: %s", suffix, w.Code, wantCode, w.Body)
+				}
+				return w.Body.Bytes()
+			}
+			var items []map[string]any
+			if err := json.Unmarshal(request("/metrics", 200), &items); err != nil {
+				t.Fatal(err)
+			}
+			if len(items) != 1 || items[0]["channelName"] != string(tc.kind) {
+				t.Fatalf("unexpected channels: %#v", items)
+			}
+			state, ok := items[0]["runtimeState"]
+			if ok != tc.hasRuntimeState || (ok && state != items[0]["circuitState"]) {
+				t.Fatalf("unexpected runtimeState: %#v", items[0])
+			}
+
+			history := request("/metrics/history?duration=invalid", tc.invalidDurationStatus)
+			keyHistory := request("/0/keys/metrics/history?duration=invalid", tc.invalidDurationStatus)
+			if tc.invalidDurationStatus == 400 {
+				if string(history) != `{"error":"Invalid duration parameter"}` ||
+					string(keyHistory) != `{"error":"Invalid duration parameter. Use: 1h, 6h, 24h, today, 7d, or 30d"}` {
+					t.Fatalf("unexpected duration errors: %s, %s", history, keyHistory)
+				}
+				return
+			}
+			var aggregate []MetricsHistoryResponse
+			var keys ChannelKeyMetricsHistoryResponse
+			if err := json.Unmarshal(history, &aggregate); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(keyHistory, &keys); err != nil {
+				t.Fatal(err)
+			}
+			if len(aggregate) != 1 || aggregate[0].Summary.IntervalSeconds != 900 || keys.Summary.IntervalSeconds != 300 {
+				t.Fatalf("unexpected fallback intervals: %s, %s", history, keyHistory)
+			}
+		})
 	}
 }

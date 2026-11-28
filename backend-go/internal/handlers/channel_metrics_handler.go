@@ -125,136 +125,22 @@ func buildChannelMetricsResult(metricsManager *metrics.MetricsManager, upstreams
 	return result
 }
 
-func getChannelMetricsWithKind(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind, includeRuntimeState bool) gin.HandlerFunc {
-	return func(c *gin.Context) {
+// RegisterChannelMetricsRoutes 注册同一协议的实时指标、渠道历史及 Key 历史。
+func RegisterChannelMetricsRoutes(api *gin.RouterGroup, metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) {
+	channels := api.Group("/" + string(kind) + "/channels")
+	channels.GET("/metrics", func(c *gin.Context) {
 		upstreams := channelUpstreamsByKind(cfgManager.GetConfig(), kind)
+		// 独立指标接口沿用各协议的字段集合，dashboard 始终包含 runtimeState。
+		includeRuntimeState := kind == scheduler.ChannelKindChat || kind == scheduler.ChannelKindImages || kind == scheduler.ChannelKindVectors
 		c.JSON(200, buildChannelMetricsResult(metricsManager, upstreams, kind, includeRuntimeState))
-	}
+	})
+	channels.GET("/metrics/history", channelMetricsHistory(metricsManager, cfgManager, kind))
+	channels.GET("/:id/keys/metrics/history", channelKeyMetricsHistory(metricsManager, cfgManager, kind))
 }
 
-// GetChannelMetricsWithConfig 获取渠道指标（需要配置管理器来获取 baseURL 和 keys）
-func GetChannelMetricsWithConfig(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, isResponses bool) gin.HandlerFunc {
-	kind := scheduler.ChannelKindMessages
-	if isResponses {
-		kind = scheduler.ChannelKindResponses
-	}
-	return getChannelMetricsWithKind(metricsManager, cfgManager, kind, false)
-}
-
-// GetAllKeyMetrics 获取所有 Key 的原始指标
-func GetAllKeyMetrics(metricsManager *metrics.MetricsManager) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		allMetrics := metricsManager.GetAllKeyMetrics()
-
-		result := make([]gin.H, 0, len(allMetrics))
-		for _, m := range allMetrics {
-			if m == nil {
-				continue
-			}
-
-			successRate := float64(100)
-			if m.RequestCount > 0 {
-				successRate = float64(m.SuccessCount) / float64(m.RequestCount) * 100
-			}
-
-			item := gin.H{
-				"metricsKey":          m.MetricsKey,
-				"baseUrl":             m.BaseURL,
-				"keyMask":             m.KeyMask,
-				"requestCount":        m.RequestCount,
-				"successCount":        m.SuccessCount,
-				"failureCount":        m.FailureCount,
-				"successRate":         successRate,
-				"consecutiveFailures": m.ConsecutiveFailures,
-				"circuitState":        m.CircuitState.String(),
-				"halfOpenSuccesses":   m.HalfOpenSuccesses,
-			}
-
-			if m.LastSuccessAt != nil {
-				item["lastSuccessAt"] = m.LastSuccessAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.LastFailureAt != nil {
-				item["lastFailureAt"] = m.LastFailureAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.CircuitBrokenAt != nil {
-				item["circuitBrokenAt"] = m.CircuitBrokenAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.NextRetryAt != nil {
-				item["nextRetryAt"] = m.NextRetryAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-
-			result = append(result, item)
-		}
-
-		c.JSON(200, result)
-	}
-}
-
-// GetChannelMetrics 获取渠道指标（兼容旧 API，返回空数据）
-// Deprecated: 使用 GetChannelMetricsWithConfig 代替
-func GetChannelMetrics(metricsManager *metrics.MetricsManager) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// 返回所有 Key 的指标
-		allMetrics := metricsManager.GetAllKeyMetrics()
-
-		result := make([]gin.H, 0, len(allMetrics))
-		for _, m := range allMetrics {
-			if m == nil {
-				continue
-			}
-
-			successRate := float64(100)
-			if m.RequestCount > 0 {
-				successRate = float64(m.SuccessCount) / float64(m.RequestCount) * 100
-			}
-
-			item := gin.H{
-				"metricsKey":          m.MetricsKey,
-				"baseUrl":             m.BaseURL,
-				"keyMask":             m.KeyMask,
-				"requestCount":        m.RequestCount,
-				"successCount":        m.SuccessCount,
-				"failureCount":        m.FailureCount,
-				"successRate":         successRate,
-				"consecutiveFailures": m.ConsecutiveFailures,
-				"circuitState":        m.CircuitState.String(),
-				"halfOpenSuccesses":   m.HalfOpenSuccesses,
-			}
-
-			if m.LastSuccessAt != nil {
-				item["lastSuccessAt"] = m.LastSuccessAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.LastFailureAt != nil {
-				item["lastFailureAt"] = m.LastFailureAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.CircuitBrokenAt != nil {
-				item["circuitBrokenAt"] = m.CircuitBrokenAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-			if m.NextRetryAt != nil {
-				item["nextRetryAt"] = m.NextRetryAt.Format("2006-01-02T15:04:05Z07:00")
-			}
-
-			result = append(result, item)
-		}
-
-		c.JSON(200, result)
-	}
-}
-
-// GetResponsesChannelMetrics 获取 Responses 渠道指标
-// Deprecated: 使用 GetChannelMetricsWithConfig 代替
-func GetResponsesChannelMetrics(metricsManager *metrics.MetricsManager) gin.HandlerFunc {
-	return GetChannelMetrics(metricsManager)
-}
-
-// ResumeChannel 恢复熔断渠道（重置熔断状态、恢复拉黑 Key，保留历史统计）
-// isResponses 参数指定是 Messages 渠道还是 Responses 渠道
-func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager, isResponses bool) gin.HandlerFunc {
-	kind := scheduler.ChannelKindMessages
-	if isResponses {
-		kind = scheduler.ChannelKindResponses
-	}
-	return ResumeChannelWithKind(sch, cfgManager, kind)
+// 三个早期协议拒绝无效的 duration，其他协议回退到各自的默认窗口。
+func rejectsInvalidHistoryDuration(kind scheduler.ChannelKind) bool {
+	return kind == scheduler.ChannelKindMessages || kind == scheduler.ChannelKindResponses || kind == scheduler.ChannelKindGemini
 }
 
 // GetSchedulerStats 获取调度器统计信息
@@ -312,22 +198,22 @@ type MetricsHistoryResponse struct {
 	Summary      metrics.GlobalStatsSummary `json:"summary"`
 }
 
-func getChannelMetricsHistoryWithKind(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind, strictValidation bool) gin.HandlerFunc {
+const maxMetricsHistoryDuration = 366 * 24 * time.Hour
+
+func channelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var duration time.Duration
 		var interval time.Duration
 		var err error
 
-		if strictValidation {
+		if rejectsInvalidHistoryDuration(kind) {
 			durationStr := c.DefaultQuery("duration", "24h")
 			duration, err = parseExtendedDuration(durationStr)
 			if err != nil || duration <= 0 {
 				c.JSON(400, gin.H{"error": "Invalid duration parameter"})
 				return
 			}
-			if duration > 366*24*time.Hour {
-				duration = 366 * 24 * time.Hour
-			}
+			duration = min(duration, maxMetricsHistoryDuration)
 			interval = selectIntervalForDuration(c.Query("interval"), duration)
 		} else {
 			duration, interval = parseHistoryDuration(c)
@@ -380,18 +266,6 @@ func getChannelMetricsHistoryWithKind(metricsManager *metrics.MetricsManager, cf
 	}
 }
 
-// GetChannelMetricsHistory 获取渠道指标历史数据（用于时间序列图表）
-// Query params:
-//   - duration: 时间范围 (1h, 6h, 24h)，默认 24h
-//   - interval: 时间间隔 (5m, 15m, 1h)，默认根据 duration 自动选择
-func GetChannelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, isResponses bool) gin.HandlerFunc {
-	kind := scheduler.ChannelKindMessages
-	if isResponses {
-		kind = scheduler.ChannelKindResponses
-	}
-	return getChannelMetricsHistoryWithKind(metricsManager, cfgManager, kind, true)
-}
-
 // ChannelKeyMetricsHistoryResponse Key 级别历史指标响应
 type ChannelKeyMetricsHistoryResponse struct {
 	ChannelIndex int                        `json:"channelIndex"`
@@ -417,34 +291,25 @@ var keyColors = []string{
 	"#ec4899", // Pink - Canary
 }
 
-func getChannelKeyMetricsHistoryWithKind(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind, strictValidation bool, maxDuration time.Duration) gin.HandlerFunc {
+func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var duration time.Duration
 		var interval time.Duration
 		var err error
 
-		if strictValidation {
+		if rejectsInvalidHistoryDuration(kind) {
 			durationStr := c.DefaultQuery("duration", "6h")
-			if durationStr == "today" {
-				duration = metrics.CalculateTodayDuration()
-				if duration < time.Minute {
-					duration = time.Minute
-				}
-			} else {
-				duration, err = parseExtendedDuration(durationStr)
-				if err != nil {
-					c.JSON(400, gin.H{"error": "Invalid duration parameter. Use: 1h, 6h, 24h, today, 7d, or 30d"})
-					return
-				}
+			duration, err = parseExtendedDuration(durationStr)
+			if err != nil {
+				c.JSON(400, gin.H{"error": "Invalid duration parameter. Use: 1h, 6h, 24h, today, 7d, or 30d"})
+				return
 			}
 			interval = selectIntervalForDuration(c.Query("interval"), duration)
 		} else {
 			duration, interval = parseKeyHistoryDuration(c)
 		}
 
-		if maxDuration > 0 && duration > maxDuration {
-			duration = maxDuration
-		}
+		duration = min(duration, maxMetricsHistoryDuration)
 
 		durationLabel := c.DefaultQuery("duration", "6h")
 
@@ -651,16 +516,6 @@ func getChannelKeyMetricsHistoryWithKind(metricsManager *metrics.MetricsManager,
 	}
 }
 
-// GetChannelKeyMetricsHistory 获取渠道下各 Key 的历史数据（用于 Key 趋势图表）
-// GET /api/channels/:id/keys/metrics/history?duration=6h
-func GetChannelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, isResponses bool) gin.HandlerFunc {
-	kind := scheduler.ChannelKindMessages
-	if isResponses {
-		kind = scheduler.ChannelKindResponses
-	}
-	return getChannelKeyMetricsHistoryWithKind(metricsManager, cfgManager, kind, true, 366*24*time.Hour)
-}
-
 // truncateKeyMask 截取 keyMask 的前 N 个字符
 func truncateKeyMask(keyMask string, maxLen int) string {
 	if len(keyMask) <= maxLen {
@@ -788,72 +643,8 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 	}
 }
 
-// GetGeminiChannelMetricsHistory 获取 Gemini 渠道指标历史数据（用于时间序列图表）
-// Query params:
-//   - duration: 时间范围 (1h, 6h, 24h)，默认 24h
-//   - interval: 时间间隔 (5m, 15m, 1h)，默认根据 duration 自动选择
-func GetGeminiChannelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindGemini, true)
-}
-
-// GetGeminiChannelKeyMetricsHistory 获取 Gemini 渠道下各 Key 的历史数据（用于 Key 趋势图表）
-// GET /api/gemini/channels/:id/keys/metrics/history?duration=6h
-func GetGeminiChannelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelKeyMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindGemini, true, 366*24*time.Hour)
-}
-
-// GetGeminiChannelMetrics 获取 Gemini 渠道指标
-func GetGeminiChannelMetrics(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsWithKind(metricsManager, cfgManager, scheduler.ChannelKindGemini, false)
-}
-
-// GetImagesChannelMetrics 获取 Images 渠道指标
-func GetImagesChannelMetrics(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsWithKind(metricsManager, cfgManager, scheduler.ChannelKindImages, true)
-}
-
-// GetImagesChannelMetricsHistory 获取 Images 渠道指标历史数据
-func GetImagesChannelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindImages, false)
-}
-
-// GetImagesChannelKeyMetricsHistory 获取 Images 渠道下各 Key 的历史数据
-func GetImagesChannelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelKeyMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindImages, false, 366*24*time.Hour)
-}
-
-// GetVectorsChannelMetrics 获取 Vectors 渠道指标
-func GetVectorsChannelMetrics(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsWithKind(metricsManager, cfgManager, scheduler.ChannelKindVectors, true)
-}
-
-// GetVectorsChannelMetricsHistory 获取 Vectors 渠道指标历史数据
-func GetVectorsChannelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindVectors, false)
-}
-
-// GetVectorsChannelKeyMetricsHistory 获取 Vectors 渠道下各 Key 的历史数据
-func GetVectorsChannelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelKeyMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindVectors, false, 366*24*time.Hour)
-}
-
-// GetChatChannelMetrics 获取 Chat 渠道指标
-func GetChatChannelMetrics(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsWithKind(metricsManager, cfgManager, scheduler.ChannelKindChat, true)
-}
-
-// GetChatChannelMetricsHistory 获取 Chat 渠道指标历史数据
-func GetChatChannelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindChat, false)
-}
-
-// GetChatChannelKeyMetricsHistory 获取 Chat 渠道下各 Key 的历史数据
-func GetChatChannelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager) gin.HandlerFunc {
-	return getChannelKeyMetricsHistoryWithKind(metricsManager, cfgManager, scheduler.ChannelKindChat, false, 366*24*time.Hour)
-}
-
-// ResumeChannelWithKind 恢复指定类型的熔断渠道（重置熔断状态、恢复拉黑 Key，保留历史统计）
-func ResumeChannelWithKind(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
+// ResumeChannel 恢复指定类型的熔断渠道（重置熔断状态、恢复拉黑 Key，保留历史统计）
+func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
@@ -901,10 +692,7 @@ func parseHistoryDuration(c *gin.Context) (time.Duration, time.Duration) {
 	if err != nil || duration <= 0 {
 		duration = 24 * time.Hour
 	}
-	maxDuration := 366 * 24 * time.Hour
-	if duration > maxDuration {
-		duration = maxDuration
-	}
+	duration = min(duration, maxMetricsHistoryDuration)
 	return duration, selectIntervalForDuration(c.Query("interval"), duration)
 }
 
@@ -915,10 +703,7 @@ func parseKeyHistoryDuration(c *gin.Context) (time.Duration, time.Duration) {
 	if err != nil || duration < time.Minute {
 		duration = 6 * time.Hour // 回退到默认值
 	}
-	maxDuration := 366 * 24 * time.Hour
-	if duration > maxDuration {
-		duration = maxDuration
-	}
+	duration = min(duration, maxMetricsHistoryDuration)
 	return duration, selectIntervalForDuration(c.Query("interval"), duration)
 }
 

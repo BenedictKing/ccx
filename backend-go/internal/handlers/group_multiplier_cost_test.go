@@ -71,7 +71,7 @@ func TestGroupMultiplierCostHistoryAndCSV(t *testing.T) {
 			}
 			router := gin.New()
 			router.GET("/global", GetGlobalStatsHistory(mm, cm, kind))
-			router.GET("/keys/:id", getChannelKeyMetricsHistoryWithKind(mm, cm, kind, true, 0))
+			router.GET("/keys/:id", channelKeyMetricsHistory(mm, cm, kind))
 			router.GET("/csv", GetUsageReportCSV(store, cm))
 			// 6h 查询内存，7d 查询真实 SQLite；两条路径对所有 Key 使用同一渠道倍率。
 			for _, duration := range []string{"6h", "7d"} {
