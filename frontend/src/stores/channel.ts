@@ -6,7 +6,7 @@ import { api, channelKindFromRoute, type ChannelKind, type Channel, type Channel
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { registerGlobalTick } from '@/composables/useGlobalTick'
-import { mergeChannelsWithLocalData } from '@/utils/channelMerge'
+import { mergeChannelsWithLocalData } from '../../../shared/channel-merge'
 
 /**
  * 渠道数据管理 Store

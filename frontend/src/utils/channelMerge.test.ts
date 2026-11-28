@@ -4,11 +4,11 @@ import {
   LATENCY_VALID_DURATION,
   freezeImmutableFields,
   mergeChannelsWithLocalData,
-} from './channelMerge'
+} from '../../../shared/channel-merge'
 
 function makeChannel(overrides: Partial<Channel> = {}): Channel {
   return {
-    name: 'test',
+    name: `test-${overrides.index ?? 0}`,
     serviceType: 'openai',
     baseUrl: 'https://example.com',
     apiKeys: ['key1'],
@@ -52,6 +52,33 @@ describe('freezeImmutableFields', () => {
 describe('mergeChannelsWithLocalData', () => {
   const NOW = 1_700_000_000_000
 
+  it.each([
+    { kind: '旧渠道', original: { name: '原渠道' }, inserted: { name: '新渠道' } },
+    { kind: '同名不同 UID', original: { channelUid: 'a' }, inserted: { channelUid: 'b' } },
+  ])('$kind 在首位插入时，测量只跟随原渠道', ({ original, inserted }) => {
+    const source = { ...makeChannel(), ...original }
+    const cached = { ...source, latency: 42, latencyTestTime: NOW - 1 }
+    const fresh = [{ ...makeChannel(), ...inserted, latency: 7 }, { ...source, index: 1 }]
+    const result = mergeChannelsWithLocalData(fresh, [cached], NOW)
+
+    expect(result.map(ch => [ch.latency, ch.latencyTestTime])).toEqual([[7, undefined], [42, NOW - 1]])
+  })
+
+  it.each([
+    { previous: { channelUid: 'a' }, next: {} },
+    { previous: {}, next: { channelUid: 'a' } },
+  ])('只有一侧提供 UID 时不猜测归属', ({ previous, next }) => {
+    const cached = { ...makeChannel(), ...previous, latency: 42, latencyTestTime: NOW - 1 }
+    const fresh = { ...makeChannel(), ...next }
+    expect(mergeChannelsWithLocalData([fresh], [cached], NOW)[0]).toBe(fresh)
+  })
+
+  it('恰满 5 分钟时保留服务端返回的字段和对象', () => {
+    const cached = makeChannel({ latency: 42, latencyTestTime: NOW - LATENCY_VALID_DURATION })
+    const fresh = makeChannel({ latency: 8 })
+    expect(mergeChannelsWithLocalData([fresh], [cached], NOW)[0]).toBe(fresh)
+  })
+
   it('existingChannels 为空时，直接返回新数组并冻结字段', () => {
     const newChannels = [
       makeChannel({ index: 0, apiKeys: ['a'], modelMapping: { x: 'y' } }),
@@ -83,7 +110,7 @@ describe('mergeChannelsWithLocalData', () => {
     expect(result[0].latency).toBeUndefined()
   })
 
-  it('同时保留多个渠道的 latency（按 index 匹配，不受顺序影响）', () => {
+  it('列表顺序改变后仍保留各旧渠道的 latency', () => {
     const existing = [
       makeChannel({ index: 5, latency: 100, latencyTestTime: NOW - 1_000 }),
       makeChannel({ index: 2, latency: 50, latencyTestTime: NOW - 1_000 }),

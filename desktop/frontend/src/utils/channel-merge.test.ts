@@ -4,7 +4,7 @@ import {
   LATENCY_VALID_DURATION,
   freezeImmutableFields,
   mergeChannelsWithLocalData,
-} from './channel-merge'
+} from '../../../../shared/channel-merge'
 
 function makeChannel(overrides: Partial<Channel> = {}): Channel {
   return {
@@ -37,6 +37,35 @@ describe('freezeImmutableFields', () => {
 
 describe('mergeChannelsWithLocalData', () => {
   const NOW = 1_700_000_000_000
+
+  it('同一 UID 改名并移动后仍可复用延迟，不同 UID 即使配置相同也不能复用', () => {
+    const original = { ...makeChannel(), channelUid: 'a' }
+    const cached = { ...original, latency: 0, latencyTestTime: NOW - LATENCY_VALID_DURATION + 1 }
+    const fresh = [{ ...original, channelUid: 'b' }, { ...original, index: 1, name: '改名' }]
+    const result = mergeChannelsWithLocalData(fresh, [cached], NOW)
+
+    expect(result[0]).toBe(fresh[0])
+    expect(result[1]).toEqual({ ...fresh[1], latency: 0, latencyTestTime: cached.latencyTestTime })
+  })
+
+  it('旧渠道按名称、服务类型和测速地址匹配，兼容单地址的两种表示', () => {
+    const original = makeChannel()
+    const cached = { ...original, latency: 42, latencyTestTime: NOW - 1 }
+    const fresh = [
+      { ...original, baseUrls: [original.baseUrl, 'https://backup.example'] },
+      makeChannel({ index: 1, serviceType: 'claude' }),
+      makeChannel({ index: 2, baseUrls: [original.baseUrl] }),
+    ]
+    expect(mergeChannelsWithLocalData(fresh, [cached], NOW).map(ch => ch.latency)).toEqual([undefined, undefined, 42])
+  })
+
+  it('旧数据的身份在任一快照中重复时不分配缓存', () => {
+    const cached = makeChannel({ latency: 42, latencyTestTime: NOW - 1 })
+    const first = makeChannel()
+    const second = makeChannel({ index: 1 })
+    expect(mergeChannelsWithLocalData([first, second], [cached], NOW)).toEqual([first, second])
+    expect(mergeChannelsWithLocalData([first], [cached, second], NOW)[0]).toBe(first)
+  })
 
   it('保留 5 分钟内的本地 latency', () => {
     const existing = [

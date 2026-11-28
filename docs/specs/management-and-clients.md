@@ -16,6 +16,8 @@ Web 与 Desktop 共享 CCX 管理 API，提供渠道、站点、观测和运行�
 
 ## 2. 导航与页面契约
 
+Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识别渠道，双方均无 UID 时，通过名称、服务类型和测速地址列表唯一匹配，插入或重排后也只为匹配的渠道保留未满 5 分钟的本地延迟。
+
 ### Web
 
 - `/` 重定向 `/channels/messages`；六协议使用 `/channels/{messages|responses|chat|images|vectors|gemini}`，站点接入为 `/site-onboarding`。

@@ -1,14 +1,17 @@
-import type { Channel } from '@/services/api'
-
-/**
- * 渠道数据合并工具
- *
- * 职责：
- * 1. 将新拉取的 channels 与本地缓存的 latency 测试结果合并（5 分钟有效期内保留本地 latency）
- * 2. 冻结不可变字段（apiKeys/disabledApiKeys/modelMapping），避免 Vue 深度 Proxy 化
- *
- * 抽离为独立模块便于单元测试，原闭包版本在 stores/channel.ts。
- */
+interface MergeableChannel {
+  index: number
+  channelUid?: string
+  name: string
+  serviceType: string
+  baseUrl: string
+  baseUrls?: readonly string[]
+  latency?: number
+  latencyTestTime?: number
+  apiKeys: readonly string[]
+  apiKeyConfigs?: readonly unknown[]
+  disabledApiKeys?: readonly unknown[]
+  modelMapping?: Readonly<Record<string, string>>
+}
 
 export const LATENCY_VALID_DURATION = 5 * 60 * 1000 // 5 分钟有效期
 
@@ -17,7 +20,7 @@ export const LATENCY_VALID_DURATION = 5 * 60 * 1000 // 5 分钟有效期
  *
  * 风险控制：编辑对话框提交时发送的是全新对象，不会修改这些冻结字段，安全。
  */
-export function freezeImmutableFields(ch: Channel): Channel {
+export function freezeImmutableFields<T extends MergeableChannel>(ch: T): T {
   if (Array.isArray(ch.apiKeys) && !Object.isFrozen(ch.apiKeys)) {
     Object.freeze(ch.apiKeys)
   }
@@ -33,19 +36,27 @@ export function freezeImmutableFields(ch: Channel): Channel {
   return ch
 }
 
-/**
- * 合并新拉取的 channels 与本地缓存，保留本地 latency 测试结果。
- *
- * 优化：existingChannels 用 Map 预索引，避免每次 .find 的 O(n) 遍历，
- *       N 个 channel 合并从 O(N²) → O(N)。
- *
- * @param now 当前时间戳（可注入便于测试）
- */
-export function mergeChannelsWithLocalData(
-  newChannels: Channel[],
-  existingChannels: Channel[] | undefined,
+function channelIdentity(channel: MergeableChannel): string {
+  if (channel.channelUid) return `uid:${channel.channelUid}`
+  const urls = channel.baseUrls?.length ? channel.baseUrls : [channel.baseUrl]
+  return JSON.stringify([channel.name, channel.serviceType, urls])
+}
+
+// 同一个身份在快照中出现多次时，无法把一次测速唯一归给其中一个渠道。
+function uniqueChannelsByIdentity<T extends MergeableChannel>(channels: readonly T[]): Map<string, T | null> {
+  const unique = new Map<string, T | null>()
+  for (const channel of channels) {
+    const id = channelIdentity(channel)
+    unique.set(id, unique.has(id) ? null : channel)
+  }
+  return unique
+}
+
+export function mergeChannelsWithLocalData<T extends MergeableChannel>(
+  newChannels: T[],
+  existingChannels: T[] | undefined,
   now: number = Date.now()
-): Channel[] {
+): T[] {
   const channels = deduplicateChannelsByIndex(newChannels)
 
   if (!existingChannels) {
@@ -54,14 +65,13 @@ export function mergeChannelsWithLocalData(
     return channels
   }
 
-  // 预索引 existingChannels，避免每次 .find 的 O(n) 遍历
-  const existingByIndex = new Map<number, Channel>()
-  for (const ch of existingChannels) existingByIndex.set(ch.index, ch)
-
+  const existing = uniqueChannelsByIdentity(deduplicateChannelsByIndex(existingChannels))
+  const incoming = uniqueChannelsByIdentity(channels)
   const validSince = now - LATENCY_VALID_DURATION
 
   return channels.map(newCh => {
-    const existingCh = existingByIndex.get(newCh.index)
+    const id = channelIdentity(newCh)
+    const existingCh = incoming.get(id) ? existing.get(id) : undefined
     // 只有在 5 分钟有效期内才保留本地延迟测试结果
     if (existingCh?.latencyTestTime && existingCh.latencyTestTime > validSince) {
       const merged = {
@@ -75,9 +85,9 @@ export function mergeChannelsWithLocalData(
   })
 }
 
-function deduplicateChannelsByIndex(channels: Channel[]): Channel[] {
+function deduplicateChannelsByIndex<T extends MergeableChannel>(channels: T[]): T[] {
   const seen = new Set<number>()
-  let result: Channel[] | undefined
+  let result: T[] | undefined
 
   for (let i = 0; i < channels.length; i++) {
     const channel = channels[i]

@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
-import { mergeChannelsWithLocalData } from '@/utils/channel-merge'
+import { mergeChannelsWithLocalData } from '../../../../shared/channel-merge'
 import { getChannelTypeApi, type ManagedChannelType } from '@/utils/channel-type-api'
 import type {
   Channel,
