@@ -25,6 +25,7 @@ export const useDialogStore = defineStore('dialog', () => {
 
   // 通用确认对话框（替代 window.confirm，兼容 Wails iframe 环境）
   const showConfirmDialog = ref(false)
+  const confirmChannelUid = ref<string>()
   const confirmDialogMessage = ref('')
   const confirmDialogConfirmText = ref('')
   const confirmDialogCancelText = ref('')
@@ -99,6 +100,7 @@ export const useDialogStore = defineStore('dialog', () => {
    */
   function confirm(options: {
     message: string
+    channelUid?: string
     confirmText?: string
     cancelText?: string
     color?: 'primary' | 'error' | 'warning'
@@ -109,6 +111,7 @@ export const useDialogStore = defineStore('dialog', () => {
       confirmResolver = null
     }
     confirmDialogMessage.value = options.message
+    confirmChannelUid.value = options.channelUid
     confirmDialogConfirmText.value = options.confirmText || ''
     confirmDialogCancelText.value = options.cancelText || ''
     confirmDialogColor.value = options.color || 'error'
@@ -127,6 +130,7 @@ export const useDialogStore = defineStore('dialog', () => {
       confirmResolver = null
     }
     showConfirmDialog.value = false
+    confirmChannelUid.value = undefined
   }
 
   return {
@@ -138,6 +142,7 @@ export const useDialogStore = defineStore('dialog', () => {
     selectedChannelForKey,
     newApiKey,
     showConfirmDialog,
+    confirmChannelUid,
     confirmDialogMessage,
     confirmDialogConfirmText,
     confirmDialogCancelText,

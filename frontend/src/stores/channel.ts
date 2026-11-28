@@ -216,19 +216,19 @@ export const useChannelStore = defineStore('channel', () => {
   /**
    * 删除渠道
    */
-  async function deleteChannel(channelId: number) {
+  async function deleteChannel(channelId: number, expectedChannelUid: string) {
     if (activeTab.value === 'chat') {
-      await api.deleteChatChannel(channelId)
+      await api.deleteChatChannel(channelId, expectedChannelUid)
     } else if (activeTab.value === 'vectors') {
-      await api.deleteVectorsChannel(channelId)
+      await api.deleteVectorsChannel(channelId, expectedChannelUid)
     } else if (activeTab.value === 'images') {
-      await api.deleteImagesChannel(channelId)
+      await api.deleteImagesChannel(channelId, expectedChannelUid)
     } else if (activeTab.value === 'gemini') {
-      await api.deleteGeminiChannel(channelId)
+      await api.deleteGeminiChannel(channelId, expectedChannelUid)
     } else if (activeTab.value === 'responses') {
-      await api.deleteResponsesChannel(channelId)
+      await api.deleteResponsesChannel(channelId, expectedChannelUid)
     } else {
-      await api.deleteChannel(channelId)
+      await api.deleteChannel(channelId, expectedChannelUid)
     }
     await refreshChannels()
     return { success: true, message: t('store.channel.deleted') }

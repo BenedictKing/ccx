@@ -27,6 +27,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
 - 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
 - 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
+- Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - 单渠道和批量延迟只更新发起请求时的页面。切换协议可立即测试新页面，退出登录会丢弃在途请求的回写和已排队的刷新。删除渠道的确认弹窗跨协议失效。
 - Web 的 TypeScript `target`/`lib` 与 Vite `build.target` 统一为 ES2022。Web 使用的排序逻辑保留复制后 `sort()`，确认对话框保留 `new Promise()`，避免引入 `toSorted()`、`Promise.withResolvers()` 或对应的 polyfill。Vite 8 的 CSS 目标映射包含 Safari/iOS 16.4；实际运行仍取决于浏览器 API（如 `AbortSignal.timeout()`）及依赖，iOS 15 未经验证。
 
@@ -106,6 +107,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 ## 7. 实现与测试索引
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
+- 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。
 - Web 页面：`ChannelsView.vue`、`SiteOnboardingView.vue`及组件测试。
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。

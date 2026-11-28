@@ -687,7 +687,7 @@
   "system.connecting": "Connecting",
   "system.connectingDesc": "Connecting to backend",
   "system.unknown": "Unknown",
-  "toast.confirmDeleteChannel": "Delete this channel?",
+  "toast.confirmDeleteChannel": "Delete channel “{name}”?",
   "toast.apiKeyAdded": "API key added successfully",
   "toast.apiKeyAddFailed": "Failed to add API key: {message}",
   "toast.confirmDeleteApiKey": "Delete this API key?",

@@ -246,10 +246,14 @@ export class ApiService {
     })
   }
 
-  async deleteChannel(id: number): Promise<void> {
-    await this.request(`/messages/channels/${id}`, {
-      method: 'DELETE'
-    })
+  private async deleteChannelByUid(type: ChannelKind, id: number, expectedChannelUid: string): Promise<void> {
+    if (!expectedChannelUid?.trim()) throw new Error(this.t('toast.sourceChannelMissing'))
+    const query = new URLSearchParams({ expectedChannelUid })
+    await this.request(`/${type}/channels/${id}?${query}`, { method: 'DELETE' })
+  }
+
+  async deleteChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('messages', id, expectedChannelUid)
   }
 
   async addApiKey(channelId: number, apiKey: string): Promise<void> {
@@ -436,10 +440,8 @@ export class ApiService {
     })
   }
 
-  async deleteResponsesChannel(id: number): Promise<void> {
-    await this.request(`/responses/channels/${id}`, {
-      method: 'DELETE'
-    })
+  async deleteResponsesChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('responses', id, expectedChannelUid)
   }
 
   async addResponsesApiKey(channelId: number, apiKey: string): Promise<void> {
@@ -662,10 +664,8 @@ export class ApiService {
     })
   }
 
-  async deleteChatChannel(id: number): Promise<void> {
-    await this.request(`/chat/channels/${id}`, {
-      method: 'DELETE'
-    })
+  async deleteChatChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('chat', id, expectedChannelUid)
   }
 
   async addChatApiKey(channelId: number, apiKey: string): Promise<void> {
@@ -755,10 +755,8 @@ export class ApiService {
     })
   }
 
-  async deleteImagesChannel(id: number): Promise<void> {
-    await this.request(`/images/channels/${id}`, {
-      method: 'DELETE'
-    })
+  async deleteImagesChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('images', id, expectedChannelUid)
   }
 
   async addImagesApiKey(channelId: number, apiKey: string): Promise<void> {
@@ -846,10 +844,8 @@ export class ApiService {
     })
   }
 
-  async deleteVectorsChannel(id: number): Promise<void> {
-    await this.request(`/vectors/channels/${id}`, {
-      method: 'DELETE'
-    })
+  async deleteVectorsChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('vectors', id, expectedChannelUid)
   }
 
   async addVectorsApiKey(channelId: number, apiKey: string): Promise<void> {
@@ -937,10 +933,8 @@ export class ApiService {
     })
   }
 
-  async deleteGeminiChannel(id: number): Promise<void> {
-    await this.request(`/gemini/channels/${id}`, {
-      method: 'DELETE'
-    })
+  async deleteGeminiChannel(id: number, expectedChannelUid: string): Promise<void> {
+    await this.deleteChannelByUid('gemini', id, expectedChannelUid)
   }
 
   async addGeminiApiKey(channelId: number, apiKey: string): Promise<void> {

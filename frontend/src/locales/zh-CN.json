@@ -687,7 +687,7 @@
   "system.connecting": "连接中",
   "system.connectingDesc": "正在连接后端",
   "system.unknown": "未知",
-  "toast.confirmDeleteChannel": "确定要删除这个渠道吗？",
+  "toast.confirmDeleteChannel": "确定要删除渠道“{name}”吗？",
   "toast.apiKeyAdded": "API密钥添加成功",
   "toast.apiKeyAddFailed": "添加API密钥失败: {message}",
   "toast.confirmDeleteApiKey": "确定要删除这个API密钥吗？",

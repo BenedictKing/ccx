@@ -687,7 +687,7 @@
   "system.connecting": "Menghubungkan",
   "system.connectingDesc": "Sedang menghubungkan ke backend",
   "system.unknown": "Tidak diketahui",
-  "toast.confirmDeleteChannel": "Hapus channel ini?",
+  "toast.confirmDeleteChannel": "Hapus channel “{name}”?",
   "toast.apiKeyAdded": "API key berhasil ditambahkan",
   "toast.apiKeyAddFailed": "Gagal menambahkan API key: {message}",
   "toast.confirmDeleteApiKey": "Hapus API key ini?",

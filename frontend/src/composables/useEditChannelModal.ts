@@ -44,7 +44,7 @@ export interface EditChannelModalProps {
 
 export type EditChannelModalEmits = {
   'update:show': [value: boolean]
-  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean }]
+  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { sourceChannel: Channel }]
   error: [message: string]
   success: [message: string]
   updated: []
@@ -1066,6 +1066,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
   const handleSubmit = async () => {
     if (!formRef.value) return
+    const source = props.channel
 
     if (props.channelType === 'vectors') {
       syncEmbeddingCapabilitiesFromMapping()
@@ -1074,7 +1075,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     }
 
     const { valid } = await formRef.value.validate()
-    if (!valid) return
+    if (!valid || !props.show || props.channel !== source) return
     if (modelCapabilitiesError.value) return
     if (embeddingCapabilitiesError.value) return
 
@@ -1083,7 +1084,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
     const channelData = buildSubmitPayload()
 
-    emit('save', channelData)
+    emit('save', channelData, source ? { sourceChannel: source } : undefined)
   }
 
   const handleCancel = () => {

@@ -1,6 +1,6 @@
 // Capability test 状态管理逻辑，从 App.vue 抽出。
 // 原始代码原样搬运，仅加函数包装。
-import { ref, watch } from "vue"
+import { ref, toRaw, watch } from "vue"
 import { api, type CapabilityTestJob, type CapabilityProtocolJobResult, type CapabilityModelJobResult, type CapabilitySnapshot, type Channel, type CapabilityTestJobStartResponse, type ChannelLogRetestRequest, ApiError } from "../services/api"
 
 type CapabilityChannelKind = "messages" | "chat" | "responses" | "gemini"
@@ -406,12 +406,19 @@ const buildCapabilityJobFromSnapshot = (
   }
 }
 
+const isCurrentCapabilitySource = (source: Channel | null) =>
+  source !== null && showCapabilityTestDialog.value && capabilityTestChannel.value === source
+
 watch(showCapabilityTestDialog, (open) => {
   if (!open) {
     stopAllCapabilityPolling()
     capabilityRetryPendingUntil.value = {}
+    capabilityTestChannel.value = null
+    capabilityTestChannelId.value = null
+    capabilityTestJob.value = null
+    capabilityTestJobId.value = ''
   }
-})
+}, { flush: 'sync' })
 
 const collectActiveJobIds = (job: CapabilityTestJob | null): string[] => {
   if (!job) return []
@@ -444,10 +451,12 @@ const stopAllCapabilityPolling = () => {
 
 const startCapabilityPolling = (channelType: CapabilityChannelKind, channelId: number, jobId: string) => {
   if (!jobId || capabilityPollers.value[jobId]) return
+  const source = capabilityTestChannel.value
   capabilityPollers.value[jobId] = setInterval(async () => {
     if (!jobId) return
     try {
       const latest = await api.getChannelCapabilityTestStatus(channelType, channelId, jobId)
+      if (!isCurrentCapabilitySource(source)) return
       updateCapabilityJob(latest)
     } catch (error) {
       console.error('Failed to poll capability test job:', error)
@@ -483,15 +492,17 @@ const getCapabilityPreviousJobId = (protocol: string): string | undefined => {
     undefined
 }
 
-const testChannelCapability = async (channelId: number) => {
+const testChannelCapability = async (channelId: number, clickedChannel?: Channel) => {
   if (!isCapabilityChannelKind(channelStore.activeTab)) {
     showToast(t('toast.unsupportedProtocol', { protocol: channelStore.activeTab }), 'warning')
     return
   }
 
   const channel = channelStore.currentChannelsData.channels?.find((ch: Channel) => ch.index === channelId)
-  if (!channel) {
-    console.error('Channel not found:', channelId)
+  const matchesClickedRow = !clickedChannel || clickedChannel === channel ||
+    (clickedChannel.channelUid && clickedChannel.channelUid === channel?.channelUid)
+  if (!channel || !matchesClickedRow) {
+    showToast(t('toast.sourceChannelMissing'), 'error')
     return
   }
 
@@ -499,7 +510,10 @@ const testChannelCapability = async (channelId: number) => {
   const channelType = channelStore.activeTab  // API 路径由渠道配置位置决定
   const sourceTab = channelStore.activeTab  // 当前查看的 Tab 协议类型
   capabilityTestChannelName.value = channel.name || t('capability.channelFallback', { id: channelId })
-  capabilityTestChannel.value = channel
+  const previousJobId = capabilityTestChannelType.value === channelType && capabilityTestChannelId.value === channelId &&
+    capabilityTestChannel.value?.channelUid === channel.channelUid ? capabilityTestJobId.value : ''
+  capabilityTestChannel.value = structuredClone(toRaw(channel))
+  const source = capabilityTestChannel.value
   capabilityTestChannelId.value = channelId
   capabilityTestChannelType.value = channelType
   capabilityTestSourceTab.value = sourceTab
@@ -513,14 +527,14 @@ const testChannelCapability = async (channelId: number) => {
 
   showCapabilityTestDialog.value = true
   stopAllCapabilityPolling()
-  capabilityTestPreviousJobId.value = capabilityTestJobId.value
+  capabilityTestPreviousJobId.value = previousJobId
   capabilityTestJobId.value = ''
   capabilityTestJob.value = buildCapabilityIdleJob(channelId, capabilityTestChannelName.value, channelType)
 
   try {
     // sourceTab 是渠道的实际协议类型，channelType 是 API 路径
     const snapshot = await api.getChannelCapabilitySnapshot(channelType, channelId, sourceTab)
-    if (capabilityTestChannelId.value !== channelId || capabilityTestChannelType.value !== channelType) return
+    if (!isCurrentCapabilitySource(source)) return
     const snapshotJob = buildCapabilityJobFromSnapshot(snapshot, channelId, capabilityTestChannelName.value, channelType)
     capabilityTestJob.value = snapshotJob
     capabilityTestJobId.value = snapshotJob.jobId
@@ -531,6 +545,7 @@ const testChannelCapability = async (channelId: number) => {
       }
     }
   } catch (error) {
+    if (!isCurrentCapabilitySource(source)) return
     if (error instanceof ApiError && error.status === 404) return
     if (error instanceof ApiError && error.status === 401) {
       // 401 已由 ApiService 清除认证，关闭能力测试对话框
@@ -551,6 +566,7 @@ const handleTestCapabilityProtocol = async (protocol: string, models?: string[],
   const channelType = capabilityTestChannelType.value
   const channelId = capabilityTestChannelId.value
   const previousJobId = options?.force ? undefined : getCapabilityPreviousJobId(protocol)
+  const source = capabilityTestChannel.value
   const currentJob = capabilityTestJob.value ?? buildCapabilityIdleJob(channelId, capabilityTestChannelName.value, channelType)
   capabilityTestJob.value = mergeCapabilityJob(currentJob, {
     ...currentJob,
@@ -576,6 +592,7 @@ const handleTestCapabilityProtocol = async (protocol: string, models?: string[],
         force: options?.force
       }
     )
+    if (!isCurrentCapabilitySource(source)) return
     capabilityTestJobId.value = startResp.jobId
 
     if (startResp.job) {
@@ -588,16 +605,20 @@ const handleTestCapabilityProtocol = async (protocol: string, models?: string[],
 
     startCapabilityPolling(channelType, channelId, startResp.jobId)
   } catch (error) {
-    const message = error instanceof Error ? error.message : t('system.unknown')
-    capabilityTestDialogRef.value?.setError(t('toast.capabilityFailed', { message }))
+    if (isCurrentCapabilitySource(source)) {
+      const message = error instanceof Error ? error.message : t('system.unknown')
+      capabilityTestDialogRef.value?.setError(t('toast.capabilityFailed', { message }))
+    }
   }
 }
 
 const handleTestCapabilityProtocolWithModels = handleTestCapabilityProtocol
 
 const retestCapabilityModel = async (request: ChannelLogRetestRequest) => {
-  await testChannelCapability(request.channelId)
-  if (capabilityTestChannelId.value !== request.channelId) return
+  const opening = testChannelCapability(request.channelId)
+  const source = capabilityTestChannel.value
+  await opening
+  if (!isCurrentCapabilitySource(source) || capabilityTestChannelId.value !== request.channelId) return
   await handleTestCapabilityProtocol(request.protocol, [request.model], {
     reasoningEffort: request.reasoningEffort,
     force: true
@@ -610,15 +631,19 @@ const handleCancelCapabilityTest = async () => {
   if (capabilityTestChannelId.value === null) return
   try {
     const activeIds = collectActiveJobIds(capabilityTestJob.value)
+    const source = capabilityTestChannel.value
     const channelType = capabilityTestChannelType.value
     const channelId = capabilityTestChannelId.value
     for (const jId of activeIds) {
+      if (!isCurrentCapabilitySource(source)) return
       await api.cancelCapabilityTest(channelType, channelId, jId).catch(err =>
         console.error('Failed to cancel capability test job:', jId, err)
       )
     }
+    if (!isCurrentCapabilitySource(source)) return
     stopAllCapabilityPolling()
-    const snapshot = await api.getChannelCapabilitySnapshot(channelType, channelId, channelStore.activeTab)
+    const snapshot = await api.getChannelCapabilitySnapshot(channelType, channelId, channelType)
+    if (!isCurrentCapabilitySource(source)) return
     const snapshotJob = buildCapabilityJobFromSnapshot(snapshot, channelId, capabilityTestChannelName.value, channelType)
     capabilityTestJob.value = snapshotJob
     capabilityTestJobId.value = snapshotJob.jobId
@@ -639,6 +664,7 @@ const handleRetryCapabilityModel = async (protocol: string, model: string) => {
   if (capabilityTestChannelId.value === null) return
   const channelId = capabilityTestChannelId.value
   const job = capabilityTestJob.value
+  const source = capabilityTestChannel.value
   const protocolTest = job.tests.find(t => t.protocol === protocol)
   if (!protocolTest) return
   if (isBusyCapabilityTest(protocolTest)) return
@@ -655,8 +681,10 @@ const handleRetryCapabilityModel = async (protocol: string, model: string) => {
     capabilityTestJob.value = markCapabilityModelRetrying(capabilityTestJob.value, protocol, model)
 
     await api.retryCapabilityTestModel(capabilityTestChannelType.value, channelId, retryJobId, protocol, model)
+    if (!isCurrentCapabilitySource(source)) return
     startCapabilityPolling(capabilityTestChannelType.value, channelId, retryJobId)
   } catch (error) {
+    if (!isCurrentCapabilitySource(source)) return
     if (error instanceof ApiError && error.status === 404) {
       await handleTestCapabilityProtocolWithModels(protocol, [model])
       return
@@ -667,11 +695,8 @@ const handleRetryCapabilityModel = async (protocol: string, model: string) => {
 
 // 复制渠道到目标协议 Tab
 const handleCopyToTab = async (targetProtocol: string, serviceProtocol = targetProtocol) => {
-  const sourceChannel = channelStore.currentChannelsData.channels?.find((ch: Channel) => ch.index === capabilityTestChannelId.value)
-  if (!sourceChannel) {
-    showToast(t('toast.sourceChannelMissing'), 'error')
-    return
-  }
+  const sourceChannel = capabilityTestChannel.value
+  if (!showCapabilityTestDialog.value || !sourceChannel) return
 
   const targetServiceType = getCapabilityNativeServiceType(serviceProtocol)
   if (!targetServiceType) {
@@ -740,10 +765,13 @@ const handleCopyToTab = async (targetProtocol: string, serviceProtocol = targetP
         return
     }
 
+    if (!isCurrentCapabilitySource(sourceChannel)) return
     showToast(t('toast.channelCopied', { protocol: targetProtocol }), 'success')
     await refreshChannels()
   } catch (error) {
-    showToast(t('toast.copyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+    if (isCurrentCapabilitySource(sourceChannel)) {
+      showToast(t('toast.copyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+    }
   }
 }
 

@@ -69,6 +69,24 @@ async function openChannels(route: RouteRecordRaw = { path: '/channels/:type', c
 }
 
 describe('切换协议时的渠道编排', () => {
+  it('普通行和停用行的删除菜单传递点击时的 UID，能力菜单传递源渠道', async () => {
+    const { router, store, wrapper } = await openChannels()
+    await router.push('/channels/messages')
+    const rows: Channel[] = [
+      { ...channel('same'), channelUid: 'first' },
+      { ...channel('same', 1), channelUid: 'second', status: 'disabled' },
+    ]
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({ ...dashboard(), channels: rows })
+    await store.refreshChannels()
+    await flushPromises()
+    const component = wrapper.getComponent(ChannelOrchestration)
+    for (const button of component.findAll('button')) {
+      if (['orchestration.delete', 'addChannel.testCapability'].includes(button.text())) await button.trigger('click')
+    }
+    expect(component.emitted('delete')).toEqual([[0, 'first'], [1, 'second']])
+    expect(component.emitted('testCapability')).toEqual([[0, rows[0]], [1, rows[1]]])
+  })
+
   it.each(['resume', 'promotion'] as const)('%s 的后续写入绑定到点击的渠道', async action => {
     const pending = deferred<Awaited<ReturnType<typeof api.resumeChannel>>>()
     const resume = vi.spyOn(api, 'resumeChannel').mockReturnValue(pending.promise)

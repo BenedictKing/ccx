@@ -440,7 +440,7 @@
                     </template>
                     <v-list-item-title>{{ t('app.actions.ping') }}</v-list-item-title>
                   </v-list-item>
-                  <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', element.index)">
+                  <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', element.index, element)">
                     <template #prepend>
                       <v-icon size="small" color="success">mdi-test-tube</v-icon>
                     </template>
@@ -635,7 +635,7 @@
                   </template>
                   <v-list-item-title>{{ t('orchestration.edit') }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', channel.index)">
+                <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', channel.index, channel)">
                   <template #prepend>
                     <v-icon size="small" color="success">mdi-test-tube</v-icon>
                   </template>
@@ -654,7 +654,7 @@
                   </template>
                   <v-list-item-title>{{ t('orchestration.enable') }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item @click="$emit('delete', channel.index)">
+                <v-list-item @click="handleDeleteChannel(channel)">
                   <template #prepend>
                     <v-icon size="small" color="error">mdi-delete</v-icon>
                   </template>
@@ -722,9 +722,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (_e: 'edit', _channel: Channel): void
-  (_e: 'delete', _channelId: number): void
+  (_e: 'delete', _channelId: number, _expectedChannelUid: string): void
   (_e: 'ping', _channelId: number): void
-  (_e: 'testCapability', _channelId: number): void
+  (_e: 'testCapability', _channelId: number, _channel: Channel): void
   (_e: 'retestModel', _request: ChannelLogRetestRequest): void
   (_e: 'refresh'): void
   (_e: 'error', _message: string): void
@@ -1368,7 +1368,7 @@ const setPromotion = async (channel: Channel) => {
 
 // Handle channel deletion
 const handleDeleteChannel = (channel: Channel) => {
-  emit('delete', channel.index)
+  emit('delete', channel.index, channel.channelUid ?? '')
 }
 
 // Load metrics and start the latency expiry check timer when the component mounts

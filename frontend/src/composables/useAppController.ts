@@ -123,11 +123,23 @@ export function useAppController() {
     }
   }
 
-  const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean }) => {
+  const channelAt = (index: number): Channel | undefined =>
+    channelStore.currentChannelsData.channels.find((row: Channel) => row.index === index)
+
+  const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean; sourceChannel?: Channel }) => {
+    const editing: Channel | null = options?.sourceChannel ?? dialogStore.editingChannel
+    if (editing) {
+      if (!dialogStore.showEditChannelModal || editing !== dialogStore.editingChannel) return
+      const current = channelAt(editing.index)
+      if (editing.channelUid ? current?.channelUid !== editing.channelUid : current !== editing) {
+        showToast(t('toast.sourceChannelMissing'), 'error')
+        return
+      }
+    } else if (!dialogStore.showAddChannelModal) return
     const page = channelStore.channelPageVersion
     try {
-      const result = await channelStore.saveChannel(channel, dialogStore.editingChannel?.index ?? null, options)
-      if (page !== channelStore.channelPageVersion) return result
+      const result = await channelStore.saveChannel(channel, editing?.index ?? null, options)
+      if (page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel) return result
       showToast(result.message, 'success')
       if (result.quickAddMessage) {
         showToast(result.quickAddMessage, 'info')
@@ -138,25 +150,35 @@ export function useAppController() {
 
       return result
     } catch (error) {
-      if (page === channelStore.channelPageVersion) handleAuthError(error)
+      if (page === channelStore.channelPageVersion && editing === dialogStore.editingChannel) handleAuthError(error)
       return undefined
     }
   }
 
   const editChannel = (channel: Channel) => {
-    dialogStore.openEditChannelModal(channel)
+    dialogStore.openEditChannelModal(channel.channelUid ? { ...channel } : channel)
   }
 
-  const deleteChannel = async (channelId: number) => {
+  const deleteChannel = async (channelId: number, expectedChannelUid = channelAt(channelId)?.channelUid) => {
+    const source = channelAt(channelId)
+    if (!expectedChannelUid?.trim() || source?.channelUid !== expectedChannelUid) {
+      showToast(t('toast.sourceChannelMissing'), 'error')
+      return
+    }
     const page = channelStore.channelPageVersion
     const ok = await dialogStore.confirm({
-      message: t('toast.confirmDeleteChannel'),
+      message: t('toast.confirmDeleteChannel', { name: source.name }),
       confirmText: t('app.actions.delete'),
+      channelUid: expectedChannelUid,
     })
     if (!ok || page !== channelStore.channelPageVersion) return
+    if (channelAt(channelId)?.channelUid !== expectedChannelUid) {
+      showToast(t('toast.sourceChannelMissing'), 'error')
+      return
+    }
 
     try {
-      const result = await channelStore.deleteChannel(channelId)
+      const result = await channelStore.deleteChannel(channelId, expectedChannelUid)
       if (page === channelStore.channelPageVersion) showToast(result.message, 'success')
     } catch (error) {
       if (page === channelStore.channelPageVersion) handleAuthError(error)
@@ -256,6 +278,12 @@ export function useAppController() {
     handleTestCapabilityProtocolWithModels, handleCancelCapabilityTest,
     handleRetryCapabilityModel, handleCopyToTab,
   } = useCapabilityTestManager(channelStore, dialogStore, showToast, t, refreshChannels)
+
+  watch(() => route.fullPath, () => {
+    dialogStore.closeEditChannelModal()
+    if (dialogStore.confirmChannelUid) dialogStore.resolveConfirm(false)
+    showCapabilityTestDialog.value = false
+  }, { flush: 'sync' })
 
   const pingAllChannels = async () => {
     const page = channelStore.channelPageVersion
