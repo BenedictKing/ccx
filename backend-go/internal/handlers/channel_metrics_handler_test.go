@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/scheduler"
 	"github.com/BenedictKing/ccx/internal/session"
+	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/BenedictKing/ccx/internal/warmup"
 	"github.com/gin-gonic/gin"
 )
@@ -343,7 +345,7 @@ func TestChannelMetricsHandlers_FallbackServiceTypeForLegacyConfig(t *testing.T)
 			tt.record(metricsManager, tt.baseURL, "sk-test", tt.serviceType)
 
 			r := gin.New()
-			RegisterChannelMetricsRoutes(&r.RouterGroup, metricsManager, cfgManager, tt.kind)
+			registerChannelMetricsRoutes(r.Group("/"+string(tt.kind)+"/channels"), metricsManager, cfgManager, tt.kind)
 
 			req := httptest.NewRequest(http.MethodGet, tt.requestPath, nil)
 			w := httptest.NewRecorder()
@@ -693,14 +695,37 @@ func TestFilterBucketsByURLsIncludesDisabledKeyStats(t *testing.T) {
 }
 
 func TestChannelMetricsRouteContracts(t *testing.T) {
+	const (
+		baseURL  = "https://example.test"
+		apiKey   = "sk-contract-active"
+		disabled = "sk-contract-disabled"
+		model    = "shared-model"
+	)
+	cases := []struct {
+		protocol              string
+		requests              int64
+		hasRuntimeState       bool
+		invalidDurationStatus int
+	}{
+		{"messages", 1, false, 400},
+		{"responses", 2, false, 400},
+		{"gemini", 3, false, 400},
+		{"chat", 4, true, 200},
+		{"images", 5, true, 200},
+		{"vectors", 6, true, 200},
+	}
 	channels := func(name string) []config.UpstreamConfig {
-		return []config.UpstreamConfig{{Name: name, BaseURL: "https://example.test", APIKeys: []string{"test-key"}}}
+		return []config.UpstreamConfig{{
+			Name: name, BaseURL: baseURL, ServiceType: "openai", APIKeys: []string{apiKey},
+			DisabledAPIKeys: []config.DisabledKeyInfo{{Key: disabled, Reason: "insufficient_balance"}},
+		}}
 	}
 	cfg := config.Config{
 		Upstream: channels("messages"), ResponsesUpstream: channels("responses"), GeminiUpstream: channels("gemini"),
 		ChatUpstream: channels("chat"), ImagesUpstream: channels("images"), VectorsUpstream: channels("vectors"),
 	}
-	path := filepath.Join(t.TempDir(), "config.json")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -713,65 +738,176 @@ func TestChannelMetricsRouteContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cm.Close() })
-	mm := metrics.NewMetricsManager()
-	t.Cleanup(mm.Stop)
-	router := gin.New()
-	for _, tc := range []struct {
-		kind                  scheduler.ChannelKind
-		hasRuntimeState       bool
-		invalidDurationStatus int
-	}{
-		{scheduler.ChannelKindMessages, false, 400},
-		{scheduler.ChannelKindResponses, false, 400},
-		{scheduler.ChannelKindGemini, false, 400},
-		{scheduler.ChannelKindChat, true, 200},
-		{scheduler.ChannelKindImages, true, 200},
-		{scheduler.ChannelKindVectors, true, 200},
-	} {
-		t.Run(string(tc.kind), func(t *testing.T) {
-			RegisterChannelMetricsRoutes(router.Group("/api"), mm, cm, tc.kind)
-			base := "/api/" + string(tc.kind) + "/channels"
-			request := func(suffix string, wantCode int) []byte {
-				t.Helper()
-				w := httptest.NewRecorder()
-				router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, base+suffix, nil))
-				if w.Code != wantCode {
-					t.Fatalf("%s: status %d, want %d: %s", suffix, w.Code, wantCode, w.Body)
-				}
-				return w.Body.Bytes()
-			}
-			var items []map[string]any
-			if err := json.Unmarshal(request("/metrics", 200), &items); err != nil {
-				t.Fatal(err)
-			}
-			if len(items) != 1 || items[0]["channelName"] != string(tc.kind) {
-				t.Fatalf("unexpected channels: %#v", items)
-			}
-			state, ok := items[0]["runtimeState"]
-			if ok != tc.hasRuntimeState || (ok && state != items[0]["circuitState"]) {
-				t.Fatalf("unexpected runtimeState: %#v", items[0])
-			}
 
-			history := request("/metrics/history?duration=invalid", tc.invalidDurationStatus)
-			keyHistory := request("/0/keys/metrics/history?duration=invalid", tc.invalidDurationStatus)
-			if tc.invalidDurationStatus == 400 {
-				if string(history) != `{"error":"Invalid duration parameter"}` ||
-					string(keyHistory) != `{"error":"Invalid duration parameter. Use: 1h, 6h, 24h, today, 7d, or 30d"}` {
-					t.Fatalf("unexpected duration errors: %s, %s", history, keyHistory)
+	openStore := func() *metrics.SQLiteStore {
+		t.Helper()
+		store, err := metrics.NewSQLiteStore(&metrics.SQLiteStoreConfig{DBPath: filepath.Join(dir, "metrics.db"), RetentionDays: 30})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return store
+	}
+	// 六个协议共用同一指标身份。重开数据库后，内存只加载最近 24 小时，7 天查询还应读到旧记录。
+	seed := openStore()
+	now := time.Now()
+	for _, tc := range cases {
+		record := metrics.PersistentRecord{
+			APIType: tc.protocol, MetricsKey: metrics.GenerateMetricsIdentityKey(baseURL, apiKey, "openai"),
+			BaseURL: baseURL, KeyMask: utils.MaskAPIKey(apiKey), Model: model, Success: true,
+			Timestamp: now.Add(-10 * time.Minute),
+		}
+		for range tc.requests {
+			seed.AddRecord(record)
+		}
+		record.Timestamp = now.Add(-48 * time.Hour)
+		seed.AddRecord(record)
+	}
+	if err := seed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store := openStore()
+	t.Cleanup(func() { _ = store.Close() })
+	managers := make(map[string]*metrics.MetricsManager)
+	for _, tc := range cases {
+		mm := metrics.NewMetricsManagerWithPersistence(50, 0.5, store, tc.protocol)
+		t.Cleanup(mm.Stop)
+		managers[tc.protocol] = mm
+	}
+	sch := scheduler.NewChannelScheduler(cm, managers["messages"], managers["responses"], managers["gemini"],
+		managers["chat"], managers["images"], nil, nil, managers["vectors"])
+	t.Cleanup(sch.Stop)
+	router := gin.New()
+	RegisterMetricsRoutes(router.Group("/api"), cm, sch)
+
+	for _, tc := range cases {
+		t.Run(tc.protocol, func(t *testing.T) {
+			base := "/api/" + tc.protocol
+			t.Run("live", func(t *testing.T) {
+				var items []map[string]any
+				getMetricsRouteJSON(t, router, base+"/channels/metrics", &items)
+				if len(items) != 1 || items[0]["channelName"] != tc.protocol {
+					t.Fatalf("unexpected channels: %#v", items)
 				}
-				return
+				if got := items[0]["requestCount"]; got != float64(tc.requests) {
+					t.Errorf("requestCount = %v, want %d", got, tc.requests)
+				}
+				state, ok := items[0]["runtimeState"]
+				if ok != tc.hasRuntimeState || (ok && state != items[0]["circuitState"]) {
+					t.Errorf("unexpected runtimeState: %#v", items[0])
+				}
+			})
+			for _, window := range []struct {
+				duration string
+				want     int64
+			}{{"1h", tc.requests}, {"7d", tc.requests + 1}} {
+				t.Run(window.duration, func(t *testing.T) {
+					query := "?duration=" + window.duration
+					var channels []MetricsHistoryResponse
+					getMetricsRouteJSON(t, router, base+"/channels/metrics/history"+query, &channels)
+					if len(channels) != 1 {
+						t.Fatalf("channels = %d, want 1", len(channels))
+					}
+					if ch := channels[0]; ch.ChannelName != tc.protocol || ch.Summary.TotalRequests != window.want {
+						t.Errorf("channel %q totalRequests = %d, want %s/%d", ch.ChannelName, ch.Summary.TotalRequests, tc.protocol, window.want)
+					}
+
+					var keys ChannelKeyMetricsHistoryResponse
+					getMetricsRouteJSON(t, router, base+"/channels/0/keys/metrics/history"+query, &keys)
+					if keys.ChannelName != tc.protocol || keys.Summary.TotalRequests != window.want {
+						t.Errorf("key history for %q totalRequests = %d, want %s/%d", keys.ChannelName, keys.Summary.TotalRequests, tc.protocol, window.want)
+					}
+
+					var global metrics.GlobalStatsHistoryResponse
+					getMetricsRouteJSON(t, router, base+"/global/stats/history"+query, &global)
+					if got := global.Summary.TotalRequests; got != window.want {
+						t.Errorf("global totalRequests = %d, want %d", got, window.want)
+					}
+				})
 			}
-			var aggregate []MetricsHistoryResponse
-			var keys ChannelKeyMetricsHistoryResponse
-			if err := json.Unmarshal(history, &aggregate); err != nil {
-				t.Fatal(err)
-			}
-			if err := json.Unmarshal(keyHistory, &keys); err != nil {
-				t.Fatal(err)
-			}
-			if len(aggregate) != 1 || aggregate[0].Summary.IntervalSeconds != 900 || keys.Summary.IntervalSeconds != 300 {
-				t.Fatalf("unexpected fallback intervals: %s, %s", history, keyHistory)
+			t.Run("models", func(t *testing.T) {
+				var history struct {
+					Models map[string][]metrics.ModelHistoryDataPoint `json:"models"`
+				}
+				getMetricsRouteJSON(t, router, base+"/models/stats/history?duration=1h", &history)
+				var count int64
+				for _, point := range history.Models[model] {
+					count += point.RequestCount
+				}
+				if count != tc.requests {
+					t.Errorf("model %q requestCount = %d, want %d", model, count, tc.requests)
+				}
+				requestMetricsRoute(t, router, http.MethodGet, base+"/models/stats/history?duration=7d", http.StatusBadRequest)
+			})
+			t.Run("invalid_duration", func(t *testing.T) {
+				history := requestMetricsRoute(t, router, http.MethodGet, base+"/channels/metrics/history?duration=invalid", tc.invalidDurationStatus)
+				keyHistory := requestMetricsRoute(t, router, http.MethodGet, base+"/channels/0/keys/metrics/history?duration=invalid", tc.invalidDurationStatus)
+				if tc.invalidDurationStatus == 400 {
+					if string(history) != `{"error":"Invalid duration parameter"}` ||
+						string(keyHistory) != `{"error":"Invalid duration parameter. Use: 1h, 6h, 24h, today, 7d, or 30d"}` {
+						t.Fatalf("unexpected duration errors: %s, %s", history, keyHistory)
+					}
+					return
+				}
+				var aggregate []MetricsHistoryResponse
+				var keys ChannelKeyMetricsHistoryResponse
+				if err := json.Unmarshal(history, &aggregate); err != nil {
+					t.Fatal(err)
+				}
+				if err := json.Unmarshal(keyHistory, &keys); err != nil {
+					t.Fatal(err)
+				}
+				if len(aggregate) != 1 || aggregate[0].Summary.IntervalSeconds != 900 || keys.Summary.IntervalSeconds != 300 {
+					t.Fatalf("unexpected fallback intervals: %s, %s", history, keyHistory)
+				}
+			})
+			if tc.protocol == "images" || tc.protocol == "vectors" {
+				t.Run("resume", func(t *testing.T) {
+					mm := managers[tc.protocol]
+					for _, key := range []string{apiKey, disabled} {
+						mm.MoveKeyToHalfOpen(baseURL, key, "openai")
+					}
+					body := requestMetricsRoute(t, router, http.MethodPost, base+"/channels/0/resume", http.StatusOK)
+					var result struct {
+						Success      bool `json:"success"`
+						RestoredKeys int  `json:"restoredKeys"`
+					}
+					if err := json.Unmarshal(body, &result); err != nil {
+						t.Fatal(err)
+					}
+					up := config.UpstreamsForProtocol(cm.GetConfig(), tc.protocol)[0]
+					if !result.Success || result.RestoredKeys != 1 || len(up.DisabledAPIKeys) != 0 || !slices.Contains(up.APIKeys, disabled) {
+						t.Fatalf("resume = %s, active = %v, disabled = %v", body, up.APIKeys, up.DisabledAPIKeys)
+					}
+					for _, key := range []string{apiKey, disabled} {
+						if state := mm.GetKeyCircuitState(baseURL, key, "openai"); state != metrics.CircuitStateClosed {
+							t.Errorf("%s circuit state = %v, want closed", key, state)
+						}
+					}
+					var items []metrics.MetricsResponse
+					getMetricsRouteJSON(t, router, base+"/channels/metrics", &items)
+					if len(items) != 1 || items[0].RequestCount != tc.requests {
+						t.Errorf("resume lost request history: got %+v, want %d requests", items, tc.requests)
+					}
+				})
 			}
 		})
+	}
+}
+
+func requestMetricsRoute(t *testing.T, router http.Handler, method, path string, wantStatus int) []byte {
+	t.Helper()
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+	if w.Code != wantStatus {
+		t.Fatalf("%s %s: status %d, want %d: %s", method, path, w.Code, wantStatus, w.Body)
+	}
+	return w.Body.Bytes()
+}
+
+func getMetricsRouteJSON(t *testing.T, router http.Handler, path string, dest any) {
+	t.Helper()
+	body := requestMetricsRoute(t, router, http.MethodGet, path, http.StatusOK)
+	if err := json.Unmarshal(body, dest); err != nil {
+		t.Fatalf("decode %s: %v", path, err)
 	}
 }

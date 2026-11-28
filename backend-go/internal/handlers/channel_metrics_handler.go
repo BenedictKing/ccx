@@ -125,9 +125,25 @@ func buildChannelMetricsResult(metricsManager *metrics.MetricsManager, upstreams
 	return result
 }
 
-// RegisterChannelMetricsRoutes 注册同一协议的实时指标、渠道历史及 Key 历史。
-func RegisterChannelMetricsRoutes(api *gin.RouterGroup, metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) {
-	channels := api.Group("/" + string(kind) + "/channels")
+// RegisterMetricsRoutes 按协议绑定指标管理器和恢复入口。
+func RegisterMetricsRoutes(api *gin.RouterGroup, cfgManager *config.ConfigManager, sch *scheduler.ChannelScheduler) {
+	register := func(kind scheduler.ChannelKind, mm *metrics.MetricsManager) {
+		protocol := api.Group("/" + string(kind))
+		channels := protocol.Group("/channels")
+		registerChannelMetricsRoutes(channels, mm, cfgManager, kind)
+		channels.POST("/:id/resume", ResumeChannel(sch, cfgManager, kind))
+		protocol.GET("/global/stats/history", GetGlobalStatsHistory(mm, cfgManager, kind))
+		protocol.GET("/models/stats/history", GetModelStatsHistory(mm))
+	}
+	register(scheduler.ChannelKindMessages, sch.GetMessagesMetricsManager())
+	register(scheduler.ChannelKindResponses, sch.GetResponsesMetricsManager())
+	register(scheduler.ChannelKindGemini, sch.GetGeminiMetricsManager())
+	register(scheduler.ChannelKindChat, sch.GetChatMetricsManager())
+	register(scheduler.ChannelKindImages, sch.GetImagesMetricsManager())
+	register(scheduler.ChannelKindVectors, sch.GetVectorsMetricsManager())
+}
+
+func registerChannelMetricsRoutes(channels *gin.RouterGroup, metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) {
 	channels.GET("/metrics", func(c *gin.Context) {
 		upstreams := channelUpstreamsByKind(cfgManager.GetConfig(), kind)
 		// 独立指标接口沿用各协议的字段集合，dashboard 始终包含 runtimeState。
