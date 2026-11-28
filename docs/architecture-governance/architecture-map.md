@@ -14,15 +14,48 @@
 
 ## Go 依赖方向
 
-`go list -e` 可解析后端模块的 33 个包，其中 G-004 新增的 `channeladmin` 保持为只依赖 Gin 的叶包。当前主路径为：
+以 `5111ad39` 的 `cd backend-go && go list -json ./...` 为基线。33 个生产包之间有 154 条直接导入边；表中省略模块前缀和 `internal/`。更新时可从同一命令的 `ImportPath` 与 `Imports` 重新核对。
 
-```text
-main → config / handlers / scheduler / metrics / middleware / siteaccess / session
-protocol handlers → handlers/common / channeladmin / scheduler / config / providers
-handlers/common → config / metrics / providers / scheduler / session / ratelimit / keypool
-scheduler → config / metrics / conversation / session / ratelimit / warmup / transitions
-providers → config / converters / session / thinkingcache / types
-```
+<details>
+<summary>展开完整的 Go 包依赖表</summary>
+
+| 包 | 直接导入的仓库内包 |
+| --- | --- |
+| `main` | `config`, `conversation`, `handlers`, `handlers/chat`, `handlers/common`, `handlers/copilot`, `handlers/gemini`, `handlers/images`, `handlers/messages`, `handlers/responses`, `handlers/vectors`, `logger`, `metrics`, `middleware`, `ratelimit`, `scheduler`, `session`, `siteaccess`, `thinkingcache`, `warmup` |
+| `cmd/stream_verify` | 无 |
+| `channeladmin` | 无 |
+| `config` | `statelog`, `utils` |
+| `conversation` | `types` |
+| `converters` | `session`, `types` |
+| `copilot` | `httpclient` |
+| `handlers` | `config`, `converters`, `copilot`, `handlers/common`, `httpclient`, `metrics`, `providers`, `scheduler`, `transitions`, `types`, `utils` |
+| `handlers/chat` | `channeladmin`, `config`, `converters`, `copilot`, `handlers/common`, `httpclient`, `middleware`, `scheduler`, `types`, `utils` |
+| `handlers/common` | `config`, `httpclient`, `keypool`, `logger`, `metrics`, `providers`, `ratelimit`, `scheduler`, `session`, `siteaccess`, `thinkingcache`, `types`, `utils`, `warmup` |
+| `handlers/copilot` | `copilot`, `httpclient` |
+| `handlers/gemini` | `channeladmin`, `config`, `converters`, `copilot`, `handlers/common`, `httpclient`, `middleware`, `scheduler`, `types`, `utils` |
+| `handlers/images` | `channeladmin`, `config`, `handlers/common`, `httpclient`, `middleware`, `scheduler`, `types`, `utils` |
+| `handlers/messages` | `channeladmin`, `config`, `copilot`, `handlers/common`, `httpclient`, `keypool`, `metrics`, `middleware`, `providers`, `scheduler`, `types`, `utils` |
+| `handlers/responses` | `channeladmin`, `config`, `converters`, `copilot`, `handlers/common`, `httpclient`, `metrics`, `middleware`, `providers`, `scheduler`, `session`, `thinkingcache`, `types`, `utils` |
+| `handlers/vectors` | `channeladmin`, `config`, `handlers/common`, `httpclient`, `middleware`, `scheduler`, `types`, `utils` |
+| `httpclient` | `config`, `utils` |
+| `keypool` | `config`, `ratelimit` |
+| `logger` | 无 |
+| `metrics` | `config`, `statelog`, `types`, `utils` |
+| `middleware` | `config` |
+| `providers` | `config`, `converters`, `copilot`, `session`, `thinkingcache`, `types`, `utils` |
+| `ratelimit` | 无 |
+| `scheduler` | `config`, `conversation`, `keypool`, `metrics`, `ratelimit`, `session`, `transitions`, `types`, `utils`, `warmup` |
+| `session` | `types` |
+| `siteaccess` | `config`, `httpclient`, `providers`, `upstreamprobe`, `utils` |
+| `statelog` | 无 |
+| `thinkingcache` | `config`, `utils` |
+| `transitions` | `metrics`, `statelog` |
+| `types` | 无 |
+| `upstreamprobe` | `httpclient`, `utils` |
+| `utils` | `types` |
+| `warmup` | 无 |
+
+</details>
 
 `internal/handlers` 根包聚合跨协议管理能力。渠道状态和促销 HTTP 契约现在由叶级 `internal/channeladmin` 持有，协议子包不再导入父 `handlers` 包。其他管理领域仍留在根包，后续按业务所有权逐域评估。
 
