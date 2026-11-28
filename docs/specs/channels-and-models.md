@@ -31,6 +31,7 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 
 - 表单中的 Base URL、Key、模型和兼容开关先形成草稿，点击保存后才进入 `config.json`；发现配置的“应用推荐”也只修改草稿。
 - 新增或复制渠道生成新 UID；普通列表拖拽修改顺序，不改变 UID。删除渠道同时清理其子代理引用，历史观测仍保留调用时名称。
+- 六协议的 `DELETE /api/{type}/channels/:id` 接受可选查询参数 `expectedChannelUid`。提供时，服务端在同一配置写锁内核对索引处的 UID 并删除。若该位置已不存在或 UID 与确认时的值不符（包括传入空值或无法解码的 UID），返回 409，不按 UID 追删其他位置，也不写配置或清理子代理引用、日志、指标与失败 Key 缓存。省略参数时沿用按索引删除的行为，各协议保留原有成功响应、无效 ID 和索引越界响应。
 - Web/Desktop 必须共享后端字段校验和 API 类型；前端预览模型时复用精确优先、最长包含、同长度字典序的规则，不另造匹配语义。
 - 管理接口返回渠道视图时不得暴露完整上游 Key；真实 Key 只在新增/编辑所需的最小范围内处理。
 - 六协议按 `apiKeys` 中首次出现的顺序排列活跃 Key 的 `apiKeyConfigs`，缺少附加配置的活跃 Key 补一个仅含 Key 的条目。其余配置追加在活跃项之后，保留各 Key 在配置列表中首次出现的相对顺序。仅提交 `apiKeys` 时沿用渠道已有的配置列表，显式提交 `apiKeyConfigs` 时使用提交的列表。
@@ -115,6 +116,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 ## 7. 实现与测试索引
 
 - 配置字段：`backend-go/internal/config/config.go`；渠道倍率迁移与回归见 `key_group_multiplier.go`、`key_group_multiplier_test.go`。费用报表用本地 SQLite 验证，尚未使用托管站点真实账号验证。
+- 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。写锁与 HTTP 回归分别见 `channel_uid_test.go`、`internal/handlers/channel_delete_uid_test.go`。
 - 映射与白名单：`config_utils.go`及对应测试。
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。

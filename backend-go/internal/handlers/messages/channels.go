@@ -121,7 +121,11 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
-		removed, err := cfgManager.RemoveUpstream(id)
+		removed, err := cfgManager.RemoveUpstream(id, channeladmin.ExpectedDeleteUID(c)...)
+		if err == config.ErrChannelUIDConflict {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		if err != nil {
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Upstream not found"})

@@ -309,9 +309,13 @@ func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate)
 }
 
 // RemoveImagesUpstream 删除 Images 上游
-func (cm *ConfigManager) RemoveImagesUpstream(index int) (*UpstreamConfig, error) {
+func (cm *ConfigManager) RemoveImagesUpstream(index int, expectedUID ...string) (*UpstreamConfig, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if !matchesChannelDeleteUID(cm.config.ImagesUpstream, index, expectedUID) {
+		return nil, ErrChannelUIDConflict
+	}
 
 	if index < 0 || index >= len(cm.config.ImagesUpstream) {
 		return nil, fmt.Errorf("无效的 Images 上游索引: %d", index)

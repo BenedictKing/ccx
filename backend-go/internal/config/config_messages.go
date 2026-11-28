@@ -298,9 +298,13 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shou
 }
 
 // RemoveUpstream 删除上游
-func (cm *ConfigManager) RemoveUpstream(index int) (*UpstreamConfig, error) {
+func (cm *ConfigManager) RemoveUpstream(index int, expectedUID ...string) (*UpstreamConfig, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if !matchesChannelDeleteUID(cm.config.Upstream, index, expectedUID) {
+		return nil, ErrChannelUIDConflict
+	}
 
 	if index < 0 || index >= len(cm.config.Upstream) {
 		return nil, fmt.Errorf("无效的上游索引: %d", index)

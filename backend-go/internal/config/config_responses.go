@@ -297,9 +297,13 @@ func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpda
 }
 
 // RemoveResponsesUpstream 删除 Responses 上游
-func (cm *ConfigManager) RemoveResponsesUpstream(index int) (*UpstreamConfig, error) {
+func (cm *ConfigManager) RemoveResponsesUpstream(index int, expectedUID ...string) (*UpstreamConfig, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if !matchesChannelDeleteUID(cm.config.ResponsesUpstream, index, expectedUID) {
+		return nil, ErrChannelUIDConflict
+	}
 
 	if index < 0 || index >= len(cm.config.ResponsesUpstream) {
 		return nil, fmt.Errorf("无效的 Responses 上游索引: %d", index)

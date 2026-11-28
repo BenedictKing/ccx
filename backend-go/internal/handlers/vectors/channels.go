@@ -113,7 +113,11 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
-		removed, err := cfgManager.RemoveVectorsUpstream(id)
+		removed, err := cfgManager.RemoveVectorsUpstream(id, channeladmin.ExpectedDeleteUID(c)...)
+		if err == config.ErrChannelUIDConflict {
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+			return
+		}
 		if err != nil {
 			status := http.StatusInternalServerError
 			if strings.Contains(err.Error(), "无效") {

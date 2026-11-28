@@ -332,9 +332,13 @@ func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate
 }
 
 // RemoveVectorsUpstream 删除 Vectors 上游
-func (cm *ConfigManager) RemoveVectorsUpstream(index int) (*UpstreamConfig, error) {
+func (cm *ConfigManager) RemoveVectorsUpstream(index int, expectedUID ...string) (*UpstreamConfig, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if !matchesChannelDeleteUID(cm.config.VectorsUpstream, index, expectedUID) {
+		return nil, ErrChannelUIDConflict
+	}
 
 	if index < 0 || index >= len(cm.config.VectorsUpstream) {
 		return nil, fmt.Errorf("无效的 Vectors 上游索引: %d", index)

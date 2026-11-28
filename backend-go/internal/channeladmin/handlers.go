@@ -2,12 +2,29 @@
 package channeladmin
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
+
+// ExpectedDeleteUID 区分省略 UID 与传入无效 UID，只有省略时才允许按索引删除。
+func ExpectedDeleteUID(c *gin.Context) []string {
+	const key = "expectedChannelUid"
+	if values, ok := c.GetQueryArray(key); ok {
+		return values
+	}
+	// URL.Query 会跳过值无法解码的参数，仍需确认请求是否提供了该键。
+	for pair := range strings.SplitSeq(c.Request.URL.RawQuery, "&") {
+		name, _, _ := strings.Cut(pair, "=")
+		if decoded, err := url.QueryUnescape(name); err == nil && decoded == key {
+			return []string{""}
+		}
+	}
+	return nil
+}
 
 // NamedChannelStatusHandler 构造渠道状态更新接口。
 func NamedChannelStatusHandler(setStatus func(index int, status string) error, successMessage string) gin.HandlerFunc {

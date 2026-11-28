@@ -292,9 +292,13 @@ func (cm *ConfigManager) UpdateGeminiUpstream(index int, updates UpstreamUpdate)
 }
 
 // RemoveGeminiUpstream 删除 Gemini 上游
-func (cm *ConfigManager) RemoveGeminiUpstream(index int) (*UpstreamConfig, error) {
+func (cm *ConfigManager) RemoveGeminiUpstream(index int, expectedUID ...string) (*UpstreamConfig, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if !matchesChannelDeleteUID(cm.config.GeminiUpstream, index, expectedUID) {
+		return nil, ErrChannelUIDConflict
+	}
 
 	if index < 0 || index >= len(cm.config.GeminiUpstream) {
 		return nil, fmt.Errorf("无效的 Gemini 上游索引: %d", index)
