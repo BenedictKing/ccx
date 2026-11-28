@@ -20,7 +20,7 @@ import GlobalStatsChart from '@/components/console/charts/GlobalStatsChart.vue'
 import KeyTrendChart from '@/components/console/charts/KeyTrendChart.vue'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
 import type { TextChannelKind } from '@/services/admin-api'
-import { selectDenseSamplingInterval } from '@/utils/chart-sampling'
+import { selectDenseSamplingInterval } from '../../../../../shared/chart-sampling'
 import type { Channel, ChannelMetrics, ChannelRecentActivity, GlobalStatsHistoryResponse, KeyHistoryData, GlobalStatsSummary } from '@/services/admin-api'
 
 interface Props {

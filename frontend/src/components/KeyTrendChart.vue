@@ -115,7 +115,7 @@ import type { ApexOptions } from 'apexcharts'
 import { api, type ChannelKeyMetricsHistoryResponse, type GlobalStatsSummary } from '../services/api'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useI18n } from '../i18n'
-import { effectiveChartIntervalMs, selectDenseSamplingInterval } from '../utils/chartSampling'
+import { effectiveChartIntervalMs, selectDenseSamplingInterval } from '../../../shared/chart-sampling'
 
 // Register apexchart component
 const apexchart = VueApexCharts

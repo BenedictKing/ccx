@@ -117,7 +117,7 @@ import type { ApexOptions } from 'apexcharts'
 import { useTheme } from '@/composables/useTheme'
 import { useI18n } from '@/i18n'
 import type { KeyHistoryData, GlobalStatsSummary } from '@/services/admin-api'
-import { effectiveChartIntervalMs } from '@/utils/chart-sampling'
+import { effectiveChartIntervalMs } from '../../../../../../shared/chart-sampling'
 
 const { t } = useI18n()
 const props = withDefaults(

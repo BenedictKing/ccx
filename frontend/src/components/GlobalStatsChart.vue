@@ -162,7 +162,7 @@ import type { ApexOptions } from 'apexcharts'
 import { api, type GlobalStatsHistoryResponse, type GlobalHistoryDataPoint as _GlobalHistoryDataPoint, type GlobalStatsSummary, type ModelHistoryDataPoint } from '../services/api'
 import { useI18n } from '../i18n'
 import { useGlobalTick } from '../composables/useGlobalTick'
-import { effectiveChartIntervalMs, selectDenseSamplingInterval } from '../utils/chartSampling'
+import { effectiveChartIntervalMs, selectDenseSamplingInterval } from '../../../shared/chart-sampling'
 import type { UsageReportChannel } from '../services/api'
 
 // Register apexchart component
