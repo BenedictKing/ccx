@@ -68,6 +68,32 @@ func TestHandleSuccess_PreservesPreviousResponseID(t *testing.T) {
 	}
 }
 
+func TestResponsesHandlerStoreFalseReadsHistoryWithoutWriteback(t *testing.T) {
+	manager := session.NewSessionManager(time.Hour, 100, 100000)
+	manager.CreateCompactedSession("resp_saved", []types.ResponsesItem{{Type: "message", Role: "user", Content: "saved turn"}}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil || !strings.Contains(string(raw), "saved turn") || !strings.Contains(string(raw), "private turn") {
+			t.Errorf("跨协议上游未收到历史和本轮输入: %s, %v", raw, err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"id":"chatcmpl_fixture","model":"test","choices":[{"message":{"role":"assistant","content":"answer"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`)
+	}))
+	defer server.Close()
+	router := newResponsesTestRouter(t, config.UpstreamConfig{BaseURL: server.URL, APIKeys: []string{"test"}, ServiceType: "openai"}, manager)
+	response := performResponsesHandlerRequest(t, router, `{"model":"test","previous_response_id":"resp_saved","input":"private turn","store":false}`)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "answer") {
+		t.Fatalf("status=%d body=%s", response.Code, response.Body)
+	}
+	saved, err := manager.GetSessionByResponseID("resp_saved")
+	if err != nil || len(saved.Messages) != 1 || saved.LastResponseID != "resp_saved" || saved.TotalTokens != 1 {
+		t.Fatalf("store:false 改变了已有会话: session=%+v err=%v", saved, err)
+	}
+	if stats := manager.GetStats(); stats["total_sessions"] != 1 || stats["total_mappings"] != 1 {
+		t.Fatalf("store:false 创建了会话或映射: %v", stats)
+	}
+}
+
 func TestHandleStreamSuccess_PostCommitActivityResetsIdleWatchdog(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()

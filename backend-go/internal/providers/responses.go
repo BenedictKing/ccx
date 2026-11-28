@@ -22,6 +22,7 @@ import (
 
 // ResponsesProvider Responses API 提供商
 type ResponsesProvider struct {
+	// 本地续轮借用网关注入的历史，其他请求可直接使用零值 provider。
 	SessionManager *session.SessionManager
 }
 
@@ -57,10 +58,6 @@ func (p *ResponsesProvider) ConvertBodyToProviderRequest(
 	bodyBytes []byte,
 	requestPath string,
 ) (*http.Request, []byte, error) {
-	if p.SessionManager == nil {
-		p.SessionManager = newDefaultSessionManager()
-	}
-
 	// 合法原生请求保留原始字节，仅修复协议无效的工具历史。
 	reqBody, reqBodyForURL := bodyBytes, bodyBytes
 	native := upstream.ServiceType == "responses" || upstream.ServiceType == "copilot"
@@ -184,9 +181,6 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 	_, passthrough := converter.(*converters.ResponsesPassthroughConverter)
 	sess := &session.Session{}
 	if previous := toString(rawRequest["previous_response_id"]); !passthrough && previous != "" {
-		if p.SessionManager == nil {
-			return nil, nil, fmt.Errorf("session manager unavailable")
-		}
 		saved, err := p.SessionManager.GetSessionByResponseID(previous)
 		if err != nil {
 			return nil, nil, fmt.Errorf("get session failed: %w", err)

@@ -59,7 +59,8 @@
 ### Responses 会话
 
 - `SessionManager` 维护 responseID → session 映射及完整 Responses items；`previous_response_id` 未命中且流程必须读取本地历史时返回明确错误，不能伪造空历史。
-- 会话默认 24 小时未访问过期，最多 100 条消息和 100k tokens，后台每 5 分钟清理；该 SessionManager 为内存状态，重启后不保证恢复。
+- 每个网关拥有一个内存 `SessionManager`，注入 Responses HTTP、WebSocket 和 compact 路径。网关启动一个每 5 分钟执行的清理循环，退出时停止并等待循环结束。会话默认 24 小时未访问过期，最多 100 条消息和 100k tokens，重启后不保证恢复。
+- 获取 provider 和转换请求不创建会话管理器或启动后台任务。无本地历史的首轮可直接转换，原生续轮将 ID 交给上游。跨协议续轮需要本地历史时，未注入管理器与未命中 ID 均返回既有的查找失败。普通 Responses 请求的 `store:false` 跳过本轮会话回写。
 - 流式路径收集 input/output items，包括完整 `encrypted_content`；即使客户端中途断连也按实现完成必要会话回写，读取会话返回深拷贝。
 - 原生续轮保留 `previous_response_id`；跨协议或本地 compact 才从快照重建/压缩历史，辅助调用关联原请求但不重复计为默认业务请求。
 
@@ -110,6 +111,7 @@
 - 子代理配置/API：`config/subagent_routing.go`、`handlers/subagent_routing_handler.go`及测试。
 - 调度与重试：`scheduler/subagent_routing_test.go`、`common/subagent_routing_integration_test.go`。
 - Responses 会话：`session/manager.go`、`responses/stream_session.go`、`subagent_continuation_test.go`、`encrypted_affinity_test.go`。
+- 网关拥有清理任务的代码见 `backend-go/main.go`。清理启停、历史隔离和 `store:false` 回写边界分别由 `session/manager_lifecycle_test.go`、`providers/responses_session_test.go` 和 `handlers/responses/handler_session_test.go` 覆盖。
 - 成功来源：`conversation/tracker.go`、`persistence.go`及测试。渠道内 Key 亲和见 `session/trace_affinity.go` 与 `common/upstream_failover_test.go`。
 - Thinking：`thinkingcache/thinking_cache.go`及收集器测试。
 - Web 面板：`SubagentRoutingPanel.vue`及组件测试；Desktop 对应面板位于 `desktop/frontend/src/components/`。

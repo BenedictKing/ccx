@@ -34,20 +34,15 @@ type SessionManager struct {
 	maxTokens   int           // 100k
 }
 
-// NewSessionManager 创建会话管理器
+// NewSessionManager 创建独立的内存会话存储。需要周期清理的所有者调用 StartCleanup。
 func NewSessionManager(maxAge time.Duration, maxMessages int, maxTokens int) *SessionManager {
-	sm := &SessionManager{
+	return &SessionManager{
 		sessions:        make(map[string]*Session),
 		responseMapping: make(map[string]string),
 		maxAge:          maxAge,
 		maxMessages:     maxMessages,
 		maxTokens:       maxTokens,
 	}
-
-	// 启动定期清理
-	go sm.cleanupLoop()
-
-	return sm
 }
 
 // GetOrCreateSession 获取或创建会话
@@ -161,13 +156,30 @@ func cloneSession(src *Session) (*Session, error) {
 	return &cloned, nil
 }
 
-// cleanupLoop 定期清理过期会话
-func (sm *SessionManager) cleanupLoop() {
+// StartCleanup 由所有者调用一次。返回的停止函数可重复调用，并等待清理协程退出。
+func (sm *SessionManager) StartCleanup() func() {
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		sm.cleanupLoop(stop)
+	}()
+	return sync.OnceFunc(func() {
+		close(stop)
+		<-done
+	})
+}
+
+func (sm *SessionManager) cleanupLoop(stop <-chan struct{}) {
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		sm.cleanup()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			sm.cleanup()
+		}
 	}
 }
 
@@ -222,22 +234,20 @@ func (sm *SessionManager) cleanup() {
 	}
 }
 
-// GetSessionByResponseID 通过 responseID 只读查找 session（不创建新 session）
+// GetSessionByResponseID 只读查找快照。未注入存储与空存储使用相同的未命中错误。
 func (sm *SessionManager) GetSessionByResponseID(responseID string) (*Session, error) {
-	sm.mu.RLock()
-	defer sm.mu.RUnlock()
-
-	sessionID, ok := sm.responseMapping[responseID]
-	if !ok {
-		return nil, fmt.Errorf("未找到 responseID 对应的会话: %s", responseID)
+	if sm != nil {
+		sm.mu.RLock()
+		defer sm.mu.RUnlock()
+		if sessionID, ok := sm.responseMapping[responseID]; ok {
+			session, exists := sm.sessions[sessionID]
+			if !exists {
+				return nil, fmt.Errorf("会话已过期: %s", sessionID)
+			}
+			return cloneSession(session)
+		}
 	}
-
-	session, exists := sm.sessions[sessionID]
-	if !exists {
-		return nil, fmt.Errorf("会话已过期: %s", sessionID)
-	}
-
-	return cloneSession(session)
+	return nil, fmt.Errorf("未找到 responseID 对应的会话: %s", responseID)
 }
 
 // CreateCompactedSession 创建一个压缩后的 session 并记录 responseID 映射

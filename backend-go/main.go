@@ -360,6 +360,8 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		100,          // 最多100条消息
 		100000,       // 最多100k tokens
 	)
+	stopSessionCleanup := sessionManager.StartCleanup()
+	defer stopSessionCleanup()
 	log.Printf("[Session-Init] 会话管理器已初始化")
 
 	// 初始化指标持久化存储（可选）

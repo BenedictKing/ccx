@@ -5,10 +5,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
-	"github.com/BenedictKing/ccx/internal/session"
 	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/gin-gonic/gin"
 )
@@ -40,10 +38,6 @@ func normalizeSSEFieldLine(line string) string {
 	return line
 }
 
-func newDefaultSessionManager() *session.SessionManager {
-	return session.NewSessionManager(24*time.Hour, 100, 100000)
-}
-
 func getRequestBodyBytes(c *gin.Context) ([]byte, error) {
 	if cached, ok := c.Get(requestBodyBytesContextKey); ok {
 		if bodyBytes, ok := cached.([]byte); ok {
@@ -71,7 +65,7 @@ func GetProvider(serviceType string) Provider {
 	case "claude":
 		return &ClaudeProvider{}
 	case "responses", "copilot":
-		return &ResponsesProvider{SessionManager: newDefaultSessionManager()}
+		return &ResponsesProvider{}
 	default:
 		return nil
 	}
