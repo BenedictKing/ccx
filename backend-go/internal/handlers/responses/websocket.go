@@ -49,7 +49,12 @@ func WebSocketHandler(
 	cfgManager *config.ConfigManager,
 	sessionManager *session.SessionManager,
 	channelScheduler *scheduler.ChannelScheduler,
+	trackers ...*WebSocketConnectionTracker,
 ) gin.HandlerFunc {
+	var tracker *WebSocketConnectionTracker
+	if len(trackers) > 0 {
+		tracker = trackers[0]
+	}
 	httpHandler := Handler(envCfg, cfgManager, sessionManager, channelScheduler)
 	bridgeRouter := gin.New()
 	bridgeRouter.POST("/v1/responses", httpHandler)
@@ -68,6 +73,12 @@ func WebSocketHandler(
 		conn, err := responsesWebSocketUpgrader.Upgrade(c.Writer, c.Request, nil)
 		if err != nil {
 			return
+		}
+		if tracker != nil && !tracker.Register(conn) {
+			return
+		}
+		if tracker != nil {
+			defer tracker.Unregister(conn)
 		}
 		defer conn.Close()
 		conn.SetReadLimit(responsesWebSocketReadLimit)

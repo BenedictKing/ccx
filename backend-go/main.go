@@ -799,7 +799,8 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	r.POST("/:routePrefix/v1/responses", responsesHandler)
 
 	// Responses WebSocket: 支持 Codex 原生 response.create over WebSocket。
-	responsesWebSocketHandler := responses.WebSocketHandler(envCfg, cfgManager, sessionManager, channelScheduler)
+	responsesWebSockets := responses.NewWebSocketConnectionTracker()
+	responsesWebSocketHandler := responses.WebSocketHandler(envCfg, cfgManager, sessionManager, channelScheduler, responsesWebSockets)
 	r.GET("/v1/responses", responsesWebSocketHandler)
 	r.GET("/:routePrefix/v1/responses", responsesWebSocketHandler)
 
@@ -948,6 +949,11 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 			log.Printf("[Server-Shutdown] 警告: 服务器关闭时发生错误: %v", err)
 		} else {
 			log.Println("[Server-Shutdown] 服务器已安全关闭")
+		}
+		if err := responsesWebSockets.Shutdown(ctx); err != nil {
+			log.Printf("[WebSocket-Shutdown] 警告: 等待升级连接结束失败: %v", err)
+		} else {
+			log.Println("[WebSocket-Shutdown] 升级连接已安全关闭")
 		}
 
 		// 恢复扫描可能更新配置及指标，先等最后一轮完成再关闭这些依赖。

@@ -620,12 +620,16 @@ func (s *SQLiteStore) AddRecord(record PersistentRecord) {
 	}
 	s.writeBuffer = append(s.writeBuffer, record)
 	shouldFlush := len(s.writeBuffer) >= s.batchSize
+	startFlush := shouldFlush && s.flushing.CompareAndSwap(false, true)
+	if startFlush {
+		// 在 Close 的 closed 门闩锁内登记，避免 Wait 已开始后再 Add。
+		s.asyncFlushWg.Add(1)
+	}
 	s.bufferMu.Unlock()
 
 	// 使用原子标记确保同一时间只有一个 flush goroutine 被调度
 	// 避免高并发下产生大量 goroutine 排队等待 flushMu
-	if shouldFlush && s.flushing.CompareAndSwap(false, true) {
-		s.asyncFlushWg.Add(1)
+	if startFlush {
 		go func() {
 			defer s.asyncFlushWg.Done()
 			defer s.flushing.Store(false)

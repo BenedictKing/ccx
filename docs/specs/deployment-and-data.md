@@ -85,7 +85,7 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 - 配置损坏、3.0 权威配置、迁移保存失败或证书配置非法时启动失败并保留原数据，不自动清空重建。
 - SQLite 初始化失败可按模块降级内存并记录警告；报表、长期历史和重启恢复能力必须明确降级，不能宣称持久化正常。
 - 生产默认密钥、额外代理 Key 缺独立管理 Key 或 Key 重复属于启动配置错误，必须在监听前修正。
-- 收到 SIGINT/SIGTERM 后先停止 HTTP 接入，给在途 HTTP 请求 10 秒完成。正常关闭等待定时恢复循环退出（含正在执行的恢复及检查点处理），再解绑 Key 操作观察者，关闭 Key 操作、路由和指标存储，写出有变更的对话状态，并通知调度器和限速器停止。HTTP 服务返回后外层最多等待关闭流程 15 秒，超时记录警告，此时无法保证全部写出。
+- 收到 SIGINT/SIGTERM 后先停止 HTTP 接入，给在途 HTTP 请求 10 秒完成。随后向已升级的 Responses WebSocket 发送 1001 并等待其 handler 退出，使用同一 10 秒关闭期限；期限到达后强制关闭剩余连接并继续收尾。正常关闭等待定时恢复循环退出（含正在执行的恢复及检查点处理），再解绑 Key 操作观察者，排空 Key 操作、路由和指标写入，写出有变更的对话状态，并通知调度器和限速器停止。SQLite 异步 flush 在关闭门闩内登记并在存储关闭前等待。HTTP 服务返回后外层最多等待关闭流程 15 秒，超时记录警告，此时无法保证全部写出。
 - 回滚二进制前核对新配置和数据库是否被旧版本理解；新子代理策略、UID、密文账号和新增持久字段可能需要同步恢复备份。
 - 恢复配置备份不自动恢复远端站点已删除 Key、远端分组或客户端 Agent 文件；这些需要各自对账/Restore。
 - 日志关闭只影响文件输出，不等于关闭控制台；禁用响应日志也不能追溯删除既有日志，敏感文件轮换和备份仍需访问控制。
@@ -108,7 +108,7 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 
 ## 7. 实现与测试索引
 
-- 启动、CLI 和关闭：`backend-go/main.go`。Unix 基线 `backend-go/lifecycle_unix_test.go` 在专属子进程验证健康响应、两种关闭信号下的在途 HTTP 请求、正常退出，以及该请求的路由终态、指标和对话落盘。恢复循环的在途扫描和退出等待见 `backend-go/recovery_state_test.go`。超时退出、已升级的 WebSocket 连接、积压队列和其他后台协程的逐一退出仍需单独验证。
+- 启动、CLI 和关闭：`backend-go/main.go`。Unix 子进程测试验证健康响应、SIGINT/SIGTERM 在途 HTTP 排空、Responses WebSocket 以 1001 关闭、正常进程退出，以及 HTTP 请求的路由终态、指标和对话落盘。恢复循环的在途扫描与退出等待见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`；指标异步 flush 的关闭屏障见 `backend-go/internal/metrics/store_lifecycle_test.go`。关闭总期限仍为 15 秒，超时路径不保证所有持久化完成。
 - 环境变量与密钥校验：`config/env.go`及 `middleware/auth_test.go`。
 - 配置加载与迁移：`config/config_loader.go`、`config_upgrade_29_test.go`、`config_priority_migration_test.go`、`config_upgrade_snapshot_test.go`。
 - 配置备份：`config/config_loader.go`的 save/backup 实现。
