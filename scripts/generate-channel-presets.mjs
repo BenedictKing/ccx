@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { syncGeneratedFiles } from './sync-generated-files.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const reasoningEfforts = ['none', 'low', 'medium', 'high', 'xhigh', 'max']
@@ -275,12 +276,15 @@ function formatGo(config, source) {
   return `${lines.join('\n')}\n`
 }
 
+const outputs = []
 for (const config of generatedSources) {
   const source = readPresetSource(config.sourceFile)
   const ts = formatTs(config, source)
-  writeFileSync(join(root, config.webTsPath), ts)
-  writeFileSync(join(root, config.desktopTsPath), ts)
+  outputs.push({ path: config.webTsPath, contents: ts })
+  outputs.push({ path: config.desktopTsPath, contents: ts })
   if (config.goPath) {
-    writeFileSync(join(root, config.goPath), formatGo(config, source))
+    outputs.push({ path: config.goPath, contents: formatGo(config, source) })
   }
 }
+
+syncGeneratedFiles(root, outputs)

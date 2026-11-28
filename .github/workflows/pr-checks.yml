@@ -37,6 +37,11 @@ jobs:
           go-version-file: backend-go/go.mod
           cache-dependency-path: backend-go/go.sum
 
+      - name: Check generated shared data
+        run: |
+          bun scripts/generate-model-registry.mjs --check
+          bun scripts/generate-channel-presets.mjs --check
+
       - name: Test backend
         working-directory: backend-go
         run: go test ./...

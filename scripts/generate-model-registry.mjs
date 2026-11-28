@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { syncGeneratedFiles } from './sync-generated-files.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const registryPath = join(root, 'shared/model-registry/ccx_model_registry.json')
@@ -142,6 +143,11 @@ function toGoCapability(capability) {
 }
 
 function generateGo(patternMap) {
+  const patterns = Object.keys(patternMap)
+  const keyWidth = patterns.reduce(
+    (width, pattern) => Math.max(width, quoteGoString(pattern).length),
+    0,
+  )
   const lines = [
     'package config',
     '',
@@ -156,8 +162,10 @@ function generateGo(patternMap) {
     'func generatedBuiltinUpstreamModelCapabilities() map[string]UpstreamModelCapability {',
     '\treturn map[string]UpstreamModelCapability{',
   ]
-  for (const pattern of Object.keys(patternMap)) {
-    lines.push(`\t\t${quoteGoString(pattern)}: ${formatGoCapability(toGoCapability(patternMap[pattern]))},`)
+  for (const pattern of patterns) {
+    const key = quoteGoString(pattern)
+    const padding = ' '.repeat(keyWidth - key.length + 1)
+    lines.push(`\t\t${key}:${padding}${formatGoCapability(toGoCapability(patternMap[pattern]))},`)
   }
   lines.push('\t}', '}')
   return `${lines.join('\n')}\n`
@@ -175,15 +183,17 @@ function generateDesktopTs(patternMap) {
 
 const patternMap = expandedPatternMap()
 
-writeFileSync(
-  join(root, 'backend-go/internal/config/generated_model_registry.go'),
-  generateGo(patternMap),
-)
-writeFileSync(
-  join(root, 'frontend/src/generated/modelRegistry.ts'),
-  generateTs(patternMap),
-)
-writeFileSync(
-  join(root, 'desktop/frontend/src/generated/model-registry.ts'),
-  generateDesktopTs(patternMap),
-)
+syncGeneratedFiles(root, [
+  {
+    path: 'backend-go/internal/config/generated_model_registry.go',
+    contents: generateGo(patternMap),
+  },
+  {
+    path: 'frontend/src/generated/modelRegistry.ts',
+    contents: generateTs(patternMap),
+  },
+  {
+    path: 'desktop/frontend/src/generated/model-registry.ts',
+    contents: generateDesktopTs(patternMap),
+  },
+])
