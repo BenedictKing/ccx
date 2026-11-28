@@ -124,8 +124,10 @@ export function useAppController() {
   }
 
   const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean }) => {
+    const page = channelStore.channelPageVersion
     try {
       const result = await channelStore.saveChannel(channel, dialogStore.editingChannel?.index ?? null, options)
+      if (page !== channelStore.channelPageVersion) return result
       showToast(result.message, 'success')
       if (result.quickAddMessage) {
         showToast(result.quickAddMessage, 'info')
@@ -136,7 +138,7 @@ export function useAppController() {
 
       return result
     } catch (error) {
-      handleAuthError(error)
+      if (page === channelStore.channelPageVersion) handleAuthError(error)
       return undefined
     }
   }

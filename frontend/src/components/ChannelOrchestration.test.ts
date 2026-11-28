@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { createPinia } from 'pinia'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, channelKindFromRoute, type Channel, type ChannelKind, type ChannelMetrics } from '../services/api'
+import { useChannelStore } from '../stores/channel'
+import { usePreferencesStore } from '../stores/preferences'
+import ChannelsView from '../views/ChannelsView.vue'
+import ChannelOrchestration from './ChannelOrchestration.vue'
+import ChannelStatusBadge from './ChannelStatusBadge.vue'
+
+vi.mock('../i18n', async original => ({
+  ...await original<typeof import('../i18n')>(),
+  useI18n: () => ({ t: (key: string) => key })
+}))
+
+function deferred<T>() {
+  let resolve!: (_value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+const channel = (name: string, index = 0): Channel => ({
+  name, index, baseUrl: 'https://example.test', serviceType: 'openai', apiKeys: [], status: 'suspended'
+})
+const metric = (count: number): ChannelMetrics => ({
+  channelIndex: 0, requestCount: count, successCount: count, failureCount: 0,
+  successRate: 100, errorRate: 0, consecutiveFailures: 0, latency: 0
+})
+const stats = { activeChannelCount: 1, multiChannelMode: false, traceAffinityCount: 0,
+  traceAffinityTTL: '30m', failureThreshold: 50, windowSize: 10 }
+const dashboard = (type: ChannelKind = 'messages') => ({
+  channels: [channel(type)], metrics: [metric(type === 'vectors' ? 22 : 11)], stats
+})
+
+enableAutoUnmount(afterEach)
+beforeEach(() => {
+  vi.spyOn(api, 'getChannelDashboard').mockImplementation(async type => dashboard(type))
+  vi.spyOn(api, 'getChannelMetrics').mockResolvedValue([])
+  vi.spyOn(api, 'getSchedulerStats').mockResolvedValue(stats)
+})
+afterEach(() => vi.restoreAllMocks())
+
+async function openChannels(route: RouteRecordRaw = { path: '/channels/:type', component: ChannelsView, props: true }) {
+  const router = createRouter({ history: createMemoryHistory(), routes: [route] })
+  const pinia = createPinia()
+  await router.push('/channels/vectors')
+  const slot = { template: '<div><slot /></div>' }
+  const wrapper = mount(RouterView, {
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        VCard: slot, VCardTitle: slot, VAvatar: slot, VChip: slot, VIcon: slot, VList: slot,
+        VListItemTitle: slot, VDivider: true, VExpandTransition: slot, VProgressCircular: true,
+        VBtn: { template: '<button><slot /></button>' }, VListItem: { template: '<button><slot /></button>' },
+        VTextField: true, VTooltip: true, VMenu: slot, ChannelStatusBadge: true,
+        VTabs: true, VTab: true, ChannelLogsDialog: true, SchedulerDiagnoseDialog: true,
+        draggable: { props: ['modelValue'], template: '<div><slot v-for="(element,index) in modelValue" name="item" :element="element" :index="index" /></div>' }
+      }
+    }
+  })
+  const store = useChannelStore(pinia)
+  await store.refreshChannels()
+  await router.push('/channels/images')
+  await store.refreshChannels()
+  await flushPromises()
+  return { router, wrapper, store, pinia }
+}
+
+describe('切换协议时的渠道编排', () => {
+  it.each(['resume', 'promotion'] as const)('%s 的后续写入绑定到点击的渠道', async action => {
+    const pending = deferred<Awaited<ReturnType<typeof api.resumeChannel>>>()
+    const resume = vi.spyOn(api, 'resumeChannel').mockReturnValue(pending.promise)
+    const status = vi.spyOn(api, 'setChannelStatus').mockResolvedValue()
+    const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
+    const { router, wrapper } = await openChannels()
+    const component = wrapper.getComponent(ChannelOrchestration)
+    const button = action === 'resume'
+      ? component.get('button[title="orchestration.resume"]')
+      : component.findAll('button').find(item => item.text() === 'orchestration.promotion')!
+    await button.trigger('click')
+    expect(resume.mock.calls).toEqual([['images', 0]])
+    await router.push('/channels/vectors')
+    pending.resolve({ success: true, message: 'ok', restoredKeys: 1 })
+    await flushPromises()
+    expect(status.mock.calls).toEqual([['images', 0, 'active']])
+    expect(promotion.mock.calls).toEqual(action === 'promotion' ? [['images', 0, 300]] : [])
+    expect(component.emitted('refresh')).toBeUndefined()
+    expect(component.emitted('success')).toBeUndefined()
+  })
+
+  it('独立指标返回后保留新协议的 dashboard 数据', async () => {
+    const late = deferred<ChannelMetrics[]>()
+    vi.mocked(api.getChannelMetrics).mockImplementation(type =>
+      type === 'images' ? late.promise : Promise.resolve([metric(22)]))
+    // 独立编排组件允许省略 dashboard；切到已缓存的协议后由父页提供指标。
+    const { router, wrapper } = await openChannels({
+      path: '/channels/:type', component: ChannelOrchestration,
+      props: route => {
+        const type = channelKindFromRoute(route.params.type)
+        return { channelType: type, currentChannelIndex: 0, channels: [channel(type)],
+          dashboardMetrics: type === 'vectors' ? [metric(22)] : undefined, dashboardStats: stats }
+      }
+    })
+    expect(api.getChannelMetrics).toHaveBeenCalledWith('images')
+    await router.push('/channels/vectors')
+    await flushPromises()
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(22)
+    late.resolve([metric(11)])
+    await flushPromises()
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(22)
+  })
+
+  it('切回同一协议时旧请求不能写回或结束本次加载', async () => {
+    const first = deferred<ChannelMetrics[]>()
+    const second = deferred<ChannelMetrics[]>()
+    vi.mocked(api.getChannelMetrics).mockResolvedValueOnce([metric(22)]).mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce([metric(22)]).mockReturnValueOnce(second.promise)
+    const { router, wrapper } = await openChannels({
+      path: '/channels/:type', component: ChannelOrchestration, props: route => ({
+        channelType: channelKindFromRoute(route.params.type), currentChannelIndex: 0, channels: [channel('test')]
+      })
+    })
+    await router.push('/channels/vectors')
+    await router.push('/channels/images')
+    await flushPromises()
+    first.resolve([metric(11)])
+    await flushPromises()
+    expect(wrapper.find('v-progress-circular-stub').exists()).toBe(true)
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')).toBeUndefined()
+    second.resolve([metric(33)])
+    await flushPromises()
+    expect(wrapper.find('v-progress-circular-stub').exists()).toBe(false)
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(33)
+  })
+
+  it('切走再切回时丢弃队列中旧 dashboard 的返回', async () => {
+    const { router, wrapper, store } = await openChannels()
+    const oldRead = deferred<ReturnType<typeof dashboard>>()
+    const newRead = deferred<ReturnType<typeof dashboard>>()
+    const read = vi.mocked(api.getChannelDashboard).mockClear()
+      .mockReturnValueOnce(oldRead.promise)
+      .mockReturnValueOnce(newRead.promise)
+    const firstRefresh = store.refreshChannels()
+    await router.push('/channels/vectors')
+    await router.push('/channels/images')
+    const reenteredRefresh = store.refreshChannels()
+    oldRead.resolve({ ...dashboard('images'), metrics: [metric(99)] })
+    await flushPromises()
+    expect(read.mock.calls).toEqual([['images'], ['images']])
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(11)
+    newRead.resolve({ ...dashboard('images'), metrics: [metric(33)] })
+    await Promise.all([firstRefresh, reenteredRefresh])
+    await flushPromises()
+    expect(wrapper.getComponent(ChannelStatusBadge).props('metrics')?.requestCount).toBe(33)
+  })
+
+  it.each(['top', 'bottom'] as const)('快速添加在原协议读回并完成 %s 放置', async placement => {
+    const { router, store, pinia } = await openChannels()
+    const preferences = usePreferencesStore(pinia)
+    preferences.setNewChannelPlacement(placement)
+    const adding = deferred<void>()
+    vi.spyOn(api, 'addImagesChannel').mockReturnValueOnce(adding.promise)
+    const reorder = vi.spyOn(api, 'reorderChannels').mockResolvedValue()
+    const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
+    const read = vi.mocked(api.getChannelDashboard).mockClear().mockImplementation(async type =>
+      type === 'images' ? { ...dashboard(type), channels: [channel('new'), channel('older', 1)] } : dashboard(type))
+    const work = store.saveChannel(channel('new'), null, { isQuickAdd: true })
+    await router.push('/channels/vectors')
+    await store.refreshChannels()
+    preferences.setNewChannelPlacement(placement === 'top' ? 'bottom' : 'top')
+    adding.resolve()
+    const result = await work
+    expect(result.success).toBe(true)
+    expect(read.mock.calls).toEqual([['vectors'], ['images']])
+    expect(reorder.mock.calls).toEqual([['images', placement === 'top' ? [0, 1] : [1, 0]]])
+    expect(promote.mock.calls).toEqual(placement === 'top' ? [['images', 0, 300]] : [])
+  })
+})

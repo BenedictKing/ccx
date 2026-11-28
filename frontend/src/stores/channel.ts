@@ -26,6 +26,7 @@ export const useChannelStore = defineStore('channel', () => {
 
   // 当前选中的 API 类型
   const activeTab = ref<ChannelKind>('messages')
+  const channelPageVersion = ref(0)
 
   // 路由同步：从路由读取当前类型
   const router = useRouter()
@@ -33,8 +34,9 @@ export const useChannelStore = defineStore('channel', () => {
 
   // 监听路由变化，同步 activeTab（确保兼容性）
   watch(currentChannelType, (newType) => {
+    channelPageVersion.value++
     activeTab.value = newType
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
 
   // 三种 API 类型的渠道数据
   const channelsData = ref<ChannelsResponse>({
@@ -170,9 +172,11 @@ export const useChannelStore = defineStore('channel', () => {
     if (refreshLoopPromise) return refreshLoopPromise
 
     const doRefresh = async (tab: ChannelKind) => {
+      const page = channelPageVersion.value
       try {
         // 统一使用 dashboard 接口
         const dashboard = await api.getChannelDashboard(tab)
+        if (page !== channelPageVersion.value) return
 
         // 根据 tab 更新对应的数据和缓存
         switch (tab) {
@@ -251,6 +255,7 @@ export const useChannelStore = defineStore('channel', () => {
 
         lastRefreshSuccess.value = true
       } catch (error) {
+        if (page !== channelPageVersion.value) return
         lastRefreshSuccess.value = false
         throw error
       }
@@ -280,6 +285,7 @@ export const useChannelStore = defineStore('channel', () => {
     options?: { isQuickAdd?: boolean }
   ): Promise<{ success: boolean; message: string; quickAddMessage?: string; channelId?: number }> {
     const type = activeTab.value
+    const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
     const isResponses = type === 'responses'
     const isGemini = type === 'gemini'
     const isChat = type === 'chat'
@@ -320,25 +326,13 @@ export const useChannelStore = defineStore('channel', () => {
 
       // 快速添加模式：根据用户偏好将新渠道放到队列顶部（含 5 分钟促销期）或末尾
       if (options?.isQuickAdd) {
-        await refreshChannels() // 先刷新获取新渠道的 index
-        const data = isChat
-          ? chatChannelsData.value
-          : isVectors
-            ? vectorsChannelsData.value
-          : isImages
-            ? imagesChannelsData.value
-            : isGemini
-              ? geminiChannelsData.value
-              : (isResponses ? responsesChannelsData.value : channelsData.value)
-
+        // 写操作直接读回创建协议的数据，页面轮询和切换不参与定位。
+        const { channels: allChannels } = await api.getChannelDashboard(type)
         // 后端 AddUpstream 把新渠道 prepend 到首位，因此通过 name 精确匹配定位
         // （不能用 "index 最大" 启发——后端是 unshift，新渠道 index = 0；其他渠道 index 全部 +1）
-        const allChannels = data.channels || []
         const newChannel = allChannels.find(ch => ch.name === channel.name && ch.status !== 'disabled')
         if (newChannel) {
           try {
-            const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
-
             // 1. 重新排序：根据偏好决定新渠道放首位还是末尾（其余渠道按既有 priority/index 升序）
             const otherIndexes = allChannels
               .filter(ch => ch.index !== newChannel.index && ch.status !== 'disabled')
@@ -578,6 +572,7 @@ export const useChannelStore = defineStore('channel', () => {
   return {
     // 状态
     activeTab,
+    channelPageVersion,
     channelsData,
     chatChannelsData,
     imagesChannelsData,

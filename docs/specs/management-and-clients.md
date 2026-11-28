@@ -23,6 +23,8 @@ Web 与 Desktop 共享 CCX 管理 API，提供渠道、站点、观测和运行�
 - `/conversations` 仅保留到 `/channels/messages` 的兼容跳转，不再展示驾驶舱。
 - 协议页顺序为全局统计/模型去向、渠道概况、普通或子代理编排；渠道编辑、日志、能力测试、Key 运维和诊断使用对应对话框/侧栏。
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
+- 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
+- 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
 - Web 的 TypeScript `target`/`lib` 与 Vite `build.target` 统一为 ES2022。Web 使用的排序逻辑保留复制后 `sort()`，确认对话框保留 `new Promise()`，避免引入 `toSorted()`、`Promise.withResolvers()` 或对应的 polyfill。Vite 8 的 CSS 目标映射包含 Safari/iOS 16.4；实际运行仍取决于浏览器 API（如 `AbortSignal.timeout()`）及依赖，iOS 15 未经验证。
 
 ### Desktop
@@ -102,6 +104,7 @@ Web 与 Desktop 共享 CCX 管理 API，提供渠道、站点、观测和运行�
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - Web 页面：`ChannelsView.vue`、`SiteOnboardingView.vue`及组件测试。
+- Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。
 - Desktop 页面：`desktop/frontend/src/App.vue`、`components/layout/Sidebar.vue`。
 - Desktop 服务桥：`desktop/app.go`、`internal/backend/` 的 Manager 实现。

@@ -754,6 +754,9 @@ const matchesSearch = (channel: Channel) => {
 const schedulerStats = ref<SchedulerStatsResponse | null>(null)
 const isLoadingMetrics = ref(false)
 const isSavingOrder = ref(false)
+// 每次进入协议页都有独立身份；切回同协议时也能识别上次访问的写操作。
+let channelPage = { type: props.channelType }
+let metricsRequest = 0
 const showSchedulerDiagnoseDialog = ref(false)
 const showKeyOperations = ref(false)
 const keyOperationsChannelUid = ref('')
@@ -1016,17 +1019,12 @@ const initActiveChannels = () => {
 // 去掉 deep: true，避免深度遍历 apiKeys/modelMapping 等嵌套结构的性能开销
 watch(() => props.channels, initActiveChannels, { immediate: true })
 
-// Watch dashboard prop changes (merged data passed from the parent component)
-watch(() => props.dashboardMetrics, (newMetrics) => {
-  if (newMetrics) {
-    metrics.value = newMetrics
-  }
+watch(() => props.dashboardMetrics, data => {
+  if (data) metrics.value = data
 }, { immediate: true })
 
-watch(() => props.dashboardStats, (newStats) => {
-  if (newStats) {
-    schedulerStats.value = newStats
-  }
+watch(() => props.dashboardStats, data => {
+  if (data) schedulerStats.value = data
 }, { immediate: true })
 
 // Watch recentActivity prop changes
@@ -1035,13 +1033,16 @@ watch(() => props.dashboardRecentActivity, (newActivity) => {
 }, { immediate: true })
 
 // Watch channelType changes - refresh metrics and collapse charts on switch
-watch(() => props.channelType, () => {
+watch(() => props.channelType, type => {
+  channelPage = { type }
+  ++metricsRequest
+  metrics.value = props.dashboardMetrics ?? []
+  schedulerStats.value = props.dashboardStats ?? null
+  isLoadingMetrics.value = false
+  isSavingOrder.value = false
   searchQuery.value = '' // Clear the search when switching tabs
   expandedChannelIndex.value = null // Collapse the expanded chart
-  // Refresh locally if dashboard props are not being used
-  if (!props.dashboardMetrics) {
-    refreshMetrics()
-  }
+  void refreshMetrics()
 })
 
 // Fetch channel metrics
@@ -1211,18 +1212,22 @@ const {
 
 // Refresh metrics
 const refreshMetrics = async () => {
+  if (props.dashboardMetrics && props.dashboardStats) return
+  const request = ++metricsRequest
+  const type = props.channelType
   isLoadingMetrics.value = true
   try {
     const [metricsData, statsData] = await Promise.all([
-      api.getChannelMetrics(props.channelType),
-      api.getSchedulerStats(props.channelType)
+      api.getChannelMetrics(type),
+      api.getSchedulerStats(type)
     ])
-    metrics.value = metricsData
-    schedulerStats.value = statsData
+    if (request !== metricsRequest) return
+    metrics.value = props.dashboardMetrics ?? metricsData
+    schedulerStats.value = props.dashboardStats ?? statsData
   } catch (error) {
-    console.error('Failed to load metrics:', error)
+    if (request === metricsRequest) console.error('Failed to load metrics:', error)
   } finally {
-    isLoadingMetrics.value = false
+    if (request === metricsRequest) isLoadingMetrics.value = false
   }
 }
 
@@ -1240,19 +1245,21 @@ const onDragChange = () => {
 
 // Save order
 const saveOrder = async () => {
+  const page = channelPage
   isSavingOrder.value = true
   try {
     const order = activeChannels.value.map(ch => ch.index)
-    await api.reorderChannels(props.channelType, order)
+    await api.reorderChannels(page.type, order)
     // Do not call emit('refresh') to avoid list flicker caused by parent refresh
   } catch (error) {
+    if (page !== channelPage) return
     console.error('Failed to save order:', error)
     const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
     emit('error', t('toast.operationFailed', { message: errorMessage }))
     // Reinitialize the list when save fails to restore the original order
     initActiveChannels()
   } finally {
-    isSavingOrder.value = false
+    if (page === channelPage) isSavingOrder.value = false
   }
 }
 
@@ -1287,23 +1294,14 @@ const moveChannelToBottom = async (channelIndex: number) => {
   await saveOrder()
 }
 
-const setChannelStatusInternal = async (
-  channelId: number,
-  status: ChannelStatus,
-  options: { refresh?: boolean } = {}
-) => {
-  const { refresh = true } = options
-  await api.setChannelStatus(props.channelType, channelId, status)
-  if (refresh) {
-    emit('refresh')
-  }
-}
-
 // Set channel status
 const setChannelStatus = async (channelId: number, status: ChannelStatus) => {
+  const page = channelPage
   try {
-    await setChannelStatusInternal(channelId, status)
+    await api.setChannelStatus(page.type, channelId, status)
+    if (page === channelPage) emit('refresh')
   } catch (error) {
+    if (page !== channelPage) return
     console.error('Failed to set channel status:', error)
     const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
     emit('error', t('toast.operationFailed', { message: errorMessage }))
@@ -1315,23 +1313,9 @@ const enableChannel = async (channelId: number) => {
   await setChannelStatus(channelId, 'active')
 }
 
-const resumeChannelInternal = async (
-  channelId: number,
-  options: { refresh?: boolean, notify?: boolean } = {}
-) => {
-  const { refresh = true, notify = true } = options
-
-  const result = await api.resumeChannel(props.channelType, channelId)
-  await setChannelStatusInternal(channelId, 'active', { refresh })
-
-  if (notify) {
-    if ((result?.restoredKeys || 0) > 0) {
-      emit('success', t('orchestration.resumeSuccessWithKeys', { count: result?.restoredKeys || 0 }))
-    } else {
-      emit('success', t('orchestration.resumeSuccess'))
-    }
-  }
-
+const resumeAndActivate = async (type: ChannelKind, channelId: number) => {
+  const result = await api.resumeChannel(type, channelId)
+  await api.setChannelStatus(type, channelId, 'active')
   return result
 }
 
@@ -1353,35 +1337,42 @@ const getChannelRowClass = (channel: Channel) => {
 
 // Resume channel (reset metrics and set it to active)
 const resumeChannel = async (channelId: number) => {
+  const page = channelPage
   try {
-    await resumeChannelInternal(channelId)
+    const result = await resumeAndActivate(page.type, channelId)
+    if (page !== channelPage) return
+    const restoredKeys = result?.restoredKeys ?? 0
+    emit('refresh')
+    emit('success', restoredKeys > 0
+      ? t('orchestration.resumeSuccessWithKeys', { count: restoredKeys })
+      : t('orchestration.resumeSuccess'))
   } catch (error) {
+    if (page !== channelPage) return
     console.error('Failed to resume channel:', error)
     const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
     emit('error', t('toast.operationFailed', { message: errorMessage }))
   }
 }
 
-// Set channel promotion via the correct API for the current channel type
-const setChannelPromotionInternal = async (channelId: number, durationSeconds: number) => {
-  await api.setChannelPromotion(props.channelType, channelId, durationSeconds)
-}
-
 // Set the channel promotion period (boost priority)
 const setPromotion = async (channel: Channel) => {
+  const page = channelPage
+  const { index, name } = channel
   try {
     const PROMOTION_DURATION = 300 // 5 minutes
 
     // If the channel is in a breaker-managed state, resume it first
     if (isBreakerManagedChannel(channel)) {
-      await resumeChannelInternal(channel.index, { refresh: false, notify: false })
+      await resumeAndActivate(page.type, index)
     }
 
-    await setChannelPromotionInternal(channel.index, PROMOTION_DURATION)
+    await api.setChannelPromotion(page.type, index, PROMOTION_DURATION)
+    if (page !== channelPage) return
     emit('refresh')
     // Notify the user
-    emit('success', t('orchestration.promotionSuccess', { name: channel.name }))
+    emit('success', t('orchestration.promotionSuccess', { name }))
   } catch (error) {
+    if (page !== channelPage) return
     emit('refresh')
     console.error('Failed to set promotion:', error)
     const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
@@ -1406,6 +1397,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  ++metricsRequest
   if (copyTimeoutId) {
     clearTimeout(copyTimeoutId)
     copyTimeoutId = null
