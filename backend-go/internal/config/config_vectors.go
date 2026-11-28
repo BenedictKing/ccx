@@ -170,10 +170,7 @@ func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate
 		return false, err
 	}
 
-	// 保存修改前的配置快照用于变更检测
-	originalConfig := cm.config.deepCopy()
-
-	upstream := &cm.config.VectorsUpstream[index]
+	next, upstream := cm.config.forChannelUpdate("vectors", index)
 	serviceType, err := normalizeVectorsServiceType(upstream.ServiceType)
 	if err != nil {
 		return false, err
@@ -413,12 +410,12 @@ func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate
 	}
 
 	// 检测配置是否真的发生了变化
-	if !cm.hasConfigChanged(originalConfig, cm.config) {
+	if !cm.hasConfigChanged(cm.config, next) {
 		log.Printf("[Config-Upstream] Vectors 渠道 [%d] %s 配置未发生实质性变化，跳过保存", index, upstream.Name)
 		return shouldResetMetrics, nil
 	}
 
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return false, err
 	}
 

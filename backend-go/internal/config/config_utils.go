@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -427,6 +428,20 @@ func IsChannelInPromotion(upstream *UpstreamConfig) bool {
 	return time.Now().Before(*upstream.PromotionUntil)
 }
 
+// forChannelUpdate 隔离目标渠道，也隔离保存时可能在任意协议补齐的旧渠道 UID。
+// 其余配置按值保留，避免 JSON 往返丢失内存字段或在编码失败时退回原配置。
+func (cfg Config) forChannelUpdate(protocol string, index int) (Config, *UpstreamConfig) {
+	cfg.Upstream = slices.Clone(cfg.Upstream)
+	cfg.ChatUpstream = slices.Clone(cfg.ChatUpstream)
+	cfg.ResponsesUpstream = slices.Clone(cfg.ResponsesUpstream)
+	cfg.GeminiUpstream = slices.Clone(cfg.GeminiUpstream)
+	cfg.ImagesUpstream = slices.Clone(cfg.ImagesUpstream)
+	cfg.VectorsUpstream = slices.Clone(cfg.VectorsUpstream)
+	channel := &UpstreamsForProtocol(cfg, protocol)[index]
+	*channel = *channel.Clone()
+	return cfg, channel
+}
+
 // ============== UpstreamConfig 方法 ==============
 
 // Clone 深拷贝 UpstreamConfig（用于避免并发修改问题）
@@ -435,6 +450,7 @@ func IsChannelInPromotion(upstream *UpstreamConfig) bool {
 func (u *UpstreamConfig) Clone() *UpstreamConfig {
 	cloned := *u // 浅拷贝
 	cloned.GroupMultiplier = cloneGroupMultiplier(u.GroupMultiplier)
+	cloned.ReasoningMapping = maps.Clone(u.ReasoningMapping)
 
 	// 深拷贝切片字段
 	if u.BaseURLs != nil {
@@ -582,9 +598,7 @@ func applyAPIKeyConfigUpdate(upstream *UpstreamConfig, updates UpstreamUpdate) {
 }
 
 func cloneEmbeddingCapability(capability EmbeddingCapability) EmbeddingCapability {
-	if capability.SupportedDimensions != nil {
-		capability.SupportedDimensions = append([]int(nil), capability.SupportedDimensions...)
-	}
+	capability.SupportedDimensions = slices.Clone(capability.SupportedDimensions)
 	if capability.Normalized != nil {
 		normalized := *capability.Normalized
 		capability.Normalized = &normalized
@@ -601,9 +615,7 @@ func cloneAPIKeyConfig(cfg APIKeyConfig) APIKeyConfig {
 		v := *cfg.RateLimitAutoFromHeaders
 		cfg.RateLimitAutoFromHeaders = &v
 	}
-	if cfg.Models != nil {
-		cfg.Models = append([]string(nil), cfg.Models...)
-	}
+	cfg.Models = slices.Clone(cfg.Models)
 	return cfg
 }
 
@@ -615,9 +627,7 @@ func cloneAgentModelProfile(profile AgentModelProfile) AgentModelProfile {
 }
 
 func cloneUpstreamModelCapability(capability UpstreamModelCapability) UpstreamModelCapability {
-	if capability.ReasoningEfforts != nil {
-		capability.ReasoningEfforts = append([]string(nil), capability.ReasoningEfforts...)
-	}
+	capability.ReasoningEfforts = slices.Clone(capability.ReasoningEfforts)
 	if capability.Capabilities != nil {
 		capabilities := make(map[string]bool, len(capability.Capabilities))
 		for key, value := range capability.Capabilities {
@@ -640,7 +650,7 @@ func cloneUpstreamModelCapability(capability UpstreamModelCapability) UpstreamMo
 			pricing.OutputPrice = &value
 		}
 		if capability.Pricing.Tiers != nil {
-			pricing.Tiers = append([]ModelPricingTier(nil), capability.Pricing.Tiers...)
+			pricing.Tiers = slices.Clone(capability.Pricing.Tiers)
 			for i := range pricing.Tiers {
 				if pricing.Tiers[i].InputCacheHitPrice != nil {
 					value := *pricing.Tiers[i].InputCacheHitPrice
@@ -658,9 +668,7 @@ func cloneUpstreamModelCapability(capability UpstreamModelCapability) UpstreamMo
 		}
 		capability.Pricing = &pricing
 	}
-	if capability.Sources != nil {
-		capability.Sources = append([]string(nil), capability.Sources...)
-	}
+	capability.Sources = slices.Clone(capability.Sources)
 	return capability
 }
 
