@@ -60,8 +60,18 @@
 - 状态：完成。
 - 改进：在父 `internal/handlers` 包增加 Go AST 架构测试，扫描六个协议包的生产 Go 文件并拒绝直接导入父包；模块路径按后缀判断，避免重复维护仓库完整 import path。
 - 验证：`go test ./...`、gofmt 和导入图检查通过；六个协议包均无父包依赖。
-- 提交：待提交。
+- 提交：`db5b7651`。
+
+### G-009 构建与工具链来源统一
+
+- 状态：进行中。
+- 基线：后端与 Desktop 是独立 Go module，分别声明 Go 1.25.11 和 1.27.3；工作流硬编码版本。Web 和 Desktop 使用 Bun 1.4.5，但 CI 未固定版本。根嵌入缓存不跟踪依赖 manifest/lock，Desktop 依赖任务还将兼容 pnpm 锁文件作为安装输入。
+- 改进：所有 Go setup 改为从对应 `go.mod` 读取；根 `.bun-version` 固定 Bun 1.4.5，六个 PR/发布 setup-bun 步骤引用它；根 Makefile 前端嵌入缓存纳入 Bun 版本、package.json、bun.lock 和图标校验脚本；Desktop 安装缓存改为只跟踪权威 Bun 锁文件。
+- 验证：六个 Bun 步骤与全部 Go setup 配置按清单验证；三个 workflow YAML 可解析；`.bun-version` 与本机 Bun 都是 1.4.5；`make embed-frontend` 首次因新增 hash 输入触发构建，重复 `make build` 命中 hash 并完成后端构建；Desktop 依赖冻结安装、20 个测试文件/112 项测试及生产构建通过。
+- Desktop Vite 构建现有 VueUse 注释与大 chunk 警告仍存在，本批没有更改依赖或代码来规避它们。
+- 验证缺口：没有在 CI runner 上实测 `setup-bun`/`setup-go` 动作本身，仅验证输入文件、YAML 和本地同版本行为。
+- 提交：`cd0b72b4`。
 
 ## 下一步
 
-G-001、G-002、G-004 与 G-007 已完成。继续核对配置/环境状态权威来源和构建工具链，保持每批独立提交。
+G-001、G-002、G-004、G-007 与 G-009 已完成。下一步核对配置与环境状态的权威来源，再审查剩余构建和依赖漂移。
