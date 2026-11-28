@@ -1,7 +1,7 @@
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
-import { api, fetchHealth, ApiError, type Channel } from '../services/api'
+import { api, fetchHealth, ApiError, SessionUnauthorizedError, type Channel } from '../services/api'
 import { versionService } from '../services/version'
 import { useAuthStore } from '../stores/auth'
 import { useChannelStore } from '../stores/channel'
@@ -116,10 +116,11 @@ export function useAppController() {
 
   // 主要功能函数 - 使用 ChannelStore
   const refreshChannels = async () => {
+    const session = authStore.sessionVersion
     try {
       await channelStore.refreshChannels()
     } catch (error) {
-      handleAuthError(error)
+      if (session === authStore.sessionVersion) handleAuthError(error)
     }
   }
 
@@ -196,6 +197,7 @@ export function useAppController() {
   const addApiKey = async () => {
     if (!dialogStore.newApiKey.trim()) return
 
+    const session = authStore.sessionVersion
     try {
       if (channelStore.activeTab === 'chat') {
         await api.addChatApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
@@ -210,20 +212,22 @@ export function useAppController() {
       } else {
         await api.addApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
       }
+      if (session !== authStore.sessionVersion) return
       showToast(t('toast.apiKeyAdded'), 'success')
       dialogStore.closeAddKeyModal()
       await refreshChannels()
     } catch (error) {
-      showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion) showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     }
   }
 
   const _removeApiKey = async (channelId: number, apiKey: string) => {
+    const session = authStore.sessionVersion
     const ok = await dialogStore.confirm({
       message: t('toast.confirmDeleteApiKey'),
       confirmText: t('app.actions.delete'),
     })
-    if (!ok) return
+    if (!ok || session !== authStore.sessionVersion) return
 
     try {
       if (channelStore.activeTab === 'chat') {
@@ -239,10 +243,11 @@ export function useAppController() {
       } else {
         await api.removeApiKey(channelId, apiKey)
       }
+      if (session !== authStore.sessionVersion) return
       showToast(t('toast.apiKeyDeleted'), 'success')
       await refreshChannels()
     } catch (error) {
-      showToast(t('toast.apiKeyDeleteFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion) showToast(t('toast.apiKeyDeleteFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     }
   }
 
@@ -298,11 +303,14 @@ export function useAppController() {
 
   // Fuzzy 模式管理
   const loadFuzzyModeStatus = async () => {
+    const session = authStore.sessionVersion
     systemStore.setFuzzyModeLoadError(false)
     try {
       const { fuzzyModeEnabled: enabled } = await api.getFuzzyMode()
+      if (session !== authStore.sessionVersion) return
       preferencesStore.setFuzzyMode(enabled)
     } catch (e) {
+      if (session !== authStore.sessionVersion) return
       console.error('Failed to load fuzzy mode status:', e)
       systemStore.setFuzzyModeLoadError(true)
       // 加载失败时不使用默认值，保持 UI 显示未知状态
@@ -316,14 +324,16 @@ export function useAppController() {
       return
     }
     systemStore.setFuzzyModeLoading(true)
+    const session = authStore.sessionVersion
     try {
       await api.setFuzzyMode(!preferencesStore.fuzzyModeEnabled)
+      if (session !== authStore.sessionVersion) return
       preferencesStore.toggleFuzzyMode()
       showToast(t('toast.fuzzyToggled', { state: preferencesStore.fuzzyModeEnabled ? t('common.enabled') : t('common.disabled') }), 'success')
     } catch (e) {
-      showToast(t('toast.fuzzyToggleFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion) showToast(t('toast.fuzzyToggleFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
     } finally {
-      systemStore.setFuzzyModeLoading(false)
+      if (session === authStore.sessionVersion) systemStore.setFuzzyModeLoading(false)
     }
   }
 
@@ -421,8 +431,10 @@ export function useAppController() {
   }
 
   const openCircuitBreakerDialog = async () => {
+    const session = authStore.sessionVersion
     try {
       const params = await api.getCircuitBreaker()
+      if (session !== authStore.sessionVersion) return
       cbForm.windowSize = params.windowSize
       cbForm.failureThreshold = params.failureThreshold
       cbForm.consecutiveFailuresThreshold = params.consecutiveFailuresThreshold
@@ -435,10 +447,11 @@ export function useAppController() {
     } catch (e) {
       console.error('Failed to load circuit breaker config:', e)
     }
-    circuitBreakerDialogOpen.value = true
+    if (session === authStore.sessionVersion) circuitBreakerDialogOpen.value = true
   }
 
   const saveCircuitBreaker = async () => {
+    const session = authStore.sessionVersion
     cbSaving.value = true
     try {
       await api.setCircuitBreaker({
@@ -451,12 +464,13 @@ export function useAppController() {
         streamInactivityTimeoutMs: cbForm.streamInactivityTimeoutMs,
         streamToolCallIdleTimeoutMs: cbForm.streamToolCallIdleTimeoutMs,
       })
+      if (session !== authStore.sessionVersion) return
       circuitBreakerDialogOpen.value = false
       showToast(t('toast.circuitBreakerSaved'), 'success')
     } catch (e) {
-      showToast(t('toast.circuitBreakerFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion) showToast(t('toast.circuitBreakerFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
     } finally {
-      cbSaving.value = false
+      if (session === authStore.sessionVersion) cbSaving.value = false
     }
   }
 
@@ -565,8 +579,14 @@ export function useAppController() {
     set: () => {} // 防止外部修改，认证状态只能通过内部逻辑控制
   })
 
+  // API 会在抛出 401 之前注销；只有该次注销仍是最新状态时才显示其认证错误。
+  const ownsAuthFailure = (session: number, error: unknown) =>
+    authStore.sessionVersion === session ||
+    (error instanceof SessionUnauthorizedError && error.signedOutVersion === authStore.sessionVersion)
+
   // 自动验证保存的密钥
   const autoAuthenticate = async () => {
+    const session = authStore.sessionVersion
     // 检查 AuthStore 中是否有保存的密钥
     if (!authStore.apiKey) {
       // 没有保存的密钥，显示登录对话框
@@ -582,13 +602,14 @@ export function useAppController() {
       await api.getChannels()
 
       // 密钥有效，认证成功
+      if (session !== authStore.sessionVersion) return false
       authStore.setAuthError('')
       return true
     } catch (error) {
+      if (!ownsAuthFailure(session, error)) return false
       // 仅在明确 401 时视为密钥无效；其他错误（网络/5xx）不应清除密钥
       if (error instanceof ApiError && error.status === 401) {
         console.warn('自动认证失败: 认证失败(401)')
-        authStore.clearAuth()
         authStore.setAuthError(t('toast.savedKeyInvalid'))
         return false
       }
@@ -598,8 +619,10 @@ export function useAppController() {
       // 非 401：保留密钥，继续尝试连接后端（后续刷新会更新系统状态）
       return true
     } finally {
-      authStore.setAutoAuthenticating(false)
-      authStore.setInitialized(true)
+      if (session === authStore.sessionVersion) {
+        authStore.setAutoAuthenticating(false)
+        authStore.setInitialized(true)
+      }
     }
   }
 
@@ -628,14 +651,15 @@ export function useAppController() {
     }
 
     authStore.setAuthLoading(true)
-    authStore.setAuthError('')
+    setAuthKey(authStore.authKeyInput.trim())
+    const session = authStore.sessionVersion
+    authStore.setAutoAuthenticating(false)
+    authStore.setInitialized(true)
 
     try {
-      // 设置密钥
-      setAuthKey(authStore.authKeyInput.trim())
-
       // 测试API调用以验证密钥
       await api.getChannels()
+      if (session !== authStore.sessionVersion) return
 
       // 认证成功，重置计数器
       authStore.resetAuthAttempts()
@@ -643,6 +667,7 @@ export function useAppController() {
 
       // 如果成功，加载数据
       await refreshChannels()
+      if (session !== authStore.sessionVersion) return
       // 手动登录成功后同步系统状态，避免状态卡停留在 Connecting
       systemStore.setSystemStatus(channelStore.lastRefreshSuccess ? 'running' : 'error')
 
@@ -652,7 +677,9 @@ export function useAppController() {
       if (import.meta.env.DEV) {
         console.info('✅ 认证成功 - 时间:', new Date().toISOString())
       }
+      return session
     } catch (error) {
+      if (!ownsAuthFailure(session, error)) return
       // 仅在明确 401 时计入认证失败；网络/5xx 不计入失败次数，也不清除已保存密钥
       if (error instanceof ApiError && error.status === 401) {
         if (countFailures) {
@@ -673,13 +700,12 @@ export function useAppController() {
           authStore.setAuthError(t('toast.authInvalid'))
         }
 
-        authStore.clearAuth()
         return
       }
 
       showToast(t('toast.cannotVerifyAccessKey', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     } finally {
-      authStore.setAuthLoading(false)
+      if (session === authStore.sessionVersion) authStore.setAuthLoading(false)
     }
   }
 
@@ -690,7 +716,6 @@ export function useAppController() {
   // 处理注销
   const handleLogout = () => {
     authStore.clearAuth()
-    channelStore.clearChannels()
     authStore.setAuthError(t('toast.enterAccessKeyContinue'))
     showToast(t('toast.loggedOut'), 'info')
   }
@@ -800,9 +825,9 @@ export function useAppController() {
         if (data?.type !== 'ccx-desktop-auth' || !data.accessKey) return
 
         authStore.setAuthKeyInput(data.accessKey)
-        await submitAuth({ countFailures: false, ignoreLockout: true })
+        const session = await submitAuth({ countFailures: false, ignoreLockout: true })
         // 认证成功后移除监听器；失败时保留以便桌面端重试
-        if (authStore.apiKey) {
+        if (session !== undefined && session === authStore.sessionVersion) {
           window.removeEventListener('message', handleDesktopAuth)
         }
       }
@@ -836,13 +861,16 @@ export function useAppController() {
     }
 
     // 尝试自动认证
+    const session = authStore.sessionVersion
     const authenticated = await autoAuthenticate()
 
-    if (authenticated) {
+    if (authenticated && session === authStore.sessionVersion) {
       // 加载渠道数据
       await refreshChannels()
       // 加载 Fuzzy 模式状态
+      if (session !== authStore.sessionVersion) return
       await loadFuzzyModeStatus()
+      if (session !== authStore.sessionVersion) return
       // 启动自动刷新
       startAutoRefresh()
       // 初始化完成后根据最新刷新结果设置系统状态
@@ -872,13 +900,16 @@ export function useAppController() {
   })
 
   // 监听认证状态变化
-  watch(isAuthenticated, newValue => {
-    if (newValue) {
+  watch(() => authStore.sessionVersion, () => {
+    stopAllCapabilityPolling()
+    systemStore.setFuzzyModeLoading(false)
+    cbSaving.value = false
+    if (isAuthenticated.value) {
       startAutoRefresh()
     } else {
       stopAutoRefresh()
     }
-  })
+  }, { flush: 'sync' })
 
   // 监听自动刷新状态，更新 systemStatus
   watch(() => channelStore.lastRefreshSuccess, (success) => {

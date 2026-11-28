@@ -699,6 +699,7 @@ import draggable from 'vuedraggable'
 import { api, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
 import type { RoutingHistoryDuration, RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
+import { useAuthStore } from '../stores/auth'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useChannelActivity } from '../composables/useChannelActivity'
 import ChannelStatusBadge from './ChannelStatusBadge.vue'
@@ -755,7 +756,8 @@ const schedulerStats = ref<SchedulerStatsResponse | null>(null)
 const isLoadingMetrics = ref(false)
 const isSavingOrder = ref(false)
 // 每次进入协议页都有独立身份；切回同协议时也能识别上次访问的写操作。
-let channelPage = { type: props.channelType }
+const auth = useAuthStore()
+let channelPage = { type: props.channelType, session: auth.sessionVersion }
 let metricsRequest = 0
 const showSchedulerDiagnoseDialog = ref(false)
 const showKeyOperations = ref(false)
@@ -1020,7 +1022,7 @@ watch(() => props.dashboardRecentActivity, (newActivity) => {
 
 // Watch channelType changes - refresh metrics and collapse charts on switch
 watch(() => props.channelType, type => {
-  channelPage = { type }
+  channelPage = { type, session: auth.sessionVersion }
   ++metricsRequest
   metrics.value = props.dashboardMetrics ?? []
   schedulerStats.value = props.dashboardStats ?? null
@@ -1030,6 +1032,13 @@ watch(() => props.channelType, type => {
   expandedChannelIndex.value = null // Collapse the expanded chart
   void refreshMetrics()
 })
+
+watch(() => auth.sessionVersion, session => {
+  channelPage = { type: props.channelType, session }
+  ++metricsRequest
+  isLoadingMetrics.value = false
+  isSavingOrder.value = false
+}, { flush: 'sync' })
 
 // Fetch channel metrics
 const getChannelMetrics = (channelIndex: number): ChannelMetrics | undefined => {
@@ -1299,9 +1308,10 @@ const enableChannel = async (channelId: number) => {
   await setChannelStatus(channelId, 'active')
 }
 
-const resumeAndActivate = async (type: ChannelKind, channelId: number) => {
-  const result = await api.resumeChannel(type, channelId)
-  await api.setChannelStatus(type, channelId, 'active')
+const resumeAndActivate = async (page: typeof channelPage, channelId: number) => {
+  const result = await api.resumeChannel(page.type, channelId)
+  auth.assertSession(page.session)
+  await api.setChannelStatus(page.type, channelId, 'active')
   return result
 }
 
@@ -1325,7 +1335,7 @@ const getChannelRowClass = (channel: Channel) => {
 const resumeChannel = async (channelId: number) => {
   const page = channelPage
   try {
-    const result = await resumeAndActivate(page.type, channelId)
+    const result = await resumeAndActivate(page, channelId)
     if (page !== channelPage) return
     const restoredKeys = result?.restoredKeys ?? 0
     emit('refresh')
@@ -1349,9 +1359,10 @@ const setPromotion = async (channel: Channel) => {
 
     // If the channel is in a breaker-managed state, resume it first
     if (isBreakerManagedChannel(channel)) {
-      await resumeAndActivate(page.type, index)
+      await resumeAndActivate(page, index)
     }
 
+    auth.assertSession(page.session)
     await api.setChannelPromotion(page.type, index, PROMOTION_DURATION)
     if (page !== channelPage) return
     emit('refresh')
@@ -1383,6 +1394,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  channelPage = { type: props.channelType, session: auth.sessionVersion }
   ++metricsRequest
   if (copyTimeoutId) {
     clearTimeout(copyTimeoutId)

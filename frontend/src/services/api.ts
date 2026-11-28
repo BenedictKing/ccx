@@ -49,6 +49,13 @@ export * from './key-observability-types'
 import type { DiagnosticReport } from './diagnostic-types'
 export * from './diagnostic-types'
 
+// 登录表单只处理导致本次注销的 401，避免迟到的失败更新下一次登录。
+export class SessionUnauthorizedError extends ApiError {
+  constructor(message: string, details: unknown, readonly signedOutVersion: number) {
+    super(message, 401, details)
+  }
+}
+
 export class ApiService {
   async getDiagnostics(): Promise<DiagnosticReport> {
     return this.request('/diagnostics')
@@ -89,21 +96,7 @@ export class ApiService {
       month, channel, granularity,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     })
-    const headers: Record<string, string> = {}
-    const apiKey = this.getApiKey()
-    if (apiKey) headers['x-api-key'] = apiKey
-    const response = await fetch(`${API_BASE}/reports/usage.csv?${params}`, { headers })
-    if (!response.ok) {
-      const body = await this.parseResponseBody(response)
-      if (response.status === 401) {
-        useAuthStore().clearAuth()
-        throw new ApiError(this.t('service.authFailed'), 401, body)
-      }
-      const message = typeof body === 'object' && body && 'error' in body && typeof body.error === 'string'
-        ? body.error : `Request failed (${response.status})`
-      throw new ApiError(message, response.status, body)
-    }
-    return response.blob()
+    return this.request(`/reports/usage.csv?${params}`, {}, 'blob')
   }
 
   private historyQuery(duration: string, interval?: string): string {
@@ -119,12 +112,6 @@ export class ApiService {
     return translate(normalizeLocale(preferencesStore.uiLanguage as unknown as string), key, params)
   }
 
-  // 获取当前 API Key（从 AuthStore）
-  private getApiKey(): string | null {
-    const authStore = useAuthStore()
-    return authStore.apiKey as unknown as string | null
-  }
-
   private async parseResponseBody(response: Response): Promise<unknown> {
     const text = await response.text()
     if (!text) return null
@@ -136,25 +123,46 @@ export class ApiService {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private async request(url: string, options: RequestInit = {}): Promise<any> {
+  private async request(url: string, options: RequestInit = {}, format: 'json' | 'blob' = 'json'): Promise<any> {
+    const auth = useAuthStore()
+    const session = auth.sessionVersion
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(format === 'json' ? { 'Content-Type': 'application/json' } : {}),
       ...(options.headers as Record<string, string>)
     }
 
     // 从 AuthStore 获取 API 密钥并添加到请求头
-    const apiKey = this.getApiKey()
+    const apiKey = auth.apiKey
     if (apiKey) {
       headers['x-api-key'] = apiKey
     }
 
-    const response = await fetch(`${API_BASE}${url}`, {
-      ...options,
-      headers
-    })
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE}${url}`, { ...options, headers })
+    } finally {
+      auth.assertSession(session)
+    }
+
+    if (response.status === 401) {
+      // 响应头已确定凭证失效；错误体可能迟到或读取失败。
+      auth.clearAuth()
+      const signedOutVersion = auth.sessionVersion
+      const details = await this.parseResponseBody(response).catch(() => null)
+      auth.assertSession(signedOutVersion)
+      throw new SessionUnauthorizedError(this.t('service.authFailed'), details, signedOutVersion)
+    }
+
+    if (response.status === 204 && format === 'json') return null
+    let body: unknown
+    try {
+      body = response.ok && format === 'blob' ? await response.blob() : await this.parseResponseBody(response)
+    } finally {
+      auth.assertSession(session)
+    }
 
     if (!response.ok) {
-      const errorBody = await this.parseResponseBody(response)
+      const errorBody = body
       const errorMessage =
         (typeof errorBody === 'object' && errorBody && 'error' in errorBody && typeof (errorBody as { error?: unknown }).error === 'string'
           ? (errorBody as { error: string }).error
@@ -164,22 +172,10 @@ export class ApiService {
               ? errorBody
               : null) || `Request failed (${response.status})`
 
-      // 如果是401错误，清除认证信息并提示用户重新登录
-      if (response.status === 401) {
-        const authStore = useAuthStore()
-        authStore.clearAuth()
-        // 记录认证失败(前端日志)
-        if (import.meta.env.DEV) {
-          console.warn('🔒 认证失败 - 时间:', new Date().toISOString())
-        }
-        throw new ApiError(this.t('service.authFailed'), response.status, errorBody)
-      }
-
       throw new ApiError(errorMessage, response.status, errorBody)
     }
 
-    if (response.status === 204) return null
-    return this.parseResponseBody(response)
+    return body
   }
 
   async requestCopilotDeviceCode(proxyUrl?: string): Promise<CopilotDeviceCodeResponse> {

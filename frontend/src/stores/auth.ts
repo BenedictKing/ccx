@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 
 interface AuthState {
   apiKey: string | null
+  sessionVersion: number
   authError: string
   authAttempts: number
   authLockoutTime: number | null
@@ -26,6 +27,7 @@ const authStorage = typeof window !== 'undefined' ? window.localStorage : undefi
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     apiKey: null,
+    sessionVersion: 0,
     authError: '',
     authAttempts: 0,
     authLockoutTime: null,
@@ -47,6 +49,8 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setApiKey(key: string | null) {
       this.apiKey = key
+      // 同一密钥重新登录也是新会话。版本仅在当前页面进程内有效。
+      this.sessionVersion++
       // 同时保存到旧的 localStorage key 以保持兼容性
       if (key) {
         authStorage?.setItem('proxyAccessKey', key)
@@ -56,16 +60,21 @@ export const useAuthStore = defineStore('auth', {
     },
 
     clearAuth() {
-      this.apiKey = null
-      // 清除旧的 localStorage key
-      authStorage?.removeItem('proxyAccessKey')
+      this.setApiKey(null)
+      this.authLoading = false
+      this.isAutoAuthenticating = false
+      this.isInitialized = true
+    },
+
+    assertSession(version: number) {
+      if (version !== this.sessionVersion) throw new DOMException('Login session changed', 'AbortError')
     },
 
     initializeAuth() {
       // 优先从旧的 localStorage key 读取（兼容性）
       const oldKey = authStorage?.getItem('proxyAccessKey')
-      if (oldKey) {
-        this.apiKey = oldKey
+      if (oldKey && oldKey !== this.apiKey) {
+        this.setApiKey(oldKey)
       }
 
       // 如果没有旧 key，尝试从 Pinia 持久化恢复

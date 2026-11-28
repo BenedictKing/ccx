@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, unref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePreferencesStore } from '@/stores/preferences'
+import { useAuthStore } from '@/stores/auth'
 import { api, channelKindFromRoute, type ChannelKind, type Channel, type ChannelsResponse, type ChannelDashboardResponse } from '@/services/api'
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
@@ -18,6 +19,7 @@ import { mergeChannelsWithLocalData } from '../../../shared/channel-merge'
  * - 管理自动刷新定时器
  */
 export const useChannelStore = defineStore('channel', () => {
+  const auth = useAuthStore()
   const preferencesStore = usePreferencesStore()
   const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => {
     return translate(normalizeLocale(preferencesStore.uiLanguage as unknown as string), key, params)
@@ -44,8 +46,7 @@ export const useChannelStore = defineStore('channel', () => {
   let autoRefreshUnsubscribe: (() => void) | null = null
 
   // 刷新并发控制：同一时间只允许一个 refresh 在跑；期间再次调用会被合并成一次后续刷新
-  let refreshLoopPromise: Promise<void> | null = null
-  let refreshRequested = false
+  let refreshQueue: { requested: boolean; running: Promise<void> | null } = { requested: false, running: null }
 
   // ===== 计算属性 =====
 
@@ -82,8 +83,9 @@ export const useChannelStore = defineStore('channel', () => {
    * 刷新渠道数据
    */
   async function refreshChannels() {
-    refreshRequested = true
-    if (refreshLoopPromise) return refreshLoopPromise
+    const queue = refreshQueue
+    queue.requested = true
+    if (queue.running) return queue.running
 
     const doRefresh = async (tab: ChannelKind) => {
       const page = channelPageVersion.value
@@ -104,19 +106,19 @@ export const useChannelStore = defineStore('channel', () => {
       }
     }
 
-    refreshLoopPromise = (async () => {
+    queue.running = (async () => {
       try {
-        while (refreshRequested) {
-          refreshRequested = false
+        while (queue.requested) {
+          queue.requested = false
           const tab = activeTab.value
           await doRefresh(tab)
         }
       } finally {
-        refreshLoopPromise = null
+        queue.running = null
       }
     })()
 
-    return refreshLoopPromise
+    return queue.running
   }
 
   /**
@@ -127,6 +129,7 @@ export const useChannelStore = defineStore('channel', () => {
     editingChannelIndex: number | null,
     options?: { isQuickAdd?: boolean }
   ): Promise<{ success: boolean; message: string; quickAddMessage?: string; channelId?: number }> {
+    const session = auth.sessionVersion
     const type = activeTab.value
     const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
     const isResponses = type === 'responses'
@@ -169,8 +172,10 @@ export const useChannelStore = defineStore('channel', () => {
 
       // 快速添加模式：根据用户偏好将新渠道放到队列顶部（含 5 分钟促销期）或末尾
       if (options?.isQuickAdd) {
+        auth.assertSession(session)
         // 写操作直接读回创建协议的数据，页面轮询和切换不参与定位。
         const { channels: allChannels } = await api.getChannelDashboard(type)
+        auth.assertSession(session)
         // 后端 AddUpstream 把新渠道 prepend 到首位，因此通过 name 精确匹配定位
         // （不能用 "index 最大" 启发——后端是 unshift，新渠道 index = 0；其他渠道 index 全部 +1）
         const newChannel = allChannels.find(ch => ch.name === channel.name && ch.status !== 'disabled')
@@ -189,6 +194,7 @@ export const useChannelStore = defineStore('channel', () => {
 
             // 2. 仅 top 模式设置 5 分钟促销期（300 秒）；bottom 模式不设促销期
             if (!placeAtBottom) {
+              auth.assertSession(session)
               await api.setChannelPromotion(type, newChannel.index, 300)
             }
 
@@ -203,6 +209,7 @@ export const useChannelStore = defineStore('channel', () => {
                   quickAddMessage: t('store.channel.quickAddPrioritized', { name: channel.name })
                 }
           } catch (err) {
+            auth.assertSession(session)
             console.warn('设置快速添加优先级失败:', err)
             // 不影响主流程
           }
@@ -217,6 +224,7 @@ export const useChannelStore = defineStore('channel', () => {
    * 删除渠道
    */
   async function deleteChannel(channelId: number, expectedChannelUid: string) {
+    const page = channelPageVersion.value
     if (activeTab.value === 'chat') {
       await api.deleteChatChannel(channelId, expectedChannelUid)
     } else if (activeTab.value === 'vectors') {
@@ -230,7 +238,7 @@ export const useChannelStore = defineStore('channel', () => {
     } else {
       await api.deleteChannel(channelId, expectedChannelUid)
     }
-    await refreshChannels()
+    if (page === channelPageVersion.value) await refreshChannels()
     return { success: true, message: t('store.channel.deleted') }
   }
 
@@ -313,13 +321,16 @@ export const useChannelStore = defineStore('channel', () => {
    */
   function clearChannels() {
     channelPageVersion.value++
-    refreshRequested = false
+    refreshQueue.requested = false
+    refreshQueue = { requested: false, running: null }
     dashboards.value = {}
 
     // 重置状态标志，避免注销后状态残留
     lastRefreshSuccess.value = true
     isPingingAll.value = false
   }
+
+  watch(() => auth.sessionVersion, clearChannels, { flush: 'sync' })
 
   // ===== 返回公开接口 =====
   return {
