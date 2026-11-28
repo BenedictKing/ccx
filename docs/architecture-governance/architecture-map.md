@@ -46,4 +46,5 @@ providers → config / converters / session / thinkingcache / types
 - Web 与 Desktop 的 API 客户端、状态容器和组件系统分别服务不同运行环境，不能仅因技术栈相似就合并。
 - 根 `VERSION` 是发布版本源；各模块有独立构建入口和依赖锁文件。
 - 当前 PR 检查覆盖 Web 与 Desktop 前端、Go 后端、共享模型注册表和渠道预设生成物；Wails bindings 有独立同步检查。
+- Go 架构测试强制六个协议包不得直接导入父 `internal/handlers`，由 `go test ./...` 自动执行。
 - 根 `backend-go/main.go` 约 1,150 行，`internal/handlers` 约 230 个 Go 文件，Web `services/api.ts` 约 1,300 行。这些是复审热点，不是预先认定的拆分要求。
