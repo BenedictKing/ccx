@@ -7,8 +7,9 @@
 CCX 是一个单端口部署的 AI API 代理与协议转换网关：
 
 - Go 后端负责路由、认证、调度、协议转换、日志与指标
-- Vue 3 + Vuetify 前端提供 Web 管理界面
-- 前端构建产物通过 `embed.FS` 嵌入后端二进制
+- Vue 3 + Vuetify 前端提供 Web 管理界面，构建产物通过 `embed.FS` 嵌入后端二进制
+- Wails 3 桌面端由独立 Go module 与 Vue 前端组成，管理本地服务和 Agent 配置
+- `shared/` 为 Go、Web 和 Desktop 提供模型注册表、渠道预设等共享数据源
 - 统一入口同时承载 Web UI、管理 API 与代理 API
 
 ## 仓库结构
@@ -26,7 +27,9 @@ ccx/
 │       ├── session/           # 会话与 Trace 亲和性
 │       ├── metrics/           # 指标、日志、持久化
 │       └── middleware/        # 认证、CORS、压缩、日志
-├── frontend/                  # Vue 3 + Vuetify 管理界面
+├── frontend/                  # Vue 3 + Vuetify Web 管理界面
+├── desktop/                   # Wails 桌面应用及独立前端
+├── shared/                    # 跨端共享数据与少量纯逻辑
 └── .config/                   # 运行时配置与持久化数据
 ```
 
@@ -232,6 +235,7 @@ Images 请求会在渠道日志中记录具体端点类型：
 ## 相关文档
 
 - [现行特性规格](../specs/README.md)：需求边界、页面契约、运行逻辑、异常与验收的单一事实源
+- [架构治理工作台](../architecture-governance/README.md)：模块、状态所有权、依赖图、决策和治理进度
 - 入口说明：`README.md`
 - 后端专项：`backend-go/README.md`
 - 开发流程：`development.md`

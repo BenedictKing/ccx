@@ -1,0 +1,49 @@
+# 架构与所有权地图
+
+基线对应仓库提交 `3a2af51e`。地图描述已核对的入口和依赖方向，不把目录名称视为边界本身。
+
+## 可交付单元
+
+| 单元 | 入口与职责 | 主要事实源 / 产物 |
+| --- | --- | --- |
+| Go 网关 | `backend-go/main.go` 组合配置、调度器、存储、HTTP 中间件和路由；`internal/handlers` 实现管理与代理 API | `backend-go/internal/config`、业务包；Web 构建产物嵌入服务 |
+| Web 管理端 | `frontend/` 中 Vue 3、Vuetify、Pinia、Vite；通过 `services/api.ts` 访问管理 API | 页面状态在 Web stores；API 行为以 Go 路由和规格为准 |
+| Desktop | `desktop/` 独立 Go module 与 Wails 3；`desktop/frontend/` 使用 Vue 3、Tailwind、Reka UI | Wails Go 服务产生 bindings；桌面 Agent 配置和本地应用状态由 Desktop 专属模块持有 |
+| 跨端数据与逻辑 | `shared/` 保存渠道预设、模型注册表，以及模型映射和优先级逻辑 | JSON 数据经 `scripts/generate-*.mjs` 生成 Go 与两端 TypeScript 产物；映射和优先级逻辑由两端直接导入 |
+| 文档站 | `docs/` 使用 VitePress，含教程和现行特性规格 | `docs/specs/README.md` 声明业务规格为当前产品行为事实源 |
+
+## Go 依赖方向
+
+`go list -e` 在缺失嵌入目录时仍能解析后端模块的 32 个包。当前主路径为：
+
+```text
+main → config / handlers / scheduler / metrics / middleware / siteaccess / session
+protocol handlers → handlers / handlers/common / scheduler / config / providers
+handlers/common → config / metrics / providers / scheduler / session / ratelimit / keypool
+scheduler → config / metrics / conversation / session / ratelimit / warmup / transitions
+providers → config / converters / session / thinkingcache / types
+```
+
+`internal/handlers` 根包被多个协议子包导入，且承载大量共享管理逻辑。该依赖形态是后续边界复审对象，不能仅凭包名判断是否应拆分。Go 语言禁止包导入环，静态包图仍需检查高扇入和跨职责依赖。
+
+## 状态与持久化所有权
+
+| 状态 | 当前所有者 | 持久化 / 生命周期 |
+| --- | --- | --- |
+| 渠道配置、模型能力和兼容迁移 | `internal/config.ConfigManager` | 配置 JSON、热重载和备份 |
+| 进程环境与监听/认证参数 | `internal/config.EnvConfig` | 环境变量与后端 `.env` |
+| 站点账号凭证 | `internal/siteaccess` | 独立账号文件，凭证加密 |
+| 请求历史、指标、路由记录和 Key 运维 | `internal/metrics` | SQLite 数据库 |
+| 会话、对话成功来源与缓存 | `internal/session`、`conversation`、`thinkingcache` | 各自内存或专属状态文件；按对应规格核对具体恢复语义 |
+| 桌面 Agent 配置和应用偏好 | `desktop/internal/configservice` 与桌面服务 | 用户目录下 Agent 文件及 Desktop 状态目录 |
+| Web 界面认证、偏好、渠道和对话框 | `frontend/src/stores` | Pinia；具体持久化范围按 store 插件配置核实 |
+| Desktop 界面临时状态 | `desktop/frontend/src/composables`、组件本地状态与 Wails bindings | 页面/应用生命周期；桌面后端数据通过绑定服务或网关 API 获取 |
+
+## 规范、生成和运行边界
+
+- API 与运行时规则由 [`docs/specs/`](../specs/README.md) 描述，代码索引列在各规格末尾。
+- `shared/model-registry/ccx_model_registry.json` 与 `shared/channel-presets/*.json` 是已确认的跨端数据源；生成产物必须由脚本重建。
+- Web 与 Desktop 的 API 客户端、状态容器和组件系统分别服务不同运行环境，不能仅因技术栈相似就合并。
+- 根 `VERSION` 是发布版本源；各模块有独立构建入口和依赖锁文件。
+- 当前 PR 检查覆盖 Web 前端与 Go 后端，Wails bindings 有独立同步检查；共享生成物漂移尚未自动拦截。
+- 根 `backend-go/main.go` 约 1,150 行，`internal/handlers` 约 230 个 Go 文件，Web `services/api.ts` 约 1,300 行。这些是复审热点，不是预先认定的拆分要求。
