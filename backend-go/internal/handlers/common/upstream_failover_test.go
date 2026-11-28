@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -200,82 +201,33 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name         string
-		upstreamBody string
+		name, upstreamBody string
+		status, attempts   int
+		cooldown           time.Duration
+		handled            bool
 	}{
-		{
-			name:         "system_cpu_overloaded",
-			upstreamBody: `{"error":{"message":"system cpu overloaded (current: 92.4%, threshold: 90%)","type":"new_api_error","param":"","code":"system_cpu_overloaded"}}`,
-		},
-		{
-			name:         "no_available_account",
-			upstreamBody: `{"error":{"message":"The service is temporarily unavailable. Please try again later.","type":"server_error","param":"","code":"no_available_account"}}`,
-		},
+		{"system_cpu_overloaded", `{"error":{"message":"system cpu overloaded (current: 92.4%, threshold: 90%)","type":"new_api_error","param":"","code":"system_cpu_overloaded"}}`, 503, 1, 15 * time.Second, false},
+		{"no_available_account", `{"error":{"message":"The service is temporarily unavailable. Please try again later.","type":"server_error","param":"","code":"no_available_account"}}`, 503, 1, time.Minute, false},
+		{"pool cooldown wins on overlap", " \n" + `{"detail":"系统过载", "error":{"upstream_error":{"msg":"无可用账号"}}}` + "\n", 503, 1, time.Minute, false},
+		{"plain text retries next key", "overloaded: 账号池不可用\n", 503, 2, 0, false},
+		{"nonretryable response passes through", " " + `{"code":"invalid_request", "error":{"code":"overloaded_error","msg":"no available accounts"}}` + "\n", 400, 1, 0, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusServiceUnavailable)
+				w.WriteHeader(tt.status)
 				_, _ = w.Write([]byte(tt.upstreamBody))
 			}))
 			defer server.Close()
 
-			cfg := config.Config{
-				Upstream: []config.UpstreamConfig{
-					{
-						Name:        "overloaded-messages",
-						BaseURL:     server.URL,
-						APIKeys:     []string{"sk-overloaded"},
-						Status:      "active",
-						ServiceType: "openai",
-					},
-				},
+			upstream := &config.UpstreamConfig{
+				Name: "overloaded-messages", BaseURL: server.URL, APIKeys: []string{"sk-overloaded", "sk-spare"},
+				Status: "active", ServiceType: "openai",
 			}
-
-			tmpDir, err := os.MkdirTemp("", "overloaded-failover-test-*")
-			if err != nil {
-				t.Fatalf("创建临时目录失败: %v", err)
-			}
-			defer os.RemoveAll(tmpDir)
-
-			configPath := filepath.Join(tmpDir, "config.json")
-			cfgData, err := json.Marshal(cfg)
-			if err != nil {
-				t.Fatalf("序列化配置失败: %v", err)
-			}
-			if err := os.WriteFile(configPath, cfgData, 0644); err != nil {
-				t.Fatalf("写入配置失败: %v", err)
-			}
-
-			cfgManager, err := config.NewConfigManager(configPath, "")
-			if err != nil {
-				t.Fatalf("创建配置管理器失败: %v", err)
-			}
-			defer cfgManager.Close()
-
-			messagesMetrics := metrics.NewMetricsManager()
-			responsesMetrics := metrics.NewMetricsManager()
-			geminiMetrics := metrics.NewMetricsManager()
-			chatMetrics := metrics.NewMetricsManager()
-			imagesMetrics := metrics.NewMetricsManager()
-			defer messagesMetrics.Stop()
-			defer responsesMetrics.Stop()
-			defer geminiMetrics.Stop()
-			defer chatMetrics.Stop()
-			defer imagesMetrics.Stop()
-
-			channelScheduler := scheduler.NewChannelScheduler(
-				cfgManager,
-				messagesMetrics,
-				responsesMetrics,
-				geminiMetrics,
-				chatMetrics,
-				imagesMetrics,
-				session.NewTraceAffinityManager(),
-				warmup.NewURLManager(30*time.Second, 3),
-			)
+			cfgManager, channelScheduler, messagesMetrics, cleanup := newTestFailoverDependencies(t, *upstream)
+			defer cleanup()
 			rateLimitManager := ratelimit.NewManager()
 			defer rateLimitManager.Stop()
 			channelScheduler.SetRateLimitManager(rateLimitManager)
@@ -284,7 +236,8 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 			c, _ := gin.CreateTestContext(w)
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"gpt-5.5"}`))
 
-			upstream := &cfg.Upstream[0]
+			var attemptedKeys []string
+			started := time.Now()
 			handled, successKey, _, failoverErr, _, lastErr := TryUpstreamWithAllKeys(
 				c,
 				config.NewEnvConfig(),
@@ -305,6 +258,7 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 					return upstream.APIKeys[0], nil
 				},
 				func(c *gin.Context, upstreamCopy *config.UpstreamConfig, apiKey string) (*http.Request, error) {
+					attemptedKeys = append(attemptedKeys, apiKey)
 					return http.NewRequestWithContext(c.Request.Context(), http.MethodPost, upstreamCopy.BaseURL, strings.NewReader(`{}`))
 				},
 				func(apiKey string) {},
@@ -320,25 +274,31 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 				channelScheduler.GetChannelLogStore(scheduler.ChannelKindMessages),
 			)
 
-			if handled {
-				t.Fatal("overloaded channel should return unhandled to allow channel failover")
+			if handled != tt.handled || successKey != "" || !slices.Equal(attemptedKeys, upstream.APIKeys[:tt.attempts]) {
+				t.Fatalf("handled=%v successKey=%q attemptedKeys=%v, want handled=%v keys=%v", handled, successKey, attemptedKeys, tt.handled, upstream.APIKeys[:tt.attempts])
 			}
-			if successKey != "" {
-				t.Fatalf("successKey = %q, want empty", successKey)
-			}
-			if failoverErr == nil || failoverErr.Status != http.StatusServiceUnavailable || string(failoverErr.Body) != tt.upstreamBody {
-				t.Fatalf("failoverErr = %#v, want original 503 body", failoverErr)
-			}
-			if lastErr == nil {
-				t.Fatal("lastErr should record upstream 503")
+			if tt.handled {
+				if failoverErr != nil || lastErr != nil || w.Code != tt.status || w.Body.String() != tt.upstreamBody {
+					t.Fatalf("unexpected client response: %d %q, failover=%v err=%v", w.Code, w.Body, failoverErr, lastErr)
+				}
+			} else if lastErr == nil || failoverErr == nil || failoverErr.Status != tt.status || string(failoverErr.Body) != tt.upstreamBody {
+				t.Fatalf("failover=%#v err=%v, want original status and body", failoverErr, lastErr)
 			}
 
-			serviceType := scheduler.NormalizedMetricsServiceType(scheduler.ChannelKindMessages, upstream.ServiceType)
-			if got := messagesMetrics.GetKeyCircuitState(upstream.BaseURL, upstream.APIKeys[0], serviceType); got != metrics.CircuitStateOpen {
-				t.Fatalf("circuit state = %v, want %v", got, metrics.CircuitStateOpen)
+			now := time.Now()
+			deferred, _, cooldown := channelScheduler.ShouldDeferForRateLimit(scheduler.ChannelKindMessages, 0, "", ratelimit.Config{}, now)
+			if deferred != (tt.cooldown > 0) || cooldown != (tt.cooldown > 0) {
+				t.Fatalf("deferred=%v cooldown=%v, want duration %s", deferred, cooldown, tt.cooldown)
 			}
-			if deferred, _, cooldown := channelScheduler.ShouldDeferForRateLimit(scheduler.ChannelKindMessages, 0, "", ratelimit.Config{}, time.Now()); !deferred || !cooldown {
-				t.Fatalf("channel cooldown deferred=%v cooldown=%v, want both true", deferred, cooldown)
+			if tt.cooldown > 0 {
+				until := rateLimitManager.Get("Messages", 0).Status(now).CooldownUntil
+				if until.Before(started.Add(tt.cooldown)) || until.After(now.Add(tt.cooldown)) {
+					t.Errorf("cooldown until %s, want %s after upstream response", until, tt.cooldown)
+				}
+				serviceType := scheduler.NormalizedMetricsServiceType(scheduler.ChannelKindMessages, upstream.ServiceType)
+				if got := messagesMetrics.GetKeyCircuitState(upstream.BaseURL, upstream.APIKeys[0], serviceType); got != metrics.CircuitStateOpen {
+					t.Errorf("circuit state = %v, want open", got)
+				}
 			}
 		})
 	}

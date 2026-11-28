@@ -338,36 +338,46 @@ func classifyByErrorMessageWithLogTag(bodyBytes []byte, apiType string, logTag s
 	return false, false
 }
 
-func IsUpstreamAccountPoolUnavailable(bodyBytes []byte) bool {
-	var errResp map[string]interface{}
-	if err := json.Unmarshal(bodyBytes, &errResp); err != nil {
-		return false
-	}
+// 三层错误对象分别匹配，保留同一对象内 code/type/message/detail/msg 拼接的文案语义。
+type upstreamAvailabilityText [3]string
 
-	if isAccountPoolUnavailableMap(errResp) {
-		return true
+func parseUpstreamAvailability(bodyBytes []byte) (texts upstreamAvailabilityText) {
+	var root map[string]interface{}
+	if err := json.Unmarshal(bodyBytes, &root); err != nil {
+		return texts
 	}
-	if errObj, ok := errResp["error"].(map[string]interface{}); ok {
-		if isAccountPoolUnavailableMap(errObj) {
-			return true
+	errObj, _ := root["error"].(map[string]interface{})
+	upstreamErr, _ := errObj["upstream_error"].(map[string]interface{})
+	for i, obj := range [...]map[string]interface{}{root, errObj, upstreamErr} {
+		if obj != nil {
+			texts[i] = strings.ToLower(strings.Join([]string{
+				toStringField(obj, "code"),
+				toStringField(obj, "type"),
+				toStringField(obj, "message"),
+				toStringField(obj, "detail"),
+				toStringField(obj, "msg"),
+			}, " "))
 		}
-		if upstreamErr, ok := errObj["upstream_error"].(map[string]interface{}); ok {
-			return isAccountPoolUnavailableMap(upstreamErr)
+	}
+	return texts
+}
+
+func (texts upstreamAvailabilityText) containsAny(markers ...string) bool {
+	for _, text := range texts {
+		if text == "" {
+			continue
+		}
+		for _, marker := range markers {
+			if strings.Contains(text, marker) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-func isAccountPoolUnavailableMap(m map[string]interface{}) bool {
-	combined := strings.ToLower(strings.Join([]string{
-		toStringField(m, "code"),
-		toStringField(m, "type"),
-		toStringField(m, "message"),
-		toStringField(m, "detail"),
-		toStringField(m, "msg"),
-	}, " "))
-
-	accountPoolUnavailableMarkers := []string{
+func (texts upstreamAvailabilityText) accountPoolUnavailable() bool {
+	return texts.containsAny(
 		"no_available_account",
 		"no available account",
 		"no available accounts",
@@ -382,27 +392,15 @@ func isAccountPoolUnavailableMap(m map[string]interface{}) bool {
 		"无可用账号",
 		"无可用账户",
 		"账户不可用",
-	}
-	for _, marker := range accountPoolUnavailableMarkers {
-		if strings.Contains(combined, marker) {
-			return true
-		}
-	}
-	return false
+	)
 }
 
-// isTemporarilyOverloadedMap 判断错误对象是否表示上游临时过载
-// （CPU 过载、服务暂时不可用等），用于触发渠道短时间冷却。
-func isTemporarilyOverloadedMap(m map[string]interface{}) bool {
-	combined := strings.ToLower(strings.Join([]string{
-		toStringField(m, "code"),
-		toStringField(m, "type"),
-		toStringField(m, "message"),
-		toStringField(m, "detail"),
-		toStringField(m, "msg"),
-	}, " "))
+func IsUpstreamAccountPoolUnavailable(bodyBytes []byte) bool {
+	return parseUpstreamAvailability(bodyBytes).accountPoolUnavailable()
+}
 
-	overloadedMarkers := []string{
+func (texts upstreamAvailabilityText) temporarilyOverloaded() bool {
+	return texts.containsAny(
 		"system_cpu_overloaded",
 		"cpu_overloaded",
 		"server_overloaded",
@@ -414,36 +412,14 @@ func isTemporarilyOverloadedMap(m map[string]interface{}) bool {
 		"系统过载",
 		"服务暂时不可用",
 		"服务不可用",
-	}
-	for _, marker := range overloadedMarkers {
-		if strings.Contains(combined, marker) {
-			return true
-		}
-	}
-	return false
+	)
 }
 
 // IsUpstreamTemporarilyOverloaded 判断上游响应体是否表示临时过载
 // （如 503 system_cpu_overloaded、529 overloaded_error）。
 // 命中后调用方应对渠道施加短时间冷却，避免反复重试过载的上游。
 func IsUpstreamTemporarilyOverloaded(bodyBytes []byte) bool {
-	var errResp map[string]interface{}
-	if err := json.Unmarshal(bodyBytes, &errResp); err != nil {
-		return false
-	}
-
-	if isTemporarilyOverloadedMap(errResp) {
-		return true
-	}
-	if errObj, ok := errResp["error"].(map[string]interface{}); ok {
-		if isTemporarilyOverloadedMap(errObj) {
-			return true
-		}
-		if upstreamErr, ok := errObj["upstream_error"].(map[string]interface{}); ok {
-			return isTemporarilyOverloadedMap(upstreamErr)
-		}
-	}
-	return false
+	return parseUpstreamAvailability(bodyBytes).temporarilyOverloaded()
 }
 
 func classifyMessageFromMap(m map[string]interface{}) (bool, bool, string) {

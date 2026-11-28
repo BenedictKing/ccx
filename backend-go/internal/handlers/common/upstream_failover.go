@@ -545,8 +545,9 @@ func TryUpstreamWithAllKeys(
 				LogUpstreamResponseHeaders(c, resp, envCfg, apiType)
 
 				shouldFailover, isQuotaRelated := ShouldRetryWithNextKeyWithLogTag(resp.StatusCode, respBodyBytes, cfgManager.GetFuzzyModeEnabled(), apiType, RequestLogTag(c))
-				isTemporarilyOverloaded := IsUpstreamTemporarilyOverloaded(respBodyBytes)
-				isAccountPoolUnavailable := IsUpstreamAccountPoolUnavailable(respBodyBytes)
+				availability := parseUpstreamAvailability(respBodyBytes)
+				isTemporarilyOverloaded := availability.temporarilyOverloaded()
+				isAccountPoolUnavailable := availability.accountPoolUnavailable()
 				// 中转网关本地内容审核（new-api/one-api 自建敏感词过滤）：请求内容相关，
 				// 与渠道/Key 健康度无关，换渠道可能通过
 				isLocalModeration := IsLocalGatewayModerationError(respBodyBytes)

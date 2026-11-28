@@ -683,6 +683,31 @@ func TestIsNonRetryableErrorCode(t *testing.T) {
 	}
 }
 
+func TestUpstreamAvailabilityMarkers(t *testing.T) {
+	for _, tc := range []struct {
+		name, body       string
+		overloaded, pool bool
+	}{
+		{"both in one message", `{"error":{"message":"OVERLOADED: 无可用账户"}}`, true, true},
+		{"both across levels", `{"detail":"系统过载","error":{"upstream_error":{"msg":"No Available Gemini Accounts"}}}`, true, true},
+		{"fields in the same object form a phrase", `{"error":{"code":"NO AVAILABLE","type":"ACCOUNTS"}}`, false, true},
+		{"fields across levels do not form a phrase", `{"msg":"no available","error":{"code":"accounts"}}`, false, false},
+		{"literal wording", `{"error":{"message":"The service is temporarily unavailable"}}`, false, false},
+		{"other fields and non-string values", `{"error":{"param":"overloaded","status":"no_available_account","message":["系统过载"],"detail":{"msg":"无可用账户"}}}`, false, false},
+		{"string error", `{"error":"overloaded: 账号池不可用"}`, false, false},
+		{"plain text", "overloaded: 账号池不可用", false, false},
+		{"trailing invalid JSON", `{"code":"overloaded","msg":"accounts exhausted"}!`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := []byte(tc.body)
+			overloaded, pool := IsUpstreamTemporarilyOverloaded(body), IsUpstreamAccountPoolUnavailable(body)
+			if overloaded != tc.overloaded || pool != tc.pool {
+				t.Fatalf("overloaded=%v pool=%v, want %v/%v", overloaded, pool, tc.overloaded, tc.pool)
+			}
+		})
+	}
+}
+
 func TestIsUpstreamAccountPoolUnavailable(t *testing.T) {
 	tests := []struct {
 		name string
