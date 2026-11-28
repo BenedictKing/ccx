@@ -23,7 +23,7 @@ export interface ChannelTypeApi {
   getChannels: () => Promise<ChannelsResponse>
   addChannel: (channel: any) => Promise<any>
   updateChannel: (channelId: number, channel: any) => Promise<any>
-  deleteChannel: (channelId: number) => Promise<void>
+  deleteChannel: (channelId: number, expectedChannelUid: string) => Promise<void>
   pingChannel: (channelId: number) => Promise<PingResult>
   pingAll: () => Promise<ChannelPingRow[]>
   addApiKey: (channelId: number, key: string) => Promise<any>
@@ -58,7 +58,7 @@ export function getChannelTypeApi(channelType: ManagedChannelType): ChannelTypeA
     getChannels: () => api.get<ChannelsResponse>(`${prefix}/channels`),
     addChannel: (channel) => api.post(`${prefix}/channels`, channel),
     updateChannel: (channelId, channel) => api.put(`${prefix}/channels/${channelId}`, channel),
-    deleteChannel: (channelId) => api.del(`${prefix}/channels/${channelId}`),
+    deleteChannel: (channelId, expectedChannelUid) => api.del(`${prefix}/channels/${channelId}?${new URLSearchParams({ expectedChannelUid })}`),
     pingChannel: (channelId) => api.get<PingResult>(`${prefix}/ping/${channelId}`),
     pingAll: async () => normalizeChannelPings(await api.get<ChannelPingBatch>(`${prefix}/ping`)),
     addApiKey: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys`, { apiKey: key }),

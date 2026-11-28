@@ -383,7 +383,7 @@ async function handleDelete(channel: Channel) {
   clearActionError()
   actionLoading.value = true
   try {
-    await deleteChannel(channel.index, props.type)
+    await deleteChannel(channel.index, channel.channelUid ?? '', props.type)
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : String(e)
   } finally {

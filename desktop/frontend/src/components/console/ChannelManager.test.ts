@@ -11,6 +11,7 @@ const channelsByType = ref({
     channels: [
       {
         index: 1,
+        channelUid: 'uid-messages',
         name: 'messages-channel',
         serviceType: 'openai',
         baseUrl: 'https://example.test',
@@ -233,7 +234,7 @@ describe('ChannelManager', () => {
     await nextTick()
     await Promise.resolve()
 
-    expect(deleteChannel).toHaveBeenCalledWith(1, 'messages')
+    expect(deleteChannel).toHaveBeenCalledWith(1, 'uid-messages', 'messages')
   })
 
   it('ignores stale global stats responses after switching protocol', async () => {

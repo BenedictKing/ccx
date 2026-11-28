@@ -9,6 +9,8 @@ const adminApi = vi.hoisted(() => ({
   del: vi.fn(),
 }))
 
+const channelTypes = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const
+
 vi.mock('@/composables/useAdminApi', () => ({
   useAdminApi: () => adminApi,
 }))
@@ -34,5 +36,39 @@ describe('getChannelTypeApi', () => {
     expect(adminApi.del).toHaveBeenCalledWith('/api/vectors/channels/2/keys/sk%2Fa%2Bb')
     expect(adminApi.post).toHaveBeenCalledWith('/api/vectors/channels/2/keys/sk%2Fa%2Bb/top')
     expect(adminApi.post).toHaveBeenCalledWith('/api/vectors/channels/2/keys/sk%2Fa%2Bb/bottom')
+  })
+
+  it.each(channelTypes)('%s keeps channel CRUD and key operations on its protocol route', async channelType => {
+    const api = getChannelTypeApi(channelType)
+    const channel = { name: 'created', serviceType: 'openai', baseUrl: 'https://example.test' }
+    const update = { name: 'updated' }
+    const key = 'sk/a+b'
+    const uid = 'uid /?&='
+
+    await api.getChannels()
+    await api.addChannel(channel)
+    await api.updateChannel(4, update)
+    await api.deleteChannel(4, uid)
+    await api.addApiKey(4, key)
+    await api.removeApiKey(4, key)
+    await api.restoreApiKey(4, key)
+    await api.moveApiKeyToTop(4, key)
+    await api.moveApiKeyToBottom(4, key)
+
+    expect(adminApi.get).toHaveBeenCalledWith(`/api/${channelType}/channels`)
+    expect(adminApi.post).toHaveBeenNthCalledWith(1, `/api/${channelType}/channels`, channel)
+    expect(adminApi.put).toHaveBeenCalledWith(`/api/${channelType}/channels/4`, update)
+    expect(adminApi.del).toHaveBeenNthCalledWith(1, `/api/${channelType}/channels/4?expectedChannelUid=uid+%2F%3F%26%3D`)
+    expect(adminApi.post).toHaveBeenNthCalledWith(2, `/api/${channelType}/channels/4/keys`, { apiKey: key })
+    expect(adminApi.del).toHaveBeenNthCalledWith(2, `/api/${channelType}/channels/4/keys/sk%2Fa%2Bb`)
+    expect(adminApi.post).toHaveBeenNthCalledWith(3, `/api/${channelType}/channels/4/keys/restore`, { apiKey: key })
+    expect(adminApi.post).toHaveBeenNthCalledWith(4, `/api/${channelType}/channels/4/keys/sk%2Fa%2Bb/top`)
+    expect(adminApi.post).toHaveBeenNthCalledWith(5, `/api/${channelType}/channels/4/keys/sk%2Fa%2Bb/bottom`)
+  })
+
+  it.each(channelTypes)('%s always sends the UID guard, including an empty legacy UID', async channelType => {
+    await getChannelTypeApi(channelType).deleteChannel(4, '')
+
+    expect(adminApi.del).toHaveBeenCalledWith(`/api/${channelType}/channels/4?expectedChannelUid=`)
   })
 })

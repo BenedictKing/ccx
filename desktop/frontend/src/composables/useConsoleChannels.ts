@@ -199,10 +199,10 @@ async function saveChannel(
   return { success: true, messageKey: 'channelEditor.toast.added' }
 }
 
-async function deleteChannel(channelId: number, channelType: ChannelType = activeTab.value) {
+async function deleteChannel(channelId: number, expectedChannelUid: string, channelType: ChannelType = activeTab.value) {
   activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.deleteChannel(channelId)
+  await typeApi.deleteChannel(channelId, expectedChannelUid)
   await refreshChannels(channelType)
 }
 
