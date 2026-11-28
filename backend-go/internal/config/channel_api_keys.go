@@ -128,7 +128,13 @@ func (cm *ConfigManager) moveChannelAPIKey(protocol string, index int, apiKey st
 		return nil
 	}
 
+	return cm.moveChannelAPIKeyLocked(protocol, index, from, to)
+}
+
+// 调用方在写锁内确定渠道和移动位置，配置写盘成功后才发布新顺序。
+func (cm *ConfigManager) moveChannelAPIKeyLocked(protocol string, index, from, to int) error {
 	next, channel := cm.config.forChannelUpdate(protocol, index)
+	apiKey := channel.APIKeys[from]
 	keys := slices.Delete(channel.APIKeys, from, from+1)
 	channel.APIKeys = slices.Insert(keys, to, apiKey)
 	return cm.saveConfigLocked(next)

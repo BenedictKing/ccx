@@ -3,6 +3,8 @@ package config
 import (
 	"fmt"
 	"log"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -375,90 +377,30 @@ func (cm *ConfigManager) GetPromotedChannel() (int, bool) {
 	return -1, false
 }
 
-// DeprioritizeAPIKey 降低API密钥优先级（在所有渠道中查找）
+// DeprioritizeAPIKey 按既有协议和渠道顺序，将首个可降级的匹配 Key 移到末尾。
 func (cm *ConfigManager) DeprioritizeAPIKey(apiKey string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	// 遍历所有渠道查找该 API 密钥
-	for upstreamIdx := range cm.config.Upstream {
-		upstream := &cm.config.Upstream[upstreamIdx]
-		index := -1
-		for i, key := range upstream.APIKeys {
-			if key == apiKey {
-				index = i
-				break
+	for _, scope := range [...]struct{ apiType, channelLabel string }{
+		{"Messages", "渠道"}, {"Responses", "Responses渠道"}, {"Chat", "Chat渠道"}, {"Images", "Images渠道"},
+	} {
+		protocol := strings.ToLower(scope.apiType)
+		channels := UpstreamsForProtocol(cm.config, protocol)
+		for i := range channels {
+			channel := &channels[i]
+			from := slices.Index(channel.APIKeys, apiKey)
+			last := len(channel.APIKeys) - 1
+			if from < 0 || from == last {
+				continue
 			}
-		}
-
-		if index != -1 && index != len(upstream.APIKeys)-1 {
-			// 移动到末尾
-			upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-			upstream.APIKeys = append(upstream.APIKeys, apiKey)
-			log.Printf("[Messages-Key] 已将API密钥移动到末尾以降低优先级: %s (渠道: %s)", utils.MaskAPIKey(apiKey), upstream.Name)
-			return cm.saveConfigLocked(cm.config)
+			if err := cm.moveChannelAPIKeyLocked(protocol, i, from, last); err != nil {
+				return err
+			}
+			log.Printf("[%s-Key] 已将API密钥移动到末尾以降低优先级: %s (%s: %s)",
+				scope.apiType, utils.MaskAPIKey(apiKey), scope.channelLabel, channel.Name)
+			return nil
 		}
 	}
-
-	// 同样遍历 Responses 渠道
-	for upstreamIdx := range cm.config.ResponsesUpstream {
-		upstream := &cm.config.ResponsesUpstream[upstreamIdx]
-		index := -1
-		for i, key := range upstream.APIKeys {
-			if key == apiKey {
-				index = i
-				break
-			}
-		}
-
-		if index != -1 && index != len(upstream.APIKeys)-1 {
-			// 移动到末尾
-			upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-			upstream.APIKeys = append(upstream.APIKeys, apiKey)
-			log.Printf("[Responses-Key] 已将API密钥移动到末尾以降低优先级: %s (Responses渠道: %s)", utils.MaskAPIKey(apiKey), upstream.Name)
-			return cm.saveConfigLocked(cm.config)
-		}
-	}
-
-	// 同样遍历 Chat 渠道
-	for upstreamIdx := range cm.config.ChatUpstream {
-		upstream := &cm.config.ChatUpstream[upstreamIdx]
-		index := -1
-		for i, key := range upstream.APIKeys {
-			if key == apiKey {
-				index = i
-				break
-			}
-		}
-
-		if index != -1 && index != len(upstream.APIKeys)-1 {
-			// 移动到末尾
-			upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-			upstream.APIKeys = append(upstream.APIKeys, apiKey)
-			log.Printf("[Chat-Key] 已将API密钥移动到末尾以降低优先级: %s (Chat渠道: %s)", utils.MaskAPIKey(apiKey), upstream.Name)
-			return cm.saveConfigLocked(cm.config)
-		}
-	}
-
-	// 同样遍历 Images 渠道
-	for upstreamIdx := range cm.config.ImagesUpstream {
-		upstream := &cm.config.ImagesUpstream[upstreamIdx]
-		index := -1
-		for i, key := range upstream.APIKeys {
-			if key == apiKey {
-				index = i
-				break
-			}
-		}
-
-		if index != -1 && index != len(upstream.APIKeys)-1 {
-			// 移动到末尾
-			upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-			upstream.APIKeys = append(upstream.APIKeys, apiKey)
-			log.Printf("[Images-Key] 已将API密钥移动到末尾以降低优先级: %s (Images渠道: %s)", utils.MaskAPIKey(apiKey), upstream.Name)
-			return cm.saveConfigLocked(cm.config)
-		}
-	}
-
 	return nil
 }
