@@ -48,6 +48,15 @@ providers → config / converters / session / thinkingcache / types
 | 站点凭证与客户端文件 | SiteAccess 管理加密账号文件，Desktop 的 ConfigService 管理个人 Agent 配置的预览、写入和恢复 | 账号文件跟随配置目录，凭证解密依赖原密钥或机器身份。Agent 备份跟随 Desktop 的状态目录 |
 | Desktop 环境编辑 | 编辑器保留原行、引号和注释，Go `envfile.ReadFirst` 供凭证和 Agent 配置读取 | 首项字面值、注释符、美元符以及 IO 错误按已有调用契约处理。其他解析路径对重复键、空格和端口有不同历史行为，统一优先级待确认 |
 
+## 管理请求与运行时所有权
+
+| 操作 | 入口与状态所有者 | 跨模块契约 |
+| --- | --- | --- |
+| Web 管理请求 | `services/api.ts` 读取 AuthStore，处理 HTTP、204 和管理认证；渠道 store 管理路由选定的协议和页面数据 | `getChannelDashboard`、编排写入和指标方法显式标出渠道类型。组件负责仍在展示的页面及提示 |
+| Desktop 管理请求 | `composables/useAdminApi.ts` 从 Wails 取得管理凭证，从 `useStatus` 取得运行实例地址；`utils/channel-type-api.ts` 绑定协议前缀 | Wails 管理进程与凭证。网关 HTTP API 持有管理操作语义 |
+| 渠道编辑 | 六个 `ConfigManager.Update*Upstream` 构造候选配置并保留各自允许字段 | 写盘成功后发布，按换 Key 结果提示调用方重置指标 |
+| 恢复任务 | 网关创建并停止定时循环，scheduler 实施 Key 恢复，检查点文件记录最后成功检查 | 分钟 tick 唤醒扫描，恢复失败留待重试。关闭存储前等待正在执行的扫描退出 |
+
 ## 规范、生成和运行边界
 
 - API 与运行时规则由 [`docs/specs/`](../specs/README.md) 描述，代码索引列在各规格末尾。
