@@ -14,12 +14,12 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/copilot"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/keypool"
+	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/middleware"
 	"github.com/BenedictKing/ccx/internal/scheduler"
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -27,14 +27,10 @@ import (
 )
 
 const (
-	modelsRequestTimeout      = 5 * time.Second
-	modelsCollectTimeout      = 2 * time.Second
-	modelsBatchSize           = 2
-	modelsMaxChannels         = 2
-	modelsMaxAttempts         = 3
-	modelsFallbackMaxAttempts = 1
-	modelsMaxKeysPerChannel   = 5
-	modelsDiscoveryCacheTTL   = 10 * time.Second
+	modelsRequestTimeout    = 5 * time.Second
+	modelsMaxAttempts       = 3
+	modelsMaxKeysPerChannel = 5
+	modelsDiscoveryCacheTTL = 10 * time.Second
 )
 
 var errNoChannelWithDisabledKeys = errors.New("no channel with disabled keys")
@@ -70,8 +66,8 @@ type ModelEntry struct {
 	InputModalities     []string `json:"input_modalities,omitempty"`
 }
 
-// ModelsHandler 处理 /v1/models 请求，从 Messages、Responses、Chat、Gemini、Images 和 Vectors 渠道获取并合并模型列表
-func ModelsHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, channelScheduler *scheduler.ChannelScheduler) gin.HandlerFunc {
+// ModelsHandler 合并近期常用渠道的模型列表和已知的配置、原生测试模型。
+func ModelsHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, routingStore *metrics.RoutingStore, nativeModels func(string, *config.UpstreamConfig) []string) gin.HandlerFunc {
 	cache := newModelsDiscoveryCache()
 
 	return func(c *gin.Context) {
@@ -81,11 +77,22 @@ func ModelsHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, c
 		}
 
 		req := modelsCollectionRequest{
-			ctx:              c.Request.Context(),
-			cfgManager:       cfgManager,
-			channelScheduler: channelScheduler,
-			routePrefix:      c.Param("routePrefix"),
-			channelName:      c.GetHeader("X-Channel"),
+			ctx:          c.Request.Context(),
+			cfgManager:   cfgManager,
+			cfg:          cfgManager.GetConfig(),
+			nativeModels: nativeModels,
+			routePrefix:  c.Param("routePrefix"),
+			channelName:  c.GetHeader("X-Channel"),
+		}
+		if req.channelName == "" {
+			ctx, cancel := context.WithTimeout(req.ctx, modelsUsageQueryTimeout)
+			now := time.Now()
+			usage, err := routingStore.RecentChannelSuccesses(ctx, now.Add(-modelsUsageWindow), now)
+			cancel()
+			if err != nil {
+				log.Printf("[Models] 读取近期渠道用量失败，使用内存记录: %v", err)
+			}
+			req.usage = usage
 		}
 		cacheKey := modelsDiscoveryCacheKey{
 			routePrefix: req.routePrefix,
@@ -93,30 +100,32 @@ func ModelsHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, c
 		}
 
 		results := collectModelsFromAllKinds(req)
-		messagesModels := results[scheduler.ChannelKindMessages]
-		responsesModels := results[scheduler.ChannelKindResponses]
-		chatModels := results[scheduler.ChannelKindChat]
-		geminiModels := results[scheduler.ChannelKindGemini]
-		imagesModels := results[scheduler.ChannelKindImages]
-		vectorsModels := results[scheduler.ChannelKindVectors]
+		liveLists := make([][]ModelEntry, 0, len(results))
+		modelLists := make([][]ModelEntry, 0, len(results)+1)
+		modelCounts := make(map[scheduler.ChannelKind]int, len(results))
+		hasCandidate := false
+		for _, kind := range modelsChannelKinds {
+			result := results[kind]
+			if len(result.live) > 0 {
+				liveLists = append(liveLists, result.live)
+			}
+			models := mergeModels(result.live, result.supplement)
+			modelLists = append(modelLists, models)
+			modelCounts[kind] = len(models)
+			hasCandidate = hasCandidate || result.hasCandidate
+		}
+		if len(liveLists) > 0 {
+			// 测试模型和配置回退每次重新计算，不写入实时列表缓存。
+			cache.Set(cacheKey, mergeModels(liveLists...))
+		} else if cached, ok := cache.Get(cacheKey); ok {
+			log.Printf("[Models] 实时发现失败，合入缓存: routePrefix=%q, channel=%q, cached=%d",
+				req.routePrefix, req.channelName, len(cached))
+			modelLists = append(modelLists, cached)
+		}
 
-		mergedModels := mergeModels(messagesModels, responsesModels, chatModels, geminiModels, imagesModels, vectorsModels)
-
+		mergedModels := mergeModels(modelLists...)
 		if len(mergedModels) == 0 {
-			if cached, ok := cache.Get(cacheKey); ok {
-				log.Printf("[Models] 实时发现失败，返回缓存: routePrefix=%q, channel=%q, merged=%d",
-					req.routePrefix, req.channelName, len(cached.Data))
-				c.JSON(http.StatusOK, cached)
-				return
-			}
-			if configuredModels := configuredModelsFromAllKinds(req); len(configuredModels) > 0 {
-				response := buildModelsResponse(configuredModels)
-				log.Printf("[Models] 实时发现失败，返回配置模型回退: routePrefix=%q, channel=%q, merged=%d",
-					req.routePrefix, req.channelName, len(response.Data))
-				c.JSON(http.StatusOK, response)
-				return
-			}
-			if hasModelsDiscoveryCandidate(req) {
+			if hasCandidate {
 				c.JSON(http.StatusServiceUnavailable, gin.H{
 					"error": gin.H{
 						"message": "models endpoint temporarily unavailable from configured upstreams",
@@ -134,13 +143,11 @@ func ModelsHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, c
 			return
 		}
 
-		response := buildModelsResponse(mergedModels)
-		cache.Set(cacheKey, response)
-
 		log.Printf("[Models] 合并完成: messages=%d, responses=%d, chat=%d, gemini=%d, images=%d, vectors=%d, merged=%d",
-			len(messagesModels), len(responsesModels), len(chatModels), len(geminiModels), len(imagesModels), len(vectorsModels), len(mergedModels))
+			modelCounts[scheduler.ChannelKindMessages], modelCounts[scheduler.ChannelKindResponses], modelCounts[scheduler.ChannelKindChat],
+			modelCounts[scheduler.ChannelKindGemini], modelCounts[scheduler.ChannelKindImages], modelCounts[scheduler.ChannelKindVectors], len(mergedModels))
 
-		c.JSON(http.StatusOK, response)
+		c.JSON(http.StatusOK, buildModelsResponse(mergedModels))
 	}
 }
 
@@ -150,7 +157,7 @@ type modelsDiscoveryCacheKey struct {
 }
 
 type modelsDiscoveryCacheEntry struct {
-	response  ModelsResponse
+	models    []ModelEntry
 	expiresAt time.Time
 }
 
@@ -165,22 +172,22 @@ func newModelsDiscoveryCache() *modelsDiscoveryCache {
 	}
 }
 
-func (cache *modelsDiscoveryCache) Get(key modelsDiscoveryCacheKey) (ModelsResponse, bool) {
+func (cache *modelsDiscoveryCache) Get(key modelsDiscoveryCacheKey) ([]ModelEntry, bool) {
 	now := time.Now()
 
 	cache.mu.RLock()
 	entry, ok := cache.entries[key]
 	if !ok || now.After(entry.expiresAt) {
 		cache.mu.RUnlock()
-		return ModelsResponse{}, false
+		return nil, false
 	}
-	response := cloneModelsResponse(entry.response)
+	models := cloneModelEntries(entry.models)
 	cache.mu.RUnlock()
 
-	return response, true
+	return models, true
 }
 
-func (cache *modelsDiscoveryCache) Set(key modelsDiscoveryCacheKey, response ModelsResponse) {
+func (cache *modelsDiscoveryCache) Set(key modelsDiscoveryCacheKey, models []ModelEntry) {
 	now := time.Now()
 
 	cache.mu.Lock()
@@ -190,26 +197,18 @@ func (cache *modelsDiscoveryCache) Set(key modelsDiscoveryCacheKey, response Mod
 		}
 	}
 	cache.entries[key] = modelsDiscoveryCacheEntry{
-		response:  cloneModelsResponse(response),
+		models:    cloneModelEntries(models),
 		expiresAt: now.Add(modelsDiscoveryCacheTTL),
 	}
 	cache.mu.Unlock()
 }
 
-func cloneModelsResponse(response ModelsResponse) ModelsResponse {
-	clone := response
-	if response.Data == nil {
-		return clone
+func cloneModelEntries(models []ModelEntry) []ModelEntry {
+	cloned := append([]ModelEntry(nil), models...)
+	for i := range cloned {
+		cloned[i].InputModalities = append([]string(nil), cloned[i].InputModalities...)
 	}
-
-	clone.Data = make([]ModelEntry, len(response.Data))
-	for i, model := range response.Data {
-		if model.InputModalities != nil {
-			model.InputModalities = append([]string(nil), model.InputModalities...)
-		}
-		clone.Data[i] = model
-	}
-	return clone
+	return cloned
 }
 
 // ModelsDetailHandler 处理 /v1/models/:model 请求，转发到上游
@@ -271,332 +270,19 @@ func ModelsDetailHandler(envCfg *config.EnvConfig, cfgManager *config.ConfigMana
 	}
 }
 
-type modelsCollectionRequest struct {
-	ctx              context.Context
-	cfgManager       *config.ConfigManager
-	channelScheduler *scheduler.ChannelScheduler
-	routePrefix      string
-	channelName      string
-}
-
-type modelsChannelCandidate struct {
-	selection *scheduler.SelectionResult
-}
-
 type modelsAPIKeyCandidate struct {
 	apiKey           string
 	disabledFallback bool
 }
 
-func collectModelsFromAllKinds(req modelsCollectionRequest) map[scheduler.ChannelKind][]ModelEntry {
-	kinds := []scheduler.ChannelKind{
-		scheduler.ChannelKindMessages,
-		scheduler.ChannelKindResponses,
-		scheduler.ChannelKindChat,
-		scheduler.ChannelKindGemini,
-		scheduler.ChannelKindImages,
-		scheduler.ChannelKindVectors,
-	}
-
-	results := make(map[scheduler.ChannelKind][]ModelEntry, len(kinds))
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-
-	for _, kind := range kinds {
-		kind := kind
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			models := collectModelsFromChannels(req, kind, modelsMaxChannels)
-			mu.Lock()
-			results[kind] = models
-			mu.Unlock()
-		}()
-	}
-
-	wg.Wait()
-	return results
-}
-
-func configuredModelsFromAllKinds(req modelsCollectionRequest) []ModelEntry {
-	cfg := req.cfgManager.GetConfig()
-	globalCapabilities := cfg.UpstreamModelCapabilities
-	modelLists := make([][]ModelEntry, 0, 6)
-
-	for _, kind := range []scheduler.ChannelKind{
-		scheduler.ChannelKindMessages,
-		scheduler.ChannelKindResponses,
-		scheduler.ChannelKindChat,
-		scheduler.ChannelKindGemini,
-		scheduler.ChannelKindImages,
-		scheduler.ChannelKindVectors,
-	} {
-		if models := configuredModelsForKind(cfg, kind, req.routePrefix, req.channelName, globalCapabilities); len(models) > 0 {
-			modelLists = append(modelLists, models)
-		}
-	}
-
-	return mergeModels(modelLists...)
-}
-
-func hasModelsDiscoveryCandidate(req modelsCollectionRequest) bool {
-	cfg := req.cfgManager.GetConfig()
-
-	for _, kind := range []scheduler.ChannelKind{
-		scheduler.ChannelKindMessages,
-		scheduler.ChannelKindResponses,
-		scheduler.ChannelKindChat,
-		scheduler.ChannelKindGemini,
-		scheduler.ChannelKindImages,
-		scheduler.ChannelKindVectors,
-	} {
-		for _, upstream := range modelsUpstreamsForKind(cfg, kind) {
-			if isConfigFallbackEligible(upstream, req.routePrefix, req.channelName) {
-				return true
-			}
-		}
-	}
-
-	return false
-}
-
-func configuredModelsForKind(cfg config.Config, kind scheduler.ChannelKind, routePrefix, channelName string, globalCapabilities map[string]config.UpstreamModelCapability) []ModelEntry {
-	upstreams := modelsUpstreamsForKind(cfg, kind)
-	modelLists := make([][]ModelEntry, 0, len(upstreams))
-
-	for i := range upstreams {
-		upstream := upstreams[i]
-		if !isConfigFallbackEligible(upstream, routePrefix, channelName) {
-			continue
-		}
-		if models := configuredModelsForUpstream(&upstream, globalCapabilities); len(models) > 0 {
-			modelLists = append(modelLists, models)
-		}
-	}
-
-	return mergeModels(modelLists...)
-}
-
-func modelsUpstreamsForKind(cfg config.Config, kind scheduler.ChannelKind) []config.UpstreamConfig {
-	switch kind {
-	case scheduler.ChannelKindResponses:
-		return cfg.ResponsesUpstream
-	case scheduler.ChannelKindGemini:
-		return cfg.GeminiUpstream
-	case scheduler.ChannelKindChat:
-		return cfg.ChatUpstream
-	case scheduler.ChannelKindImages:
-		return cfg.ImagesUpstream
-	case scheduler.ChannelKindVectors:
-		return cfg.VectorsUpstream
-	default:
-		return cfg.Upstream
-	}
-}
-
-func isConfigFallbackEligible(upstream config.UpstreamConfig, routePrefix, channelName string) bool {
-	if config.GetChannelStatus(&upstream) == "disabled" {
-		return false
-	}
-	if len(upstream.APIKeys) == 0 {
-		return false
-	}
-	if routePrefix != "" {
-		if upstream.RoutePrefix != routePrefix {
-			return false
-		}
-	} else if upstream.RoutePrefix != "" {
-		return false
-	}
-	if channelName != "" && upstream.Name != channelName {
-		return false
-	}
-	return true
-}
-
-func configuredModelsForUpstream(upstream *config.UpstreamConfig, globalCapabilities map[string]config.UpstreamModelCapability) []ModelEntry {
-	explicitModels := explicitSupportedModelIDs(upstream.SupportedModels)
-	models := make([]ModelEntry, 0, len(explicitModels))
-	for _, modelID := range explicitModels {
-		models = append(models, ModelEntry{ID: modelID, Object: "model"})
-	}
-	return enrichModelsForUpstream(models, upstream, globalCapabilities)
-}
-
-func explicitSupportedModelIDs(rules []string) []string {
-	seen := make(map[string]bool, len(rules))
-	models := make([]string, 0, len(rules))
-
-	for _, raw := range rules {
-		for _, rule := range splitSupportedModelFallbackInput(raw) {
-			if rule == "" || strings.HasPrefix(rule, "!") || strings.Contains(rule, "*") {
-				continue
-			}
-			if seen[rule] {
-				continue
-			}
-			seen[rule] = true
-			models = append(models, rule)
-		}
-	}
-
-	return models
-}
-
-func splitSupportedModelFallbackInput(raw string) []string {
-	return strings.FieldsFunc(raw, func(r rune) bool {
-		return unicode.IsSpace(r) || r == ',' || r == '，' || r == '、'
-	})
-}
-
-func collectModelsFromChannels(req modelsCollectionRequest, kind scheduler.ChannelKind, maxSuccess int) []ModelEntry {
-	if maxSuccess <= 0 {
-		return nil
-	}
-
-	ctx, cancel := context.WithTimeout(req.ctx, modelsCollectTimeout)
-	defer cancel()
-
-	candidates, failedChannels := selectModelsChannelCandidates(req, kind)
-	if len(candidates) == 0 {
-		if req.channelName == "" {
-			return fetchModelsFromDisabledKeyFallback(ctx, req, kind, failedChannels, modelsFallbackMaxAttempts)
-		}
-		return nil
-	}
-
-	resultsByIndex := make(map[int][]ModelEntry, len(candidates))
-	successCount := 0
-
-	// 分批启动候选：每批 modelsBatchSize 个，等全批返回后决定是否继续
-	for batchStart := 0; batchStart < len(candidates) && successCount < maxSuccess; batchStart += modelsBatchSize {
-		batchEnd := batchStart + modelsBatchSize
-		if batchEnd > len(candidates) {
-			batchEnd = len(candidates)
-		}
-		batch := candidates[batchStart:batchEnd]
-
-		type batchResult struct {
-			index  int
-			models []ModelEntry
-		}
-		resultCh := make(chan batchResult, len(batch))
-		var wg sync.WaitGroup
-		for i, candidate := range batch {
-			i := i
-			candidate := candidate
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				models := fetchModelsFromCandidate(ctx, req.cfgManager, candidate, kind)
-				if len(models) > 0 {
-					resultCh <- batchResult{index: batchStart + i, models: models}
-				}
-			}()
-		}
-
-		wg.Wait()
-		close(resultCh)
-
-		for result := range resultCh {
-			resultsByIndex[result.index] = result.models
-			successCount++
-		}
-
-		if ctx.Err() != nil {
-			break
-		}
-	}
-
-	if len(resultsByIndex) == 0 {
-		if req.channelName == "" && ctx.Err() == nil {
-			if fallback := fetchModelsFromDisabledKeyFallback(ctx, req, kind, failedChannels, modelsFallbackMaxAttempts); len(fallback) > 0 {
-				return mergeModels(fallback)
-			}
-		}
-		return nil
-	}
-
-	modelLists := make([][]ModelEntry, 0, min(maxSuccess, len(resultsByIndex)))
-	for idx := 0; idx < len(candidates) && len(modelLists) < maxSuccess; idx++ {
-		if models := resultsByIndex[idx]; len(models) > 0 {
-			modelLists = append(modelLists, models)
-		}
-	}
-
-	merged := mergeModels(modelLists...)
-	log.Printf("[%s-Models] 协议采集完成: successChannels=%d, merged=%d", channelKindLabel(kind), len(modelLists), len(merged))
-	return merged
-}
-
-func selectModelsChannelCandidates(req modelsCollectionRequest, kind scheduler.ChannelKind) ([]modelsChannelCandidate, map[int]bool) {
-	maxAttempts := modelsMaxAttempts
-	if req.channelName != "" {
-		maxAttempts = 1
-	}
-
-	failedChannels := make(map[int]bool)
-	candidates := make([]modelsChannelCandidate, 0, maxAttempts)
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		selection, err := req.channelScheduler.SelectChannel(req.ctx, "", failedChannels, kind, "", req.routePrefix, req.channelName)
-		if err != nil {
-			if len(candidates) == 0 {
-				log.Printf("[%s-Models] 渠道无可用: %v", channelKindLabel(kind), err)
-			}
-			break
-		}
-		candidates = append(candidates, modelsChannelCandidate{selection: selection})
-		failedChannels[selection.ChannelIndex] = true
-	}
-	return candidates, failedChannels
-}
-
-func fetchModelsFromCandidate(ctx context.Context, cfgManager *config.ConfigManager, candidate modelsChannelCandidate, kind scheduler.ChannelKind) []ModelEntry {
-	body, upstream, ok := requestModelsFromSelection(ctx, cfgManager, candidate.selection, "GET", "", kind)
-	if !ok {
-		return nil
-	}
-	return parseModelsResponseForKind(body, upstream, cfgManager.GetConfig().UpstreamModelCapabilities, kind)
-}
-
-func fetchModelsFromDisabledKeyFallback(ctx context.Context, req modelsCollectionRequest, kind scheduler.ChannelKind, failedChannels map[int]bool, maxAttempts int) []ModelEntry {
-	if maxAttempts <= 0 || ctx.Err() != nil {
-		return nil
-	}
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		if ctx.Err() != nil {
-			return nil
-		}
-		selection, err := selectChannelWithDisabledKeys(req.cfgManager, failedChannels, kind, req.routePrefix)
-		if err != nil {
-			break
-		}
-		log.Printf("[%s-Models] 活跃渠道不可用，回退到挂起渠道查询模型: channel=%s, reason=%s", channelKindLabel(kind), selection.Upstream.Name, selection.Reason)
-		body, upstream, ok := requestModelsFromSelection(ctx, req.cfgManager, selection, "GET", "", kind)
-		if ok {
-			return parseModelsResponseForKind(body, upstream, req.cfgManager.GetConfig().UpstreamModelCapabilities, kind)
-		}
-		if ctx.Err() != nil {
-			return nil
-		}
-		failedChannels[selection.ChannelIndex] = true
-	}
-	return nil
-}
-
-// fetchModelsFromChannels 从指定类型的渠道获取模型列表
-func fetchModelsFromChannels(c *gin.Context, cfgManager *config.ConfigManager, channelScheduler *scheduler.ChannelScheduler, kind scheduler.ChannelKind) []ModelEntry {
-	body, upstream, ok := tryModelsRequest(c, cfgManager, channelScheduler, "GET", "", kind)
-	if !ok {
-		return nil
-	}
-	return parseModelsResponseForKind(body, upstream, cfgManager.GetConfig().UpstreamModelCapabilities, kind)
-}
-
 func parseModelsResponseForKind(body []byte, upstream *config.UpstreamConfig, globalCapabilities map[string]config.UpstreamModelCapability, kind scheduler.ChannelKind) []ModelEntry {
 	// Gemini 渠道或 serviceType=gemini 的渠道返回 {"models": [...]} 格式
 	if kind == scheduler.ChannelKindGemini {
-		return enrichModelsForUpstream(parseGeminiModelsResponse(body), upstream, globalCapabilities)
+		models := parseGeminiModelsResponse(body)
+		if len(models) == 0 {
+			return nil
+		}
+		return enrichModelsForUpstream(models, upstream, globalCapabilities)
 	}
 
 	// 尝试 OpenAI 格式解析
@@ -608,8 +294,9 @@ func parseModelsResponseForKind(body []byte, upstream *config.UpstreamConfig, gl
 
 	// 如果 data 为空，尝试 Gemini 格式（Responses 渠道中 serviceType=gemini 的情况）
 	if len(resp.Data) == 0 {
-		if geminiModels := parseGeminiModelsResponse(body); len(geminiModels) > 0 {
-			return enrichModelsForUpstream(geminiModels, upstream, globalCapabilities)
+		resp.Data = parseGeminiModelsResponse(body)
+		if len(resp.Data) == 0 {
+			return nil
 		}
 	}
 
@@ -1036,9 +723,9 @@ func tryModelsRequest(c *gin.Context, cfgManager *config.ConfigManager, channelS
 			log.Printf("[%s-Models] 活跃渠道不可用，回退到挂起渠道查询模型: channel=%s, reason=%s", channelType, selection.Upstream.Name, selection.Reason)
 		}
 
-		body, upstream, ok := requestModelsFromSelection(c.Request.Context(), cfgManager, selection, method, suffix, kind)
+		body, ok := requestModelsFromUpstream(c.Request.Context(), cfgManager, selection.Upstream, method, suffix, kind, selection.Reason)
 		if ok {
-			return body, upstream, true
+			return body, selection.Upstream, true
 		}
 		failedChannels[selection.ChannelIndex] = true
 	}
@@ -1047,9 +734,8 @@ func tryModelsRequest(c *gin.Context, cfgManager *config.ConfigManager, channelS
 	return nil, nil, false
 }
 
-func requestModelsFromSelection(ctx context.Context, cfgManager *config.ConfigManager, selection *scheduler.SelectionResult, method, suffix string, kind scheduler.ChannelKind) ([]byte, *config.UpstreamConfig, bool) {
+func requestModelsFromUpstream(ctx context.Context, cfgManager *config.ConfigManager, upstream *config.UpstreamConfig, method, suffix string, kind scheduler.ChannelKind, reason string) ([]byte, bool) {
 	channelType := channelKindLabel(kind)
-	upstream := selection.Upstream
 
 	var candidateURLs []string
 	var copilotRuntimeToken string
@@ -1057,13 +743,13 @@ func requestModelsFromSelection(ctx context.Context, cfgManager *config.ConfigMa
 		keyCandidates := selectModelsAPIKeyCandidates(cfgManager, upstream, channelType)
 		if len(keyCandidates) == 0 {
 			log.Printf("[Models-Copilot] 获取 API Key 失败: channel=%s, error=没有可用于模型探测的密钥", upstream.Name)
-			return nil, upstream, false
+			return nil, false
 		}
 		proxyURL := strings.TrimSpace(upstream.ProxyURL)
 		rt, baseURL, err := copilotTokenResolver(ctx, keyCandidates[0].apiKey, proxyURL)
 		if err != nil {
 			log.Printf("[Models-Copilot] Copilot token exchange 失败: channel=%s, error=%v", upstream.Name, err)
-			return nil, upstream, false
+			return nil, false
 		}
 		copilotRuntimeToken = rt
 		targetBaseURL := strings.TrimSuffix(strings.TrimSuffix(upstream.BaseURL, "#"), "/")
@@ -1088,7 +774,7 @@ func requestModelsFromSelection(ctx context.Context, cfgManager *config.ConfigMa
 	keyCandidates := selectModelsAPIKeyCandidates(cfgManager, upstream, channelType)
 	if len(keyCandidates) == 0 {
 		log.Printf("[%s-Models] 获取 API Key 失败: channel=%s, error=没有可用于模型探测的密钥", channelType, upstream.Name)
-		return nil, upstream, false
+		return nil, false
 	}
 
 	type requestResult struct {
@@ -1103,7 +789,7 @@ func requestModelsFromSelection(ctx context.Context, cfgManager *config.ConfigMa
 	for _, candidate := range keyCandidates {
 		candidate := candidate
 		go func() {
-			body, ok := requestModelsWithKey(keyCtx, client, candidateURLs, upstream, method, kind, selection.Reason, candidate, copilotRuntimeToken)
+			body, ok := requestModelsWithKey(keyCtx, client, candidateURLs, upstream, method, kind, reason, candidate, copilotRuntimeToken)
 			resultCh <- requestResult{body: body, ok: ok}
 		}()
 	}
@@ -1113,14 +799,14 @@ func requestModelsFromSelection(ctx context.Context, cfgManager *config.ConfigMa
 		case result := <-resultCh:
 			if result.ok {
 				cancel()
-				return result.body, upstream, true
+				return result.body, true
 			}
 		case <-ctx.Done():
-			return nil, upstream, false
+			return nil, false
 		}
 	}
 
-	return nil, upstream, false
+	return nil, false
 }
 
 func selectModelsAPIKeyCandidates(cfgManager *config.ConfigManager, upstream *config.UpstreamConfig, apiType string) []modelsAPIKeyCandidate {

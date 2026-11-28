@@ -55,6 +55,13 @@ Responses 特殊流程：
 - 本地 compact 从会话历史构造压缩输入，有长度截断与最近 reasoning 保留策略；`compactModel` 是实际上游模型且不再经过普通 `modelMapping`。
 - Copilot 按映射后的实际模型及其 `supported_endpoints` 选择 HTTP 或 WS；缺元数据时只保留带诊断的历史默认，不声称已验证。
 
+### 模型列表
+
+- `GET /v1/models` 与带路由前缀的入口对六类渠道分别采集。每类按过去 72 小时由各渠道成功完成的正式代理请求数降序选择最多五个渠道；一次请求只计入最终成功的非辅助尝试，渠道重排或改名不影响计数。请求数相同（包括无用量记录）时按配置优先级排列。历史不可用时使用可读到的内存记录。
+- 同一协议内并行查询所选渠道，单个上游拒绝访问或超时不影响其他渠道结果。在网络探测预算内保留已有的停用 Key 回退，不能跨越指定渠道或路由前缀。
+- 渠道列表不可用时，仍纳入所选渠道配置的明确模型 ID 和重定向源短名，不把通配或排除规则作为模型。另合并所有符合该路由范围、仍有正常 Key 的同协议渠道上，在有效连通性快照中通过原生协议测试且允许按原模型 ID 路由的模型。转换测试、未运行的默认候选和失败结果不作为模型来源。Images/Vectors 不提供此类测试来源。
+- 模型按 ID 去重，不改变响应结构或推理调度。全部实时列表均不可用时，仍可利用同路由范围内的短期列表缓存；配置和原生测试结果按当次读取合并。没有可返回结果时保留 404/503 区分。连通性证据沿用进程内快照保留期。
+
 ## 4. 状态、异常与重试边界
 
 | 场景                                             | 必须行为                                                               |
@@ -95,12 +102,14 @@ Responses 特殊流程：
 | 鉴权与查询参数            | CCX key 不泄露到上游，重复查询参数保留；非法代理认证在选渠前失败。                       |
 | 禁用响应压缩              | Messages HTTP/SSE 的假上游实际收到 `identity`；默认 HTTP 协商 gzip、SSE 不自动协商，客户端收到可读响应。 |
 | Chat 转 Responses 缓存用量 | 多轮 HTTP/SSE 的客户端用量包含缓存；原生 Responses 不重复加缓存，内部统计口径保持一致。 |
+| 通用模型列表               | 六类独立选最多五个近期常用渠道；Responses 模型端点失败时，其他渠道、配置别名与通过的原生协议模型仍可合并，路由前缀与指定渠道隔离。 |
 
 验收使用本地假上游覆盖 HTTP、SSE、WS 和 multipart，至少核对上游实际收到的字节/模型与客户端实际收到的事件；不只验证 handler 返回 200。
 
 ## 7. 实现与测试索引
 
 - 路由注册：`backend-go/main.go`。
+- 通用模型列表：`messages/models.go`、`messages/models_collection.go`；用量排序见 `metrics/routing_channel_usage.go`，原生测试来源见 `capability_snapshot_store.go`。本地回归覆盖 72 小时时间窗、并行查询、部分故障、测试结果过期和路由隔离；真实上游未复测。
 - 公共重试与流处理：`backend-go/internal/handlers/common/`。
 - 原生字节契约：`messages/native_passthrough_test.go`、`chat/native_passthrough_test.go`、`responses/native_passthrough_test.go`、`gemini/native_passthrough_test.go`。
 - Responses WS 与 compact：`websocket.go`、`compact.go`、`compact_local.go`及同目录测试。

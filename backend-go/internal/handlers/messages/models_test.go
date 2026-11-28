@@ -66,8 +66,9 @@ func newModelsTestScheduler(cfgManager *config.ConfigManager) *scheduler.Channel
 func newModelsRouterForAggregate(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, sch *scheduler.ChannelScheduler) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/v1/models", ModelsHandler(envCfg, cfgManager, sch))
-	r.GET("/:routePrefix/v1/models", ModelsHandler(envCfg, cfgManager, sch))
+	modelsHandler := ModelsHandler(envCfg, cfgManager, nil, nil)
+	r.GET("/v1/models", modelsHandler)
+	r.GET("/:routePrefix/v1/models", modelsHandler)
 	r.GET("/v1/models/:model", ModelsDetailHandler(envCfg, cfgManager, sch))
 	r.GET("/:routePrefix/v1/models/:model", ModelsDetailHandler(envCfg, cfgManager, sch))
 	return r
@@ -517,41 +518,82 @@ func TestModelsHandler_IncludesImagesModels(t *testing.T) {
 	}
 }
 
-func TestModelsHandler_CollectsTwoSuccessfulChannelsPerProtocol(t *testing.T) {
-	var calls atomic.Int32
-	upstreams := make([]config.UpstreamConfig, 0, 6)
-	servers := make([]*httptest.Server, 0, 6)
-	for i := 0; i < 6; i++ {
-		idx := i
+func TestModelsHandler_CollectsFivePopularChannelsPerProtocol(t *testing.T) {
+	var calls [8]atomic.Int32
+	priorityChannelReached := make(chan struct{})
+	channels := make([]config.UpstreamConfig, len(calls))
+	for i := range channels {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			calls.Add(1)
-			if idx == 0 {
-				w.WriteHeader(http.StatusInternalServerError)
+			if r.URL.Path != "/v1/models" {
+				t.Errorf("unexpected upstream path: %s", r.URL.Path)
+				w.WriteHeader(http.StatusNotFound)
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(fmt.Sprintf(`{"object":"list","data":[{"id":"model-%d","object":"model"}]}`, idx)))
+			first := calls[i].Add(1) == 1
+			if i == 0 && first {
+				close(priorityChannelReached)
+			}
+			if i == 7 {
+				// 最常用渠道没有可读的模型列表，且它不能阻塞低排名渠道的查询。
+				select {
+				case <-priorityChannelReached:
+					w.WriteHeader(http.StatusUnauthorized)
+				case <-r.Context().Done():
+					t.Error("popular channel waited for lower-ranked probe until cancellation")
+				}
+				return
+			}
+			_, _ = fmt.Fprintf(w, `{"object":"list","data":[{"id":"model-%d","object":"model"}]}`, i)
 		}))
-		servers = append(servers, server)
-		defer server.Close()
-		upstreams = append(upstreams, config.UpstreamConfig{
-			Name:        fmt.Sprintf("chat-%d", idx),
-			BaseURL:     server.URL,
-			APIKeys:     []string{fmt.Sprintf("sk-%d", idx)},
-			ServiceType: "openai",
-			Priority:    idx + 1,
-		})
+		t.Cleanup(server.Close)
+		channels[i] = config.UpstreamConfig{
+			ChannelUID: fmt.Sprintf("uid-%d", i), Name: fmt.Sprintf("responses-%d", i),
+			BaseURL: server.URL, APIKeys: []string{"upstream-key"}, ServiceType: "responses", Status: "active", Priority: i + 1,
+		}
+	}
+	channels[7].ModelMapping = map[string]string{"short-response": "redirect-target"}
+	channels[7].SupportedModels = []string{"explicit-response", "!blocked-*"}
+	channels[2].ModelMapping = map[string]string{"unselected-alias": "other", "native-remapped": "other"}
+	channels[2].SupportedModels = []string{"native-*", "model-4", "!native-blocked"}
+
+	messagesUpstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"data":[{"id":"model-messages"}]}`)
+	}))
+	t.Cleanup(messagesUpstream.Close)
+	cfgManager := setupModelsConfigManager(t, config.Config{
+		ResponsesUpstream: channels,
+		Upstream: []config.UpstreamConfig{{
+			Name: "messages", BaseURL: messagesUpstream.URL, APIKeys: []string{"messages-key"}, ServiceType: "claude",
+		}},
+	})
+	routing, err := metrics.NewRoutingStore(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(routing.Close)
+	for i, count := range map[int]int{7: 4, 6: 3, 5: 2, 4: 1} {
+		for n := 0; n < count; n++ {
+			id := fmt.Sprintf("proxy-%d-%d", i, n)
+			routing.StartRequest(metrics.RoutingRequest{GatewayRequestID: id, APIType: "responses", ReceivedAt: time.Now()})
+			routing.StartAttempt(id, metrics.RoutingAttempt{AttemptID: "attempt", ChannelUID: channels[i].ChannelUID})
+			routing.FinishAttempt(id, "attempt", metrics.RoutingStatusSuccess, http.StatusOK)
+			routing.FinishRequest(id, metrics.RoutingStatusSuccess, "")
+		}
 	}
 
-	cfgManager := setupModelsConfigManager(t, config.Config{ChatUpstream: upstreams})
-	sch := newModelsTestScheduler(cfgManager)
-	router := newModelsRouterForAggregate(&config.EnvConfig{ProxyAccessKey: "test-key"}, cfgManager, sch)
-
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/v1/models", ModelsHandler(&config.EnvConfig{ProxyAccessKey: "test-key"}, cfgManager, routing,
+		func(protocol string, ch *config.UpstreamConfig) []string {
+			if protocol == "responses" && ch.ChannelUID == channels[2].ChannelUID {
+				return []string{"native-tested", "model-4", "native-blocked", "native-remapped"}
+			}
+			return nil
+		}))
 	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
 	req.Header.Set("Authorization", "Bearer test-key")
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
-
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, body=%s", w.Code, w.Body.String())
 	}
@@ -560,20 +602,23 @@ func TestModelsHandler_CollectsTwoSuccessfulChannelsPerProtocol(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("解析响应失败: %v", err)
 	}
-	if findModelEntry(resp.Data, "model-1") == nil {
-		t.Fatalf("缺少首个成功渠道模型 model-1: %#v", resp.Data)
+	wantIDs := map[string]bool{
+		"model-0": true, "model-4": true, "model-5": true, "model-6": true,
+		"model-messages": true, "short-response": true, "explicit-response": true, "native-tested": true,
 	}
-	if findModelEntry(resp.Data, "model-2") == nil {
-		t.Fatalf("缺少第二个成功渠道模型 model-2: %#v", resp.Data)
+	for _, model := range resp.Data {
+		if !wantIDs[model.ID] {
+			t.Errorf("未预期或重复的模型: %q", model.ID)
+		}
+		delete(wantIDs, model.ID)
 	}
-	if findModelEntry(resp.Data, "model-0") != nil {
-		t.Fatalf("失败渠道模型不应出现: %#v", resp.Data)
+	if len(wantIDs) > 0 {
+		t.Errorf("缺少模型: %v", wantIDs)
 	}
-	if findModelEntry(resp.Data, "model-3") != nil {
-		t.Fatalf("不应继续采集后续成功渠道模型: %#v", resp.Data)
-	}
-	if got := calls.Load(); got != 3 {
-		t.Fatalf("渠道探测次数 = %d, want 3", got)
+	for i, want := range []int32{1, 0, 0, 0, 1, 1, 1, 1} {
+		if got := calls[i].Load(); got != want {
+			t.Errorf("渠道 %d 查询次数 = %d, want %d", i, got, want)
+		}
 	}
 }
 
@@ -834,9 +879,9 @@ func TestModelsHandler_ReturnsRecentCacheWhenDiscoveryFails(t *testing.T) {
 	}
 }
 
-func TestModelsHandler_ReturnsConfiguredModelsWhenDiscoveryFails(t *testing.T) {
+func TestModelsHandler_ReturnsConfiguredModelsWhenUpstreamListIsEmpty(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"data":[]}`))
 	}))
 	defer upstream.Close()
 

@@ -38,6 +38,17 @@ type RoutingDistribution struct {
 	Coverage RoutingCoverage `json:"coverage"`
 }
 
+func successfulRoutingAttemptIndex(request RoutingRequest) int {
+	if request.Status == RoutingStatusSuccess {
+		for i := len(request.Attempts) - 1; i >= 0; i-- {
+			if !request.Attempts[i].Auxiliary && request.Attempts[i].Status == RoutingStatusSuccess {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
 func RoutingMatches(request RoutingRequest, filter RoutingFilter) []RoutingAttempt {
 	if filter.RequestedModel != "" && request.RequestedModel != filter.RequestedModel {
 		return nil
@@ -45,13 +56,8 @@ func RoutingMatches(request RoutingRequest, filter RoutingFilter) []RoutingAttem
 	eligible := request.Attempts
 	if filter.Basis == "successful_requests" {
 		eligible = nil
-		if request.Status == RoutingStatusSuccess {
-			for i := len(request.Attempts) - 1; i >= 0; i-- {
-				if !request.Attempts[i].Auxiliary && request.Attempts[i].Status == RoutingStatusSuccess {
-					eligible = request.Attempts[i : i+1]
-					break
-				}
-			}
+		if i := successfulRoutingAttemptIndex(request); i >= 0 {
+			eligible = request.Attempts[i : i+1]
 		}
 	}
 	matches := []RoutingAttempt{}

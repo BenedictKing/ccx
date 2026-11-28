@@ -42,6 +42,36 @@ func TestCapabilitySnapshotStore_ReplaceFromJob(t *testing.T) {
 	}
 }
 
+func TestCapabilitySnapshotStore_NativeModelsExcludeFailedConvertedAndExpired(t *testing.T) {
+	store := newCapabilitySnapshotStore()
+	channel := &config.UpstreamConfig{
+		BaseURL: "https://upstream.example.invalid", APIKeys: []string{"test-key"}, ServiceType: "responses",
+	}
+	identity := resolveCapabilityIdentityKey(channel)
+	store.update(identity, func(snapshot *CapabilitySnapshot) {
+		snapshot.Tests = []CapabilityProtocolJobResult{
+			{Protocol: "responses", ModelResults: []CapabilityModelJobResult{
+				{Model: "native-ok", Status: CapabilityModelStatusSuccess},
+				{Model: "native-failed", Status: CapabilityModelStatusFailed},
+				{Model: "native-pending", Status: CapabilityModelStatusQueued},
+			}},
+			{Protocol: "responses->responses", ModelResults: []CapabilityModelJobResult{
+				{Model: "converted-ok", Status: CapabilityModelStatusSuccess},
+			}},
+		}
+	})
+	if ids := store.nativeModelIDs("responses", channel); len(ids) != 1 || ids[0] != "native-ok" {
+		t.Fatalf("native model IDs = %v, want [native-ok]", ids)
+	}
+
+	store.update(identity, func(snapshot *CapabilitySnapshot) {
+		snapshot.UpdatedAt = time.Now().Add(-store.ttl - time.Minute).Format(time.RFC3339Nano)
+	})
+	if ids := store.nativeModelIDs("responses", channel); len(ids) != 0 {
+		t.Fatalf("expired model IDs = %v, want none", ids)
+	}
+}
+
 func TestCapabilitySnapshotStore_IsolatesDifferentIdentities(t *testing.T) {
 	store := newCapabilitySnapshotStore()
 

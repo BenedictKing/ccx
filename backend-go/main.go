@@ -921,8 +921,8 @@ func main() {
 	r.POST("/v1/messages/count_tokens", countTokensHandler)
 	r.POST("/:routePrefix/v1/messages/count_tokens", countTokensHandler)
 
-	// 代理端点 - Models API（转发到上游）
-	modelsHandler := messages.ModelsHandler(envCfg, cfgManager, channelScheduler)
+	// 代理端点 - Models API（汇总列表与转发详情）
+	modelsHandler := messages.ModelsHandler(envCfg, cfgManager, routingStore, handlers.NativeCapabilityModelIDs)
 	r.GET("/v1/models", modelsHandler)
 	r.GET("/:routePrefix/v1/models", modelsHandler)
 

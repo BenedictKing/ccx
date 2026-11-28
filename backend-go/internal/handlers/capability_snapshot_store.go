@@ -319,6 +319,40 @@ func (s *capabilitySnapshotStore) get(identityKey string) (*CapabilitySnapshot, 
 	return cloneCapabilitySnapshot(snapshot), true
 }
 
+// NativeCapabilityModelIDs 返回当前渠道在指定原生协议下测试成功的模型 ID。
+func NativeCapabilityModelIDs(protocol string, channel *config.UpstreamConfig) []string {
+	return capabilitySnapshots.nativeModelIDs(protocol, channel)
+}
+
+func (s *capabilitySnapshotStore) nativeModelIDs(protocol string, channel *config.UpstreamConfig) []string {
+	switch protocol {
+	case "messages", "responses", "chat", "gemini":
+	default:
+		return nil
+	}
+	snapshot, ok := s.get(resolveCapabilityIdentityKey(channel))
+	if !ok {
+		return nil
+	}
+	updatedAt, err := time.Parse(time.RFC3339Nano, snapshot.UpdatedAt)
+	if err != nil || time.Since(updatedAt) >= s.ttl {
+		return nil
+	}
+
+	var ids []string
+	for _, test := range snapshot.Tests {
+		if test.Protocol != protocol {
+			continue
+		}
+		for _, result := range test.ModelResults {
+			if result.Status == CapabilityModelStatusSuccess {
+				ids = append(ids, result.Model)
+			}
+		}
+	}
+	return ids
+}
+
 func (s *capabilitySnapshotStore) gcLoop() {
 	ticker := time.NewTicker(30 * time.Minute)
 	defer ticker.Stop()
