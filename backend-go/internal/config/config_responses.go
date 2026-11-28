@@ -327,96 +327,12 @@ func (cm *ConfigManager) RemoveResponsesUpstream(index int, expectedUID ...strin
 
 // AddResponsesAPIKey 添加 Responses 上游的 API 密钥
 func (cm *ConfigManager) AddResponsesAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.ResponsesUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	// 检查密钥是否已存在
-	for _, key := range cm.config.ResponsesUpstream[index].APIKeys {
-		if key == apiKey {
-			return fmt.Errorf("API密钥已存在")
-		}
-	}
-
-	cm.config.ResponsesUpstream[index].APIKeys = append(cm.config.ResponsesUpstream[index].APIKeys, apiKey)
-
-	var newDisabledKeys []DisabledKeyInfo
-	for _, dk := range cm.config.ResponsesUpstream[index].DisabledAPIKeys {
-		if dk.Key != apiKey {
-			newDisabledKeys = append(newDisabledKeys, dk)
-		}
-	}
-	cm.config.ResponsesUpstream[index].DisabledAPIKeys = newDisabledKeys
-	removeDisabledKeyModelsForKey(&cm.config.ResponsesUpstream[index], apiKey)
-
-	// 如果该 Key 在历史列表中，从历史列表移除（换回来了）
-	var newHistoricalKeys []string
-	for _, hk := range cm.config.ResponsesUpstream[index].HistoricalAPIKeys {
-		if hk != apiKey {
-			newHistoricalKeys = append(newHistoricalKeys, hk)
-		} else {
-			log.Printf("[Responses-Key] 上游 [%d] %s: Key %s 已从历史列表恢复", index, cm.config.ResponsesUpstream[index].Name, utils.MaskAPIKey(hk))
-		}
-	}
-	cm.config.ResponsesUpstream[index].HistoricalAPIKeys = newHistoricalKeys
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Responses-Key] 已添加API密钥到 Responses 上游 [%d] %s", index, cm.config.ResponsesUpstream[index].Name)
-	return nil
+	return cm.addChannelAPIKey("Responses", index, apiKey)
 }
 
 // RemoveResponsesAPIKey 删除 Responses 上游的 API 密钥
 func (cm *ConfigManager) RemoveResponsesAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.ResponsesUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	// 查找并删除密钥
-	keys := cm.config.ResponsesUpstream[index].APIKeys
-	found := false
-	for i, key := range keys {
-		if key == apiKey {
-			cm.config.ResponsesUpstream[index].APIKeys = append(keys[:i], keys[i+1:]...)
-			found = true
-			break
-		}
-	}
-
-	if cm.removeDisabledKeyEntryLocked(&cm.config.ResponsesUpstream[index], "Responses", apiKey) {
-		found = true
-	}
-	if !found {
-		return fmt.Errorf("API密钥不存在")
-	}
-
-	// 将被移除的 Key 添加到历史列表（用于统计聚合）
-	alreadyInHistory := false
-	for _, hk := range cm.config.ResponsesUpstream[index].HistoricalAPIKeys {
-		if hk == apiKey {
-			alreadyInHistory = true
-			break
-		}
-	}
-	if !alreadyInHistory {
-		cm.config.ResponsesUpstream[index].HistoricalAPIKeys = append(cm.config.ResponsesUpstream[index].HistoricalAPIKeys, apiKey)
-		log.Printf("[Responses-Key] 上游 [%d] %s: Key %s 已移入历史列表", index, cm.config.ResponsesUpstream[index].Name, utils.MaskAPIKey(apiKey))
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Responses-Key] 已从 Responses 上游 [%d] %s 删除API密钥", index, cm.config.ResponsesUpstream[index].Name)
-	return nil
+	return cm.removeChannelAPIKey("Responses", index, apiKey)
 }
 
 // GetNextResponsesAPIKey 获取下一个 API 密钥（Responses 纯 failover 模式）
@@ -426,55 +342,12 @@ func (cm *ConfigManager) GetNextResponsesAPIKey(upstream *UpstreamConfig, failed
 
 // MoveResponsesAPIKeyToTop 将指定 Responses 渠道的 API 密钥移到最前面
 func (cm *ConfigManager) MoveResponsesAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.ResponsesUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.ResponsesUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index <= 0 {
-		return nil
-	}
-
-	upstream.APIKeys = append([]string{apiKey}, append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)...)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, true)
 }
 
 // MoveResponsesAPIKeyToBottom 将指定 Responses 渠道的 API 密钥移到最后面
 func (cm *ConfigManager) MoveResponsesAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.ResponsesUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.ResponsesUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index == -1 || index == len(upstream.APIKeys)-1 {
-		return nil
-	}
-
-	upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-	upstream.APIKeys = append(upstream.APIKeys, apiKey)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, false)
 }
 
 // ReorderResponsesUpstreams 重新排序 Responses 渠道优先级

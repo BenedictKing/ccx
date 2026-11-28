@@ -322,96 +322,12 @@ func (cm *ConfigManager) RemoveGeminiUpstream(index int, expectedUID ...string) 
 
 // AddGeminiAPIKey 添加 Gemini 上游的 API 密钥
 func (cm *ConfigManager) AddGeminiAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	// 检查密钥是否已存在
-	for _, key := range cm.config.GeminiUpstream[index].APIKeys {
-		if key == apiKey {
-			return fmt.Errorf("API密钥已存在")
-		}
-	}
-
-	cm.config.GeminiUpstream[index].APIKeys = append(cm.config.GeminiUpstream[index].APIKeys, apiKey)
-
-	var newDisabledKeys []DisabledKeyInfo
-	for _, dk := range cm.config.GeminiUpstream[index].DisabledAPIKeys {
-		if dk.Key != apiKey {
-			newDisabledKeys = append(newDisabledKeys, dk)
-		}
-	}
-	cm.config.GeminiUpstream[index].DisabledAPIKeys = newDisabledKeys
-	removeDisabledKeyModelsForKey(&cm.config.GeminiUpstream[index], apiKey)
-
-	// 如果该 Key 在历史列表中，从历史列表移除（换回来了）
-	var newHistoricalKeys []string
-	for _, hk := range cm.config.GeminiUpstream[index].HistoricalAPIKeys {
-		if hk != apiKey {
-			newHistoricalKeys = append(newHistoricalKeys, hk)
-		} else {
-			log.Printf("[Gemini-Key] 上游 [%d] %s: Key %s 已从历史列表恢复", index, cm.config.GeminiUpstream[index].Name, utils.MaskAPIKey(hk))
-		}
-	}
-	cm.config.GeminiUpstream[index].HistoricalAPIKeys = newHistoricalKeys
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Gemini-Key] 已添加API密钥到 Gemini 上游 [%d] %s", index, cm.config.GeminiUpstream[index].Name)
-	return nil
+	return cm.addChannelAPIKey("Gemini", index, apiKey)
 }
 
 // RemoveGeminiAPIKey 删除 Gemini 上游的 API 密钥
 func (cm *ConfigManager) RemoveGeminiAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	// 查找并删除密钥
-	keys := cm.config.GeminiUpstream[index].APIKeys
-	found := false
-	for i, key := range keys {
-		if key == apiKey {
-			cm.config.GeminiUpstream[index].APIKeys = append(keys[:i], keys[i+1:]...)
-			found = true
-			break
-		}
-	}
-
-	if cm.removeDisabledKeyEntryLocked(&cm.config.GeminiUpstream[index], "Gemini", apiKey) {
-		found = true
-	}
-	if !found {
-		return fmt.Errorf("API密钥不存在")
-	}
-
-	// 将被移除的 Key 添加到历史列表（用于统计聚合）
-	alreadyInHistory := false
-	for _, hk := range cm.config.GeminiUpstream[index].HistoricalAPIKeys {
-		if hk == apiKey {
-			alreadyInHistory = true
-			break
-		}
-	}
-	if !alreadyInHistory {
-		cm.config.GeminiUpstream[index].HistoricalAPIKeys = append(cm.config.GeminiUpstream[index].HistoricalAPIKeys, apiKey)
-		log.Printf("[Gemini-Key] 上游 [%d] %s: Key %s 已移入历史列表", index, cm.config.GeminiUpstream[index].Name, utils.MaskAPIKey(apiKey))
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Gemini-Key] 已从 Gemini 上游 [%d] %s 删除API密钥", index, cm.config.GeminiUpstream[index].Name)
-	return nil
+	return cm.removeChannelAPIKey("Gemini", index, apiKey)
 }
 
 // GetNextGeminiAPIKey 获取下一个 Gemini API 密钥（纯 failover 模式）
@@ -421,55 +337,12 @@ func (cm *ConfigManager) GetNextGeminiAPIKey(upstream *UpstreamConfig, failedKey
 
 // MoveGeminiAPIKeyToTop 将指定 Gemini 渠道的 API 密钥移到最前面
 func (cm *ConfigManager) MoveGeminiAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.GeminiUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index <= 0 {
-		return nil
-	}
-
-	upstream.APIKeys = append([]string{apiKey}, append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)...)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, true)
 }
 
 // MoveGeminiAPIKeyToBottom 将指定 Gemini 渠道的 API 密钥移到最后面
 func (cm *ConfigManager) MoveGeminiAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.GeminiUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index == -1 || index == len(upstream.APIKeys)-1 {
-		return nil
-	}
-
-	upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-	upstream.APIKeys = append(upstream.APIKeys, apiKey)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, false)
 }
 
 // ReorderGeminiUpstreams 重新排序 Gemini 渠道优先级

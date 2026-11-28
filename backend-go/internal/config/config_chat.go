@@ -321,92 +321,12 @@ func (cm *ConfigManager) RemoveChatUpstream(index int, expectedUID ...string) (*
 
 // AddChatAPIKey 添加 Chat 上游的 API 密钥
 func (cm *ConfigManager) AddChatAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.ChatUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	for _, key := range cm.config.ChatUpstream[index].APIKeys {
-		if key == apiKey {
-			return fmt.Errorf("API密钥已存在")
-		}
-	}
-
-	cm.config.ChatUpstream[index].APIKeys = append(cm.config.ChatUpstream[index].APIKeys, apiKey)
-
-	var newDisabledKeys []DisabledKeyInfo
-	for _, dk := range cm.config.ChatUpstream[index].DisabledAPIKeys {
-		if dk.Key != apiKey {
-			newDisabledKeys = append(newDisabledKeys, dk)
-		}
-	}
-	cm.config.ChatUpstream[index].DisabledAPIKeys = newDisabledKeys
-	removeDisabledKeyModelsForKey(&cm.config.ChatUpstream[index], apiKey)
-
-	var newHistoricalKeys []string
-	for _, hk := range cm.config.ChatUpstream[index].HistoricalAPIKeys {
-		if hk != apiKey {
-			newHistoricalKeys = append(newHistoricalKeys, hk)
-		} else {
-			log.Printf("[Chat-Key] 上游 [%d] %s: Key %s 已从历史列表恢复", index, cm.config.ChatUpstream[index].Name, utils.MaskAPIKey(hk))
-		}
-	}
-	cm.config.ChatUpstream[index].HistoricalAPIKeys = newHistoricalKeys
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Chat-Key] 已添加API密钥到 Chat 上游 [%d] %s", index, cm.config.ChatUpstream[index].Name)
-	return nil
+	return cm.addChannelAPIKey("Chat", index, apiKey)
 }
 
 // RemoveChatAPIKey 删除 Chat 上游的 API 密钥
 func (cm *ConfigManager) RemoveChatAPIKey(index int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.ChatUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	keys := cm.config.ChatUpstream[index].APIKeys
-	found := false
-	for i, key := range keys {
-		if key == apiKey {
-			cm.config.ChatUpstream[index].APIKeys = append(keys[:i], keys[i+1:]...)
-			found = true
-			break
-		}
-	}
-
-	if cm.removeDisabledKeyEntryLocked(&cm.config.ChatUpstream[index], "Chat", apiKey) {
-		found = true
-	}
-	if !found {
-		return fmt.Errorf("API密钥不存在")
-	}
-
-	alreadyInHistory := false
-	for _, hk := range cm.config.ChatUpstream[index].HistoricalAPIKeys {
-		if hk == apiKey {
-			alreadyInHistory = true
-			break
-		}
-	}
-	if !alreadyInHistory {
-		cm.config.ChatUpstream[index].HistoricalAPIKeys = append(cm.config.ChatUpstream[index].HistoricalAPIKeys, apiKey)
-		log.Printf("[Chat-Key] 上游 [%d] %s: Key %s 已移入历史列表", index, cm.config.ChatUpstream[index].Name, utils.MaskAPIKey(apiKey))
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Chat-Key] 已从 Chat 上游 [%d] %s 删除API密钥", index, cm.config.ChatUpstream[index].Name)
-	return nil
+	return cm.removeChannelAPIKey("Chat", index, apiKey)
 }
 
 // GetNextChatAPIKey 获取下一个 Chat API 密钥（纯 failover 模式）
@@ -416,55 +336,12 @@ func (cm *ConfigManager) GetNextChatAPIKey(upstream *UpstreamConfig, failedKeys 
 
 // MoveChatAPIKeyToTop 将指定 Chat 渠道的 API 密钥移到最前面
 func (cm *ConfigManager) MoveChatAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.ChatUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.ChatUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index <= 0 {
-		return nil
-	}
-
-	upstream.APIKeys = append([]string{apiKey}, append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)...)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, true)
 }
 
 // MoveChatAPIKeyToBottom 将指定 Chat 渠道的 API 密钥移到最后面
 func (cm *ConfigManager) MoveChatAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if upstreamIndex < 0 || upstreamIndex >= len(cm.config.ChatUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", upstreamIndex)
-	}
-
-	upstream := &cm.config.ChatUpstream[upstreamIndex]
-	index := -1
-	for i, key := range upstream.APIKeys {
-		if key == apiKey {
-			index = i
-			break
-		}
-	}
-
-	if index == -1 || index == len(upstream.APIKeys)-1 {
-		return nil
-	}
-
-	upstream.APIKeys = append(upstream.APIKeys[:index], upstream.APIKeys[index+1:]...)
-	upstream.APIKeys = append(upstream.APIKeys, apiKey)
-	return cm.saveConfigLocked(cm.config)
+	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, false)
 }
 
 // ReorderChatUpstreams 重新排序 Chat 渠道优先级

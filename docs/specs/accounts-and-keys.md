@@ -53,6 +53,9 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - `disabledKeyModels` 默认有自动恢复时间；定时任务到期清理。整 Key 自动恢复只针对允许的原因，遵循 recoverAt 和最小禁用时间，详见调度规格。
 - 远端 `remote_token_deleted` 通过对账确认后停用；管理面临时查询失败不得拉黑。远端状态恢复与人工恢复均需按来源语义处理，不自动复活已删除本地对象。
 - Key 置顶/置底只改变轮换顺序；删除 Key 不删除历史指标和请求记录。最后一把 Key 被禁用后渠道可无 Key suspended，合格 Key 恢复时可重新激活。
+- 六协议管理 API 添加 Key 时按原值精确匹配，现用列表已有该 Key 则报错。成功时追加到现用列表末尾，移除该 Key 的全部历史和整 Key 禁用条目，并清理该 Key 的模型限制和单 Key 分组限制。保留现有附加配置、渠道状态、整组限制和运行时失败冷却。
+- 删除 Key 时分别移除现用列表和禁用列表中的首个匹配项，两处均未命中则报错。历史列表缺少该 Key 时才追加一条。只有命中禁用条目时才清理该 Key 的模型限制、单 Key 分组限制和本协议的失败冷却。置顶/置底只移动现用列表的首个匹配项，未找到或已经在目标端时直接成功，跳过保存。
+- 以上四种操作在同一把配置写锁下校验并准备候选配置。写盘成功后发布并执行相应冷却清理；校验、编码或写盘失败时，已发布配置（包括旧渠道 UID）、自身写入摘要和失败冷却均保持原值，可重新提交同一操作。
 - Key 操作记录覆盖手动暂停、启用、恢复、自动拉黑和定时恢复，记录结果包括保存失败；失败记录不表示磁盘配置已回滚。
 
 ## 5. 持久化、安全与异常边界
@@ -76,6 +79,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 | 对账状态         | 远端明确删除才停用；临时查询失败不改状态；本地删除不复活，新分组仅授权后补接。 |
 | 证据等级         | configured/info_verified/real_request 只升不降，失败保留诊断，真实流量可升级。 |
 | Key×模型与整 Key | 模型缺失只限制组合，鉴权/余额按整 Key；恢复保留配置并遵守时间。                |
+| 六协议手工 Key 运维 | 对各入口注入写盘失败，恢复后以同一请求重试；核对内存、持久配置、历史与禁用列表、协议冷却隔离。 |
 | 凭证存储         | 磁盘管理令牌加密、推理 Key 不明文入账号库、API 仅脱敏，旧密文解密失败有诊断。  |
 | Web/Desktop 闭环 | 四步向导、已有 Key、绑定/解绑、真实验证和对账均展示真实后端结果。              |
 
@@ -89,4 +93,5 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`。
 - 证据与真实验证：`evidence.go`、`verify_request.go`及测试。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。
+- 六协议手工 Key 增删与排序见 `internal/config/channel_api_keys.go`，配置与冷却回归见 `channel_api_keys_test.go`，管理 API 的写盘失败重试见 `internal/handlers/channel_api_keys_retry_test.go`。
 - Web 向导：`SiteOnboardingWizard.vue`、`SiteOnboardingView.vue`及组件测试。

@@ -884,20 +884,6 @@ func removeDisabledKeyModelsForKey(upstream *UpstreamConfig, apiKey string) {
 	})
 }
 
-// removeDisabledKeyEntryLocked 从拉黑列表移除指定 Key 及其模型限制与内存失败记录。
-// 用于直接删除已拉黑（不在活跃列表中）的 Key。调用方需持有锁。
-func (cm *ConfigManager) removeDisabledKeyEntryLocked(upstream *UpstreamConfig, apiType, apiKey string) bool {
-	for i, dk := range upstream.DisabledAPIKeys {
-		if dk.Key == apiKey {
-			upstream.DisabledAPIKeys = append(upstream.DisabledAPIKeys[:i], upstream.DisabledAPIKeys[i+1:]...)
-			removeDisabledKeyModelsForKey(upstream, apiKey)
-			delete(cm.failedKeysCache, failedKeyCacheKey(apiType, apiKey))
-			return true
-		}
-	}
-	return false
-}
-
 // cleanupExpiredFailures 清理过期的失败记录
 func (cm *ConfigManager) cleanupExpiredFailures() {
 	ticker := time.NewTicker(1 * time.Minute)
