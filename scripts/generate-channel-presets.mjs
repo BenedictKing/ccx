@@ -255,8 +255,6 @@ function formatGoConfig(preset) {
 
 function formatGo(config, source) {
   const providers = source[config.collectionKey] || {}
-  const providerNames = Object.keys(providers)
-  const providerKeyWidth = providerNames.reduce((width, provider) => Math.max(width, quote(provider).length), 0)
   const lines = [
     'package channelpreset',
     '',
@@ -267,9 +265,7 @@ function formatGo(config, source) {
   ]
 
   for (const [provider, preset] of Object.entries(providers)) {
-    const providerKey = quote(provider)
-    const providerPadding = ' '.repeat(providerKeyWidth - providerKey.length + 1)
-    lines.push(`\t\t${providerKey}:${providerPadding}${formatGoConfig(preset)},`)
+    lines.push(`\t\t${quote(provider)}: ${formatGoConfig(preset)},`)
   }
 
   lines.push('\t}', '}')

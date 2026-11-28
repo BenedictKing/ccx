@@ -143,11 +143,6 @@ function toGoCapability(capability) {
 }
 
 function generateGo(patternMap) {
-  const patterns = Object.keys(patternMap)
-  const keyWidth = patterns.reduce(
-    (width, pattern) => Math.max(width, quoteGoString(pattern).length),
-    0,
-  )
   const lines = [
     'package config',
     '',
@@ -162,10 +157,8 @@ function generateGo(patternMap) {
     'func generatedBuiltinUpstreamModelCapabilities() map[string]UpstreamModelCapability {',
     '\treturn map[string]UpstreamModelCapability{',
   ]
-  for (const pattern of patterns) {
-    const key = quoteGoString(pattern)
-    const padding = ' '.repeat(keyWidth - key.length + 1)
-    lines.push(`\t\t${key}:${padding}${formatGoCapability(toGoCapability(patternMap[pattern]))},`)
+  for (const pattern of Object.keys(patternMap)) {
+    lines.push(`\t\t${quoteGoString(pattern)}: ${formatGoCapability(toGoCapability(patternMap[pattern]))},`)
   }
   lines.push('\t}', '}')
   return `${lines.join('\n')}\n`
