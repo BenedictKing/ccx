@@ -51,13 +51,11 @@ import { useChannelStore } from '@/stores/channel'
 import { useDialogStore } from '@/stores/dialog'
 import ChannelOrchestration from '@/components/ChannelOrchestration.vue'
 import SubagentRoutingPanel from '@/components/SubagentRoutingPanel.vue'
-import type { TextChannelKind } from '@/services/api'
+import { channelKindFromRoute, type TextChannelKind } from '@/services/api'
 import { useI18n } from '@/i18n'
 
 const props = defineProps<{ type: string }>()
-const channelType = computed(() =>
-  props.type as 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
-)
+const channelType = computed(() => channelKindFromRoute(props.type))
 const supportsSubagentRouting = computed(() => ['messages', 'chat', 'responses', 'gemini'].includes(props.type))
 const route = useRoute()
 const router = useRouter()

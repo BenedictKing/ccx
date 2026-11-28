@@ -14,6 +14,7 @@ import type {
   ChannelDiscoveryRequest,
   ChannelDiscoveryResponse,
   ChannelKeyMetricsHistoryResponse,
+  ChannelKind,
   ChannelLogsResponse,
   ChannelMetrics,
   ChannelModelsRequest,
@@ -513,89 +514,49 @@ export class ApiService {
   // ============== 多渠道调度 API ==============
 
   // 重新排序渠道优先级
-  async reorderChannels(order: number[]): Promise<void> {
-    await this.request('/messages/channels/reorder', {
+  async reorderChannels(type: ChannelKind, order: number[]): Promise<void> {
+    await this.request(`/${type}/channels/reorder`, {
       method: 'POST',
       body: JSON.stringify({ order })
     })
   }
 
   // 设置渠道状态
-  async setChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/status`, {
+  async setChannelStatus(type: ChannelKind, channelId: number, status: ChannelStatus): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status })
     })
   }
 
   // 恢复熔断渠道（重置错误计数）
-  async resumeChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/messages/channels/${channelId}/resume`, {
+  async resumeChannel(type: ChannelKind, channelId: number): Promise<ResumeChannelResponse> {
+    return this.request(`/${type}/channels/${channelId}/resume`, {
       method: 'POST'
     })
   }
 
   // 获取渠道指标
-  async getChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/messages/channels/metrics')
+  async getChannelMetrics(type: ChannelKind): Promise<ChannelMetrics[]> {
+    return this.request(`/${type}/channels/metrics`)
   }
 
   // 获取调度器统计信息
-  async getSchedulerStats(type?: 'messages' | 'responses' | 'gemini' | 'chat' | 'images' | 'vectors'): Promise<SchedulerStatsResponse> {
+  async getSchedulerStats(type: ChannelKind = 'messages'): Promise<SchedulerStatsResponse> {
     // All managed channel groups share the scheduler stats endpoint via ?type=.
-    const query = type && type !== 'messages' ? `?type=${type}` : ''
+    const query = type !== 'messages' ? `?type=${type}` : ''
     return this.request(`/messages/channels/scheduler/stats${query}`)
   }
 
   // 获取渠道仪表盘数据（合并 channels + metrics + stats）
-  async getChannelDashboard(type: 'messages' | 'responses' | 'gemini' | 'chat' | 'images' | 'vectors' = 'messages'): Promise<ChannelDashboardResponse> {
+  async getChannelDashboard(type: ChannelKind = 'messages'): Promise<ChannelDashboardResponse> {
     const query = type !== 'messages' ? `?type=${type}` : ''
     return this.request(`/messages/channels/dashboard${query}`)
   }
 
-  // ============== Responses 多渠道调度 API ==============
-
-  // 重新排序 Responses 渠道优先级
-  async reorderResponsesChannels(order: number[]): Promise<void> {
-    await this.request('/responses/channels/reorder', {
-      method: 'POST',
-      body: JSON.stringify({ order })
-    })
-  }
-
-  // 设置 Responses 渠道状态
-  async setResponsesChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    })
-  }
-
-  // 恢复 Responses 熔断渠道
-  async resumeResponsesChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/responses/channels/${channelId}/resume`, {
-      method: 'POST'
-    })
-  }
-
-  // 获取 Responses 渠道指标
-  async getResponsesChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/responses/channels/metrics')
-  }
-
-  // ============== 促销期管理 API ==============
-
-  // 设置 Messages 渠道促销期
-  async setChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/promotion`, {
-      method: 'POST',
-      body: JSON.stringify({ duration: durationSeconds })
-    })
-  }
-
-  // 设置 Responses 渠道促销期
-  async setResponsesChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/promotion`, {
+  // 设置渠道促销期
+  async setChannelPromotion(type: ChannelKind, channelId: number, durationSeconds: number): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/promotion`, {
       method: 'POST',
       body: JSON.stringify({ duration: durationSeconds })
     })
@@ -750,39 +711,6 @@ export class ApiService {
     })
   }
 
-  // ============== Chat 多渠道调度 API ==============
-
-  async reorderChatChannels(order: number[]): Promise<void> {
-    await this.request('/chat/channels/reorder', {
-      method: 'POST',
-      body: JSON.stringify({ order })
-    })
-  }
-
-  async setChatChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    })
-  }
-
-  async resumeChatChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/chat/channels/${channelId}/resume`, {
-      method: 'POST'
-    })
-  }
-
-  async getChatChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/chat/channels/metrics')
-  }
-
-  async setChatChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/promotion`, {
-      method: 'POST',
-      body: JSON.stringify({ duration: durationSeconds })
-    })
-  }
-
   // ============== Chat 历史指标 API ==============
 
   async getChatChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
@@ -887,37 +815,6 @@ export class ApiService {
   async moveImagesApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
     await this.request(`/images/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
       method: 'POST'
-    })
-  }
-
-  async reorderImagesChannels(order: number[]): Promise<void> {
-    await this.request('/images/channels/reorder', {
-      method: 'POST',
-      body: JSON.stringify({ order })
-    })
-  }
-
-  async setImagesChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/images/channels/${channelId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    })
-  }
-
-  async resumeImagesChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/images/channels/${channelId}/resume`, {
-      method: 'POST'
-    })
-  }
-
-  async getImagesChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/images/channels/metrics')
-  }
-
-  async setImagesChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/images/channels/${channelId}/promotion`, {
-      method: 'POST',
-      body: JSON.stringify({ duration: durationSeconds })
     })
   }
 
@@ -1026,37 +923,6 @@ export class ApiService {
     })
   }
 
-  async reorderVectorsChannels(order: number[]): Promise<void> {
-    await this.request('/vectors/channels/reorder', {
-      method: 'POST',
-      body: JSON.stringify({ order })
-    })
-  }
-
-  async setVectorsChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    })
-  }
-
-  async resumeVectorsChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/vectors/channels/${channelId}/resume`, {
-      method: 'POST'
-    })
-  }
-
-  async getVectorsChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/vectors/channels/metrics')
-  }
-
-  async setVectorsChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/promotion`, {
-      method: 'POST',
-      body: JSON.stringify({ duration: durationSeconds })
-    })
-  }
-
   async getVectorsChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
     return this.request(`/vectors/channels/metrics/history?${this.historyQuery(duration, interval)}`)
   }
@@ -1159,40 +1025,6 @@ export class ApiService {
   async moveGeminiApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
     await this.request(`/gemini/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
       method: 'POST'
-    })
-  }
-
-  // ============== Gemini 多渠道调度 API ==============
-
-  async reorderGeminiChannels(order: number[]): Promise<void> {
-    await this.request('/gemini/channels/reorder', {
-      method: 'POST',
-      body: JSON.stringify({ order })
-    })
-  }
-
-  async setGeminiChannelStatus(channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status })
-    })
-  }
-
-  // Gemini 恢复渠道（重置熔断并恢复被拉黑的 Key）
-  async resumeGeminiChannel(channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/gemini/channels/${channelId}/resume`, {
-      method: 'POST'
-    })
-  }
-
-  async getGeminiChannelMetrics(): Promise<ChannelMetrics[]> {
-    return this.request('/gemini/channels/metrics')
-  }
-
-  async setGeminiChannelPromotion(channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/promotion`, {
-      method: 'POST',
-      body: JSON.stringify({ duration: durationSeconds })
     })
   }
 

@@ -696,8 +696,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, nextTick } from 'vue'
 import draggable from 'vuedraggable'
-import { api, type Channel, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
-import { getChannelTypeApi } from '../utils/channelTypeApi'
+import { api, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
 import type { RoutingHistoryDuration, RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
 import { useGlobalTick } from '../composables/useGlobalTick'
@@ -713,7 +712,7 @@ import { availableChannelApiKeyCount, disabledChannelApiKeyCount, pausedChannelA
 const props = defineProps<{
   channels: Channel[]
   currentChannelIndex: number
-  channelType: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
+  channelType: ChannelKind
   // Optional: metrics and stats passed from the parent component (when using the dashboard API)
   dashboardMetrics?: ChannelMetrics[]
   dashboardStats?: SchedulerStatsResponse
@@ -733,7 +732,6 @@ const emit = defineEmits<{
   (_e: 'requestHistory', _selection: RoutingHistorySelection): void
 }>()
 const { t } = useI18n()
-const getCurrentChannelTypeApi = () => getChannelTypeApi(api, props.channelType)
 
 // State
 const metrics = ref<ChannelMetrics[]>([])
@@ -1215,10 +1213,9 @@ const {
 const refreshMetrics = async () => {
   isLoadingMetrics.value = true
   try {
-    const channelTypeApi = getCurrentChannelTypeApi()
     const [metricsData, statsData] = await Promise.all([
-      channelTypeApi.getMetrics(),
-      channelTypeApi.getSchedulerStats()
+      api.getChannelMetrics(props.channelType),
+      api.getSchedulerStats(props.channelType)
     ])
     metrics.value = metricsData
     schedulerStats.value = statsData
@@ -1246,7 +1243,7 @@ const saveOrder = async () => {
   isSavingOrder.value = true
   try {
     const order = activeChannels.value.map(ch => ch.index)
-    await getCurrentChannelTypeApi().reorder(order)
+    await api.reorderChannels(props.channelType, order)
     // Do not call emit('refresh') to avoid list flicker caused by parent refresh
   } catch (error) {
     console.error('Failed to save order:', error)
@@ -1296,7 +1293,7 @@ const setChannelStatusInternal = async (
   options: { refresh?: boolean } = {}
 ) => {
   const { refresh = true } = options
-  await getCurrentChannelTypeApi().setStatus(channelId, status)
+  await api.setChannelStatus(props.channelType, channelId, status)
   if (refresh) {
     emit('refresh')
   }
@@ -1324,7 +1321,7 @@ const resumeChannelInternal = async (
 ) => {
   const { refresh = true, notify = true } = options
 
-  const result = await getCurrentChannelTypeApi().resume(channelId)
+  const result = await api.resumeChannel(props.channelType, channelId)
   await setChannelStatusInternal(channelId, 'active', { refresh })
 
   if (notify) {
@@ -1367,7 +1364,7 @@ const resumeChannel = async (channelId: number) => {
 
 // Set channel promotion via the correct API for the current channel type
 const setChannelPromotionInternal = async (channelId: number, durationSeconds: number) => {
-  await getCurrentChannelTypeApi().promote(channelId, durationSeconds)
+  await api.setChannelPromotion(props.channelType, channelId, durationSeconds)
 }
 
 // Set the channel promotion period (boost priority)

@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, unref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePreferencesStore } from '@/stores/preferences'
-import { api, type Channel, type ChannelsResponse, type ChannelMetrics, type ChannelDashboardResponse } from '@/services/api'
+import { api, channelKindFromRoute, type ChannelKind, type Channel, type ChannelsResponse, type ChannelMetrics, type ChannelDashboardResponse } from '@/services/api'
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { registerGlobalTick } from '@/composables/useGlobalTick'
@@ -25,16 +25,11 @@ export const useChannelStore = defineStore('channel', () => {
   // ===== 状态 =====
 
   // 当前选中的 API 类型
-  type ApiTab = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
-  const activeTab = ref<ApiTab>('messages')
+  const activeTab = ref<ChannelKind>('messages')
 
   // 路由同步：从路由读取当前类型
   const router = useRouter()
-  const currentChannelType = computed(() => {
-    const route = router.currentRoute.value
-    const type = route.params.type as ApiTab
-    return (type === 'messages' || type === 'chat' || type === 'responses' || type === 'gemini' || type === 'images' || type === 'vectors') ? type : 'messages'
-  })
+  const currentChannelType = computed(() => channelKindFromRoute(router.currentRoute.value.params.type))
 
   // 监听路由变化，同步 activeTab（确保兼容性）
   watch(currentChannelType, (newType) => {
@@ -79,7 +74,7 @@ export const useChannelStore = defineStore('channel', () => {
     recentActivity: ChannelDashboardResponse['recentActivity'] | undefined
   }
 
-  const dashboardCache = ref<Record<ApiTab, DashboardCache>>({
+  const dashboardCache = ref<Record<ChannelKind, DashboardCache>>({
     messages: {
       metrics: [],
       stats: undefined,
@@ -174,7 +169,7 @@ export const useChannelStore = defineStore('channel', () => {
     refreshRequested = true
     if (refreshLoopPromise) return refreshLoopPromise
 
-    const doRefresh = async (tab: ApiTab) => {
+    const doRefresh = async (tab: ChannelKind) => {
       try {
         // 统一使用 dashboard 接口
         const dashboard = await api.getChannelDashboard(tab)
@@ -284,11 +279,12 @@ export const useChannelStore = defineStore('channel', () => {
     editingChannelIndex: number | null,
     options?: { isQuickAdd?: boolean }
   ): Promise<{ success: boolean; message: string; quickAddMessage?: string; channelId?: number }> {
-    const isResponses = activeTab.value === 'responses'
-    const isGemini = activeTab.value === 'gemini'
-    const isChat = activeTab.value === 'chat'
-    const isImages = activeTab.value === 'images'
-    const isVectors = activeTab.value === 'vectors'
+    const type = activeTab.value
+    const isResponses = type === 'responses'
+    const isGemini = type === 'gemini'
+    const isChat = type === 'chat'
+    const isImages = type === 'images'
+    const isVectors = type === 'vectors'
 
     if (editingChannelIndex !== null) {
       // 更新现有渠道
@@ -352,35 +348,11 @@ export const useChannelStore = defineStore('channel', () => {
               ? [...otherIndexes, newChannel.index]
               : [newChannel.index, ...otherIndexes]
 
-            if (isChat) {
-              await api.reorderChatChannels(newOrder)
-            } else if (isVectors) {
-              await api.reorderVectorsChannels(newOrder)
-            } else if (isImages) {
-              await api.reorderImagesChannels(newOrder)
-            } else if (isGemini) {
-              await api.reorderGeminiChannels(newOrder)
-            } else if (isResponses) {
-              await api.reorderResponsesChannels(newOrder)
-            } else {
-              await api.reorderChannels(newOrder)
-            }
+            await api.reorderChannels(type, newOrder)
 
             // 2. 仅 top 模式设置 5 分钟促销期（300 秒）；bottom 模式不设促销期
             if (!placeAtBottom) {
-              if (isChat) {
-                await api.setChatChannelPromotion(newChannel.index, 300)
-              } else if (isVectors) {
-                await api.setVectorsChannelPromotion(newChannel.index, 300)
-              } else if (isImages) {
-                await api.setImagesChannelPromotion(newChannel.index, 300)
-              } else if (isGemini) {
-                await api.setGeminiChannelPromotion(newChannel.index, 300)
-              } else if (isResponses) {
-                await api.setResponsesChannelPromotion(newChannel.index, 300)
-              } else {
-                await api.setChannelPromotion(newChannel.index, 300)
-              }
+              await api.setChannelPromotion(type, newChannel.index, 300)
             }
 
             return placeAtBottom

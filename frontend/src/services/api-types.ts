@@ -268,7 +268,13 @@ export interface SchedulerStatsResponse {
   circuitBackoffMax?: string
 }
 
-export type ChannelKind = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
+const channelKinds = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const
+export type ChannelKind = (typeof channelKinds)[number]
+
+export function channelKindFromRoute(value: unknown): ChannelKind {
+  return channelKinds.find(kind => kind === value) ?? 'messages'
+}
+
 export type TextChannelKind = 'messages' | 'chat' | 'responses' | 'gemini'
 
 export interface SubagentRoutingChannel {
