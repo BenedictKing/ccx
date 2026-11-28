@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -348,94 +347,17 @@ func (cm *ConfigManager) MoveGeminiAPIKeyToBottom(upstreamIndex int, apiKey stri
 // ReorderGeminiUpstreams 重新排序 Gemini 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
 func (cm *ConfigManager) ReorderGeminiUpstreams(order []int) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if len(order) == 0 {
-		return fmt.Errorf("排序数组不能为空")
-	}
-
-	seen := make(map[int]bool)
-	for _, idx := range order {
-		if idx < 0 || idx >= len(cm.config.GeminiUpstream) {
-			return fmt.Errorf("无效的渠道索引: %d", idx)
-		}
-		if seen[idx] {
-			return fmt.Errorf("重复的渠道索引: %d", idx)
-		}
-		seen[idx] = true
-	}
-
-	// 更新传入渠道的优先级（未传入的渠道保持原优先级不变）
-	// 注意：priority 从 1 开始，避免 omitempty 吞掉 0 值
-	for i, idx := range order {
-		cm.config.GeminiUpstream[idx].Priority = i + 1
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Config-Reorder] 已更新 Gemini 渠道优先级顺序 (%d 个渠道)", len(order))
-	return nil
+	return cm.reorderChannels("Gemini", order)
 }
 
 // SetGeminiChannelStatus 设置 Gemini 渠道状态
 func (cm *ConfigManager) SetGeminiChannelStatus(index int, status string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	// 状态值转为小写，支持大小写不敏感
-	status = strings.ToLower(status)
-	if status != "active" && status != "suspended" && status != "disabled" {
-		return fmt.Errorf("无效的状态: %s (允许值: active, suspended, disabled)", status)
-	}
-
-	cm.config.GeminiUpstream[index].Status = status
-
-	// 暂停时清除促销期
-	if status == "suspended" && cm.config.GeminiUpstream[index].PromotionUntil != nil {
-		cm.config.GeminiUpstream[index].PromotionUntil = nil
-		log.Printf("[Config-Status] 已清除 Gemini 渠道 [%d] %s 的促销期", index, cm.config.GeminiUpstream[index].Name)
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Config-Status] 已设置 Gemini 渠道 [%d] %s 状态为: %s", index, cm.config.GeminiUpstream[index].Name, status)
-	return nil
+	return cm.setChannelStatus("Gemini", index, status)
 }
 
 // SetGeminiChannelPromotion 设置 Gemini 渠道促销期
 func (cm *ConfigManager) SetGeminiChannelPromotion(index int, duration time.Duration) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.GeminiUpstream) {
-		return fmt.Errorf("无效的 Gemini 上游索引: %d", index)
-	}
-
-	if duration <= 0 {
-		cm.config.GeminiUpstream[index].PromotionUntil = nil
-		log.Printf("[Config-Promotion] 已清除 Gemini 渠道 [%d] %s 的促销期", index, cm.config.GeminiUpstream[index].Name)
-	} else {
-		// 清除其他渠道的促销期（同一时间只允许一个促销渠道）
-		for i := range cm.config.GeminiUpstream {
-			if i != index && cm.config.GeminiUpstream[i].PromotionUntil != nil {
-				cm.config.GeminiUpstream[i].PromotionUntil = nil
-			}
-		}
-		promotionEnd := time.Now().Add(duration)
-		cm.config.GeminiUpstream[index].PromotionUntil = &promotionEnd
-		log.Printf("[Config-Promotion] 已设置 Gemini 渠道 [%d] %s 进入促销期，截止: %s", index, cm.config.GeminiUpstream[index].Name, promotionEnd.Format(time.RFC3339))
-	}
-
-	return cm.saveConfigLocked(cm.config)
+	return cm.setChannelPromotion("Gemini", index, duration)
 }
 
 // GetPromotedGeminiChannel 获取当前处于促销期的 Gemini 渠道索引

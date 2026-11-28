@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -387,89 +386,17 @@ func (cm *ConfigManager) MoveVectorsAPIKeyToBottom(upstreamIndex int, apiKey str
 // ReorderVectorsUpstreams 重新排序 Vectors 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
 func (cm *ConfigManager) ReorderVectorsUpstreams(order []int) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if len(order) == 0 {
-		return fmt.Errorf("排序数组不能为空")
-	}
-
-	seen := make(map[int]bool)
-	for _, idx := range order {
-		if idx < 0 || idx >= len(cm.config.VectorsUpstream) {
-			return fmt.Errorf("无效的渠道索引: %d", idx)
-		}
-		if seen[idx] {
-			return fmt.Errorf("重复的渠道索引: %d", idx)
-		}
-		seen[idx] = true
-	}
-
-	for i, idx := range order {
-		cm.config.VectorsUpstream[idx].Priority = i + 1
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Config-Reorder] 已更新 Vectors 渠道优先级顺序 (%d 个渠道)", len(order))
-	return nil
+	return cm.reorderChannels("Vectors", order)
 }
 
 // SetVectorsChannelStatus 设置 Vectors 渠道状态
 func (cm *ConfigManager) SetVectorsChannelStatus(index int, status string) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.VectorsUpstream) {
-		return fmt.Errorf("无效的上游索引: %d", index)
-	}
-
-	status = strings.ToLower(status)
-	if status != "active" && status != "suspended" && status != "disabled" {
-		return fmt.Errorf("无效的状态: %s (允许值: active, suspended, disabled)", status)
-	}
-
-	cm.config.VectorsUpstream[index].Status = status
-
-	if status == "suspended" && cm.config.VectorsUpstream[index].PromotionUntil != nil {
-		cm.config.VectorsUpstream[index].PromotionUntil = nil
-		log.Printf("[Config-Status] 已清除 Vectors 渠道 [%d] %s 的促销期", index, cm.config.VectorsUpstream[index].Name)
-	}
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		return err
-	}
-
-	log.Printf("[Config-Status] 已设置 Vectors 渠道 [%d] %s 状态为: %s", index, cm.config.VectorsUpstream[index].Name, status)
-	return nil
+	return cm.setChannelStatus("Vectors", index, status)
 }
 
 // SetVectorsChannelPromotion 设置 Vectors 渠道促销期
 func (cm *ConfigManager) SetVectorsChannelPromotion(index int, duration time.Duration) error {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	if index < 0 || index >= len(cm.config.VectorsUpstream) {
-		return fmt.Errorf("无效的 Vectors 上游索引: %d", index)
-	}
-
-	if duration <= 0 {
-		cm.config.VectorsUpstream[index].PromotionUntil = nil
-		log.Printf("[Config-Promotion] 已清除 Vectors 渠道 [%d] %s 的促销期", index, cm.config.VectorsUpstream[index].Name)
-	} else {
-		for i := range cm.config.VectorsUpstream {
-			if i != index && cm.config.VectorsUpstream[i].PromotionUntil != nil {
-				cm.config.VectorsUpstream[i].PromotionUntil = nil
-			}
-		}
-		promotionEnd := time.Now().Add(duration)
-		cm.config.VectorsUpstream[index].PromotionUntil = &promotionEnd
-		log.Printf("[Config-Promotion] 已设置 Vectors 渠道 [%d] %s 进入促销期，截止: %s", index, cm.config.VectorsUpstream[index].Name, promotionEnd.Format(time.RFC3339))
-	}
-
-	return cm.saveConfigLocked(cm.config)
+	return cm.setChannelPromotion("Vectors", index, duration)
 }
 
 // GetPromotedVectorsChannel 获取当前处于促销期的 Vectors 渠道索引
