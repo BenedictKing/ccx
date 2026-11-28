@@ -64,7 +64,7 @@
 
 ### G-009 构建与工具链来源统一
 
-- 状态：进行中。
+- 状态：完成。
 - 基线：后端与 Desktop 是独立 Go module，分别声明 Go 1.25.11 和 1.27.3；工作流硬编码版本。Web 和 Desktop 使用 Bun 1.4.5，但 CI 未固定版本。根嵌入缓存不跟踪依赖 manifest/lock，Desktop 依赖任务还将兼容 pnpm 锁文件作为安装输入。
 - 改进：所有 Go setup 改为从对应 `go.mod` 读取；根 `.bun-version` 固定 Bun 1.4.5，六个 PR/发布 setup-bun 步骤引用它；根 Makefile 前端嵌入缓存纳入 Bun 版本、package.json、bun.lock 和图标校验脚本；Desktop 安装缓存改为只跟踪权威 Bun 锁文件。
 - 验证：六个 Bun 步骤与全部 Go setup 配置按清单验证；三个 workflow YAML 可解析；`.bun-version` 与本机 Bun 都是 1.4.5；`make embed-frontend` 首次因新增 hash 输入触发构建，重复 `make build` 命中 hash 并完成后端构建；Desktop 依赖冻结安装、20 个测试文件/112 项测试及生产构建通过。
@@ -72,6 +72,12 @@
 - 验证缺口：没有在 CI runner 上实测 `setup-bun`/`setup-go` 动作本身，仅验证输入文件、YAML 和本地同版本行为。
 - 提交：`cd0b72b4`。
 
+### G-006 Desktop 凭证读取与环境所有权
+
+Desktop Manager 与 ConfigService 的首项字面值读取现由 `desktop/internal/envfile.ReadFirst` 实现。两类调用方继续分别处理缺失文件与 IO 错误。回归用例同时覆盖重复定义、CRLF、export、引号、特殊字符和无关无效行。Desktop Go 全量测试通过。
+
+复核确认子进程工作目录为 Desktop 数据目录，网关会自行加载其中的 `.env`。将所有文件项覆盖到继承环境会改变部署契约，已舍弃该方案。其他读取器保留既有的首项或末项行为，产品决策记入任务池。
+
 ## 下一步
 
-G-001、G-002、G-004、G-007 与 G-009 已完成。下一步核对配置与环境状态的权威来源，再审查剩余构建和依赖漂移。
+继续迁移网关与 Web 的同语义实现，按协议测试有意保留的差别。

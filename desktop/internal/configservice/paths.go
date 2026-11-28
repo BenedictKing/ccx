@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/BenedictKing/ccx/desktop/internal/envfile"
 )
 
 func (s *Service) claudeSettingsPath() string {
@@ -55,7 +57,7 @@ func (s *Service) currentDataDir() string {
 }
 
 func (s *Service) readCurrentProxyAccessKey() string {
-	if key := readEnvValueFromFile(filepath.Join(s.currentDataDir(), ".env"), "PROXY_ACCESS_KEY"); strings.TrimSpace(key) != "" {
+	if key, _ := envfile.ReadFirst(filepath.Join(s.currentDataDir(), ".env"), "PROXY_ACCESS_KEY"); strings.TrimSpace(key) != "" {
 		return key
 	}
 	if key := strings.TrimSpace(os.Getenv("PROXY_ACCESS_KEY")); key != "" {

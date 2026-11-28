@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/BenedictKing/ccx/desktop/internal/envfile"
 )
 
 func (s *Service) getClaudeStatus(port int) (AgentConfigStatus, error) {
@@ -179,7 +181,7 @@ func localBaseURL(port int, https bool) string {
 
 func (s *Service) localHTTPS() bool {
 	dataDir := filepath.Dir(s.stateDir)
-	value := readEnvValueFromFile(filepath.Join(dataDir, ".env"), "ENABLE_HTTPS")
+	value, _ := envfile.ReadFirst(filepath.Join(dataDir, ".env"), "ENABLE_HTTPS")
 	if value != "" {
 		return strings.EqualFold(value, "true")
 	}

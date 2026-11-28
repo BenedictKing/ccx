@@ -144,30 +144,6 @@ func isLocalBaseURL(value string) bool {
 	return strings.Contains(value, "127.0.0.1") || strings.Contains(value, "localhost")
 }
 
-func readEnvValueFromFile(path, key string) string {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
-			continue
-		}
-		if rest, ok := strings.CutPrefix(line, "export "); ok {
-			line = strings.TrimSpace(rest)
-		}
-		k, value, _ := strings.Cut(line, "=")
-		k = strings.TrimSpace(k)
-		if k != key {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		return strings.Trim(value, `"'`)
-	}
-	return ""
-}
-
 // findNamedTomlBlock 返回 [table] 块的起止偏移量。
 // 注意：仅支持标准 [table] 格式，不支持带引号的 key（如 [providers."ccx"]）或 inline table。
 // 当前仅用于 Codex config.toml 的 [model_providers.ccx] 块。

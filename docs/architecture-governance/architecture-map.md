@@ -39,6 +39,15 @@ providers → config / converters / session / thinkingcache / types
 | Web 界面认证、偏好、渠道和对话框 | `frontend/src/stores` | Pinia；具体持久化范围按 store 插件配置核实 |
 | Desktop 界面临时状态 | `desktop/frontend/src/composables`、组件本地状态与 Wails bindings | 页面/应用生命周期；桌面后端数据通过绑定服务或网关 API 获取 |
 
+## 配置读取与写入
+
+| 来源 | 谁解释、谁写入 | 兼容边界 |
+| --- | --- | --- |
+| 进程环境和工作目录 `.env` | 网关启动时通过 godotenv 加载，再由 `EnvConfig` 定义默认值。Desktop 启动子进程时将其工作目录设为 Desktop 数据目录 | 已存在的进程变量优先。Manager 为所选端口、Web UI 和部分启动字段构造子进程环境。普通字段由网关自行加载 |
+| `config.json` | `ConfigManager` 锁内修改、持久化并跟踪自身写入，外部文件更新触发热重载 | 保留 2.9 格式与 UID 迁移，拒绝 3.0 权威配置。熔断配置覆盖环境默认值，渠道可另行覆盖超时 |
+| 站点凭证与客户端文件 | SiteAccess 管理加密账号文件，Desktop 的 ConfigService 管理个人 Agent 配置的预览、写入和恢复 | 账号文件跟随配置目录，凭证解密依赖原密钥或机器身份。Agent 备份跟随 Desktop 的状态目录 |
+| Desktop 环境编辑 | 编辑器保留原行、引号和注释，Go `envfile.ReadFirst` 供凭证和 Agent 配置读取 | 首项字面值、注释符、美元符以及 IO 错误按已有调用契约处理。其他解析路径对重复键、空格和端口有不同历史行为，统一优先级待确认 |
+
 ## 规范、生成和运行边界
 
 - API 与运行时规则由 [`docs/specs/`](../specs/README.md) 描述，代码索引列在各规格末尾。

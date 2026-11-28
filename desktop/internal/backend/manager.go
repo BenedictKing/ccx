@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/BenedictKing/ccx/desktop/internal/appdirs"
+	"github.com/BenedictKing/ccx/desktop/internal/envfile"
 )
 
 const (
@@ -722,30 +723,11 @@ func readConfiguredProxyAccessKey(dataDir string, rootDir string) (string, error
 }
 
 func readProxyAccessKey(path string) (string, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		return "", err
+	value, err := envfile.ReadFirst(path, "PROXY_ACCESS_KEY")
+	if os.IsNotExist(err) {
+		return "", nil
 	}
-	for _, line := range strings.Split(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
-			continue
-		}
-		key, value, _ := strings.Cut(line, "=")
-		key = strings.TrimSpace(key)
-		if rest, ok := strings.CutPrefix(key, "export "); ok {
-			key = strings.TrimSpace(rest)
-		}
-		if key != "PROXY_ACCESS_KEY" {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		return strings.Trim(value, `"'`), nil
-	}
-	return "", nil
+	return value, err
 }
 
 func readPortFromEnvFile(path string) (int, error) {
