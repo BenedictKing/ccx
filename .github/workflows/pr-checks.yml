@@ -59,6 +59,19 @@ jobs:
           go-version-file: backend-go/go.mod
           cache-dependency-path: backend-go/go.sum
 
+      - name: Install Desktop Go test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev webkitgtk-6.0 pkg-config
+
+      - name: Setup Desktop Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+
+      - name: Test Desktop Go
+        working-directory: desktop
+        run: go test ./...
+
       - name: Check generated shared data
         run: |
           bun scripts/generate-model-registry.mjs --check

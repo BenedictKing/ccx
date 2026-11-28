@@ -89,6 +89,7 @@
 | Desktop 管理请求 | `composables/useAdminApi.ts` 从 Wails 取得管理凭证，从 `useStatus` 取得运行实例地址；`utils/channel-type-api.ts` 绑定协议前缀 | Wails 管理进程与凭证。网关 HTTP API 持有管理操作语义 |
 | 渠道编辑 | 六个 `ConfigManager.Update*Upstream` 构造候选配置并保留各自允许字段 | 写盘成功后发布，按换 Key 结果提示调用方重置指标 |
 | 恢复任务 | 网关创建并停止定时循环，scheduler 实施 Key 恢复，检查点文件记录最后成功检查 | 分钟 tick 唤醒扫描，恢复失败留待重试。关闭存储前等待正在执行的扫描退出 |
+| 服务关闭 | `runGateway` 拥有站点对账、恢复、会话清理、配置 watcher、调度器、限速器、指标清理和 TraceAffinity 的停止顺序 | 配置 watcher 与依赖指标存储的清理循环退出后再关闭 stores；capability-test 全局队列和 GC 暂不在该序列中 |
 
 ## 规范、生成和运行边界
 
@@ -97,6 +98,6 @@
 - Web 与 Desktop 的 API 客户端、状态容器和组件系统分别服务不同运行环境，不能仅因技术栈相似就合并。
 - 根 `VERSION` 是发布版本源；各模块有独立构建入口和依赖锁文件。
 - `backend-go/go.mod` 声明后端 Go 1.25.11，`desktop/go.mod` 声明桌面端 Go 1.27.3；Go CI 从对应模块清单读取版本。根 `.bun-version` 固定 Web 与 Desktop 的 Bun 1.4.5，依赖源各自为 `bun.lock`，pnpm 锁文件只服务显式兼容验证。
-- 当前 PR 检查覆盖 Web 与 Desktop 前端、Go 后端、共享模型注册表和渠道预设生成物；Wails bindings 有独立同步检查。
+- 当前 PR 检查覆盖 Web 与 Desktop 前端、后端和 Desktop Go 模块测试、共享模型注册表和渠道预设生成物；Wails bindings 有独立同步检查。
 - Go 架构测试强制六个协议包不得直接导入父 `internal/handlers`，由 `go test ./...` 自动执行。
 - 根 `backend-go/main.go` 约 1,150 行，`internal/handlers` 约 230 个 Go 文件，Web `services/api.ts` 约 1,300 行。这些是复审热点，不是预先认定的拆分要求。

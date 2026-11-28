@@ -15,6 +15,7 @@
 - [治理进度](progress.md)
 - [架构决策记录](decisions.md)
 - [优化任务池](backlog.md)
+- [G-008 全仓代码审计证据](g008-codebase-audit.md)
 
 ## 更新规则
 
