@@ -620,6 +620,7 @@
   "store.channel.updated": "渠道更新成功",
   "store.channel.added": "渠道添加成功",
   "store.channel.deleted": "渠道删除成功",
+  "store.channel.quickAddIncomplete": "渠道已创建，未能完成放置。可在编排列表中调整顺序或促销。",
   "store.channel.quickAddPrioritized": "渠道 {name} 已设为最高优先级，5分钟内优先使用",
   "store.channel.pinging": "正在测试中",
   "store.channel.autoRefreshFailed": "自动刷新失败",

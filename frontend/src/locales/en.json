@@ -620,6 +620,7 @@
   "store.channel.updated": "Channel updated successfully",
   "store.channel.added": "Channel added successfully",
   "store.channel.deleted": "Channel deleted successfully",
+  "store.channel.quickAddIncomplete": "Channel created. Placement could not be completed. You can adjust its order or promotion in the channel list.",
   "store.channel.quickAddPrioritized": "Channel {name} is now top priority and will be preferred for the next 5 minutes",
   "store.channel.pinging": "Testing in progress",
   "store.channel.autoRefreshFailed": "Auto refresh failed",

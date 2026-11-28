@@ -170,53 +170,32 @@ export const useChannelStore = defineStore('channel', () => {
         await api.addChannel(channel)
       }
 
-      // 快速添加模式：根据用户偏好将新渠道放到队列顶部（含 5 分钟促销期）或末尾
-      if (options?.isQuickAdd) {
+      const added = { success: true, message: t('store.channel.added') }
+      if (!options?.isQuickAdd) return added
+
+      auth.assertSession(session)
+      try {
+        const { channels } = await api.getChannelDashboard(type)
         auth.assertSession(session)
-        // 写操作直接读回创建协议的数据，页面轮询和切换不参与定位。
-        const { channels: allChannels } = await api.getChannelDashboard(type)
-        auth.assertSession(session)
-        // 后端 AddUpstream 把新渠道 prepend 到首位，因此通过 name 精确匹配定位
-        // （不能用 "index 最大" 启发——后端是 unshift，新渠道 index = 0；其他渠道 index 全部 +1）
-        const newChannel = allChannels.find(ch => ch.name === channel.name && ch.status !== 'disabled')
-        if (newChannel) {
-          try {
-            // 1. 重新排序：根据偏好决定新渠道放首位还是末尾（其余渠道按既有 priority/index 升序）
-            const otherIndexes = allChannels
-              .filter(ch => ch.index !== newChannel.index && ch.status !== 'disabled')
-              .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
-              .map(ch => ch.index)
-            const newOrder = placeAtBottom
-              ? [...otherIndexes, newChannel.index]
-              : [newChannel.index, ...otherIndexes]
-
-            await api.reorderChannels(type, newOrder)
-
-            // 2. 仅 top 模式设置 5 分钟促销期（300 秒）；bottom 模式不设促销期
-            if (!placeAtBottom) {
-              auth.assertSession(session)
-              await api.setChannelPromotion(type, newChannel.index, 300)
-            }
-
-            return placeAtBottom
-              ? {
-                  success: true,
-                  message: t('store.channel.added')
-                }
-              : {
-                  success: true,
-                  message: t('store.channel.added'),
-                  quickAddMessage: t('store.channel.quickAddPrioritized', { name: channel.name })
-                }
-          } catch (err) {
-            auth.assertSession(session)
-            console.warn('设置快速添加优先级失败:', err)
-            // 不影响主流程
-          }
+        const enabled = channels.filter(ch => ch.status !== 'disabled')
+        const matches = enabled.filter(ch => ch.name === channel.name)
+        if (matches.length === 1) {
+          const [created] = matches
+          const others = enabled.filter(ch => ch.index !== created.index)
+            .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
+            .map(ch => ch.index)
+          const order = placeAtBottom ? [...others, created.index] : [created.index, ...others]
+          await api.reorderChannels(type, order)
+          if (placeAtBottom) return added
+          auth.assertSession(session)
+          await api.setChannelPromotion(type, created.index, 300)
+          return { ...added, quickAddMessage: t('store.channel.quickAddPrioritized', { name: channel.name }) }
         }
+      } catch (err) {
+        auth.assertSession(session)
+        console.warn('设置快速添加优先级失败:', err)
       }
-
-      return { success: true, message: t('store.channel.added') }
+      return { ...added, quickAddMessage: t('store.channel.quickAddIncomplete') }
     }
   }
 

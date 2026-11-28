@@ -233,6 +233,25 @@ describe('切换协议时的渠道编排', () => {
     expect(store.currentDashboardMetrics).toEqual([])
   })
 
+  it.each(['read', 'duplicate', 'reorder', 'promotion'])('创建已成功时单独报告放置失败 %s', async failure => {
+    const { store } = await openChannels()
+    const add = vi.spyOn(api, 'addImagesChannel').mockResolvedValue()
+    const read = vi.mocked(api.getChannelDashboard)
+    const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
+    const reorder = vi.spyOn(api, 'reorderChannels').mockResolvedValue()
+    if (failure === 'read') read.mockRejectedValueOnce(new Error('offline'))
+    else read.mockResolvedValueOnce({ ...dashboard(), channels: failure === 'duplicate'
+      ? [channel('new'), channel('new', 1)] : [channel('new')] })
+    if (failure === 'reorder') reorder.mockRejectedValueOnce(new Error('order'))
+    if (failure === 'promotion') promote.mockRejectedValueOnce(new Error('promotion'))
+    const result = await store.saveChannel(channel('new'), null, { isQuickAdd: true })
+    expect(result.success).toBe(true)
+    expect(result.quickAddMessage).toBeTruthy()
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(reorder).toHaveBeenCalledTimes(failure === 'read' || failure === 'duplicate' ? 0 : 1)
+    expect(promote).toHaveBeenCalledTimes(failure === 'promotion' ? 1 : 0)
+  })
+
   it.each(['top', 'bottom'] as const)('快速添加在原协议读回并完成 %s 放置', async placement => {
     const { router, store, pinia } = await openChannels()
     const preferences = usePreferencesStore(pinia)

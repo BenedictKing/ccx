@@ -620,6 +620,7 @@
   "store.channel.updated": "Channel berhasil diperbarui",
   "store.channel.added": "Channel berhasil ditambahkan",
   "store.channel.deleted": "Channel berhasil dihapus",
+  "store.channel.quickAddIncomplete": "Kanal telah dibuat. Penempatan belum selesai. Anda dapat mengatur urutan atau promosi dalam daftar kanal.",
   "store.channel.quickAddPrioritized": "Channel {name} menjadi prioritas tertinggi dan akan diprioritaskan selama 5 menit ke depan",
   "store.channel.pinging": "Tes sedang berjalan",
   "store.channel.autoRefreshFailed": "Auto refresh gagal",
