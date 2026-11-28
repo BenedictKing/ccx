@@ -70,13 +70,11 @@ func (cm *ConfigManager) observeKeyOperationLocked(apiType string, index int, ke
 	if observer == nil || channels == nil || index < 0 || index >= len(*channels) || key == "" {
 		return func(*error) {}
 	}
-	channel := &(*channels)[index]
-	uid, before := channel.ChannelUID, keyOperationState(channel, key)
+	before := keyOperationState(&(*channels)[index], key)
 	return func(result *error) {
+		// 保存成功可能替换渠道切片，前后状态分别从当时已发布的配置读取。
+		channel := &(*channels)[index]
 		after := keyOperationState(channel, key)
-		if uid == "" {
-			uid = channel.ChannelUID
-		}
 		outcome := "success"
 		if *result != nil {
 			outcome = "failed"
@@ -86,7 +84,7 @@ func (cm *ConfigManager) observeKeyOperationLocked(apiType string, index int, ke
 			}
 			outcome = "unchanged"
 		}
-		observer(KeyOperationEvent{OccurredAt: time.Now(), APIType: strings.ToLower(apiType), ChannelUID: uid,
+		observer(KeyOperationEvent{OccurredAt: time.Now(), APIType: strings.ToLower(apiType), ChannelUID: channel.ChannelUID,
 			KeyID: utils.APIKeyID(key), KeyMask: utils.MaskAPIKey(key), Action: action, Source: source,
 			From: before, To: after, Outcome: outcome, Reason: keyOperationReason(reason)})
 	}

@@ -77,9 +77,9 @@ func (cm *ConfigManager) DisableGroupModel(apiType string, channelIndex int, api
 	if quotaGroup == "" {
 		entry.Key = apiKey
 	}
+	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
 	upstream.DisabledGroupModels = append(upstream.DisabledGroupModels, entry)
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		upstream.DisabledGroupModels = upstream.DisabledGroupModels[:len(upstream.DisabledGroupModels)-1]
+	if err := cm.saveConfigLocked(candidate); err != nil {
 		return "", 0, err
 	}
 	log.Printf("[%s-GroupModel] 已禁用模型 %s (配额组: %s, 影响 Key: %d, 渠道: %s)",
@@ -123,10 +123,9 @@ func (cm *ConfigManager) RestoreGroupModel(apiType string, channelIndex int, api
 	if !removed {
 		return quotaGroup, affectedKeyCount, nil
 	}
-	previous := upstream.DisabledGroupModels
+	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
 	upstream.DisabledGroupModels = next
-	if err := cm.saveConfigLocked(cm.config); err != nil {
-		upstream.DisabledGroupModels = previous
+	if err := cm.saveConfigLocked(candidate); err != nil {
 		return "", 0, err
 	}
 	log.Printf("[%s-GroupModel] 已恢复模型 %s (配额组: %s, 影响 Key: %d, 渠道: %s)",

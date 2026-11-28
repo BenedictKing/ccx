@@ -19,8 +19,6 @@ func TestGroupModelDisableAndRestore(t *testing.T) {
 					{Key: "sk-other", QuotaGroup: "basic"},
 				},
 			}}
-			upstream := &(*upstreams)[0]
-
 			quotaGroup, affected, err := cm.DisableGroupModel(apiType, 0, "sk-a", "Model-A")
 			if err != nil {
 				t.Fatalf("DisableGroupModel() error = %v", err)
@@ -28,6 +26,7 @@ func TestGroupModelDisableAndRestore(t *testing.T) {
 			if quotaGroup != "vip" || affected != 2 {
 				t.Fatalf("quotaGroup = %q, affected = %d, want vip, 2", quotaGroup, affected)
 			}
+			upstream := (*upstreams)[0]
 			if !upstream.IsGroupModelDisabled("sk-a", "vip", "model-a") || !upstream.IsGroupModelDisabled("sk-b", "vip", "MODEL-A") {
 				t.Fatal("同组 Key 应共享模型限制")
 			}
@@ -39,8 +38,8 @@ func TestGroupModelDisableAndRestore(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RestoreGroupModel() error = %v", err)
 			}
-			if len(upstream.DisabledGroupModels) != 0 {
-				t.Fatalf("恢复后仍残留限制: %+v", upstream.DisabledGroupModels)
+			if remaining := (*upstreams)[0].DisabledGroupModels; len(remaining) != 0 {
+				t.Fatalf("恢复后仍残留限制: %+v", remaining)
 			}
 		})
 	}
@@ -49,7 +48,6 @@ func TestGroupModelDisableAndRestore(t *testing.T) {
 func TestGroupModelWithoutQuotaGroupOnlyAffectsOneKey(t *testing.T) {
 	cm := &ConfigManager{configFile: filepath.Join(t.TempDir(), "config.json")}
 	cm.config.Upstream = []UpstreamConfig{{APIKeys: []string{"sk-a", "sk-b"}}}
-	upstream := &cm.config.Upstream[0]
 
 	quotaGroup, affected, err := cm.DisableGroupModel("Messages", 0, "sk-a", "model-a")
 	if err != nil {
@@ -58,13 +56,14 @@ func TestGroupModelWithoutQuotaGroupOnlyAffectsOneKey(t *testing.T) {
 	if quotaGroup != "" || affected != 1 {
 		t.Fatalf("quotaGroup = %q, affected = %d, want empty, 1", quotaGroup, affected)
 	}
+	upstream := cm.GetConfig().Upstream[0]
 	if !upstream.IsGroupModelDisabled("sk-a", "", "model-a") || upstream.IsGroupModelDisabled("sk-b", "", "model-a") {
 		t.Fatal("空分组限制应只作用于目标 Key")
 	}
 	if _, _, err := cm.RestoreGroupModel("Messages", 0, "sk-a", "", "model-a"); err != nil {
 		t.Fatalf("RestoreGroupModel() error = %v", err)
 	}
-	if upstream.IsGroupModelDisabled("sk-a", "", "model-a") {
+	if cm.GetConfig().Upstream[0].IsGroupModelDisabled("sk-a", "", "model-a") {
 		t.Fatal("单 Key 模型限制未恢复")
 	}
 }
