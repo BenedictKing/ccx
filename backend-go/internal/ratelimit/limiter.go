@@ -20,9 +20,10 @@ type ChannelLimiter struct {
 	maxRequests int
 	timestamps  []time.Time
 
-	// --- 并发信号量 ---
-	// maxConcurrent=0 表示不限并发。
-	sem chan struct{}
+	// 并发上限可热更新，已发出的许可始终计入本 limiter。
+	maxConcurrent  int // 0 表示不限并发
+	activeRequests int
+	slotAvailable  chan struct{} // 满载时等待，出现空位时关闭并重置
 
 	// --- 动态 cooldown ---
 	// cooldownUntil 非零且在当前时间之后时，acquire 直接快速失败。
@@ -75,19 +76,11 @@ func (l *ChannelLimiter) applyConfig(cfg Config) {
 		l.window = 0
 	}
 
-	if cfg.MaxConcurrent > 0 {
-		// 重新分配信号量：如果有变更需重建
-		if l.sem == nil || cap(l.sem) != cfg.MaxConcurrent {
-			l.sem = make(chan struct{}, cfg.MaxConcurrent)
-		}
-	} else {
-		l.sem = nil
-	}
+	l.maxConcurrent = max(0, cfg.MaxConcurrent)
+	l.notifySlotAvailableLocked()
 }
 
-// UpdateConfig 热更新配置，不丢失运行态 cooldown 和当前令牌。
-// UpdateConfig 热更新配置，不丢失运行态 cooldown 和当前令牌。
-// 若 cfg 与当前实际状态一致，直接返回，避免高并发 hot path 上无意义重建 sem 通道。
+// UpdateConfig 热更新上限，保留在途请求、RPM 窗口和 cooldown。
 func (l *ChannelLimiter) UpdateConfig(cfg Config) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -116,17 +109,7 @@ func (l *ChannelLimiter) configMatchesLocked(cfg Config) bool {
 			return false
 		}
 	}
-	// 并发信号量
-	if cfg.MaxConcurrent > 0 {
-		if l.sem == nil || cap(l.sem) != cfg.MaxConcurrent {
-			return false
-		}
-	} else {
-		if l.sem != nil {
-			return false
-		}
-	}
-	return true
+	return l.maxConcurrent == max(0, cfg.MaxConcurrent)
 }
 
 // InCooldown 返回当前是否处于动态 cooldown 期。
@@ -203,39 +186,58 @@ func (l *ChannelLimiter) tryCooldown(now time.Time) (release func(), ok bool) {
 	return func() {}, false
 }
 
-// acquireSemaphore 获取并发信号量，支持 ctx 取消和 maxWait 超时。
+// acquireSemaphore 在当前上限下取得许可，等待始终使用同一个超时期限。
 func (l *ChannelLimiter) acquireSemaphore(ctx context.Context, maxWait time.Duration) (func(), error) {
-	if l.sem == nil {
-		return func() {}, nil
-	}
-
-	// 快速尝试（非阻塞）
-	select {
-	case l.sem <- struct{}{}:
-		return l.makeSemaphoreRelease(), nil
-	default:
-	}
-
-	// 需要等待
-	deadline := time.After(maxWait)
-	for {
-		select {
-		case <-ctx.Done():
-			return func() {}, ctx.Err()
-		case <-deadline:
-			return func() {}, ErrAcquireBusy
-		case l.sem <- struct{}{}:
-			return l.makeSemaphoreRelease(), nil
+	wait := l.takeSlotOrWait()
+	if wait != nil {
+		deadline := time.Now().Add(maxWait)
+		timer := time.NewTimer(maxWait)
+		defer timer.Stop()
+		for wait != nil {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-timer.C:
+				return nil, ErrAcquireBusy
+			case <-wait:
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				if !time.Now().Before(deadline) {
+					return nil, ErrAcquireBusy
+				}
+				wait = l.takeSlotOrWait()
+			}
 		}
 	}
+	return sync.OnceFunc(l.releaseSlot), nil
 }
 
-func (l *ChannelLimiter) makeSemaphoreRelease() func() {
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			<-l.sem
-		})
+// 在锁内检查上限并登记许可，或取得下一次可用容量的通知，避免错过唤醒。
+func (l *ChannelLimiter) takeSlotOrWait() <-chan struct{} {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent {
+		l.activeRequests++
+		return nil
+	}
+	if l.slotAvailable == nil {
+		l.slotAvailable = make(chan struct{})
+	}
+	return l.slotAvailable
+}
+
+func (l *ChannelLimiter) releaseSlot() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.activeRequests--
+	l.notifySlotAvailableLocked()
+}
+
+func (l *ChannelLimiter) notifySlotAvailableLocked() {
+	if l.slotAvailable != nil && (l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent) {
+		close(l.slotAvailable)
+		l.slotAvailable = nil
 	}
 }
 
@@ -325,16 +327,12 @@ func (l *ChannelLimiter) Status(now time.Time) LimiterStatus {
 	l.cleanOldTimestampsLocked(now)
 
 	inCooldown := !l.cooldownUntil.IsZero() && now.Before(l.cooldownUntil)
-	semUsed := 0
-	if l.sem != nil {
-		semUsed = len(l.sem)
-	}
 	l.lastActivity = now
 	return LimiterStatus{
 		WindowSize:      len(l.timestamps),
 		MaxRequests:     l.maxRequests,
-		MaxConcurrent:   cap(l.sem),
-		ActiveRequests:  semUsed,
+		MaxConcurrent:   l.maxConcurrent,
+		ActiveRequests:  l.activeRequests,
 		InCooldown:      inCooldown,
 		CooldownUntil:   l.cooldownUntil,
 		AutoFromHeaders: false, // 由 Manager 层设置

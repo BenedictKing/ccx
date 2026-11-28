@@ -1,7 +1,11 @@
 package ratelimit
 
 import (
+	"context"
+	"net/http"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -252,27 +256,177 @@ func TestManager_RemoveCleansUpScopedLimiters(t *testing.T) {
 	}
 }
 
-// TestChannelLimiter_UpdateConfigSkipsWhenUnchanged 验证 UpdateConfig 在配置不变时跳过 applyConfig，
-// 通过观察 sem 通道是否被重建判断。
-func TestChannelLimiter_UpdateConfigSkipsWhenUnchanged(t *testing.T) {
-	cfg := Config{RPM: 60, WindowSeconds: 60, MaxConcurrent: 5}
-	l := NewChannelLimiter(cfg, time.Now())
-	originalSem := l.sem
+func takePermit(t *testing.T, l *ChannelLimiter) func() {
+	t.Helper()
+	release, err := l.Acquire(context.Background(), 0, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return release
+}
 
-	// 相同配置 → 不应重建 sem
-	l.UpdateConfig(cfg)
-	if l.sem != originalSem {
-		t.Error("sem channel rebuilt when config unchanged")
+func checkPermits(t *testing.T, l *ChannelLimiter, active, limit int) {
+	t.Helper()
+	s := l.Status(time.Now())
+	if s.ActiveRequests != active || s.MaxConcurrent != limit {
+		t.Fatalf("active/limit = %d/%d, want %d/%d", s.ActiveRequests, s.MaxConcurrent, active, limit)
 	}
+}
 
-	// 改变 MaxConcurrent → 应重建 sem
-	newCfg := cfg
-	newCfg.MaxConcurrent = 10
-	l.UpdateConfig(newCfg)
-	if l.sem == originalSem {
-		t.Error("sem channel not rebuilt when MaxConcurrent changed")
+func TestManager_ConcurrencyReloadWakesWaiters(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		limit, queued int
+	}{{"1_to_0", 0, 3}, {"1_to_2", 2, 1}} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := NewManager()
+				defer m.Stop()
+				l := m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 1})
+				old := takePermit(t, l)
+				acquired := make(chan func(), tc.queued)
+				for range tc.queued {
+					go func() {
+						release, err := l.Acquire(context.Background(), time.Minute, time.Now())
+						if err != nil {
+							t.Errorf("waiting acquire: %v", err)
+							return
+						}
+						acquired <- release
+					}()
+				}
+				synctest.Wait()
+				m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 1})
+				synctest.Wait()
+				if len(acquired) != 0 {
+					t.Fatal("unchanged limit admitted a waiter")
+				}
+				m.GetOrCreate("Messages", 0, Config{MaxConcurrent: tc.limit})
+				synctest.Wait()
+				if len(acquired) != tc.queued {
+					t.Fatalf("reload admitted %d waiters, want %d", len(acquired), tc.queued)
+				}
+				checkPermits(t, l, 1+tc.queued, tc.limit)
+				old()
+				old()
+				checkPermits(t, l, tc.queued, tc.limit)
+				for range tc.queued {
+					release := <-acquired
+					release()
+				}
+				checkPermits(t, l, 0, tc.limit)
+			})
+		})
 	}
-	if cap(l.sem) != 10 {
-		t.Errorf("new sem cap = %d, want 10", cap(l.sem))
+}
+
+func TestManager_ConcurrencyReloadShrinks(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		start int
+	}{{"2_to_1", 2}, {"0_to_1", 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := NewManager()
+				defer m.Stop()
+				l := m.GetOrCreateScoped("Messages", 0, "key:test", Config{MaxConcurrent: tc.start})
+				first, second := takePermit(t, l), takePermit(t, l)
+				m.GetOrCreateScoped("Messages", 0, "key:test", Config{MaxConcurrent: 1})
+				checkPermits(t, l, 2, 1)
+
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				canceled := make(chan error, 1)
+				go func() {
+					release, err := l.Acquire(ctx, time.Minute, time.Now())
+					release() // 失败路径同样允许调用 release
+					canceled <- err
+				}()
+				synctest.Wait()
+				cancel()
+				if err := <-canceled; err != context.Canceled {
+					t.Fatalf("waiting acquire: got %v, want context.Canceled", err)
+				}
+				checkPermits(t, l, 2, 1)
+				granted := make(chan func(), 1)
+				go func() {
+					release, err := l.Acquire(context.Background(), time.Minute, time.Now())
+					if err != nil {
+						t.Errorf("waiting across shrink: %v", err)
+					}
+					granted <- release
+				}()
+				synctest.Wait()
+				first()
+				if _, err := l.Acquire(context.Background(), time.Second, time.Now()); err != ErrAcquireBusy {
+					t.Fatalf("at reduced limit: got %v, want ErrAcquireBusy", err)
+				}
+				if len(granted) != 0 {
+					t.Fatal("waiter admitted while the last old request still held the only slot")
+				}
+				second()
+				release := <-granted
+				checkPermits(t, l, 1, 1)
+				release()
+				checkPermits(t, l, 0, 1)
+			})
+		})
 	}
+}
+
+func TestManager_ConcurrencyReloadPreservesRPMAndCooldown(t *testing.T) {
+	m := NewManager()
+	defer m.Stop()
+	now := time.Now()
+	cfg := Config{RPM: 2, WindowSeconds: 60, MaxConcurrent: 1, AutoFromHeaders: true}
+	l := m.GetOrCreateScoped("Messages", 0, "key:test", cfg)
+	old, err := l.Acquire(context.Background(), 0, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.ApplyUpstreamHints(http.Header{"Retry-After": {"15"}}, http.StatusTooManyRequests, now)
+	cfg.MaxConcurrent = 2
+	m.GetOrCreateScoped("Messages", 0, "key:test", cfg)
+	old()
+	if _, err := l.Acquire(context.Background(), 0, now); err != ErrInCooldown {
+		t.Fatalf("during cooldown: got %v, want ErrInCooldown", err)
+	}
+	s := l.Status(now)
+	if s.WindowSize != 1 || !s.CooldownUntil.Equal(now.Add(15*time.Second)) {
+		t.Fatalf("unexpected state after reload: %+v", s)
+	}
+	later := now.Add(16 * time.Second)
+	release, err := l.Acquire(context.Background(), 0, later)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if _, err := l.Acquire(context.Background(), 0, later); err != ErrWindowFull {
+		t.Fatalf("exhausted RPM: got %v, want ErrWindowFull", err)
+	}
+}
+
+func TestManager_ConcurrencyReloadDuringRequests(t *testing.T) {
+	m := NewManager()
+	defer m.Stop()
+	l := m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 2})
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 100 {
+				release, err := l.Acquire(context.Background(), 0, time.Now())
+				if err != nil && err != ErrAcquireBusy {
+					t.Errorf("acquire: %v", err)
+					return
+				}
+				release()
+				release()
+			}
+		})
+	}
+	for i := range 100 {
+		m.GetOrCreate("Messages", 0, Config{MaxConcurrent: i % 3})
+	}
+	wg.Wait()
+	checkPermits(t, l, 0, 0)
 }
