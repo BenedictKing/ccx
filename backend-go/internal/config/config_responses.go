@@ -310,14 +310,14 @@ func (cm *ConfigManager) RemoveResponsesUpstream(index int, expectedUID ...strin
 	}
 
 	removed := cm.config.ResponsesUpstream[index]
-	cm.config.ResponsesUpstream = append(cm.config.ResponsesUpstream[:index], cm.config.ResponsesUpstream[index+1:]...)
-	removeSubagentChannelLocked(&cm.config, "responses", removed.ChannelUID)
+	next := cm.config.withClonedChannelLists()
+	next.ResponsesUpstream = append(next.ResponsesUpstream[:index], next.ResponsesUpstream[index+1:]...)
+	removeSubagentChannelLocked(&next, "responses", removed.ChannelUID)
 
-	cm.clearFailedKeysForUpstream(&removed, "Responses")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "Responses")
 
 	log.Printf("[Config-Upstream] 已删除 Responses 上游: %s", removed.Name)
 	return &removed, nil

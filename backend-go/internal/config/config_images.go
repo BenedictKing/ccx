@@ -322,13 +322,13 @@ func (cm *ConfigManager) RemoveImagesUpstream(index int, expectedUID ...string) 
 	}
 
 	removed := cm.config.ImagesUpstream[index]
-	cm.config.ImagesUpstream = append(cm.config.ImagesUpstream[:index], cm.config.ImagesUpstream[index+1:]...)
+	next := cm.config.withClonedChannelLists()
+	next.ImagesUpstream = append(next.ImagesUpstream[:index], next.ImagesUpstream[index+1:]...)
 
-	cm.clearFailedKeysForUpstream(&removed, "Images")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "Images")
 
 	log.Printf("[Config-Upstream] 已删除 Images 上游: %s", removed.Name)
 	return &removed, nil

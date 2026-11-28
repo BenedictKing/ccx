@@ -345,13 +345,13 @@ func (cm *ConfigManager) RemoveVectorsUpstream(index int, expectedUID ...string)
 	}
 
 	removed := cm.config.VectorsUpstream[index]
-	cm.config.VectorsUpstream = append(cm.config.VectorsUpstream[:index], cm.config.VectorsUpstream[index+1:]...)
+	next := cm.config.withClonedChannelLists()
+	next.VectorsUpstream = append(next.VectorsUpstream[:index], next.VectorsUpstream[index+1:]...)
 
-	cm.clearFailedKeysForUpstream(&removed, "Vectors")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "Vectors")
 
 	log.Printf("[Config-Upstream] 已删除 Vectors 上游: %s", removed.Name)
 	return &removed, nil

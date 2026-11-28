@@ -88,6 +88,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 ## 5. 状态、异常与兼容边界
 
 - 渠道保存必须先完成协议、URL、Key、模型规则、能力、超时和限速校验；写盘失败不得发布半更新的内存配置。
+- 六协议删除在同一写锁内准备候选配置。Messages、Responses、Chat、Gemini 同时移除已启用的子代理策略中对该渠道的引用。保存失败返回 500，已发布的渠道列表、UID、策略和失败 Key 冷却记录均保留，渠道日志与指标也保留。恢复写入后可使用原索引和同一 `expectedChannelUid` 重试。保存成功后发布候选配置，按各协议原有规则清理失败 Key、独占日志和指标。
 - 六协议重复提交 Key 更新时，在通过渠道身份、快照及字段校验后，若归一化结果与已保存的配置等价，则跳过写盘和备份，并返回无需重置指标。
 - `/models` 不可用时，发现可以降级到内置候选，但必须显示来源和 warning；协议全部失败时不得生成可应用的自动推荐。
 - 鉴权或额度失败应停止不必要的大量探测；部分兼容测试超时保留其他结果并标记 inconclusive/未知。
@@ -105,6 +106,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 | 白名单包含/排除              | 空列表放行，排除优先，分隔输入和通配符按校验规则执行。                       |
 | 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；输出上限和上下文不足时无候选。      |
 | 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。         |
+| 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。 |
 | Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。 |
 | 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。 |
 | 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。         |
@@ -116,7 +118,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 ## 7. 实现与测试索引
 
 - 配置字段：`backend-go/internal/config/config.go`；渠道倍率迁移与回归见 `key_group_multiplier.go`、`key_group_multiplier_test.go`。费用报表用本地 SQLite 验证，尚未使用托管站点真实账号验证。
-- 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。写锁与 HTTP 回归分别见 `channel_uid_test.go`、`internal/handlers/channel_delete_uid_test.go`。
+- 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。候选渠道列表由 `config_utils.go` 的 `withClonedChannelLists` 隔离。写锁与旧 UID 保存回归见 `channel_uid_test.go`，六协议 HTTP 删除、写入失败和重试回归见 `internal/handlers/channel_delete_uid_test.go`。
 - 映射与白名单：`config_utils.go`及对应测试。
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。

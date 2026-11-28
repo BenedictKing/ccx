@@ -311,14 +311,14 @@ func (cm *ConfigManager) RemoveUpstream(index int, expectedUID ...string) (*Upst
 	}
 
 	removed := cm.config.Upstream[index]
-	cm.config.Upstream = append(cm.config.Upstream[:index], cm.config.Upstream[index+1:]...)
-	removeSubagentChannelLocked(&cm.config, "messages", removed.ChannelUID)
+	next := cm.config.withClonedChannelLists()
+	next.Upstream = append(next.Upstream[:index], next.Upstream[index+1:]...)
+	removeSubagentChannelLocked(&next, "messages", removed.ChannelUID)
 
-	cm.clearFailedKeysForUpstream(&removed, "Messages")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "Messages")
 
 	log.Printf("[Config-Upstream] 已删除上游: %s", removed.Name)
 	return &removed, nil

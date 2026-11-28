@@ -304,14 +304,14 @@ func (cm *ConfigManager) RemoveChatUpstream(index int, expectedUID ...string) (*
 	}
 
 	removed := cm.config.ChatUpstream[index]
-	cm.config.ChatUpstream = append(cm.config.ChatUpstream[:index], cm.config.ChatUpstream[index+1:]...)
-	removeSubagentChannelLocked(&cm.config, "chat", removed.ChannelUID)
+	next := cm.config.withClonedChannelLists()
+	next.ChatUpstream = append(next.ChatUpstream[:index], next.ChatUpstream[index+1:]...)
+	removeSubagentChannelLocked(&next, "chat", removed.ChannelUID)
 
-	cm.clearFailedKeysForUpstream(&removed, "chat")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "chat")
 
 	log.Printf("[Config-Upstream] 已删除 Chat 上游: %s", removed.Name)
 	return &removed, nil

@@ -305,14 +305,14 @@ func (cm *ConfigManager) RemoveGeminiUpstream(index int, expectedUID ...string) 
 	}
 
 	removed := cm.config.GeminiUpstream[index]
-	cm.config.GeminiUpstream = append(cm.config.GeminiUpstream[:index], cm.config.GeminiUpstream[index+1:]...)
-	removeSubagentChannelLocked(&cm.config, "gemini", removed.ChannelUID)
+	next := cm.config.withClonedChannelLists()
+	next.GeminiUpstream = append(next.GeminiUpstream[:index], next.GeminiUpstream[index+1:]...)
+	removeSubagentChannelLocked(&next, "gemini", removed.ChannelUID)
 
-	cm.clearFailedKeysForUpstream(&removed, "Gemini")
-
-	if err := cm.saveConfigLocked(cm.config); err != nil {
+	if err := cm.saveConfigLocked(next); err != nil {
 		return nil, err
 	}
+	cm.clearFailedKeysForUpstream(&removed, "Gemini")
 
 	log.Printf("[Config-Upstream] 已删除 Gemini 上游: %s", removed.Name)
 	return &removed, nil

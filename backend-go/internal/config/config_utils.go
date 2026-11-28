@@ -529,15 +529,19 @@ func IsChannelInPromotion(upstream *UpstreamConfig) bool {
 	return time.Now().Before(*upstream.PromotionUntil)
 }
 
-// forChannelUpdate 隔离目标渠道，也隔离保存时可能在任意协议补齐的旧渠道 UID。
-// 其余配置按值保留，避免 JSON 往返丢失内存字段或在编码失败时退回原配置。
-func (cfg Config) forChannelUpdate(protocol string, index int) (Config, *UpstreamConfig) {
+// withClonedChannelLists 隔离渠道列表，saveConfigLocked 可能补齐任意协议的旧渠道 UID。
+func (cfg Config) withClonedChannelLists() Config {
 	cfg.Upstream = slices.Clone(cfg.Upstream)
 	cfg.ChatUpstream = slices.Clone(cfg.ChatUpstream)
 	cfg.ResponsesUpstream = slices.Clone(cfg.ResponsesUpstream)
 	cfg.GeminiUpstream = slices.Clone(cfg.GeminiUpstream)
 	cfg.ImagesUpstream = slices.Clone(cfg.ImagesUpstream)
 	cfg.VectorsUpstream = slices.Clone(cfg.VectorsUpstream)
+	return cfg
+}
+
+func (cfg Config) forChannelUpdate(protocol string, index int) (Config, *UpstreamConfig) {
+	cfg = cfg.withClonedChannelLists()
 	channel := &UpstreamsForProtocol(cfg, protocol)[index]
 	*channel = *channel.Clone()
 	return cfg, channel

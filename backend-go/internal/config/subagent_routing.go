@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 )
@@ -287,6 +288,8 @@ func removeSubagentChannelLocked(cfg *Config, protocol, uid string) {
 		}
 	}
 	policy.Channels = channels
+	// SubagentRoutingForConfig 已复制当前策略的成员列表，候选配置只需隔离映射。
+	cfg.SubagentRouting = maps.Clone(cfg.SubagentRouting)
 	cfg.SubagentRouting[protocol] = *policy
 }
 
