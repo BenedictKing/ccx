@@ -45,6 +45,7 @@
 - 结论：暂不改动。路由工厂会将复杂度搬入宽依赖结构；runtime 模块有价值，但当前需要先建立独立的启动、取消和关闭契约，避免一次重构同时改变资源所有权。
 - 本批改进：站点账号对账循环现在返回可重复调用的停止函数；六协议指标清理和 TraceAffinity 清理均在关闭前收到停止并等待退出；配置 watcher 在相关 stores 关闭前停止；传入 Vectors 指标管理器时不再额外创建并丢弃默认管理器。
 - 验证：后端全量测试、siteaccess/metrics/session/scheduler 四包 race 测试、`go vet ./...` 通过。现有 Unix 子进程验收仍覆盖 SIGINT/SIGTERM 下的 HTTP 请求和 WebSocket 收尾。
+- 提交：`33b9caab`。
 - 剩余：capability-test 全局 dispatcher、job 与 snapshot GC 尚无统一关闭入口；15 秒总期限触发时的活动任务收尾未验证。结合这些边界再决定是否抽取 runtime。
 
 ### G-004 Handler 父子包依赖
@@ -105,7 +106,7 @@ Desktop Manager 与 ConfigService 的首项字面值读取现由 `desktop/intern
 
 整合到 `6a40a81e` 的客户端版本通过 Web 374 项、Desktop 131 项测试及两端生产构建。Desktop 六协议共 12 个 GET 入口使用本地后端和测试上游验证。
 
-G-005 已完成。Web CRUD/Key 方法使用协议参数，Desktop 通过 `getChannelTypeApi` 绑定协议前缀；两端维持独立 HTTP 认证和会话边界。Desktop 删除也传递所点击渠道的 UID，避免列表索引换位后误删。六协议契约测试覆盖 CRUD 方法、请求体、Key 编码和 UID 删除守卫；Desktop 前端 21 个测试文件、143 项测试与生产构建通过。
+G-005 已完成。Web CRUD/Key 方法使用协议参数，Desktop 通过 `getChannelTypeApi` 绑定协议前缀；两端维持独立 HTTP 认证和会话边界。Desktop 删除也传递所点击渠道的 UID，避免列表索引换位后误删。六协议契约测试覆盖 CRUD 方法、请求体、Key 编码和 UID 删除守卫；Desktop 前端 21 个测试文件、143 项测试与生产构建通过。提交：`d73ceab0`。
 
 ### 构建、指标与依赖
 
@@ -140,6 +141,7 @@ G-005 已完成。Web CRUD/Key 方法使用协议参数，Desktop 通过 `getCha
 - 基线：`9e6611ca`；使用 `git show`/`git grep` 读取提交树的实现和测试。审计期间 worktree 前移到 `5c7580c4` 并出现并行未提交改动，未将其纳入结论。
 - 证据：六域调用方、响应/失败语义、保留理由和候选项见 [G-008 审计报告](g008-codebase-audit.md)。确认 chartSampling 两端字节一致，Base URL 和 capability reducers 存在需要保留/协调的契约差异，存储写入与鉴权边界不宜机械合并。
 - 已补缺口：PR workflow 增加 Desktop 独立 Go module 测试，安装 Linux Wails 所需 GTK4、WebKit6 和 pkg-config 依赖。macOS 本地测试通过，GitHub Linux runner 尚未实跑。
+- 提交：`977290de`。
 - 排除：不复查正在处理的 Web CRUD/Key、生命周期、config_loader 热重载及 G-012 主配置替换决策。
 - 验证：工作区状态、Git 基线、相似实现及测试调用方静态核对；本批应用代码不变。报告链接校验与 VitePress 构建结果见报告。
 - 工作区随后变化：审计文档和本记录未暂存、未提交，未改动并行应用代码。
