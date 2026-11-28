@@ -19,6 +19,15 @@
 - 验证：文档相对链接检查通过；`cd docs && bun run build` 通过；`git diff --check` 通过。
 - 提交：`a5dfeb3f`。
 
+### G-002 Desktop 前端 PR 验证
+
+- 状态：完成。
+- 依赖预检：worktree 相对基线包含 2 个本地提交，无额外漂移；使用 Desktop 明确指定的 Bun 权威锁文件 `desktop/frontend/bun.lock`；没有 `.env` 文件或开发服务器端口依赖；`node_modules` 与 `dist` 为独立 worktree 忽略产物。仓库同时保留的 `pnpm-lock.yaml` 按模块文档标注为兼容验证用途。
+- 基线：`bun install --frozen-lockfile` 成功；`bun run test` 通过 20 个文件、112 项测试；`bun run build` 中的 `vue-tsc` 与 Vite 生产构建通过。
+- 改进：在 `.github/workflows/pr-checks.yml` 增加 Desktop 前端依赖安装、测试和构建步骤；不再为这组已有脚本另造验证命令。
+- 验证：依赖安装、测试、完整 Desktop 生产构建和 workflow YAML 解析通过。构建输出有 VueUse PURE 注释与较大 chunk 警告，现有基线中存在，未改变代码。
+- 提交：待提交。
+
 ### G-001 共享生成物漂移检查
 
 - 状态：完成。

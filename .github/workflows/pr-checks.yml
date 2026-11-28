@@ -26,6 +26,16 @@ jobs:
           bun run test
           bun run build
 
+      - name: Install Desktop frontend dependencies
+        working-directory: desktop/frontend
+        run: bun install --frozen-lockfile
+
+      - name: Test and build Desktop frontend
+        working-directory: desktop/frontend
+        run: |
+          bun run test
+          bun run build
+
       - name: Prepare embedded frontend
         run: |
           mkdir -p backend-go/frontend/dist
