@@ -27,6 +27,10 @@ jobs:
         working-directory: frontend
         run: bun install --frozen-lockfile
 
+      - name: Check shared TypeScript boundary
+        working-directory: frontend
+        run: bun run type-check:shared
+
       - name: Test and build frontend
         working-directory: frontend
         run: |
