@@ -70,6 +70,24 @@ async function openChannels(route: RouteRecordRaw = { path: '/channels/:type', c
 }
 
 describe('切换协议时的渠道编排', () => {
+  it.each(['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const)(
+    '%s store writes use shared CRUD methods', async type => {
+      const { router, store } = await openChannels()
+      await router.push('/channels/' + type)
+      const add = vi.spyOn(api, 'addChannel').mockResolvedValue()
+      const update = vi.spyOn(api, 'updateChannel').mockResolvedValue()
+      const remove = vi.spyOn(api, 'deleteChannel').mockResolvedValue()
+
+      await store.saveChannel(channel('created'), null)
+      await store.saveChannel(channel('updated'), 4)
+      await store.deleteChannel(4, 'expected-channel')
+
+      expect(add).toHaveBeenCalledWith(type, expect.objectContaining({ name: 'created' }))
+      expect(update).toHaveBeenCalledWith(type, 4, expect.objectContaining({ name: 'updated' }))
+      expect(remove).toHaveBeenCalledWith(type, 4, 'expected-channel')
+    }
+  )
+
   it('普通行和停用行的删除菜单传递点击时的 UID，能力菜单传递源渠道', async () => {
     const { router, store, wrapper } = await openChannels()
     await router.push('/channels/messages')
@@ -348,7 +366,7 @@ describe('切换协议时的渠道编排', () => {
 
   it.each(['read', 'duplicate', 'reorder', 'promotion'])('创建已成功时单独报告放置失败 %s', async failure => {
     const { store } = await openChannels()
-    const add = vi.spyOn(api, 'addImagesChannel').mockResolvedValue()
+    const add = vi.spyOn(api, 'addChannel').mockResolvedValue()
     const read = vi.mocked(api.getChannelDashboard)
     const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const reorder = vi.spyOn(api, 'reorderChannels').mockResolvedValue()
@@ -370,7 +388,7 @@ describe('切换协议时的渠道编排', () => {
     const preferences = usePreferencesStore(pinia)
     preferences.setNewChannelPlacement(placement)
     const adding = deferred<void>()
-    vi.spyOn(api, 'addImagesChannel').mockReturnValueOnce(adding.promise)
+    vi.spyOn(api, 'addChannel').mockReturnValueOnce(adding.promise)
     const reorder = vi.spyOn(api, 'reorderChannels').mockResolvedValue()
     const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const read = vi.mocked(api.getChannelDashboard).mockClear().mockImplementation(async type =>

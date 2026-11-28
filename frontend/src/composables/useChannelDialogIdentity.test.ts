@@ -44,6 +44,19 @@ async function openPage(protocol: ChannelKind = 'messages') {
   return { app, router, store }
 }
 
+it.each(['messages', 'responses', 'chat', 'gemini', 'images', 'vectors'] as const)(
+  '新增 %s Key 使用通用 API 并固定打开时协议',
+  async protocol => {
+    const { app, router } = await openPage(protocol)
+    const add = vi.spyOn(api, 'addChannelApiKey').mockResolvedValue()
+    app.dialogStore.openAddKeyModal(0)
+    app.dialogStore.newApiKey = '  sk-new  '
+    await app.addApiKey()
+    expect(add).toHaveBeenCalledWith(protocol, 0, 'sk-new')
+    expect(router.currentRoute.value.params.type).toBe(protocol)
+  }
+)
+
 it.each(['/channels/chat', '/channels/messages?tab=subagent', '/site-onboarding'])(
   '经 %s 返回后旧编辑、删除确认和能力复制均失效', async destination => {
     const { app, router, store } = await openPage()
@@ -118,16 +131,16 @@ it.each(['messages','chat','responses','gemini','images','vectors'] as const)(
 it('同页刷新保留同 UID 的正常编辑，替换索引后复制仍使用原配置', async () => {
   const { app, store } = await openPage()
   const update = vi.spyOn(api, 'updateChannel').mockResolvedValue()
-  const copy = vi.spyOn(api, 'addResponsesChannel').mockResolvedValue()
+  const copy = vi.spyOn(api, 'addChannel').mockResolvedValue()
   app.editChannel(store.currentChannelsData.channels[0])
   await store.refreshChannels()
   await app.saveChannel(row('edited'))
-  expect(update).toHaveBeenCalledWith(0, expect.objectContaining({ name: 'edited' }))
+  expect(update).toHaveBeenCalledWith('messages', 0, expect.objectContaining({ name: 'edited' }))
   await app.testChannelCapability(0)
   vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([row('replacement')]))
   await store.refreshChannels()
   await app.handleCopyToTab('responses')
-  expect(copy).toHaveBeenCalledWith(expect.objectContaining({ name: 'messages', apiKeys: ['messages-key'] }))
+  expect(copy).toHaveBeenCalledWith('responses', expect.objectContaining({ name: 'messages', apiKeys: ['messages-key'] }))
 })
 
 it('切回同页重开后，旧能力快照失败不会关闭新弹窗', async () => {

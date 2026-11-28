@@ -133,43 +133,13 @@ export const useChannelStore = defineStore('channel', () => {
     const session = auth.sessionVersion
     const type = activeTab.value
     const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
-    const isResponses = type === 'responses'
-    const isGemini = type === 'gemini'
-    const isChat = type === 'chat'
-    const isImages = type === 'images'
-    const isVectors = type === 'vectors'
-
     if (editingChannelIndex !== null) {
       // 更新现有渠道
-      if (isChat) {
-        await api.updateChatChannel(editingChannelIndex, channel)
-      } else if (isVectors) {
-        await api.updateVectorsChannel(editingChannelIndex, channel)
-      } else if (isImages) {
-        await api.updateImagesChannel(editingChannelIndex, channel)
-      } else if (isGemini) {
-        await api.updateGeminiChannel(editingChannelIndex, channel)
-      } else if (isResponses) {
-        await api.updateResponsesChannel(editingChannelIndex, channel)
-      } else {
-        await api.updateChannel(editingChannelIndex, channel)
-      }
+      await api.updateChannel(type, editingChannelIndex, channel)
       return { success: true, message: t('store.channel.updated'), channelId: editingChannelIndex }
     } else {
       // 添加新渠道
-      if (isChat) {
-        await api.addChatChannel(channel)
-      } else if (isVectors) {
-        await api.addVectorsChannel(channel)
-      } else if (isImages) {
-        await api.addImagesChannel(channel)
-      } else if (isGemini) {
-        await api.addGeminiChannel(channel)
-      } else if (isResponses) {
-        await api.addResponsesChannel(channel)
-      } else {
-        await api.addChannel(channel)
-      }
+      await api.addChannel(type, channel)
 
       const added = { success: true, message: t('store.channel.added') }
       if (!options?.isQuickAdd) return added
@@ -205,19 +175,7 @@ export const useChannelStore = defineStore('channel', () => {
    */
   async function deleteChannel(channelId: number, expectedChannelUid: string) {
     const page = channelPageVersion.value
-    if (activeTab.value === 'chat') {
-      await api.deleteChatChannel(channelId, expectedChannelUid)
-    } else if (activeTab.value === 'vectors') {
-      await api.deleteVectorsChannel(channelId, expectedChannelUid)
-    } else if (activeTab.value === 'images') {
-      await api.deleteImagesChannel(channelId, expectedChannelUid)
-    } else if (activeTab.value === 'gemini') {
-      await api.deleteGeminiChannel(channelId, expectedChannelUid)
-    } else if (activeTab.value === 'responses') {
-      await api.deleteResponsesChannel(channelId, expectedChannelUid)
-    } else {
-      await api.deleteChannel(channelId, expectedChannelUid)
-    }
+    await api.deleteChannel(activeTab.value, channelId, expectedChannelUid)
     if (page === channelPageVersion.value) await refreshChannels()
     return { success: true, message: t('store.channel.deleted') }
   }

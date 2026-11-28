@@ -207,8 +207,8 @@ export class ApiService {
     })
   }
 
-  async getChannels(): Promise<ChannelsResponse> {
-    return this.request('/messages/channels')
+  async getChannels(type: ChannelKind = 'messages'): Promise<ChannelsResponse> {
+    return this.request(`/${type}/channels`)
   }
 
   async getSubagentRouting(type: TextChannelKind): Promise<SubagentRoutingView> {
@@ -229,40 +229,61 @@ export class ApiService {
     })
   }
 
-  async addChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/messages/channels', {
+  async addChannel(type: ChannelKind, channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
+    await this.request(`/${type}/channels`, {
       method: 'POST',
       body: JSON.stringify(channel)
     })
   }
 
-  async updateChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/messages/channels/${id}`, {
+  async updateChannel(type: ChannelKind, id: number, channel: Partial<Channel>): Promise<void> {
+    await this.request(`/${type}/channels/${id}`, {
       method: 'PUT',
       body: JSON.stringify(channel)
     })
   }
 
-  private async deleteChannelByUid(type: ChannelKind, id: number, expectedChannelUid: string): Promise<void> {
+  async deleteChannel(type: ChannelKind, id: number, expectedChannelUid: string): Promise<void> {
     if (!expectedChannelUid?.trim()) throw new Error(this.t('toast.sourceChannelMissing'))
     const query = new URLSearchParams({ expectedChannelUid })
     await this.request(`/${type}/channels/${id}?${query}`, { method: 'DELETE' })
   }
 
-  async deleteChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('messages', id, expectedChannelUid)
-  }
-
-  async addApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys`, {
+  async addChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/keys`, {
       method: 'POST',
       body: JSON.stringify({ apiKey })
     })
   }
 
-  async removeApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
+  async removeChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
       method: 'DELETE'
+    })
+  }
+
+  async restoreChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/keys/restore`, {
+      method: 'POST',
+      body: JSON.stringify({ apiKey })
+    })
+  }
+
+  async restoreChannelApiKeyModel(type: ChannelKind, channelId: number, apiKey: string, model: string): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/keys/restore-model`, {
+      method: 'POST',
+      body: JSON.stringify({ apiKey, model })
+    })
+  }
+
+  async moveChannelApiKey(
+    type: ChannelKind,
+    channelId: number,
+    apiKey: string,
+    position: 'top' | 'bottom'
+  ): Promise<void> {
+    await this.request(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/${position}`, {
+      method: 'POST'
     })
   }
 
@@ -294,19 +315,7 @@ export class ApiService {
     })
   }
 
-  async restoreApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async restoreKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
 
   async pingChannel(type: ChannelKind, id: number): Promise<PingResult> {
     return this.request(`/${type}/ping/${id}`)
@@ -415,66 +424,12 @@ export class ApiService {
 
   // ============== Responses 渠道管理 API ==============
 
-  async getResponsesChannels(): Promise<ChannelsResponse> {
-    return this.request('/responses/channels')
-  }
 
-  async addResponsesChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/responses/channels', {
-      method: 'POST',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async updateResponsesChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/responses/channels/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async deleteResponsesChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('responses', id, expectedChannelUid)
-  }
 
-  async addResponsesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async removeResponsesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
-      method: 'DELETE'
-    })
-  }
 
-  async restoreResponsesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
-
-  async restoreResponsesKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
-
-  async moveApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
-
-  async moveApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/messages/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   async getResponsesChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
     return this.request(`/responses/channels/${id}/models`, {
@@ -490,17 +445,7 @@ export class ApiService {
     })
   }
 
-  async moveResponsesApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
 
-  async moveResponsesApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/responses/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   // ============== 多渠道调度 API ==============
 
@@ -639,66 +584,12 @@ export class ApiService {
 
   // ============== Chat 渠道管理 API ==============
 
-  async getChatChannels(): Promise<ChannelsResponse> {
-    return this.request('/chat/channels')
-  }
 
-  async addChatChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/chat/channels', {
-      method: 'POST',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async updateChatChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/chat/channels/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async deleteChatChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('chat', id, expectedChannelUid)
-  }
 
-  async addChatApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async removeChatApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
-      method: 'DELETE'
-    })
-  }
 
-  async restoreChatApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
-
-  async restoreChatKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
-
-  async moveChatApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
-
-  async moveChatApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/chat/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   // ============== Chat 历史指标 API ==============
 
@@ -730,66 +621,12 @@ export class ApiService {
 
   // ============== Images 渠道管理 API ==============
 
-  async getImagesChannels(): Promise<ChannelsResponse> {
-    return this.request('/images/channels')
-  }
 
-  async addImagesChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/images/channels', {
-      method: 'POST',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async updateImagesChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/images/channels/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async deleteImagesChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('images', id, expectedChannelUid)
-  }
 
-  async addImagesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async removeImagesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
-      method: 'DELETE'
-    })
-  }
 
-  async restoreImagesApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
-
-  async restoreImagesKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
-
-  async moveImagesApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
-
-  async moveImagesApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/images/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   async getImagesChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
     return this.request(`/images/channels/metrics/history?${this.historyQuery(duration, interval)}`)
@@ -819,66 +656,12 @@ export class ApiService {
 
   // ============== Vectors 渠道管理 API ==============
 
-  async getVectorsChannels(): Promise<ChannelsResponse> {
-    return this.request('/vectors/channels')
-  }
 
-  async addVectorsChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/vectors/channels', {
-      method: 'POST',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async updateVectorsChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/vectors/channels/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async deleteVectorsChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('vectors', id, expectedChannelUid)
-  }
 
-  async addVectorsApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async removeVectorsApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
-      method: 'DELETE'
-    })
-  }
 
-  async restoreVectorsApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
-
-  async restoreVectorsKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
-
-  async moveVectorsApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
-
-  async moveVectorsApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/vectors/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   async getVectorsChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
     return this.request(`/vectors/channels/metrics/history?${this.historyQuery(duration, interval)}`)
@@ -908,66 +691,12 @@ export class ApiService {
 
   // ============== Gemini 渠道管理 API ==============
 
-  async getGeminiChannels(): Promise<ChannelsResponse> {
-    return this.request('/gemini/channels')
-  }
 
-  async addGeminiChannel(channel: Omit<Channel, 'index' | 'latency' | 'status'>): Promise<void> {
-    await this.request('/gemini/channels', {
-      method: 'POST',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async updateGeminiChannel(id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/gemini/channels/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(channel)
-    })
-  }
 
-  async deleteGeminiChannel(id: number, expectedChannelUid: string): Promise<void> {
-    await this.deleteChannelByUid('gemini', id, expectedChannelUid)
-  }
 
-  async addGeminiApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
 
-  async removeGeminiApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
-      method: 'DELETE'
-    })
-  }
 
-  async restoreGeminiApiKey(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys/restore`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey })
-    })
-  }
-
-  async restoreGeminiKeyModel(channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys/restore-model`, {
-      method: 'POST',
-      body: JSON.stringify({ apiKey, model })
-    })
-  }
-
-  async moveGeminiApiKeyToTop(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/top`, {
-      method: 'POST'
-    })
-  }
-
-  async moveGeminiApiKeyToBottom(channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/gemini/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/bottom`, {
-      method: 'POST'
-    })
-  }
 
   // ============== Gemini 历史指标 API ==============
 

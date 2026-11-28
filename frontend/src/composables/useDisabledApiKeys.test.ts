@@ -13,7 +13,9 @@ function createState(channelType: ChannelType = 'chat') {
   })
   const apiService = {
     setApiKeySuspended: vi.fn().mockResolvedValue(undefined),
-    removeChatApiKey: vi.fn().mockResolvedValue(undefined),
+    removeChannelApiKey: vi.fn().mockResolvedValue(undefined),
+    restoreChannelApiKey: vi.fn().mockResolvedValue(undefined),
+    restoreChannelApiKeyModel: vi.fn().mockResolvedValue(undefined),
     updateGroupModelRestriction: vi.fn().mockResolvedValue({
       success: true,
       quotaGroup: 'vip',
@@ -70,15 +72,29 @@ describe('useDisabledApiKeys 暂停与恢复', () => {
     expect(form.apiKeyConfigs).toEqual([{ key: 'sk-test', enabled: false }])
   })
 
-  it('彻底删除拉黑 Key 后立即从列表隐藏', async () => {
-    const { apiService, state } = createState()
+  it.each(['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const)(
+    '%s permanently removes a disabled key from the list through the shared client',
+    async channelType => {
+      const { apiService, state } = createState(channelType)
 
-    await state.removeDisabledKey('sk-blocked')
+      await state.removeDisabledKey('sk-blocked')
 
-    expect(apiService.removeChatApiKey).toHaveBeenCalledWith(7, 'sk-blocked')
-    expect(state.visibleDisabledKeys.value).toEqual([])
-    expect(state.removingKey.value).toBe('')
-  })
+      expect(apiService.removeChannelApiKey).toHaveBeenCalledWith(channelType, 7, 'sk-blocked')
+      expect(state.visibleDisabledKeys.value).toEqual([])
+      expect(state.removingKey.value).toBe('')
+    }
+  )
+
+  it.each(['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const)(
+    '%s restores keys and key-model limits through the shared client',
+    async channelType => {
+      const { apiService, state } = createState(channelType)
+      await state.restoreDisabledKey('sk-blocked')
+      await state.restoreDisabledKeyModel('sk-blocked', 'model-a')
+      expect(apiService.restoreChannelApiKey).toHaveBeenCalledWith(channelType, 7, 'sk-blocked')
+      expect(apiService.restoreChannelApiKeyModel).toHaveBeenCalledWith(channelType, 7, 'sk-blocked', 'model-a')
+    }
+  )
 
   it('分组模型可禁用并按策略标识恢复', async () => {
     const { apiService, state } = createState()

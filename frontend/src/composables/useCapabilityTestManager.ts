@@ -1,7 +1,7 @@
 // Capability test 状态管理逻辑，从 App.vue 抽出。
 // 原始代码原样搬运，仅加函数包装。
 import { ref, toRaw, watch } from "vue"
-import { api, type CapabilityTestJob, type CapabilityProtocolJobResult, type CapabilityModelJobResult, type CapabilitySnapshot, type Channel, type CapabilityTestJobStartResponse, type ChannelLogRetestRequest, ApiError } from "../services/api"
+import { api, type CapabilityTestJob, type CapabilityProtocolJobResult, type CapabilityModelJobResult, type CapabilitySnapshot, type Channel, type ChannelKind, type CapabilityTestJobStartResponse, type ChannelLogRetestRequest, ApiError } from "../services/api"
 
 type CapabilityChannelKind = "messages" | "chat" | "responses" | "gemini"
 
@@ -744,27 +744,14 @@ const handleCopyToTab = async (targetProtocol: string, serviceProtocol = targetP
   }
 
   try {
-    switch (targetProtocol) {
-      case 'messages':
-        await api.addChannel(channelConfig)
-        break
-      case 'chat':
-        await api.addChatChannel(channelConfig)
-        break
-      case 'gemini':
-        await api.addGeminiChannel(channelConfig)
-        break
-      case 'responses':
-        await api.addResponsesChannel(channelConfig)
-        break
-      case 'images':
-        await api.addImagesChannel(channelConfig)
-        break
-      default:
-        showToast(t('toast.unsupportedProtocol', { protocol: targetProtocol }), 'error')
-        return
+    const targetType = ['messages', 'chat', 'gemini', 'responses', 'images']
+      .find((type): type is ChannelKind => type === targetProtocol)
+    if (!targetType) {
+      showToast(t('toast.unsupportedProtocol', { protocol: targetProtocol }), 'error')
+      return
     }
 
+    await api.addChannel(targetType, channelConfig)
     if (!isCurrentCapabilitySource(sourceChannel)) return
     showToast(t('toast.channelCopied', { protocol: targetProtocol }), 'success')
     await refreshChannels()

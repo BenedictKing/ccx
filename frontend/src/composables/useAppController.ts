@@ -195,59 +195,19 @@ export function useAppController() {
   }
 
   const addApiKey = async () => {
-    if (!dialogStore.newApiKey.trim()) return
+    const apiKey = dialogStore.newApiKey.trim()
+    if (!apiKey) return
 
     const session = authStore.sessionVersion
+    const channelType = channelStore.activeTab
     try {
-      if (channelStore.activeTab === 'chat') {
-        await api.addChatApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      } else if (channelStore.activeTab === 'vectors') {
-        await api.addVectorsApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      } else if (channelStore.activeTab === 'images') {
-        await api.addImagesApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      } else if (channelStore.activeTab === 'gemini') {
-        await api.addGeminiApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      } else if (channelStore.activeTab === 'responses') {
-        await api.addResponsesApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      } else {
-        await api.addApiKey(dialogStore.selectedChannelForKey, dialogStore.newApiKey.trim())
-      }
+      await api.addChannelApiKey(channelType, dialogStore.selectedChannelForKey, apiKey)
       if (session !== authStore.sessionVersion) return
       showToast(t('toast.apiKeyAdded'), 'success')
       dialogStore.closeAddKeyModal()
       await refreshChannels()
     } catch (error) {
       if (session === authStore.sessionVersion) showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
-    }
-  }
-
-  const _removeApiKey = async (channelId: number, apiKey: string) => {
-    const session = authStore.sessionVersion
-    const ok = await dialogStore.confirm({
-      message: t('toast.confirmDeleteApiKey'),
-      confirmText: t('app.actions.delete'),
-    })
-    if (!ok || session !== authStore.sessionVersion) return
-
-    try {
-      if (channelStore.activeTab === 'chat') {
-        await api.removeChatApiKey(channelId, apiKey)
-      } else if (channelStore.activeTab === 'vectors') {
-        await api.removeVectorsApiKey(channelId, apiKey)
-      } else if (channelStore.activeTab === 'images') {
-        await api.removeImagesApiKey(channelId, apiKey)
-      } else if (channelStore.activeTab === 'gemini') {
-        await api.removeGeminiApiKey(channelId, apiKey)
-      } else if (channelStore.activeTab === 'responses') {
-        await api.removeResponsesApiKey(channelId, apiKey)
-      } else {
-        await api.removeApiKey(channelId, apiKey)
-      }
-      if (session !== authStore.sessionVersion) return
-      showToast(t('toast.apiKeyDeleted'), 'success')
-      await refreshChannels()
-    } catch (error) {
-      if (session === authStore.sessionVersion) showToast(t('toast.apiKeyDeleteFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
     }
   }
 

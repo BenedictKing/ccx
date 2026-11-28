@@ -159,7 +159,7 @@ describe('Web 登录会话', () => {
     const { auth, store, controller } = await openClient()
     auth.setApiKey('fixture')
     const paused = deferred<void>()
-    const remove = vi.spyOn(api, 'deleteImagesChannel').mockReturnValueOnce(paused.promise)
+    const remove = vi.spyOn(api, 'deleteChannel').mockReturnValueOnce(paused.promise)
     const read = vi.spyOn(api, 'getChannelDashboard').mockResolvedValueOnce(dashboard('source'))
     await store.refreshChannels()
     read.mockClear()
@@ -196,7 +196,7 @@ describe('Web 登录会话', () => {
     auth.setApiKey('fixture')
     usePreferencesStore(pinia).setNewChannelPlacement('top')
     const paused = deferred<void>()
-    vi.spyOn(api, 'addImagesChannel').mockImplementation(async () => { if (stage === '添加') await paused.promise })
+    vi.spyOn(api, 'addChannel').mockImplementation(async () => { if (stage === '添加') await paused.promise })
     const read = vi.spyOn(api, 'getChannelDashboard').mockImplementation(async () => {
       if (stage === '读回') await paused.promise
       return dashboard('created')

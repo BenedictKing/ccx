@@ -1,9 +1,8 @@
 import { computed, ref, type ComputedRef } from 'vue'
-import { ApiService, type Channel } from '../services/api'
+import { ApiService, type Channel, type ChannelKind } from '../services/api'
 import type { APIKeyConfig, DisabledGroupModelInfo } from '../services/api-types'
 import { groupModelPolicyKey } from '../utils/channelApiKeys'
 
-type ChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 type FormLike = {
   apiKeys: string[]
   apiKeyConfigs?: APIKeyConfig[]
@@ -12,7 +11,7 @@ type FormLike = {
 type DisabledApiKeyOptions = {
   apiService: ApiService
   channel: ComputedRef<Channel | null | undefined>
-  channelType: ComputedRef<ChannelType>
+  channelType: ComputedRef<ChannelKind>
   emitError: (message: string) => void
   form: FormLike
 }
@@ -100,26 +99,7 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     if (!channel || removingKey.value) return
     removingKey.value = apiKey
     try {
-      const channelId = channel.index
-      switch (options.channelType.value) {
-        case 'chat':
-          await options.apiService.removeChatApiKey(channelId, apiKey)
-          break
-        case 'images':
-          await options.apiService.removeImagesApiKey(channelId, apiKey)
-          break
-        case 'vectors':
-          await options.apiService.removeVectorsApiKey(channelId, apiKey)
-          break
-        case 'gemini':
-          await options.apiService.removeGeminiApiKey(channelId, apiKey)
-          break
-        case 'responses':
-          await options.apiService.removeResponsesApiKey(channelId, apiKey)
-          break
-        default:
-          await options.apiService.removeApiKey(channelId, apiKey)
-      }
+      await options.apiService.removeChannelApiKey(options.channelType.value, channel.index, apiKey)
       localRemovedKeys.value = new Set([...localRemovedKeys.value, apiKey])
       options.form.apiKeys = options.form.apiKeys.filter(key => key !== apiKey)
     } catch (error) {
@@ -185,26 +165,7 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     if (!channel) return
     restoringKey.value = apiKey
     try {
-      const channelId = channel.index
-      switch (options.channelType.value) {
-        case 'chat':
-          await options.apiService.restoreChatApiKey(channelId, apiKey)
-          break
-        case 'images':
-          await options.apiService.restoreImagesApiKey(channelId, apiKey)
-          break
-        case 'vectors':
-          await options.apiService.restoreVectorsApiKey(channelId, apiKey)
-          break
-        case 'gemini':
-          await options.apiService.restoreGeminiApiKey(channelId, apiKey)
-          break
-        case 'responses':
-          await options.apiService.restoreResponsesApiKey(channelId, apiKey)
-          break
-        default:
-          await options.apiService.restoreApiKey(channelId, apiKey)
-      }
+      await options.apiService.restoreChannelApiKey(options.channelType.value, channel.index, apiKey)
       localRestoredKeys.value.add(apiKey)
       options.form.apiKeys.push(apiKey)
     } catch (error) {
@@ -219,26 +180,7 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     if (!channel) return
     restoringKeyModel.value = keyModelKey(apiKey, model)
     try {
-      const channelId = channel.index
-      switch (options.channelType.value) {
-        case 'chat':
-          await options.apiService.restoreChatKeyModel(channelId, apiKey, model)
-          break
-        case 'images':
-          await options.apiService.restoreImagesKeyModel(channelId, apiKey, model)
-          break
-        case 'vectors':
-          await options.apiService.restoreVectorsKeyModel(channelId, apiKey, model)
-          break
-        case 'gemini':
-          await options.apiService.restoreGeminiKeyModel(channelId, apiKey, model)
-          break
-        case 'responses':
-          await options.apiService.restoreResponsesKeyModel(channelId, apiKey, model)
-          break
-        default:
-          await options.apiService.restoreKeyModel(channelId, apiKey, model)
-      }
+      await options.apiService.restoreChannelApiKeyModel(options.channelType.value, channel.index, apiKey, model)
       localRestoredKeyModels.value.add(keyModelKey(apiKey, model))
     } catch (error) {
       options.emitError(error instanceof Error ? error.message : 'Restore failed')
