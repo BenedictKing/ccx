@@ -179,7 +179,9 @@ type MetricsManager struct {
 	circuitBackoffMax            time.Duration
 	halfOpenSuccessTarget        int
 	stopCh                       chan struct{} // 用于停止清理 goroutine
-	nextRequestID                uint64        // 单进程递增请求ID（用于 pendingHistoryIdx）
+	cleanupDone                  chan struct{}
+	stopOnce                     sync.Once
+	nextRequestID                uint64 // 单进程递增请求ID（用于 pendingHistoryIdx）
 
 	// 流式健康检测参数
 	streamFirstContentTimeoutMs int // HTTP 200 后首个有效内容等待超时（ms，0=禁用）
@@ -201,6 +203,15 @@ func (m *MetricsManager) GetAPIType() string {
 	return m.apiType
 }
 
+func (m *MetricsManager) startCircuitBreakerCleanup() {
+	m.stopCh = make(chan struct{})
+	m.cleanupDone = make(chan struct{})
+	go func() {
+		defer close(m.cleanupDone)
+		m.cleanupCircuitBreakers()
+	}()
+}
+
 // NewMetricsManager 创建指标管理器
 // NewMetricsManager 创建指标管理器
 func NewMetricsManager() *MetricsManager {
@@ -216,10 +227,8 @@ func NewMetricsManager() *MetricsManager {
 		streamFirstContentTimeoutMs:  defaultStreamFirstContentTimeoutMs,
 		streamInactivityTimeoutMs:    defaultStreamInactivityTimeoutMs,
 		streamToolCallIdleTimeoutMs:  defaultStreamToolCallIdleTimeoutMs,
-		stopCh:                       make(chan struct{}),
 	}
-	// 启动后台熔断恢复任务
-	go m.cleanupCircuitBreakers()
+	m.startCircuitBreakerCleanup()
 	return m
 }
 
@@ -244,10 +253,8 @@ func NewMetricsManagerWithConfig(windowSize int, failureThreshold float64) *Metr
 		streamFirstContentTimeoutMs:  defaultStreamFirstContentTimeoutMs,
 		streamInactivityTimeoutMs:    defaultStreamInactivityTimeoutMs,
 		streamToolCallIdleTimeoutMs:  defaultStreamToolCallIdleTimeoutMs,
-		stopCh:                       make(chan struct{}),
 	}
-	// 启动后台熔断恢复任务
-	go m.cleanupCircuitBreakers()
+	m.startCircuitBreakerCleanup()
 	return m
 }
 
@@ -272,7 +279,6 @@ func NewMetricsManagerWithPersistence(windowSize int, failureThreshold float64, 
 		streamFirstContentTimeoutMs:  defaultStreamFirstContentTimeoutMs,
 		streamInactivityTimeoutMs:    defaultStreamInactivityTimeoutMs,
 		streamToolCallIdleTimeoutMs:  defaultStreamToolCallIdleTimeoutMs,
-		stopCh:                       make(chan struct{}),
 		store:                        store,
 		apiType:                      apiType,
 	}
@@ -284,8 +290,7 @@ func NewMetricsManagerWithPersistence(windowSize int, failureThreshold float64, 
 		}
 	}
 
-	// 启动后台熔断恢复任务
-	go m.cleanupCircuitBreakers()
+	m.startCircuitBreakerCleanup()
 	return m
 }
 

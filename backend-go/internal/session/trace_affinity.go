@@ -34,18 +34,24 @@ type TraceAffinityManager struct {
 	credentialAffinities map[CredentialAffinityScope]credentialAffinity
 	ttl                  time.Duration
 	stopCh               chan struct{} // 用于停止清理 goroutine
+	cleanupDone          chan struct{}
+	stopOnce             sync.Once
 }
 
 // NewTraceAffinityManager 创建 Trace 亲和性管理器
 func NewTraceAffinityManager() *TraceAffinityManager {
 	mgr := &TraceAffinityManager{
-		affinity: make(map[string]*TraceAffinity),
-		ttl:      30 * time.Minute, // 默认 30 分钟无活动后过期
-		stopCh:   make(chan struct{}),
+		affinity:    make(map[string]*TraceAffinity),
+		ttl:         30 * time.Minute, // 默认 30 分钟无活动后过期
+		stopCh:      make(chan struct{}),
+		cleanupDone: make(chan struct{}),
 	}
 
 	// 启动定期清理
-	go mgr.cleanupLoop()
+	go func() {
+		defer close(mgr.cleanupDone)
+		mgr.cleanupLoop()
+	}()
 
 	return mgr
 }
@@ -57,12 +63,16 @@ func NewTraceAffinityManagerWithTTL(ttl time.Duration) *TraceAffinityManager {
 	}
 
 	mgr := &TraceAffinityManager{
-		affinity: make(map[string]*TraceAffinity),
-		ttl:      ttl,
-		stopCh:   make(chan struct{}),
+		affinity:    make(map[string]*TraceAffinity),
+		ttl:         ttl,
+		stopCh:      make(chan struct{}),
+		cleanupDone: make(chan struct{}),
 	}
 
-	go mgr.cleanupLoop()
+	go func() {
+		defer close(mgr.cleanupDone)
+		mgr.cleanupLoop()
+	}()
 
 	return mgr
 }
@@ -243,9 +253,12 @@ func (m *TraceAffinityManager) cleanupLoop() {
 	}
 }
 
-// Stop 停止清理 goroutine，释放资源
+// Stop 幂等地停止并等待清理 goroutine 退出。
 func (m *TraceAffinityManager) Stop() {
-	close(m.stopCh)
+	m.stopOnce.Do(func() {
+		close(m.stopCh)
+	})
+	<-m.cleanupDone
 }
 
 // Size 返回当前亲和记录数量

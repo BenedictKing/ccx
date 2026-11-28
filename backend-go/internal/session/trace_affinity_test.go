@@ -5,6 +5,18 @@ import (
 	"time"
 )
 
+func TestTraceAffinityManagerStopWaitsAndIsIdempotent(t *testing.T) {
+	manager := NewTraceAffinityManager()
+	manager.Stop()
+	manager.Stop()
+
+	select {
+	case <-manager.cleanupDone:
+	default:
+		t.Fatal("Stop returned before the cleanup goroutine exited")
+	}
+}
+
 func TestCredentialAffinityIsolatedAndUpdatedOnlyByCurrentSuccess(t *testing.T) {
 	m := NewTraceAffinityManager()
 	defer m.Stop()

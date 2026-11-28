@@ -65,9 +65,12 @@ func NewChannelScheduler(
 	urlMgr *warmup.URLManager,
 	vectorsMetrics ...*metrics.MetricsManager,
 ) *ChannelScheduler {
-	vectorsManager := metrics.NewMetricsManager()
-	if len(vectorsMetrics) > 0 && vectorsMetrics[0] != nil {
+	var vectorsManager *metrics.MetricsManager
+	if len(vectorsMetrics) > 0 {
 		vectorsManager = vectorsMetrics[0]
+	}
+	if vectorsManager == nil {
+		vectorsManager = metrics.NewMetricsManager()
 	}
 	return &ChannelScheduler{
 		configManager:            cfgManager,

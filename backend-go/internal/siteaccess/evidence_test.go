@@ -152,6 +152,12 @@ func TestReconcileLoop_PeriodicDisable(t *testing.T) {
 	t.Fatalf("定期对账未在期限内停用远端已删 Key")
 }
 
+func TestStartReconcileSchedulerStopIsIdempotent(t *testing.T) {
+	stop := StartReconcileScheduler(context.Background(), nil, nil, nil, time.Hour)
+	stop()
+	stop()
+}
+
 func TestRecordRealTrafficByChannelName(t *testing.T) {
 	_, uid, store, cfgManager, adapter := newProvisionTestDeps(t)
 	if _, err := ProvisionProtocol(context.Background(), store, cfgManager, adapter, ProvisionRequest{

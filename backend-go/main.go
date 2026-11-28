@@ -340,7 +340,7 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	siteaccess.SetDefaultStore(siteAccessStore)
 	siteAccessAdapter := &siteaccess.NewApiAdapter{}
 	siteAccessDeps := &siteaccess.Deps{Store: siteAccessStore, CfgManager: cfgManager, Adapter: siteAccessAdapter}
-	siteaccess.StartReconcileScheduler(context.Background(), siteAccessStore, cfgManager, siteAccessAdapter, time.Hour)
+	stopSiteAccessReconcile := siteaccess.StartReconcileScheduler(context.Background(), siteAccessStore, cfgManager, siteAccessAdapter, time.Hour)
 
 	applyThinkingCacheConfig := func(cfg config.Config) {
 		if err := thinkingcache.Configure(thinkingcache.Config{
@@ -956,8 +956,27 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 			log.Println("[WebSocket-Shutdown] 升级连接已安全关闭")
 		}
 
-		// 恢复扫描可能更新配置及指标，先等最后一轮完成再关闭这些依赖。
+		stopSiteAccessReconcile()
 		stopScheduledRecovery()
+		stopSessionCleanup()
+		if err := cfgManager.Close(); err != nil {
+			log.Printf("[Config-Shutdown] 关闭配置监听失败: %v", err)
+		}
+
+		channelScheduler.Stop()
+		rateLimitManager.Stop()
+		for _, manager := range []*metrics.MetricsManager{
+			messagesMetricsManager,
+			responsesMetricsManager,
+			geminiMetricsManager,
+			chatMetricsManager,
+			imagesMetricsManager,
+			vectorsMetricsManager,
+		} {
+			manager.Stop()
+		}
+		traceAffinityManager.Stop()
+
 		cfgManager.SetKeyOperationObserver(nil)
 		keyOperationStore.Close()
 		routingStore.Close()
@@ -972,12 +991,6 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		// 关闭对话追踪器（flush 持久化状态）
 		conversationTracker.Stop()
 		log.Println("[Conversation-Shutdown] 对话追踪器已安全关闭")
-
-		// 停止调度器后台 reaper
-		channelScheduler.Stop()
-
-		// 停止限速器后台清理协程
-		rateLimitManager.Stop()
 
 		close(shutdownDone)
 	}()

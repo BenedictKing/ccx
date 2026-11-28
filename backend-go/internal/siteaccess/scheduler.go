@@ -3,6 +3,7 @@ package siteaccess
 import (
 	"context"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
@@ -12,13 +13,22 @@ import (
 const MinReconcileInterval = 30 * time.Minute
 
 // StartReconcileScheduler 启动定期对账：间隔低于硬下限时收敛到下限。
-// 返回后立即在后台运行，ctx 取消即停止。同步状态和倍率；
+// 返回幂等停止函数，该函数取消并等待对账循环退出。对账同步状态和倍率；
 // 仅在账号已显式启用 AutoSyncGroups 时创建符合原策略的新分组 Key。
-func StartReconcileScheduler(ctx context.Context, store *AccountStore, cfgManager *config.ConfigManager, adapter *NewApiAdapter, interval time.Duration) {
+func StartReconcileScheduler(ctx context.Context, store *AccountStore, cfgManager *config.ConfigManager, adapter *NewApiAdapter, interval time.Duration) func() {
 	if interval < MinReconcileInterval {
 		interval = MinReconcileInterval
 	}
-	go reconcileLoop(ctx, store, cfgManager, adapter, interval)
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		reconcileLoop(ctx, store, cfgManager, adapter, interval)
+	}()
+	return sync.OnceFunc(func() {
+		cancel()
+		<-done
+	})
 }
 
 func reconcileLoop(ctx context.Context, store *AccountStore, cfgManager *config.ConfigManager, adapter *NewApiAdapter, interval time.Duration) {

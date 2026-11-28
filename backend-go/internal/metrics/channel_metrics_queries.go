@@ -628,9 +628,12 @@ func (m *MetricsManager) ResetAll() {
 	m.keyMetrics = make(map[string]*KeyMetrics)
 }
 
-// Stop 停止后台清理任务
+// Stop 幂等地停止并等待后台清理任务。
 func (m *MetricsManager) Stop() {
-	close(m.stopCh)
+	m.stopOnce.Do(func() {
+		close(m.stopCh)
+	})
+	<-m.cleanupDone
 }
 
 // DeleteKeysForChannel 删除指定渠道的所有内存指标
