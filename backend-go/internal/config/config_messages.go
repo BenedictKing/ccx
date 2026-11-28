@@ -168,47 +168,7 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shou
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	if updates.APIKeys != nil {
-		newKeys := make(map[string]bool)
-		for _, key := range updates.APIKeys {
-			newKeys[key] = true
-		}
-
-		for _, key := range upstream.APIKeys {
-			if !newKeys[key] {
-				alreadyInHistory := false
-				for _, hk := range upstream.HistoricalAPIKeys {
-					if hk == key {
-						alreadyInHistory = true
-						break
-					}
-				}
-				if !alreadyInHistory {
-					upstream.HistoricalAPIKeys = append(upstream.HistoricalAPIKeys, key)
-					log.Printf("[Config-Upstream] 渠道 [%d] %s: Key %s 已移入历史列表", index, upstream.Name, utils.MaskAPIKey(key))
-				}
-			}
-		}
-
-		var newHistoricalKeys []string
-		for _, hk := range upstream.HistoricalAPIKeys {
-			if !newKeys[hk] {
-				newHistoricalKeys = append(newHistoricalKeys, hk)
-			} else {
-				log.Printf("[Config-Upstream] 渠道 [%d] %s: Key %s 已从历史列表恢复", index, upstream.Name, utils.MaskAPIKey(hk))
-			}
-		}
-		upstream.HistoricalAPIKeys = newHistoricalKeys
-
-		wasSuspended := upstream.Status == "suspended"
-		if applySingleKeyReplacementTransition(upstream, updates.APIKeys) {
-			shouldResetMetrics = true
-			if wasSuspended {
-				log.Printf("[Config-Upstream] 渠道 [%d] %s 已从暂停状态自动激活（单 key 更换）", index, upstream.Name)
-			}
-		}
-		upstream.APIKeys = deduplicateStrings(updates.APIKeys)
-	}
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "渠道")
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -297,35 +257,8 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shou
 	if updates.ProxyURL != nil {
 		upstream.ProxyURL = *updates.ProxyURL
 	}
-	if updates.RequestTimeoutMs != nil {
-		if err := validateRequestTimeoutMs(*updates.RequestTimeoutMs); err != nil {
-			return false, err
-		}
-		upstream.RequestTimeoutMs = *updates.RequestTimeoutMs
-	}
-	if updates.ResponseHeaderTimeoutMs != nil {
-		if err := validateResponseHeaderTimeoutMs(*updates.ResponseHeaderTimeoutMs); err != nil {
-			return false, err
-		}
-		upstream.ResponseHeaderTimeoutMs = *updates.ResponseHeaderTimeoutMs
-	}
-	if updates.StreamFirstContentTimeoutMs != nil {
-		if err := validateStreamFirstContentTimeoutMs(*updates.StreamFirstContentTimeoutMs); err != nil {
-			return false, err
-		}
-		upstream.StreamFirstContentTimeoutMs = *updates.StreamFirstContentTimeoutMs
-	}
-	if updates.StreamInactivityTimeoutMs != nil {
-		if err := validateStreamInactivityTimeoutMs(*updates.StreamInactivityTimeoutMs); err != nil {
-			return false, err
-		}
-		upstream.StreamInactivityTimeoutMs = *updates.StreamInactivityTimeoutMs
-	}
-	if updates.StreamToolCallIdleTimeoutMs != nil {
-		if err := validateStreamToolCallIdleTimeoutMs(*updates.StreamToolCallIdleTimeoutMs); err != nil {
-			return false, err
-		}
-		upstream.StreamToolCallIdleTimeoutMs = *updates.StreamToolCallIdleTimeoutMs
+	if err := applyTimeoutUpdates(upstream, updates); err != nil {
+		return false, err
 	}
 	if updates.SupportedModels != nil {
 		upstream.SupportedModels = updates.SupportedModels
@@ -342,33 +275,8 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shou
 	if updates.VisionFallbackModel != nil {
 		upstream.VisionFallbackModel = *updates.VisionFallbackModel
 	}
-	if updates.RateLimitRPM != nil {
-		if *updates.RateLimitRPM < 0 {
-			return false, fmt.Errorf("rateLimitRpm 不能为负数")
-		}
-		upstream.RateLimitRPM = *updates.RateLimitRPM
-	}
-	if updates.RateLimitWindowMinutes != nil {
-		if *updates.RateLimitWindowMinutes < 0 {
-			return false, fmt.Errorf("rateLimitWindowMinutes 不能为负数")
-		}
-		upstream.RateLimitWindowMinutes = *updates.RateLimitWindowMinutes
-	}
-	if updates.RateLimitBurst != nil {
-		if *updates.RateLimitBurst < 0 {
-			return false, fmt.Errorf("rateLimitBurst 不能为负数")
-		}
-		upstream.RateLimitBurst = *updates.RateLimitBurst
-	}
-	if updates.RateLimitMaxConcurrent != nil {
-		if *updates.RateLimitMaxConcurrent < 0 {
-			return false, fmt.Errorf("rateLimitMaxConcurrent 不能为负数")
-		}
-		upstream.RateLimitMaxConcurrent = *updates.RateLimitMaxConcurrent
-	}
-	if updates.RateLimitAutoFromHeaders != nil {
-		v := *updates.RateLimitAutoFromHeaders
-		upstream.RateLimitAutoFromHeaders = &v
+	if err := applyRateLimitUpdates(upstream, updates); err != nil {
+		return false, err
 	}
 	if updates.HistoricalImageTurnLimit != nil {
 		upstream.HistoricalImageTurnLimit = NormalizeChannelHistoricalImageTurnLimit(*updates.HistoricalImageTurnLimit)

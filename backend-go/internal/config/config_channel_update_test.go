@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,24 +13,245 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BenedictKing/ccx/internal/utils"
 )
+
+type channelUpdateEntry struct {
+	protocol string
+	update   func(*ConfigManager, int, UpstreamUpdate) (bool, error)
+	prefix   string
+}
+
+func allChannelUpdateEntries() []channelUpdateEntry {
+	return []channelUpdateEntry{
+		{"messages", (*ConfigManager).UpdateUpstream, "[Config-Upstream] 渠道"},
+		{"chat", (*ConfigManager).UpdateChatUpstream, "[Config-Upstream] Chat 渠道"},
+		{"responses", (*ConfigManager).UpdateResponsesUpstream, "[Config-Upstream] Responses 渠道"},
+		{"gemini", (*ConfigManager).UpdateGeminiUpstream, "[Config-Upstream] Gemini 渠道"},
+		{"images", (*ConfigManager).UpdateImagesUpstream, "[Config-Upstream] Images 渠道"},
+		{"vectors", (*ConfigManager).UpdateVectorsUpstream, "[Config-Upstream] Vectors 渠道"},
+	}
+}
+
+func newChannelUpdateManager(t *testing.T, kind string, upstream UpstreamConfig) *ConfigManager {
+	t.Helper()
+	cfg := Config{}
+	switch kind {
+	case "messages":
+		cfg.Upstream = []UpstreamConfig{upstream}
+	case "chat":
+		cfg.ChatUpstream = []UpstreamConfig{upstream}
+	case "responses":
+		cfg.ResponsesUpstream = []UpstreamConfig{upstream}
+	case "gemini":
+		cfg.GeminiUpstream = []UpstreamConfig{upstream}
+	case "images":
+		cfg.ImagesUpstream = []UpstreamConfig{upstream}
+	case "vectors":
+		cfg.VectorsUpstream = []UpstreamConfig{upstream}
+	default:
+		t.Fatalf("unknown protocol %q", kind)
+	}
+	return &ConfigManager{
+		config:     cfg,
+		configFile: filepath.Join(t.TempDir(), "config.json"),
+	}
+}
+
+func channelForUpdateKind(cfg Config, kind string) UpstreamConfig {
+	return UpstreamsForProtocol(cfg, kind)[0]
+}
+
+// 只捕获本次更新的渠道日志。恢复输出后再读取缓冲区，避免后台日志并发写入。
+func (entry channelUpdateEntry) updateWithLogs(cm *ConfigManager, update UpstreamUpdate) (bool, error, []string) {
+	var buf bytes.Buffer
+	reset, err := func() (bool, error) {
+		writer := log.Writer()
+		log.SetOutput(&buf)
+		defer log.SetOutput(writer)
+		return entry.update(cm, 0, update)
+	}()
+	var lines []string
+	for _, line := range strings.Split(buf.String(), "\n") {
+		if start := strings.Index(line, "[Config-Upstream]"); start >= 0 {
+			lines = append(lines, line[start:])
+		}
+	}
+	return reset, err, lines
+}
+
+func TestChannelUpdateKeyMigrationContract(t *testing.T) {
+	const removedKey = "old-secret-001"
+	const restoredKey = "new-secret-002"
+	for _, entry := range allChannelUpdateEntries() {
+		t.Run(entry.protocol, func(t *testing.T) {
+			cm := newChannelUpdateManager(t, entry.protocol, UpstreamConfig{
+				Name:              "contract-" + entry.protocol,
+				BaseURL:           "https://example.com",
+				APIKeys:           []string{removedKey, removedKey, "active-b", "legacy"},
+				HistoricalAPIKeys: []string{"legacy", restoredKey, "legacy", restoredKey},
+			})
+
+			reset, err, logs := entry.updateWithLogs(cm, UpstreamUpdate{
+				APIKeys: []string{"replacement", restoredKey, "active-b", "replacement"},
+			})
+			if err != nil || reset {
+				t.Fatalf("批量 Key 更新: reset=%v err=%v", reset, err)
+			}
+			got := channelForUpdateKind(cm.GetConfig(), entry.protocol)
+			if !slices.Equal(got.APIKeys, []string{"replacement", restoredKey, "active-b"}) {
+				t.Fatalf("APIKeys = %v", got.APIKeys)
+			}
+			if !slices.Equal(got.HistoricalAPIKeys, []string{"legacy", "legacy", removedKey}) {
+				t.Fatalf("HistoricalAPIKeys = %v", got.HistoricalAPIKeys)
+			}
+			prefix := entry.prefix + " [0] contract-" + entry.protocol
+			moved := prefix + ": Key old-se***001 已移入历史列表"
+			restored := prefix + ": Key new-se***002 已从历史列表恢复"
+			want := []string{moved, restored, restored}
+			if len(logs) != len(want)+1 || !slices.Equal(logs[:len(want)], want) ||
+				!strings.HasPrefix(logs[len(want)], "[Config-Upstream] 已更新") {
+				t.Fatalf("Key 迁移与保存日志顺序不符: %q", logs)
+			}
+
+			// nil 不触发迁移，空切片则按现有 Update 语义移入全部现用 Key。
+			before := got
+			reset, err = entry.update(cm, 0, UpstreamUpdate{})
+			if err != nil || reset {
+				t.Fatalf("nil APIKeys 更新: reset=%v err=%v", reset, err)
+			}
+			if got = channelForUpdateKind(cm.GetConfig(), entry.protocol); !reflect.DeepEqual(got, before) {
+				t.Fatalf("nil APIKeys 改变了配置: got=%+v before=%+v", got, before)
+			}
+			reset, err = entry.update(cm, 0, UpstreamUpdate{APIKeys: []string{}})
+			if err != nil || reset {
+				t.Fatalf("空 APIKeys 更新: reset=%v err=%v", reset, err)
+			}
+			got = channelForUpdateKind(cm.GetConfig(), entry.protocol)
+			if got.APIKeys == nil || len(got.APIKeys) != 0 ||
+				!slices.Equal(got.HistoricalAPIKeys, []string{"legacy", "legacy", removedKey, "replacement", restoredKey, "active-b"}) {
+				t.Fatalf("空 APIKeys 迁移结果 = active:%v historical:%v", got.APIKeys, got.HistoricalAPIKeys)
+			}
+		})
+	}
+}
+
+func TestChannelUpdateSingleKeyResetContract(t *testing.T) {
+	for _, entry := range allChannelUpdateEntries() {
+		for _, tc := range []struct {
+			name, initialStatus string
+			old, next           []string
+			status              *string
+			wantReset           bool
+			wantStatus          string
+		}{
+			{"replace", "suspended", []string{"old"}, []string{"new"}, nil, true, "active"},
+			{"already_active", "active", []string{"old"}, []string{"new"}, nil, true, "active"},
+			{"explicit_status", "suspended", []string{"old"}, []string{"new"}, strPtr("suspended"), true, "suspended"},
+			{"same", "suspended", []string{"old"}, []string{"old"}, nil, false, "suspended"},
+			{"duplicate_old", "suspended", []string{"old", "old"}, []string{"new"}, nil, false, "suspended"},
+			{"duplicate_new", "suspended", []string{"old"}, []string{"new", "new"}, nil, false, "suspended"},
+		} {
+			t.Run(entry.protocol+"/"+tc.name, func(t *testing.T) {
+				cm := newChannelUpdateManager(t, entry.protocol, UpstreamConfig{Name: "reset", APIKeys: tc.old, Status: tc.initialStatus})
+				reset, err, logs := entry.updateWithLogs(cm, UpstreamUpdate{APIKeys: tc.next, Status: tc.status})
+				got := channelForUpdateKind(cm.GetConfig(), entry.protocol)
+				if err != nil || reset != tc.wantReset || got.Status != tc.wantStatus || !slices.Equal(got.APIKeys, tc.next[:1]) {
+					t.Fatalf("单 Key 更新: reset=%v status=%s keys=%v err=%v", reset, got.Status, got.APIKeys, err)
+				}
+				wantActivation := tc.initialStatus == "suspended" && tc.wantReset
+				if slices.Contains(logs, entry.prefix+" [0] reset 已从暂停状态自动激活（单 key 更换）") != wantActivation {
+					t.Fatalf("单 Key 激活日志: %q", logs)
+				}
+			})
+		}
+	}
+}
+
+func TestChannelUpdateTimeoutAndRateLimitContract(t *testing.T) {
+	for _, entry := range allChannelUpdateEntries() {
+		t.Run(entry.protocol, func(t *testing.T) {
+			cm := newChannelUpdateManager(t, entry.protocol, UpstreamConfig{
+				Name: "limits-" + entry.protocol,
+
+				BaseURL: "https://example.com",
+				APIKeys: []string{"key"},
+			})
+			request, response, first, inactivity, idle := 2000, 3000, 5000, 1000, 30000
+			rpm, window, burst, concurrent := 60, 120, 10, 3
+			auto := true
+			valid := UpstreamUpdate{
+				RequestTimeoutMs: &request, ResponseHeaderTimeoutMs: &response,
+				StreamFirstContentTimeoutMs: &first, StreamInactivityTimeoutMs: &inactivity,
+				StreamToolCallIdleTimeoutMs: &idle, RateLimitRPM: &rpm,
+				RateLimitWindowMinutes: &window, RateLimitBurst: &burst,
+				RateLimitMaxConcurrent: &concurrent, RateLimitAutoFromHeaders: &auto,
+			}
+			if reset, err := entry.update(cm, 0, valid); err != nil || reset {
+				t.Fatalf("有效超时/限速更新: reset=%v err=%v", reset, err)
+			}
+			got := channelForUpdateKind(cm.GetConfig(), entry.protocol)
+			if got.RequestTimeoutMs != request || got.ResponseHeaderTimeoutMs != response ||
+				got.StreamFirstContentTimeoutMs != first || got.StreamInactivityTimeoutMs != inactivity ||
+				got.StreamToolCallIdleTimeoutMs != idle || got.RateLimitRPM != rpm ||
+				got.RateLimitWindowMinutes != window || got.RateLimitBurst != burst ||
+				got.RateLimitMaxConcurrent != concurrent || got.RateLimitAutoFromHeaders == nil ||
+				!*got.RateLimitAutoFromHeaders {
+				t.Fatalf("超时/限速字段未完整更新: %+v", got)
+			}
+
+			// 同时传入两个相邻的非法字段，首个错误能锁定整条校验链的顺序。
+			invalid := -1
+			for _, tc := range []struct {
+				firstError string
+				update     UpstreamUpdate
+			}{
+				{"请求超时时间", UpstreamUpdate{RequestTimeoutMs: &invalid, ResponseHeaderTimeoutMs: &invalid}},
+				{"响应头等待超时", UpstreamUpdate{ResponseHeaderTimeoutMs: &invalid, StreamFirstContentTimeoutMs: &invalid}},
+				{"流式首字等待超时", UpstreamUpdate{StreamFirstContentTimeoutMs: &invalid, StreamInactivityTimeoutMs: &invalid}},
+				{"流式断流超时", UpstreamUpdate{StreamInactivityTimeoutMs: &invalid, StreamToolCallIdleTimeoutMs: &invalid}},
+				{"工具调用空闲超时", UpstreamUpdate{StreamToolCallIdleTimeoutMs: &invalid, RateLimitRPM: &invalid}},
+				{"rateLimitRpm 不能为负数", UpstreamUpdate{RateLimitRPM: &invalid, RateLimitWindowMinutes: &invalid}},
+				{"rateLimitWindowMinutes 不能为负数", UpstreamUpdate{RateLimitWindowMinutes: &invalid, RateLimitBurst: &invalid}},
+				{"rateLimitBurst 不能为负数", UpstreamUpdate{RateLimitBurst: &invalid, RateLimitMaxConcurrent: &invalid}},
+				{"rateLimitMaxConcurrent 不能为负数", UpstreamUpdate{RateLimitMaxConcurrent: &invalid}},
+			} {
+				reset, err := entry.update(cm, 0, tc.update)
+				if reset || err == nil || !strings.HasPrefix(err.Error(), tc.firstError) {
+					t.Fatalf("预期首个错误为 %q: reset=%v err=%v", tc.firstError, reset, err)
+				}
+			}
+			zero := 0
+			falseValue := false
+			if reset, err := entry.update(cm, 0, UpstreamUpdate{
+				RequestTimeoutMs: &zero, ResponseHeaderTimeoutMs: &zero,
+				StreamFirstContentTimeoutMs: &zero, StreamInactivityTimeoutMs: &zero,
+				StreamToolCallIdleTimeoutMs: &zero, RateLimitRPM: &zero,
+				RateLimitWindowMinutes: &zero, RateLimitBurst: &zero,
+				RateLimitMaxConcurrent: &zero, RateLimitAutoFromHeaders: &falseValue,
+			}); err != nil || reset {
+				t.Fatalf("清零超时/限速字段: reset=%v err=%v", reset, err)
+			}
+			got = channelForUpdateKind(cm.GetConfig(), entry.protocol)
+			if got.RequestTimeoutMs != 0 || got.ResponseHeaderTimeoutMs != 0 ||
+				got.StreamFirstContentTimeoutMs != 0 || got.StreamInactivityTimeoutMs != 0 ||
+				got.StreamToolCallIdleTimeoutMs != 0 || got.RateLimitRPM != 0 ||
+				got.RateLimitWindowMinutes != 0 || got.RateLimitBurst != 0 ||
+				got.RateLimitMaxConcurrent != 0 || got.RateLimitAutoFromHeaders == nil ||
+				*got.RateLimitAutoFromHeaders {
+				t.Fatalf("清零后的超时/限速字段: %+v", got)
+			}
+		})
+	}
+}
 
 func TestChannelUpdateAtomic(t *testing.T) {
 	fixture, err := os.ReadFile("testdata/v2_9_37_config.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
-		protocol string
-		update   func(*ConfigManager, int, UpstreamUpdate) (bool, error)
-	}{
-		{"messages", (*ConfigManager).UpdateUpstream},
-		{"chat", (*ConfigManager).UpdateChatUpstream},
-		{"responses", (*ConfigManager).UpdateResponsesUpstream},
-		{"gemini", (*ConfigManager).UpdateGeminiUpstream},
-		{"images", (*ConfigManager).UpdateImagesUpstream},
-		{"vectors", (*ConfigManager).UpdateVectorsUpstream},
-	} {
+	for _, tc := range allChannelUpdateEntries() {
 		t.Run(tc.protocol, func(t *testing.T) {
 			deadline := time.Now().Add(time.Hour)
 			// 从未补 UID 的旧配置开始，保留 JSON 快照无法还原的空切片和单调时钟。
@@ -57,7 +279,7 @@ func TestChannelUpdateAtomic(t *testing.T) {
 					}
 					cm := &ConfigManager{config: initial(t), configFile: path}
 					want := initial(t)
-					update := UpstreamUpdate{Name: strPtr("renamed"), APIKeys: []string{"replacement"}}
+					update := UpstreamUpdate{Name: strPtr("renamed"), APIKeys: []string{"historical"}}
 					switch failure {
 					case "validation":
 						negative := -1
@@ -70,8 +292,19 @@ func TestChannelUpdateAtomic(t *testing.T) {
 						cm.config.CircuitBreaker = &CircuitBreakerConfig{FailureThreshold: &infinite}
 						want.CircuitBreaker = cm.config.CircuitBreaker
 					}
-					history := UpstreamsForProtocol(cm.config, tc.protocol)[0].HistoricalAPIKeys
-					reset, err := tc.update(cm, 0, update)
+					channel := UpstreamsForProtocol(cm.config, tc.protocol)[0]
+					history := channel.HistoricalAPIKeys
+					reset, err, logs := tc.updateWithLogs(cm, update)
+					// 基线在校验和保存前记录候选配置的迁移；失败时没有更新成功日志。
+					prefix := tc.prefix + " [0] renamed"
+					wantLogs := []string{
+						prefix + ": Key " + utils.MaskAPIKey(channel.APIKeys[0]) + " 已移入历史列表",
+						prefix + ": Key his***cal 已从历史列表恢复",
+						prefix + " 已从暂停状态自动激活（单 key 更换）",
+					}
+					if !slices.Equal(logs, wantLogs) {
+						t.Fatalf("失败更新的日志顺序或内容改变: %q", logs)
+					}
 					if err == nil || reset {
 						t.Fatalf("更新失败应返回错误且不重置指标: reset=%v err=%v", reset, err)
 					}

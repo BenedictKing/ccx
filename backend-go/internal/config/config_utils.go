@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"regexp"
 	"slices"
@@ -396,6 +397,106 @@ func GetChannelEffectiveState(upstream *UpstreamConfig) string {
 		return "degraded"
 	}
 	return "active"
+}
+
+// applyAPIKeysUpdate 保留现用和历史 Key 的顺序；单 Key 更换按去重前的数量判断。
+func applyAPIKeysUpdate(upstream *UpstreamConfig, newKeys []string, index int, channelLabel string) bool {
+	if newKeys == nil {
+		return false
+	}
+	active := make(map[string]bool, len(newKeys))
+	for _, key := range newKeys {
+		active[key] = true
+	}
+	for _, key := range upstream.APIKeys {
+		if active[key] || slices.Contains(upstream.HistoricalAPIKeys, key) {
+			continue
+		}
+		upstream.HistoricalAPIKeys = append(upstream.HistoricalAPIKeys, key)
+		log.Printf("[Config-Upstream] %s [%d] %s: Key %s 已移入历史列表", channelLabel, index, upstream.Name, utils.MaskAPIKey(key))
+	}
+	var history []string
+	for _, key := range upstream.HistoricalAPIKeys {
+		if active[key] {
+			log.Printf("[Config-Upstream] %s [%d] %s: Key %s 已从历史列表恢复", channelLabel, index, upstream.Name, utils.MaskAPIKey(key))
+			continue
+		}
+		history = append(history, key)
+	}
+	upstream.HistoricalAPIKeys = history
+	wasSuspended := upstream.Status == "suspended"
+	reset := applySingleKeyReplacementTransition(upstream, newKeys)
+	if wasSuspended && reset {
+		log.Printf("[Config-Upstream] %s [%d] %s 已从暂停状态自动激活（单 key 更换）", channelLabel, index, upstream.Name)
+	}
+	upstream.APIKeys = deduplicateStrings(newKeys)
+	return reset
+}
+
+func applyTimeoutUpdates(upstream *UpstreamConfig, updates UpstreamUpdate) error {
+	if updates.RequestTimeoutMs != nil {
+		if err := validateRequestTimeoutMs(*updates.RequestTimeoutMs); err != nil {
+			return err
+		}
+		upstream.RequestTimeoutMs = *updates.RequestTimeoutMs
+	}
+	if updates.ResponseHeaderTimeoutMs != nil {
+		if err := validateResponseHeaderTimeoutMs(*updates.ResponseHeaderTimeoutMs); err != nil {
+			return err
+		}
+		upstream.ResponseHeaderTimeoutMs = *updates.ResponseHeaderTimeoutMs
+	}
+	if updates.StreamFirstContentTimeoutMs != nil {
+		if err := validateStreamFirstContentTimeoutMs(*updates.StreamFirstContentTimeoutMs); err != nil {
+			return err
+		}
+		upstream.StreamFirstContentTimeoutMs = *updates.StreamFirstContentTimeoutMs
+	}
+	if updates.StreamInactivityTimeoutMs != nil {
+		if err := validateStreamInactivityTimeoutMs(*updates.StreamInactivityTimeoutMs); err != nil {
+			return err
+		}
+		upstream.StreamInactivityTimeoutMs = *updates.StreamInactivityTimeoutMs
+	}
+	if updates.StreamToolCallIdleTimeoutMs != nil {
+		if err := validateStreamToolCallIdleTimeoutMs(*updates.StreamToolCallIdleTimeoutMs); err != nil {
+			return err
+		}
+		upstream.StreamToolCallIdleTimeoutMs = *updates.StreamToolCallIdleTimeoutMs
+	}
+	return nil
+}
+
+func applyRateLimitUpdates(upstream *UpstreamConfig, updates UpstreamUpdate) error {
+	if updates.RateLimitRPM != nil {
+		if *updates.RateLimitRPM < 0 {
+			return fmt.Errorf("rateLimitRpm 不能为负数")
+		}
+		upstream.RateLimitRPM = *updates.RateLimitRPM
+	}
+	if updates.RateLimitWindowMinutes != nil {
+		if *updates.RateLimitWindowMinutes < 0 {
+			return fmt.Errorf("rateLimitWindowMinutes 不能为负数")
+		}
+		upstream.RateLimitWindowMinutes = *updates.RateLimitWindowMinutes
+	}
+	if updates.RateLimitBurst != nil {
+		if *updates.RateLimitBurst < 0 {
+			return fmt.Errorf("rateLimitBurst 不能为负数")
+		}
+		upstream.RateLimitBurst = *updates.RateLimitBurst
+	}
+	if updates.RateLimitMaxConcurrent != nil {
+		if *updates.RateLimitMaxConcurrent < 0 {
+			return fmt.Errorf("rateLimitMaxConcurrent 不能为负数")
+		}
+		upstream.RateLimitMaxConcurrent = *updates.RateLimitMaxConcurrent
+	}
+	if updates.RateLimitAutoFromHeaders != nil {
+		value := *updates.RateLimitAutoFromHeaders
+		upstream.RateLimitAutoFromHeaders = &value
+	}
+	return nil
 }
 
 // applySingleKeyReplacementTransition 统一处理“单 key 更换”带来的自动激活与熔断重置判定。
