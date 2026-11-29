@@ -56,7 +56,9 @@ tasks:
 
   generate:bindings:
     run: when_changed
-    label: generate:bindings (BUILD_FLAGS={{.BUILD_FLAGS}})
+    # Task 以 label 作为 .task/checksum 文件名。完整 BUILD_FLAGS 含版本号、提交号与构建时间，
+    # Windows 生产构建带预发布后缀时会超过 255 字符单段文件名上限，因此用定长摘要区分不同参数。
+    label: 'generate:bindings (flags-{{.BUILD_FLAGS | sha256sum | trunc 12}})'
     summary: Generates bindings for the frontend
     deps:
       - task: go:mod:tidy
