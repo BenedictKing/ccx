@@ -16,18 +16,14 @@ function createState(channelType: ChannelType = 'chat') {
     removeChannelApiKey: vi.fn().mockResolvedValue(undefined),
     restoreChannelApiKey: vi.fn().mockResolvedValue(undefined),
     restoreChannelApiKeyModel: vi.fn().mockResolvedValue(undefined),
-    updateGroupModelRestriction: vi.fn().mockResolvedValue({
-      success: true,
-      quotaGroup: 'vip',
-      model: 'Model-A',
-      affectedKeyCount: 2,
-    }),
+    updateGroupModelRestriction: vi.fn().mockResolvedValue({ success: true }),
   } as unknown as ApiService
   const state = useDisabledApiKeys({
     apiService,
     channel: computed(() => ({
       index: 7,
       disabledApiKeys: [{ key: 'sk-blocked', reason: 'invalid', message: '', disabledAt: '' }],
+      disabledGroupModels: [{ quotaGroup: 'vip', model: 'Model-A', disabledAt: '' }],
     } as Channel)),
     channelType: computed(() => channelType),
     emitError: vi.fn(),
@@ -96,15 +92,11 @@ describe('useDisabledApiKeys 暂停与恢复', () => {
     }
   )
 
-  it('分组模型可禁用并按策略标识恢复', async () => {
+  it('遗留分组模型限制按策略标识恢复', async () => {
     const { apiService, state } = createState()
 
-    await state.disableGroupModel('sk-test', 'Model-A')
-
-    expect(apiService.updateGroupModelRestriction).toHaveBeenCalledWith('chat', 7, 'sk-test', '', 'Model-A', true)
     expect(state.visibleDisabledGroupModels.value).toHaveLength(1)
     const record = state.visibleDisabledGroupModels.value[0]
-    expect(record).toMatchObject({ quotaGroup: 'vip', model: 'Model-A' })
 
     await state.restoreDisabledGroupModel(record)
 

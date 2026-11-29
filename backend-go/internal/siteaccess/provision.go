@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -370,7 +371,7 @@ func upsertProvisionedChannel(cfgManager *config.ConfigManager, apiType, service
 		_, err := updateProtocolChannel(cfgManager, apiType, i, config.UpstreamUpdate{APIKeys: keys, APIKeyConfigs: configs,
 			ExpectedSiteSnapshot: &channels[i],
 			SiteAccountUID:       &account.UID, SiteGroup: &group.Name, GroupMultiplier: config.OptionalMultiplier{Present: multiplier != nil, Value: multiplier},
-			ModelMapping: modelMapping, SupportedModels: supportedModels, ServiceType: &serviceType})
+			ModelMapping: modelMapping, SupportedModels: withLocalExclusionRules(supportedModels, channels[i].SupportedModels), ServiceType: &serviceType})
 		return err
 	}
 	for _, existing := range channels {
@@ -454,6 +455,21 @@ func matchesAccountChannel(channel config.UpstreamConfig, account SiteAccount, g
 		}
 	}
 	return false
+}
+
+// withLocalExclusionRules 重新接入时用分组模型刷新白名单，但保留用户在渠道上添加的 ! 排除规则（禁用模型）。
+// managed 为 nil 表示本次不改写 supportedModels，原样返回。
+func withLocalExclusionRules(managed, existing []string) []string {
+	if managed == nil {
+		return nil
+	}
+	merged := append([]string(nil), managed...)
+	for _, rule := range existing {
+		if strings.HasPrefix(strings.TrimSpace(rule), "!") && !slices.Contains(merged, rule) {
+			merged = append(merged, rule)
+		}
+	}
+	return merged
 }
 
 func protocolChannels(cfgManager *config.ConfigManager, apiType string) []config.UpstreamConfig {

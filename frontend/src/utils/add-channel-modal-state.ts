@@ -246,3 +246,17 @@ export function filterValidSupportedModelPatterns(patterns: string[]): {
     hasInvalidPatterns: validPatterns.length !== normalized.length
   }
 }
+
+/** 禁用模型：渠道只对应一个分组，按分组禁用模型即为 supportedModels 中的 `!` 排除规则。 */
+export function excludedSupportedModels(rules: string[]): string[] {
+  return rules.filter(rule => rule.startsWith('!')).map(rule => rule.slice(1)).filter(Boolean)
+}
+
+/** 用新的禁用模型列表替换 supportedModels 中的排除规则，保留其余规则顺序。 */
+export function withExcludedSupportedModels(rules: string[], models: string[]): string[] {
+  const kept = rules.filter(rule => !rule.startsWith('!'))
+  const excluded = new Set(
+    models.flatMap(parseSupportedModelInput).map(model => model.replace(/^!+/, '').trim()).filter(Boolean)
+  )
+  return [...kept, ...[...excluded].map(model => `!${model}`)]
+}

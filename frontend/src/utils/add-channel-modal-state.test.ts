@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { Channel } from '@/services/api'
 import {
+  excludedSupportedModels,
+  withExcludedSupportedModels,
   filterValidSupportedModelPatterns,
   extractChannelNamePrefix,
   isValidSupportedModelPattern,
@@ -186,5 +188,17 @@ describe('filterValidSupportedModelPatterns', () => {
       validPatterns: ['GPT-5*', 'ada*'],
       hasInvalidPatterns: false
     })
+  })
+})
+
+describe('禁用模型与排除规则', () => {
+  it('只读取 ! 排除规则', () => {
+    expect(excludedSupportedModels(['gpt-5*', '!gpt-5-mini', '!*image*', '!'])).toEqual(['gpt-5-mini', '*image*'])
+  })
+
+  it('替换排除规则并保留白名单，拆分粘贴输入、去重并去掉多余的 !', () => {
+    expect(withExcludedSupportedModels(['!old', 'gpt-5*', 'claude-*'], ['gpt-5-mini, !*image*', 'gpt-5-mini', ' ']))
+      .toEqual(['gpt-5*', 'claude-*', '!gpt-5-mini', '!*image*'])
+    expect(withExcludedSupportedModels(['!a', 'b'], [])).toEqual(['b'])
   })
 })

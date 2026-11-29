@@ -251,10 +251,11 @@ const embeddingTargetModels = computed(() =>
                         :error="errors.groupMultiplier"
                         :channel-kind="props.channelType"
                         :channel-id="props.channel?.index"
-                        :api-keys="props.channel?.apiKeys ?? []"
-                        :api-key-configs="props.channel?.apiKeyConfigs"
+                        :supported-models-text="form.supportedModelsText"
+                        :supported-models-error="supportedModelsError"
                         :disabled-group-models="disabledGroupModels"
                         @update:group-multiplier="form.groupMultiplier = $event"
+                        @update:supported-models-text="form.supportedModelsText = $event"
                       />
                     </section>
 

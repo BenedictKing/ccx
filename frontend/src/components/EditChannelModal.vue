@@ -55,14 +55,13 @@
                 :managed-multiplier="managedMultiplier"
                 :site-group="props.channel?.siteGroup"
                 :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
-                :can-edit-group-models="isEditing && props.channel?.index !== undefined"
-                :api-keys="props.channel?.apiKeys ?? []"
-                :api-key-configs="props.channel?.apiKeyConfigs"
+                :supported-models="form.supportedModels"
+                :supported-models-error="supportedModelsError"
                 :disabled-group-models="visibleDisabledGroupModels"
                 :changing-group-model="changingGroupModel"
                 @update:group-multiplier="form.groupMultiplier = $event"
                 @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
-                @disable-group-model="disableGroupModel"
+                @update:supported-models="handleSupportedModelsChange"
                 @restore-group-model="restoreDisabledGroupModel"
               />
             </section>
@@ -531,7 +530,6 @@ const {
   removeDisabledKey,
   changingGroupModel,
   visibleDisabledGroupModels,
-  disableGroupModel,
   restoreDisabledGroupModel,
   appendSupportedModelFilter,
   ensureTargetModelsLoaded,

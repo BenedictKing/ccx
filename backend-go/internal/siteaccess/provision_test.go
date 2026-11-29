@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -453,5 +454,44 @@ func TestReconcileAccount_RemoteDeletedKeyDisabledLocally(t *testing.T) {
 	}
 	if len(cfg.Upstream[0].APIKeys) != 1 || len(cfg.Upstream[0].DisabledAPIKeys) != 0 {
 		t.Fatalf("messages 渠道 Key 应保持可用: %+v", cfg.Upstream[0])
+	}
+}
+
+func TestProvisionProtocol_ReprovisionKeepsLocalExclusionRules(t *testing.T) {
+	_, uid, store, cfgManager, adapter := newProvisionTestDeps(t)
+	req := ProvisionRequest{AccountUID: uid, Protocol: "chat", Groups: []string{"default"}, Models: []string{"gpt-4o", "claude-sonnet-4"}}
+	if _, err := ProvisionProtocol(context.Background(), store, cfgManager, adapter, req); err != nil {
+		t.Fatalf("首次接入: %v", err)
+	}
+	local := append(append([]string(nil), cfgManager.GetConfig().ChatUpstream[0].SupportedModels...), "!gpt-4o")
+	if _, err := updateProtocolChannel(cfgManager, "Chat", 0, config.UpstreamUpdate{SupportedModels: local}); err != nil {
+		t.Fatalf("添加禁用模型: %v", err)
+	}
+	if _, err := ProvisionProtocol(context.Background(), store, cfgManager, adapter, req); err != nil {
+		t.Fatalf("重新接入: %v", err)
+	}
+
+	channel := cfgManager.GetConfig().ChatUpstream[0]
+	if channel.SupportsModel("gpt-4o") || !channel.SupportsModel("claude-sonnet-4") {
+		t.Fatalf("重新接入应保留本地 ! 排除规则并刷新白名单: %v", channel.SupportedModels)
+	}
+}
+
+func TestWithLocalExclusionRules(t *testing.T) {
+	tests := []struct {
+		name              string
+		managed, existing []string
+		want              []string
+	}{
+		{"不改写时原样返回 nil", nil, []string{"!a"}, nil},
+		{"追加本地排除规则并去重", []string{"a", "!b"}, []string{"old", "!b", "!c"}, []string{"a", "!b", "!c"}},
+		{"无本地规则", []string{"a"}, nil, []string{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := withLocalExclusionRules(tt.managed, tt.existing); !slices.Equal(got, tt.want) {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

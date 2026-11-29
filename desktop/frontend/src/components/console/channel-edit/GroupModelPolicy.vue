@@ -1,79 +1,56 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Loader2, RotateCcw } from 'lucide-vue-next'
+import { Loader2, RotateCcw, X } from 'lucide-vue-next'
 import { useLanguage } from '@/composables/useLanguage'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { maskApiKey } from '@/utils/api-key-mask'
-import type { APIKeyConfig, DisabledGroupModelInfo, GroupModelMutationResponse } from '@/services/admin-api'
+import type { DisabledGroupModelInfo } from '@/services/admin-api'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
-import { groupModelPolicyKey, groupModelTargets } from '@/utils/group-model-policy'
+import { excludedSupportedModels, parseSupportedModelInput, withExcludedSupportedModels } from '@/utils/channel-dialog-state'
+import { groupModelPolicyKey } from '@/utils/group-model-policy'
 
-const props = defineProps<{
-  apiKeys: string[]
-  apiKeyConfigs?: APIKeyConfig[]
-  disabledGroupModels: DisabledGroupModelInfo[]
+const props = withDefaults(defineProps<{
+  supportedModelsText: string
+  error?: string
+  legacyRecords?: DisabledGroupModelInfo[]
   channelKind: ManagedChannelType
-  channelId: number
+  channelId?: number
+}>(), {
+  legacyRecords: () => [],
+})
+
+const emit = defineEmits<{
+  'update:supportedModelsText': [value: string]
 }>()
 
 const { t } = useLanguage()
 const adminApi = useAdminApi()
-const selectedKey = ref('')
-const modelName = ref('')
+const draft = ref('')
 const busy = ref('')
-const error = ref('')
-const localDisabled = ref<DisabledGroupModelInfo[]>([])
+const restoreError = ref('')
 const localRestored = ref(new Set<string>())
 
-const targets = computed(() => groupModelTargets(props.apiKeys, props.apiKeyConfigs))
+const rules = computed(() => parseSupportedModelInput(props.supportedModelsText))
+const disabledModels = computed(() => excludedSupportedModels(rules.value))
+const visibleLegacy = computed(() => props.legacyRecords.filter(record => !localRestored.value.has(groupModelPolicyKey(record))))
 
-watch(targets, items => {
-  if (!items.some(item => item.key === selectedKey.value)) selectedKey.value = items[0]?.key || ''
-}, { immediate: true })
+function setDisabledModels(models: string[]) {
+  emit('update:supportedModelsText', withExcludedSupportedModels(rules.value, models).join('\n'))
+}
 
-const visibleDisabled = computed(() => {
-  const records = new Map<string, DisabledGroupModelInfo>()
-  for (const record of [...props.disabledGroupModels, ...localDisabled.value]) {
-    records.set(groupModelPolicyKey(record), record)
-  }
-  return [...records.values()].filter(record => !localRestored.value.has(groupModelPolicyKey(record)))
-})
-
-async function disableSelected() {
-  const apiKey = selectedKey.value
-  const model = modelName.value.trim()
-  if (!apiKey || !model || busy.value) return
-  busy.value = 'disable'
-  error.value = ''
-  try {
-    const result = await adminApi.post<GroupModelMutationResponse>(
-      `/api/${props.channelKind}/channels/${props.channelId}/keys/group-model/disable`,
-      { apiKey, model }
-    )
-    const record: DisabledGroupModelInfo = {
-      quotaGroup: result.quotaGroup,
-      key: result.quotaGroup ? undefined : apiKey,
-      model: result.model,
-      disabledAt: new Date().toISOString(),
-    }
-    const policyKey = groupModelPolicyKey(record)
-    localDisabled.value = [...localDisabled.value.filter(item => groupModelPolicyKey(item) !== policyKey), record]
-    localRestored.value.delete(policyKey)
-    modelName.value = ''
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
-  } finally {
-    busy.value = ''
-  }
+function addDraft() {
+  if (!draft.value.trim()) return
+  setDisabledModels([...disabledModels.value, draft.value])
+  draft.value = ''
 }
 
 async function restore(record: DisabledGroupModelInfo) {
   const policyKey = groupModelPolicyKey(record)
-  if (busy.value) return
+  if (busy.value || props.channelId === undefined) return
   busy.value = policyKey
-  error.value = ''
+  restoreError.value = ''
   try {
     await adminApi.post(`/api/${props.channelKind}/channels/${props.channelId}/keys/group-model/restore`, {
       apiKey: record.key || undefined,
@@ -81,9 +58,8 @@ async function restore(record: DisabledGroupModelInfo) {
       model: record.model,
     })
     localRestored.value = new Set([...localRestored.value, policyKey])
-    localDisabled.value = localDisabled.value.filter(item => groupModelPolicyKey(item) !== policyKey)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    restoreError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     busy.value = ''
   }
@@ -91,29 +67,43 @@ async function restore(record: DisabledGroupModelInfo) {
 </script>
 
 <template>
-  <!-- 只按额度组设置限制；遗留的单 Key 限制记录仍可恢复。 -->
-  <div v-if="targets.length || visibleDisabled.length" class="space-y-3 rounded-lg border border-border/60 bg-background/40 p-3">
+  <!-- 渠道即分组：禁用模型写入 supportedModels 的 ! 排除规则，随渠道保存；遗留的分组限制记录仍可恢复。 -->
+  <div class="space-y-3 rounded-lg border border-border/60 bg-background/40 p-3">
     <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
       {{ t('channelCard.groupModelPolicy') }}
     </div>
-    <div v-if="targets.length" class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-      <select v-model="selectedKey" :aria-label="t('channelCard.groupModelTarget')" class="h-9 rounded-md border border-input bg-background px-2 text-xs">
-        <option v-for="target in targets" :key="target.key" :value="target.key">
-          {{ t('channelCard.groupModelTargetGroup', { group: target.quotaGroup, count: String(target.keyCount) }) }}
-        </option>
-      </select>
-      <Input v-model="modelName" :placeholder="t('channelCard.groupModelPlaceholder')" class="h-9 text-xs" @keydown.enter.prevent="disableSelected" />
-      <Button type="button" size="sm" variant="outline" :disabled="!selectedKey || !modelName.trim() || !!busy" @click="disableSelected">
-        <Loader2 v-if="busy === 'disable'" class="h-3.5 w-3.5 animate-spin" />
+    <div class="flex gap-2">
+      <Input v-model="draft" :placeholder="t('channelCard.groupModelPlaceholder')" class="h-9 text-xs" @keydown.enter.prevent="addDraft" />
+      <Button type="button" size="sm" variant="outline" :disabled="!draft.trim()" @click="addDraft">
         {{ t('channelCard.disableModel') }}
       </Button>
     </div>
-    <p v-if="error" class="text-[10px] text-destructive">{{ error }}</p>
-    <div v-if="visibleDisabled.length" class="space-y-2" :class="{ 'border-t border-border/50 pt-2': targets.length }">
+    <div v-if="disabledModels.length" class="flex flex-wrap gap-1.5">
+      <span
+        v-for="model in disabledModels"
+        :key="model"
+        class="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs"
+      >
+        {{ model }}
+        <button
+          type="button"
+          class="text-muted-foreground hover:text-foreground"
+          :aria-label="t('channelCard.restoreKey')"
+          @click="setDisabledModels(disabledModels.filter(item => item !== model))"
+        >
+          <X class="h-3 w-3" />
+        </button>
+      </span>
+    </div>
+    <p class="text-[10px] leading-4" :class="error ? 'text-destructive' : 'text-muted-foreground'">
+      {{ error || t('channelCard.groupModelHint') }}
+    </p>
+
+    <div v-if="visibleLegacy.length" class="space-y-2 border-t border-border/50 pt-2">
       <div class="text-[10px] font-medium text-amber-700 dark:text-amber-300">
-        {{ t('channelCard.disabledGroupModels') }} ({{ visibleDisabled.length }})
+        {{ t('channelCard.disabledGroupModels') }} ({{ visibleLegacy.length }})
       </div>
-      <div v-for="record in visibleDisabled" :key="groupModelPolicyKey(record)" class="flex items-center justify-between gap-2 text-xs">
+      <div v-for="record in visibleLegacy" :key="groupModelPolicyKey(record)" class="flex items-center justify-between gap-2 text-xs">
         <div class="flex min-w-0 items-center gap-1.5">
           <span class="rounded bg-secondary px-1.5 py-0.5">{{ record.quotaGroup || t('channelCard.independentKey') }}</span>
           <code v-if="!record.quotaGroup && record.key" class="text-muted-foreground">{{ maskApiKey(record.key) }}</code>
@@ -125,6 +115,7 @@ async function restore(record: DisabledGroupModelInfo) {
           {{ t('channelCard.restoreKey') }}
         </Button>
       </div>
+      <p v-if="restoreError" class="text-[10px] text-destructive">{{ restoreError }}</p>
     </div>
   </div>
 </template>

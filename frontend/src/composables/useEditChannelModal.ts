@@ -953,7 +953,6 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     removeDisabledKey,
     changingGroupModel,
     visibleDisabledGroupModels,
-    disableGroupModel,
     restoreDisabledGroupModel,
   } = useDisabledApiKeys({
     apiService,
@@ -1342,7 +1341,6 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     removeDisabledKey,
     changingGroupModel,
     visibleDisabledGroupModels,
-    disableGroupModel,
     restoreDisabledGroupModel,
     appendSupportedModelFilter,
     ensureTargetModelsLoaded,

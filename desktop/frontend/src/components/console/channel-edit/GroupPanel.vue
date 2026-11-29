@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Input } from '@/components/ui/input'
 import { useLanguage } from '@/composables/useLanguage'
-import type { APIKeyConfig, DisabledGroupModelInfo } from '@/services/admin-api'
+import type { DisabledGroupModelInfo } from '@/services/admin-api'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
 import GroupModelPolicy from './GroupModelPolicy.vue'
 
@@ -12,16 +12,16 @@ withDefaults(defineProps<{
   error?: string
   channelKind: ManagedChannelType
   channelId?: number
-  apiKeys?: string[]
-  apiKeyConfigs?: APIKeyConfig[]
+  supportedModelsText: string
+  supportedModelsError?: string
   disabledGroupModels?: DisabledGroupModelInfo[]
 }>(), {
-  apiKeys: () => [],
   disabledGroupModels: () => [],
 })
 
 const emit = defineEmits<{
   'update:groupMultiplier': [number | null]
+  'update:supportedModelsText': [value: string]
 }>()
 
 const { t } = useLanguage()
@@ -61,14 +61,13 @@ function updateMultiplier(value: string | number | undefined) {
     <p class="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground/80">
       {{ t('channelEditor.group.splitHint') }}
     </p>
-    <!-- 已有限制记录始终可恢复；新增限制需要已保存渠道和至少一个 Key。 -->
     <GroupModelPolicy
-      v-if="channelId !== undefined && (apiKeys.length || disabledGroupModels.length)"
-      :api-keys="apiKeys"
-      :api-key-configs="apiKeyConfigs"
-      :disabled-group-models="disabledGroupModels"
+      :supported-models-text="supportedModelsText"
+      :error="supportedModelsError"
+      :legacy-records="disabledGroupModels"
       :channel-kind="channelKind"
       :channel-id="channelId"
+      @update:supported-models-text="emit('update:supportedModelsText', $event)"
     />
   </section>
 </template>

@@ -24,7 +24,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
   const removingKey = ref('')
   const localRemovedKeys = ref(new Set<string>())
   const changingGroupModel = ref('')
-  const localDisabledGroupModels = ref<DisabledGroupModelInfo[]>([])
   const localRestoredGroupModels = ref(new Set<string>())
 
   const keyModelKey = (apiKey: string, model: string) => `${apiKey}|${model}`
@@ -43,13 +42,12 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     )
   )
 
-  const visibleDisabledGroupModels = computed(() => {
-    const records = new Map<string, DisabledGroupModelInfo>()
-    for (const record of [...(options.channel.value?.disabledGroupModels || []), ...localDisabledGroupModels.value]) {
-      records.set(groupModelPolicyKey(record), record)
-    }
-    return [...records.values()].filter(record => !localRestoredGroupModels.value.has(groupModelPolicyKey(record)))
-  })
+  // 遗留的分组模型限制只读展示并可恢复；新的禁用模型改用 supportedModels 的 ! 排除规则。
+  const visibleDisabledGroupModels = computed(() =>
+    (options.channel.value?.disabledGroupModels || []).filter(
+      record => !localRestoredGroupModels.value.has(groupModelPolicyKey(record))
+    )
+  )
 
   const suspendingKey = ref('')
 
@@ -60,7 +58,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     restoringKeyModel.value = ''
     localRemovedKeys.value = new Set<string>()
     removingKey.value = ''
-    localDisabledGroupModels.value = []
     localRestoredGroupModels.value = new Set<string>()
     changingGroupModel.value = ''
     suspendingKey.value = ''
@@ -109,34 +106,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     }
   }
 
-  const disableGroupModel = async (apiKey: string, model: string) => {
-    const channel = options.channel.value
-    const normalizedModel = model.trim()
-    if (!channel || !normalizedModel || changingGroupModel.value) return
-    changingGroupModel.value = `${apiKey}|${normalizedModel}`
-    try {
-      const result = await options.apiService.updateGroupModelRestriction(
-        options.channelType.value, channel.index, apiKey, '', normalizedModel, true
-      )
-      const record: DisabledGroupModelInfo = {
-        quotaGroup: result.quotaGroup,
-        key: result.quotaGroup ? undefined : apiKey,
-        model: result.model,
-        disabledAt: new Date().toISOString(),
-      }
-      const policyKey = groupModelPolicyKey(record)
-      localDisabledGroupModels.value = [
-        ...localDisabledGroupModels.value.filter(item => groupModelPolicyKey(item) !== policyKey),
-        record,
-      ]
-      localRestoredGroupModels.value.delete(policyKey)
-    } catch (error) {
-      options.emitError(error instanceof Error ? error.message : 'Disable failed')
-    } finally {
-      changingGroupModel.value = ''
-    }
-  }
-
   const restoreDisabledGroupModel = async (record: DisabledGroupModelInfo) => {
     const channel = options.channel.value
     const policyKey = groupModelPolicyKey(record)
@@ -152,7 +121,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
         false
       )
       localRestoredGroupModels.value = new Set([...localRestoredGroupModels.value, policyKey])
-      localDisabledGroupModels.value = localDisabledGroupModels.value.filter(item => groupModelPolicyKey(item) !== policyKey)
     } catch (error) {
       options.emitError(error instanceof Error ? error.message : 'Restore failed')
     } finally {
@@ -207,7 +175,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     removeDisabledKey,
     changingGroupModel,
     visibleDisabledGroupModels,
-    disableGroupModel,
     restoreDisabledGroupModel,
   }
 }
