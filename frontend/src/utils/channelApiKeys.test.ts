@@ -30,17 +30,18 @@ describe('渠道 Key 状态计数', () => {
 })
 
 describe('groupModelTargets', () => {
-  it('同一额度组只列一次并计数，未分组 Key 各自独立', () => {
+  it('每个额度组只列一次并计数，未分组 Key 不作为限制对象', () => {
     const configs = [
       { key: 'sk-a', quotaGroup: ' acct/vip ' },
       { key: 'sk-c', quotaGroup: 'acct/vip' },
       { key: 'sk-d', quotaGroup: '' },
+      { key: 'sk-e', quotaGroup: 'acct/default' },
     ]
-    expect(groupModelTargets(['sk-a', 'sk-b', 'sk-c', 'sk-d'], configs)).toEqual([
+    expect(groupModelTargets(['sk-a', 'sk-b', 'sk-c', 'sk-d', 'sk-e'], configs)).toEqual([
       { key: 'sk-a', quotaGroup: 'acct/vip', keyCount: 2 },
-      { key: 'sk-b', quotaGroup: '', keyCount: 1 },
-      { key: 'sk-d', quotaGroup: '', keyCount: 1 },
+      { key: 'sk-e', quotaGroup: 'acct/default', keyCount: 1 },
     ])
+    expect(groupModelTargets(['sk-b', 'sk-d'], configs)).toEqual([])
     expect(groupModelTargets([], configs)).toEqual([])
   })
 })

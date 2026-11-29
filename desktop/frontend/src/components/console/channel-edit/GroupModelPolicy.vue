@@ -91,16 +91,15 @@ async function restore(record: DisabledGroupModelInfo) {
 </script>
 
 <template>
-  <div class="space-y-3 rounded-lg border border-border/60 bg-background/40 p-3">
+  <!-- 只按额度组设置限制；遗留的单 Key 限制记录仍可恢复。 -->
+  <div v-if="targets.length || visibleDisabled.length" class="space-y-3 rounded-lg border border-border/60 bg-background/40 p-3">
     <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
       {{ t('channelCard.groupModelPolicy') }}
     </div>
-    <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+    <div v-if="targets.length" class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
       <select v-model="selectedKey" :aria-label="t('channelCard.groupModelTarget')" class="h-9 rounded-md border border-input bg-background px-2 text-xs">
         <option v-for="target in targets" :key="target.key" :value="target.key">
-          {{ target.quotaGroup
-            ? t('channelCard.groupModelTargetGroup', { group: target.quotaGroup, count: String(target.keyCount) })
-            : `${t('channelCard.independentKey')} · ${maskApiKey(target.key)}` }}
+          {{ t('channelCard.groupModelTargetGroup', { group: target.quotaGroup, count: String(target.keyCount) }) }}
         </option>
       </select>
       <Input v-model="modelName" :placeholder="t('channelCard.groupModelPlaceholder')" class="h-9 text-xs" @keydown.enter.prevent="disableSelected" />
@@ -110,7 +109,7 @@ async function restore(record: DisabledGroupModelInfo) {
       </Button>
     </div>
     <p v-if="error" class="text-[10px] text-destructive">{{ error }}</p>
-    <div v-if="visibleDisabled.length" class="space-y-2 border-t border-border/50 pt-2">
+    <div v-if="visibleDisabled.length" class="space-y-2" :class="{ 'border-t border-border/50 pt-2': targets.length }">
       <div class="text-[10px] font-medium text-amber-700 dark:text-amber-300">
         {{ t('channelCard.disabledGroupModels') }} ({{ visibleDisabled.length }})
       </div>

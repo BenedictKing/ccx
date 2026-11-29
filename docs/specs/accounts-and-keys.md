@@ -49,7 +49,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 
 - `apiKeys` 是当前可轮换 Key，`apiKeyConfigs` 保存名称、启用状态、quota group、远端身份、限速、权重和模型限制；`historicalApiKeys` 只用于历史统计聚合。Quota group 表示共享配额，独立于费用倍率。
 - 手动暂停与自动拉黑均从可用池排除，但来源、原因和操作记录不同；恢复必须保留 Key 配置快照，不能重复添加或丢失 quota group。
-- 鉴权/权限/余额可禁用整 Key；模型不存在等确定性错误优先限制 `(Key,实际模型)`，不影响该 Key 的其他模型。人工还可禁用 `(quotaGroup,模型)`。
+- 鉴权/权限/余额可禁用整 Key；模型不存在等确定性错误优先限制 `(Key,实际模型)`，不影响该 Key 的其他模型。人工还可禁用 `(quotaGroup,模型)`；Web/Desktop 只提供额度组级入口，管理 API 对未分组 Key 仍按单 Key 记录以兼容旧客户端。
 - `disabledKeyModels` 默认有自动恢复时间；定时任务到期清理。整 Key 自动恢复只针对允许的原因，遵循 recoverAt 和最小禁用时间，详见调度规格。
 - 远端 `remote_token_deleted` 通过对账确认后停用；管理面临时查询失败不得拉黑。远端状态恢复与人工恢复均需按来源语义处理，不自动复活已删除本地对象。
 - Key 置顶/置底只改变轮换顺序；删除 Key 不删除历史指标和请求记录。最后一把 Key 被禁用后渠道可无 Key suspended，合格 Key 恢复时可重新激活。

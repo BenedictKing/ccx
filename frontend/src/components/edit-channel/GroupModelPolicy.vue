@@ -1,10 +1,11 @@
 <template>
-  <div class="group-model-policy">
+  <!-- 只按额度组设置限制；遗留的单 Key 限制记录仍可恢复。 -->
+  <div v-if="targetOptions.length || disabledGroupModels.length" class="group-model-policy">
     <div class="d-flex align-center ga-2 mb-2">
       <v-icon size="small" color="secondary">mdi-shield-key-outline</v-icon>
       <span class="text-body-2 font-weight-medium">{{ t('channelCard.groupModelPolicy') }}</span>
     </div>
-    <div class="d-flex align-start ga-2 flex-wrap">
+    <div v-if="targetOptions.length" class="d-flex align-start ga-2 flex-wrap">
       <v-select
         v-model="selectedKey"
         :items="targetOptions"
@@ -35,7 +36,7 @@
       </v-btn>
     </div>
 
-    <div v-if="disabledGroupModels.length" class="mt-3">
+    <div v-if="disabledGroupModels.length" :class="{ 'mt-3': targetOptions.length }">
       <div class="d-flex align-center ga-2 mb-2">
         <span class="text-body-2 font-weight-medium text-warning">{{ t('channelCard.disabledGroupModels') }}</span>
         <v-chip size="x-small" color="warning" variant="tonal">{{ disabledGroupModels.length }}</v-chip>
@@ -95,9 +96,7 @@ const selectedKey = ref('')
 const modelDraft = ref('')
 
 const targetOptions = computed(() => groupModelTargets(props.apiKeys, props.apiKeyConfigs).map(target => ({
-  title: target.quotaGroup
-    ? t('channelCard.groupModelTargetGroup', { group: target.quotaGroup, count: String(target.keyCount) })
-    : `${t('channelCard.independentKey')} · ${maskApiKey(target.key)}`,
+  title: t('channelCard.groupModelTargetGroup', { group: target.quotaGroup, count: String(target.keyCount) }),
   value: target.key,
 })))
 

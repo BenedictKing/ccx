@@ -15,19 +15,20 @@ export interface GroupModelTarget {
   keyCount: number
 }
 
-/** 分组模型限制的作用对象：同一额度组只列一次（以首个 Key 代表），未分组的 Key 各自独立。 */
+/** 分组模型限制的作用对象：每个额度组列一次（以首个 Key 代表）；未分组 Key 不提供单 Key 限制。 */
 export function groupModelTargets(apiKeys: string[], configs?: Pick<APIKeyConfig, 'key' | 'quotaGroup'>[] | null): GroupModelTarget[] {
   const targets: GroupModelTarget[] = []
   const byGroup = new Map<string, GroupModelTarget>()
   for (const key of apiKeys) {
     const quotaGroup = configs?.find(config => config.key === key)?.quotaGroup?.trim() || ''
-    const existing = quotaGroup ? byGroup.get(quotaGroup) : undefined
+    if (!quotaGroup) continue
+    const existing = byGroup.get(quotaGroup)
     if (existing) {
       existing.keyCount++
       continue
     }
     const target = { key, quotaGroup, keyCount: 1 }
-    if (quotaGroup) byGroup.set(quotaGroup, target)
+    byGroup.set(quotaGroup, target)
     targets.push(target)
   }
   return targets
