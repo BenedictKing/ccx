@@ -6,8 +6,35 @@ import (
 	"time"
 )
 
-func TestCapabilityTestDispatcherPool_ReusesSameIdentity(t *testing.T) {
+func newTestCapabilityDispatcherPool(t *testing.T) *CapabilityTestDispatcherPool {
+	t.Helper()
 	pool := newCapabilityTestDispatcherPool()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if err := pool.shutdown(ctx); err != nil {
+			t.Errorf("关闭测试 dispatcher pool: %v", err)
+		}
+	})
+	return pool
+}
+
+func newTestCapabilityDispatcher(t *testing.T) *CapabilityTestDispatcher {
+	t.Helper()
+	dispatcher := newCapabilityTestDispatcher()
+	t.Cleanup(func() {
+		dispatcher.stopLoop()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		if err := waitCapabilityShutdown(ctx, dispatcher.done, "测试 dispatcher"); err != nil {
+			t.Errorf("关闭测试 dispatcher: %v", err)
+		}
+	})
+	return dispatcher
+}
+
+func TestCapabilityTestDispatcherPool_ReusesSameIdentity(t *testing.T) {
+	pool := newTestCapabilityDispatcherPool(t)
 
 	first := pool.Get("identity-a")
 	second := pool.Get("identity-a")
@@ -21,7 +48,7 @@ func TestCapabilityTestDispatcherPool_ReusesSameIdentity(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcherPool_IsolatesDifferentIdentities(t *testing.T) {
-	pool := newCapabilityTestDispatcherPool()
+	pool := newTestCapabilityDispatcherPool(t)
 
 	first := pool.Get("identity-a")
 	second := pool.Get("identity-b")
@@ -35,7 +62,7 @@ func TestCapabilityTestDispatcherPool_IsolatesDifferentIdentities(t *testing.T) 
 }
 
 func TestCapabilityTestDispatcherPool_DefaultKey(t *testing.T) {
-	pool := newCapabilityTestDispatcherPool()
+	pool := newTestCapabilityDispatcherPool(t)
 
 	first := pool.Get("")
 	second := pool.Get("")
@@ -49,7 +76,7 @@ func TestCapabilityTestDispatcherPool_DefaultKey(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcherPool_GCRemovesIdleDispatcher(t *testing.T) {
-	pool := newCapabilityTestDispatcherPool()
+	pool := newTestCapabilityDispatcherPool(t)
 	pool.idleTTL = time.Millisecond
 
 	dispatcher := pool.Get("identity-a")
@@ -63,10 +90,15 @@ func TestCapabilityTestDispatcherPool_GCRemovesIdleDispatcher(t *testing.T) {
 	if ok {
 		t.Fatal("expected idle dispatcher to be removed by gc")
 	}
+	select {
+	case <-dispatcher.done:
+	case <-time.After(time.Second):
+		t.Fatal("expected idle dispatcher loop to stop after gc")
+	}
 }
 
 func TestCapabilityTestDispatcher_AcquireSendSlotOnClosedDispatcherReturnsImmediately(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 	dispatcher.mu.Lock()
 	dispatcher.closed.Store(true)
 	dispatcher.mu.Unlock()
@@ -85,7 +117,7 @@ func TestCapabilityTestDispatcher_AcquireSendSlotOnClosedDispatcherReturnsImmedi
 }
 
 func TestCapabilityTestDispatcher_NormalQueueFIFO(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -102,7 +134,7 @@ func TestCapabilityTestDispatcher_NormalQueueFIFO(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcher_PrioritySkipsNormalQueue(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -137,7 +169,7 @@ func TestCapabilityTestDispatcher_PrioritySkipsNormalQueue(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcher_PriorityRespectsInterval(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -158,7 +190,7 @@ func TestCapabilityTestDispatcher_PriorityRespectsInterval(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcher_PriorityArrivingAtDispatchTimeWins(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -197,7 +229,7 @@ func TestCapabilityTestDispatcher_PriorityArrivingAtDispatchTimeWins(t *testing.
 }
 
 func TestCapabilityTestDispatcher_BackpressureLimitPreserved(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -212,7 +244,7 @@ func TestCapabilityTestDispatcher_BackpressureLimitPreserved(t *testing.T) {
 }
 
 func TestCapabilityTestDispatcher_PriorityClosedReturnsImmediately(t *testing.T) {
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newTestCapabilityDispatcher(t)
 	dispatcher.mu.Lock()
 	dispatcher.closed.Store(true)
 	dispatcher.mu.Unlock()

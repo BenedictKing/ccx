@@ -89,7 +89,7 @@
 | Desktop 管理请求 | `composables/useAdminApi.ts` 从 Wails 取得管理凭证，从 `useStatus` 取得运行实例地址；`utils/channel-type-api.ts` 绑定协议前缀 | Wails 管理进程与凭证。网关 HTTP API 持有管理操作语义 |
 | 渠道编辑 | 六个 `ConfigManager.Update*Upstream` 构造候选配置并保留各自允许字段 | 写盘成功后发布，按换 Key 结果提示调用方重置指标 |
 | 恢复任务 | 网关创建并停止定时循环，scheduler 实施 Key 恢复，检查点文件记录最后成功检查 | 分钟 tick 唤醒扫描，恢复失败留待重试。关闭存储前等待正在执行的扫描退出 |
-| 服务关闭 | `runGateway` 拥有站点对账、恢复、会话清理、配置 watcher、调度器、限速器、指标清理和 TraceAffinity 的停止顺序 | 配置 watcher 与依赖指标存储的清理循环退出后再关闭 stores；capability-test 全局队列和 GC 暂不在该序列中 |
+| 服务关闭 | `runGateway` 拥有站点对账、恢复、会话清理、配置 watcher、调度器、限速器、指标清理、TraceAffinity 和 capability-test 运行时的停止顺序 | 收到信号时建立 15 秒总截止时间；能力测试 worker 先取消并等待，随后停止 job/snapshot GC、dispatcher pool GC 与 dispatcher；HTTP/WebSocket 共用前 10 秒期限 |
 
 ## 规范、生成和运行边界
 

@@ -6,7 +6,7 @@
 
 - [x] **G-001 共享生成物漂移检查**。两个脚本现支持 `--check`，共享同步逻辑会报告缺失或过期目标而不写文件；PR 检查运行两种校验。首次校验发现模型注册表 Go 产物仅有格式漂移，已按共享 JSON 重建并保持数据不变。
 - [x] **G-002 Desktop 前端 PR 验证**。常规 PR 工作流现在按 `bun.lock` 安装 Desktop 前端依赖，运行其 20 个测试文件并执行包含 `vue-tsc` 的生产构建。
-- [ ] **G-003 服务组合根复杂度**。`backend-go/main.go` 约 1,150 行，同时构造多个服务、后台任务、管理 API 路由和代理入口。已比较保留单 composition root、单独抽取路由构建、抽取运行时/application 模块三种方案；当前保留单组合根。SIGINT/SIGTERM 关闭已等待 HTTP、Responses WebSocket、定时恢复、站点账号对账、配置 watcher、会话清理和六协议指标清理。未验证项仍包括 capability-test 全局队列/GC 的进程关闭、15 秒总期限触发时的请求和任务收尾；完成这些验收后再决定是否抽取 runtime。
+- [x] **G-003 服务组合根复杂度**。复核后保留单 composition root，暂不抽取 runtime。收到 SIGINT/SIGTERM 即启动 15 秒总关闭期限，HTTP 与 Responses WebSocket 共用前 10 秒排空期；能力测试 worker、全局 dispatcher pool、job/snapshot GC 均接入关闭，超时会中止等待并继续退出。能力队列关闭、信号期限 helper 和 Unix 子进程关闭均有回归覆盖。组合根仍负责多协议路由与服务装配，后续只有边界或调用方减少时才重评拆分。
 
 ## 模块边界复审
 
@@ -22,7 +22,7 @@
 - [x] **G-009 构建与工具链权威版本**。Go CI 现从对应 `go.mod` 读取版本，六个 Bun 工作流统一读取根 `.bun-version`；开发文档说明模块版本；前端嵌入缓存跟踪 `package.json`、`bun.lock`、`.bun-version` 和图标检查器，Desktop 依赖缓存不再追踪兼容用途的 pnpm 锁文件。
 - [x] **G-010 文档站依赖审计**。17 个传递包补丁更新后保留 1 项 high、2 项 moderate，来自 Vite 5、其 esbuild 和受传递影响的 VitePress。VitePress 2 当前是预发布版本，主版本迁移另行决策。
 - [x] **G-011 共享源码依赖方向**。Go 协议包父子依赖有 AST 检查；共享 TypeScript 独立编译，不能反向导入任一客户端的源码。
-- [ ] **G-012 配置持久化**。六协议新增、编辑、删除、模型映射、Key 管理、排序、状态和促销已在候选配置中完成；自动 Key 降级、Key 运维及全局设置的失败重试已有覆盖。主配置仍原位写入。另需核对外部热重载迁移在保存失败时能否保留上一次有效配置。
+- [ ] **G-012 配置持久化**。六协议新增、编辑、删除、模型映射、Key 管理、排序、状态和促销已在候选配置中完成；自动 Key 降级、Key 运维及全局设置的失败重试已有覆盖。`5c7580c4` 的 `TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries` 已验证外部热重载迁移写盘失败时保留最后有效配置且不触发回调，修复后重试成功并通知。主配置仍原位写入，同目录原子替换的挂载、硬链接、符号链接与权限兼容决策仍未定。
 
   **主配置写盘策略待确认。** 在 `bfe0751a` 的 `saveConfigLocked` 上交替保存两份约 2 MiB 的配置，独立读者一次实验中打开文件 89 次，其中 1 次读到空文件；另一个读者在保存前后分段读取同一描述符，读到了两版拼接的内容。
 

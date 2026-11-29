@@ -48,6 +48,11 @@ var frontendFS embed.FS
 type cliAction int
 
 const (
+	gatewayShutdownTimeout     = 15 * time.Second
+	gatewayRequestDrainTimeout = 10 * time.Second
+)
+
+const (
 	cliActionRun cliAction = iota
 	cliActionHelp
 	cliActionVersion
@@ -931,6 +936,7 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 
 	// 用于传递关闭结果
 	shutdownDone := make(chan struct{})
+	shutdownDeadline := make(chan time.Time, 1)
 
 	// 开始接收请求前注册信号，健康检查成功后即可安全请求关闭。
 	sigChan := make(chan os.Signal, 1)
@@ -941,19 +947,25 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 
 		log.Println("[Server-Shutdown] 收到关闭信号，正在优雅关闭服务器...")
 
-		// 创建超时上下文
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		deadline := time.Now().Add(gatewayShutdownTimeout)
+		shutdownDeadline <- deadline
+		ctx, cancel := context.WithDeadline(context.Background(), deadline)
 		defer cancel()
 
-		if err := srv.Shutdown(ctx); err != nil {
+		requestCtx, cancelRequests := context.WithTimeout(ctx, gatewayRequestDrainTimeout)
+		if err := shutdownHTTPServer(srv, requestCtx); err != nil {
 			log.Printf("[Server-Shutdown] 警告: 服务器关闭时发生错误: %v", err)
 		} else {
 			log.Println("[Server-Shutdown] 服务器已安全关闭")
 		}
-		if err := responsesWebSockets.Shutdown(ctx); err != nil {
+		if err := responsesWebSockets.Shutdown(requestCtx); err != nil {
 			log.Printf("[WebSocket-Shutdown] 警告: 等待升级连接结束失败: %v", err)
 		} else {
 			log.Println("[WebSocket-Shutdown] 升级连接已安全关闭")
+		}
+		cancelRequests()
+		if err := handlers.ShutdownCapabilityTestRuntime(ctx); err != nil {
+			log.Printf("[CapabilityTest-Shutdown] 警告: 等待能力测试任务退出失败: %v", err)
 		}
 
 		stopSiteAccessReconcile()
@@ -1000,12 +1012,35 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		log.Fatalf("服务器启动失败: %v", err)
 	}
 
-	// 等待关闭完成（带超时保护，避免死锁）
+	// 从收到信号时开始计算关闭期限，确保 HTTP 排空也计入 15 秒总预算。
+	deadline := <-shutdownDeadline
+	if !waitForGatewayShutdown(shutdownDone, deadline) {
+		log.Println("[Server-Shutdown] 警告: 等待关闭超时")
+	}
+}
+
+func shutdownHTTPServer(srv *http.Server, ctx context.Context) error {
+	if err := srv.Shutdown(ctx); err != nil {
+		if closeErr := srv.Close(); closeErr != nil {
+			return fmt.Errorf("%w (强制关闭剩余 HTTP 连接失败: %v)", err, closeErr)
+		}
+		return err
+	}
+	return nil
+}
+
+func waitForGatewayShutdown(shutdownDone <-chan struct{}, deadline time.Time) bool {
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return false
+	}
+	timer := time.NewTimer(remaining)
+	defer timer.Stop()
 	select {
 	case <-shutdownDone:
-		// 正常关闭完成
-	case <-time.After(15 * time.Second):
-		log.Println("[Server-Shutdown] 警告: 等待关闭超时")
+		return true
+	case <-timer.C:
+		return false
 	}
 }
 

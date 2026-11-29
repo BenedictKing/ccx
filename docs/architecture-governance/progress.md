@@ -152,6 +152,13 @@ G-005 已完成。Web CRUD/Key 方法使用协议参数，Desktop 通过 `getCha
 - Web/Desktop 完全相同的采样算法与六协议端点矩阵由 `7c17ddde` 迁入 shared，删除旧实现并在两端测试。
 - PR workflow 新增 Desktop 独立 Go module 测试。macOS 本地 `go test ./...` 和 `go vet ./...` 通过；GitHub Linux runner 尚未实际运行。
 
+### G-003 组合根关闭生命周期验收
+
+- `runGateway` 继续作为单一组合根，SIGINT/SIGTERM 后 15 秒预算从信号时刻开始；HTTP 与 Responses WebSocket 共用前 10 秒排空期，HTTP 排空超时会关闭活动连接。
+- 能力测试 job worker 会取消并等待；job、snapshot、dispatcher pool 的 GC 和 dispatcher 调度循环均有停止信号，停止后的队列拒绝新请求。空闲 dispatcher 被 GC 移除时也会退出运行循环。
+- 新增 worker/队列关闭竞态测试、HTTP 截止后连接关闭测试和总期限测试；Unix SIGINT/SIGTERM 与 WebSocket 子进程测试仍覆盖组合根真实退出路径。
+- 验证通过：能力测试相关包 race 测试；HTTP 强制关闭、15 秒 deadline、SIGINT/SIGTERM 与 WebSocket 生命周期测试；后端 `go test ./...`、`go vet ./...`、`make build`；前端 `bun run build` 与 VitePress 文档构建。
+
 ## 下一步
 
-主配置原位写入与同目录替换的读者一致性、挂载和链接验证见 [G-012](backlog.md)。外部热重载若同时触发默认值迁移或无 Key 暂停，仍需核对保存失败后的内存与通知。组合根继续跟踪 capability-test 后台队列与关闭超时验收；Desktop 环境键的兼容决策及完整容器镜像验收继续跟踪。
+主配置原位写入与同目录替换的读者一致性、挂载和链接验证见 [G-012](backlog.md)，现有外部热重载迁移失败回归已在 `5c7580c4` 覆盖。Desktop 环境键的兼容决策及完整容器镜像验收继续跟踪。

@@ -24,15 +24,23 @@ type CapabilityTestDispatcher struct {
 	normalQueue   chan capabilityDispatchRequest
 	priorityQueue chan capabilityDispatchRequest
 	pendingSlots  chan struct{}
+	stop          chan struct{}
+	done          chan struct{}
+	stopOnce      sync.Once
 	closed        atomic.Bool
 	lastUsed      atomic.Int64
 	idleTTL       time.Duration
 }
 
 type CapabilityTestDispatcherPool struct {
-	mu          sync.RWMutex
-	dispatchers map[string]*capabilityDispatcherEntry
-	idleTTL     time.Duration
+	mu               sync.RWMutex
+	dispatchers      map[string]*capabilityDispatcherEntry
+	idleTTL          time.Duration
+	gcStop           chan struct{}
+	gcDone           chan struct{}
+	shutdownOnce     sync.Once
+	closed           bool
+	closedDispatcher *CapabilityTestDispatcher
 }
 
 const capabilityDispatcherIdleTTL = 30 * time.Minute
@@ -45,6 +53,8 @@ func newCapabilityTestDispatcher() *CapabilityTestDispatcher {
 		normalQueue:   make(chan capabilityDispatchRequest, capabilityDispatcherQueueLimit),
 		priorityQueue: make(chan capabilityDispatchRequest, capabilityDispatcherQueueLimit),
 		pendingSlots:  make(chan struct{}, capabilityDispatcherQueueLimit),
+		stop:          make(chan struct{}),
+		done:          make(chan struct{}),
 		idleTTL:       capabilityDispatcherIdleTTL,
 	}
 	d.touch()
@@ -68,6 +78,8 @@ func newCapabilityTestDispatcherPool() *CapabilityTestDispatcherPool {
 	p := &CapabilityTestDispatcherPool{
 		dispatchers: make(map[string]*capabilityDispatcherEntry),
 		idleTTL:     capabilityDispatcherIdleTTL,
+		gcStop:      make(chan struct{}),
+		gcDone:      make(chan struct{}),
 	}
 	go p.gcLoop()
 	return p
@@ -85,7 +97,7 @@ func (p *CapabilityTestDispatcherPool) Get(identityKey string) *CapabilityTestDi
 
 	p.mu.RLock()
 	entry, ok := p.dispatchers[key]
-	if ok && entry != nil && entry.dispatcher != nil && !entry.dispatcher.closed.Load() {
+	if !p.closed && ok && entry != nil && entry.dispatcher != nil && !entry.dispatcher.closed.Load() {
 		dispatcher := entry.dispatcher
 		p.mu.RUnlock()
 		dispatcher.touch()
@@ -95,6 +107,15 @@ func (p *CapabilityTestDispatcherPool) Get(identityKey string) *CapabilityTestDi
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.closed {
+		if p.closedDispatcher == nil {
+			p.closedDispatcher = &CapabilityTestDispatcher{stop: make(chan struct{}), done: make(chan struct{})}
+			p.closedDispatcher.closed.Store(true)
+			close(p.closedDispatcher.stop)
+			close(p.closedDispatcher.done)
+		}
+		return p.closedDispatcher
+	}
 	if entry, ok := p.dispatchers[key]; ok && entry != nil && entry.dispatcher != nil {
 		if !entry.dispatcher.closed.Load() {
 			entry.dispatcher.touch()
@@ -111,15 +132,51 @@ func (p *CapabilityTestDispatcherPool) Get(identityKey string) *CapabilityTestDi
 func (p *CapabilityTestDispatcherPool) gcLoop() {
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
-	for range ticker.C {
-		p.gc()
+	defer close(p.gcDone)
+	for {
+		select {
+		case <-ticker.C:
+			p.gc()
+		case <-p.gcStop:
+			return
+		}
 	}
+}
+
+func (p *CapabilityTestDispatcherPool) shutdown(ctx context.Context) error {
+	p.mu.Lock()
+	p.closed = true
+	dispatchers := make([]*CapabilityTestDispatcher, 0, len(p.dispatchers))
+	for _, entry := range p.dispatchers {
+		if entry != nil && entry.dispatcher != nil {
+			dispatchers = append(dispatchers, entry.dispatcher)
+		}
+	}
+	p.shutdownOnce.Do(func() {
+		if p.gcStop != nil {
+			close(p.gcStop)
+		}
+	})
+	p.mu.Unlock()
+
+	for _, dispatcher := range dispatchers {
+		dispatcher.stopLoop()
+	}
+	if err := waitCapabilityShutdown(ctx, p.gcDone, "dispatcher pool GC"); err != nil {
+		return err
+	}
+	for _, dispatcher := range dispatchers {
+		if err := waitCapabilityShutdown(ctx, dispatcher.done, "dispatcher"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *CapabilityTestDispatcherPool) gc() {
 	cutoff := time.Now().Add(-p.idleTTL)
 	p.mu.Lock()
-	defer p.mu.Unlock()
+	var idleDispatchers []*CapabilityTestDispatcher
 	for key, entry := range p.dispatchers {
 		if entry == nil || entry.dispatcher == nil {
 			delete(p.dispatchers, key)
@@ -128,7 +185,14 @@ func (p *CapabilityTestDispatcherPool) gc() {
 		dispatcher := entry.dispatcher
 		if dispatcher.closed.Load() || dispatcher.lastUsedTime().Before(cutoff) {
 			delete(p.dispatchers, key)
+			if !dispatcher.closed.Load() {
+				idleDispatchers = append(idleDispatchers, dispatcher)
+			}
 		}
+	}
+	p.mu.Unlock()
+	for _, dispatcher := range idleDispatchers {
+		dispatcher.stopLoop()
 	}
 }
 
@@ -158,6 +222,9 @@ func (d *CapabilityTestDispatcher) acquireSendSlot(ctx context.Context, interval
 	case <-ctx.Done():
 		d.mu.RUnlock()
 		return ctx.Err()
+	case <-d.stop:
+		d.mu.RUnlock()
+		return errors.New("dispatcher closed")
 	case d.pendingSlots <- struct{}{}:
 	}
 
@@ -169,6 +236,13 @@ func (d *CapabilityTestDispatcher) acquireSendSlot(ctx context.Context, interval
 		}
 		d.mu.RUnlock()
 		return ctx.Err()
+	case <-d.stop:
+		select {
+		case <-d.pendingSlots:
+		default:
+		}
+		d.mu.RUnlock()
+		return errors.New("dispatcher closed")
 	case queue <- request:
 		d.touch()
 		d.mu.RUnlock()
@@ -177,6 +251,8 @@ func (d *CapabilityTestDispatcher) acquireSendSlot(ctx context.Context, interval
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+	case <-d.stop:
+		return errors.New("dispatcher closed")
 	case <-readyCh:
 		d.touch()
 		return nil
@@ -184,6 +260,7 @@ func (d *CapabilityTestDispatcher) acquireSendSlot(ctx context.Context, interval
 }
 
 func (d *CapabilityTestDispatcher) run() {
+	defer close(d.done)
 	nextAvailable := time.Now()
 	idleTimer := time.NewTimer(d.idleTTL)
 	defer idleTimer.Stop()
@@ -248,6 +325,8 @@ func (d *CapabilityTestDispatcher) run() {
 		}
 
 		select {
+		case <-d.stop:
+			return
 		case <-idleTimer.C:
 			d.mu.Lock()
 			lastUsed := d.lastUsedTime()
@@ -270,6 +349,13 @@ func (d *CapabilityTestDispatcher) run() {
 		case <-dispatchCh:
 		}
 	}
+}
+
+func (d *CapabilityTestDispatcher) stopLoop() {
+	d.mu.Lock()
+	d.closed.Store(true)
+	d.stopOnce.Do(func() { close(d.stop) })
+	d.mu.Unlock()
 }
 
 func popCapabilityDispatchRequest(priorityQueue, normalQueue *[]capabilityDispatchRequest) (capabilityDispatchRequest, bool) {

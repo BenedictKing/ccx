@@ -2,9 +2,118 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
+
+func TestCapabilityTestRuntimeShutdownCancelsWorkersAndStopsQueues(t *testing.T) {
+	previousJobs := capabilityJobs
+	previousPool := capabilityTestDispatcherPool
+	previousSnapshots := capabilitySnapshots
+	capabilityJobs = newCapabilityTestJobStore()
+	capabilityTestDispatcherPool = newCapabilityTestDispatcherPool()
+	capabilitySnapshots = newCapabilitySnapshotStoreWithGC()
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = ShutdownCapabilityTestRuntime(ctx)
+		capabilityJobs = previousJobs
+		capabilityTestDispatcherPool = previousPool
+		capabilitySnapshots = previousSnapshots
+	})
+
+	job := newCapabilityTestJob(0, "shutdown", "messages", "claude", nil, time.Second, 10)
+	capabilityJobs.create(job)
+	dispatcher := GetCapabilityTestDispatcher("shutdown-test")
+	if err := dispatcher.AcquireSendSlot(context.Background(), time.Hour); err != nil {
+		t.Fatalf("占用首个发送时隙失败: %v", err)
+	}
+	workerResult := make(chan error, 1)
+	capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+		workerResult <- dispatcher.AcquireSendSlot(ctx, time.Hour)
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := ShutdownCapabilityTestRuntime(ctx); err != nil {
+		t.Fatalf("关闭能力测试运行时: %v", err)
+	}
+	select {
+	case err := <-workerResult:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("排队 worker 结果 = %v, want context.Canceled", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("关闭后 worker 未退出")
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"job GC":          capabilityJobs.gcDone,
+		"dispatcher GC":   capabilityTestDispatcherPool.gcDone,
+		"dispatcher loop": dispatcher.done,
+		"snapshot GC":     capabilitySnapshots.gcDone,
+	} {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			t.Fatalf("%s 未退出", name)
+		}
+	}
+	if err := GetCapabilityTestDispatcher("after-shutdown").AcquireSendSlot(context.Background(), time.Millisecond); err == nil {
+		t.Fatal("关闭后 dispatcher pool 接受了新请求")
+	}
+}
+
+func TestCapabilityTestRuntimeShutdownStopsQueuesAfterWorkerDeadline(t *testing.T) {
+	previousJobs := capabilityJobs
+	previousPool := capabilityTestDispatcherPool
+	previousSnapshots := capabilitySnapshots
+	capabilityJobs = newCapabilityTestJobStore()
+	capabilityTestDispatcherPool = newCapabilityTestDispatcherPool()
+	capabilitySnapshots = newCapabilitySnapshotStoreWithGC()
+	releaseWorker := make(chan struct{})
+	t.Cleanup(func() {
+		close(releaseWorker)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_ = ShutdownCapabilityTestRuntime(ctx)
+		capabilityJobs = previousJobs
+		capabilityTestDispatcherPool = previousPool
+		capabilitySnapshots = previousSnapshots
+	})
+
+	job := newCapabilityTestJob(0, "slow-shutdown", "messages", "claude", nil, time.Second, 10)
+	capabilityJobs.create(job)
+	started := make(chan struct{})
+	capabilityJobs.start(job.JobID, false, func(context.Context) {
+		close(started)
+		<-releaseWorker
+	})
+	<-started
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if err := ShutdownCapabilityTestRuntime(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("关闭慢 worker 的结果 = %v, want deadline exceeded", err)
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"job GC":        capabilityJobs.gcDone,
+		"dispatcher GC": capabilityTestDispatcherPool.gcDone,
+		"snapshot GC":   capabilitySnapshots.gcDone,
+	} {
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			t.Fatalf("worker 关闭超时后 %s 仍在运行", name)
+		}
+	}
+	capabilityTestDispatcherPool.mu.RLock()
+	closed := capabilityTestDispatcherPool.closed
+	capabilityTestDispatcherPool.mu.RUnlock()
+	if !closed {
+		t.Fatal("worker 关闭超时后 dispatcher pool 仍接受任务")
+	}
+}
 
 func TestCapabilityWorkerRegistersCancellationBeforeLaunch(t *testing.T) {
 	resetCapabilityTestState(t)

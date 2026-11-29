@@ -170,6 +170,10 @@ type capabilityTestJobStore struct {
 	lookupKey     map[string]string
 	workers       sync.WaitGroup
 	activeWorkers map[*capabilityTestWorker]struct{}
+	gcStop        chan struct{}
+	gcDone        chan struct{}
+	shutdownOnce  sync.Once
+	closed        bool
 }
 
 type capabilityTestWorker struct {
@@ -182,6 +186,8 @@ func newCapabilityTestJobStore() *capabilityTestJobStore {
 	s := &capabilityTestJobStore{
 		jobs:      make(map[string]*CapabilityTestJob),
 		lookupKey: make(map[string]string),
+		gcStop:    make(chan struct{}),
+		gcDone:    make(chan struct{}),
 	}
 	go s.gcLoop()
 	return s
@@ -191,8 +197,68 @@ func newCapabilityTestJobStore() *capabilityTestJobStore {
 func (s *capabilityTestJobStore) gcLoop() {
 	ticker := time.NewTicker(30 * time.Minute)
 	defer ticker.Stop()
-	for range ticker.C {
-		s.gc()
+	defer close(s.gcDone)
+	for {
+		select {
+		case <-ticker.C:
+			s.gc()
+		case <-s.gcStop:
+			return
+		}
+	}
+}
+
+func (s *capabilityTestJobStore) shutdown(ctx context.Context) error {
+	s.Lock()
+	s.closed = true
+	for worker := range s.activeWorkers {
+		worker.cancel()
+	}
+	s.Unlock()
+
+	s.shutdownOnce.Do(func() {
+		if s.gcStop != nil {
+			close(s.gcStop)
+		}
+	})
+	if err := waitCapabilityShutdown(ctx, s.gcDone, "job GC"); err != nil {
+		return err
+	}
+	done := make(chan struct{})
+	go func() {
+		s.workers.Wait()
+		close(done)
+	}()
+	return waitCapabilityShutdown(ctx, done, "job workers")
+}
+
+// ShutdownCapabilityTestRuntime stops capability-test workers and all package-level
+// queue and result-store background loops before their owning stores are closed.
+func ShutdownCapabilityTestRuntime(ctx context.Context) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	jobErr := capabilityJobs.shutdown(ctx)
+	dispatcherErr := capabilityTestDispatcherPool.shutdown(ctx)
+	snapshotErr := capabilitySnapshots.shutdown(ctx)
+	if jobErr != nil {
+		return jobErr
+	}
+	if dispatcherErr != nil {
+		return dispatcherErr
+	}
+	return snapshotErr
+}
+
+func waitCapabilityShutdown(ctx context.Context, done <-chan struct{}, resource string) error {
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("等待能力测试%s关闭失败: %w", resource, ctx.Err())
 	}
 }
 
@@ -387,6 +453,11 @@ func (s *capabilityTestJobStore) update(jobID string, updater func(job *Capabili
 func (s *capabilityTestJobStore) start(jobID string, retry bool, run func(context.Context)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.Lock()
+	if s.closed {
+		s.Unlock()
+		cancel()
+		return
+	}
 	job, ok := s.jobs[jobID]
 	if !ok {
 		s.Unlock()

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
@@ -35,8 +36,11 @@ type CapabilitySnapshot struct {
 
 type capabilitySnapshotStore struct {
 	sync.RWMutex
-	snapshots map[string]*CapabilitySnapshot
-	ttl       time.Duration
+	snapshots    map[string]*CapabilitySnapshot
+	ttl          time.Duration
+	gcStop       chan struct{}
+	gcDone       chan struct{}
+	shutdownOnce sync.Once
 }
 
 const capabilitySnapshotTTL = 2 * time.Hour
@@ -52,6 +56,8 @@ func newCapabilitySnapshotStore() *capabilitySnapshotStore {
 
 func newCapabilitySnapshotStoreWithGC() *capabilitySnapshotStore {
 	store := newCapabilitySnapshotStore()
+	store.gcStop = make(chan struct{})
+	store.gcDone = make(chan struct{})
 	go store.gcLoop()
 	return store
 }
@@ -356,9 +362,24 @@ func (s *capabilitySnapshotStore) nativeModelIDs(protocol string, channel *confi
 func (s *capabilitySnapshotStore) gcLoop() {
 	ticker := time.NewTicker(30 * time.Minute)
 	defer ticker.Stop()
-	for range ticker.C {
-		s.gc()
+	defer close(s.gcDone)
+	for {
+		select {
+		case <-ticker.C:
+			s.gc()
+		case <-s.gcStop:
+			return
+		}
 	}
+}
+
+func (s *capabilitySnapshotStore) shutdown(ctx context.Context) error {
+	s.shutdownOnce.Do(func() {
+		if s.gcStop != nil {
+			close(s.gcStop)
+		}
+	})
+	return waitCapabilityShutdown(ctx, s.gcDone, "snapshot GC")
 }
 
 func (s *capabilitySnapshotStore) gc() {
