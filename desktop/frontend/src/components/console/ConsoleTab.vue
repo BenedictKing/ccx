@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -28,7 +28,8 @@ const emit = defineEmits<{
 
 const { status } = useStatus()
 const { t } = useLanguage()
-const { activeTab, refreshError } = useConsoleChannels()
+const { activeTab, refreshError, incompletePlacement } = useConsoleChannels()
+const incompletePlacementName = computed(() => incompletePlacement.value[activeTab.value])
 const channelManager = ref<InstanceType<typeof ChannelManager> | null>(null)
 
 // 子 Tab 定义
@@ -90,6 +91,10 @@ watch(() => props.selection, (selection) => {
 
 <template>
   <div class="h-full flex flex-col gap-4">
+    <Alert v-if="incompletePlacementName" class="flex items-center justify-between gap-2">
+      <p class="text-sm">{{ t('channelEditor.toast.placementIncomplete', { name: incompletePlacementName }) }}</p>
+      <Button variant="ghost" size="sm" @click="incompletePlacement[activeTab] = undefined">{{ t('common.dismiss') }}</Button>
+    </Alert>
     <!-- 服务未运行提示 -->
     <Alert v-if="!status.running" variant="destructive" class="shrink-0">
       <p class="text-sm">

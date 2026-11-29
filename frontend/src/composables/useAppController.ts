@@ -160,6 +160,23 @@ export function useAppController() {
     dialogStore.openEditChannelModal(channel.channelUid ? { ...channel } : channel)
   }
 
+  const editingBindingChannel = computed<Channel | undefined>(() => {
+    const editing: Channel | null = dialogStore.editingChannel
+    if (!dialogStore.showEditChannelModal || !editing) return
+    if (!editing.channelUid) return channelAt(editing.index) === editing ? editing : undefined
+    return channelStore.currentChannelsData.channels.find((row: Channel) => row.channelUid === editing.channelUid)
+  })
+
+  watch(editingBindingChannel, saved => {
+    const editing: Channel | null = dialogStore.editingChannel
+    if (!saved || !editing?.channelUid) return
+    // 保留此次打开的对象身份，异步表单校验也能核对提交来源。
+    editing.siteAccountUid = saved.siteAccountUid
+    editing.siteGroup = saved.siteGroup
+    editing.groupMultiplier = saved.groupMultiplier
+    editing.apiKeyConfigs = saved.apiKeyConfigs
+  })
+
   const deleteChannel = async (channelId: number, expectedChannelUid = channelAt(channelId)?.channelUid) => {
     const source = channelAt(channelId)
     if (!expectedChannelUid?.trim() || source?.channelUid !== expectedChannelUid) {
@@ -861,7 +878,7 @@ export function useAppController() {
 
   // 监听认证状态变化
   watch(() => authStore.sessionVersion, () => {
-    stopAllCapabilityPolling()
+    showCapabilityTestDialog.value = false
     systemStore.setFuzzyModeLoading(false)
     cbSaving.value = false
     if (isAuthenticated.value) {
@@ -917,6 +934,7 @@ export function useAppController() {
     refreshChannels,
     saveChannel,
     editChannel,
+    editingBindingChannel,
     deleteChannel,
     openAddChannelModal,
     addApiKey,

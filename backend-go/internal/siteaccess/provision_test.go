@@ -485,6 +485,7 @@ func TestWithLocalExclusionRules(t *testing.T) {
 	}{
 		{"不改写时原样返回 nil", nil, []string{"!a"}, nil},
 		{"追加本地排除规则并去重", []string{"a", "!b"}, []string{"old", "!b", "!c"}, []string{"a", "!b", "!c"}},
+		{"按路由语法保留混合项中的排除规则", []string{"current"}, []string{"!deny,retired", "old|!other；!deny"}, []string{"current", "!deny", "!other"}},
 		{"无本地规则", []string{"a"}, nil, []string{"a"}},
 	}
 	for _, tt := range tests {

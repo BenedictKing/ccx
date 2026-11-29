@@ -3,11 +3,11 @@ package messages
 import (
 	"context"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -133,7 +133,8 @@ func rankedModelsChannels(req modelsCollectionRequest, kind scheduler.ChannelKin
 	candidates := make([]candidate, 0, len(upstreams))
 	for i := range upstreams {
 		ch := &upstreams[i]
-		if config.GetChannelStatus(ch) == "disabled" || ch.RoutePrefix != req.routePrefix ||
+		status := config.GetChannelStatus(ch)
+		if status == "disabled" || (status == "suspended" && len(ch.APIKeys) > 0) || ch.RoutePrefix != req.routePrefix ||
 			(req.channelName != "" && ch.Name != req.channelName) ||
 			(len(ch.APIKeys) == 0 && len(ch.DisabledAPIKeys) == 0) {
 			continue
@@ -168,39 +169,19 @@ func fetchModelsFromUpstream(ctx context.Context, req modelsCollectionRequest, k
 }
 
 func configuredModelsForUpstream(upstream *config.UpstreamConfig, globalCapabilities map[string]config.UpstreamModelCapability) []ModelEntry {
-	explicitModels := explicitSupportedModelIDs(upstream.SupportedModels)
-	models := make([]ModelEntry, 0, len(explicitModels))
-	for _, modelID := range explicitModels {
-		if _, isRedirectSource := upstream.ModelMapping[modelID]; isRedirectSource {
+	ids := upstream.ExplicitSupportedModelIDs()
+	models := make([]ModelEntry, 0, len(ids))
+	for _, modelID := range ids {
+		if config.RedirectModel(modelID, upstream) != modelID {
 			continue
 		}
 		models = append(models, ModelEntry{ID: modelID, Object: "model"})
 	}
-	return enrichModelsForUpstream(models, upstream, globalCapabilities)
-}
-
-func explicitSupportedModelIDs(rules []string) []string {
-	seen := make(map[string]bool, len(rules))
-	models := make([]string, 0, len(rules))
-
-	for _, raw := range rules {
-		for _, rule := range splitSupportedModelFallbackInput(raw) {
-			if rule == "" || strings.HasPrefix(rule, "!") || strings.Contains(rule, "*") {
-				continue
-			}
-			if seen[rule] {
-				continue
-			}
-			seen[rule] = true
-			models = append(models, rule)
-		}
+	models = enrichModelsForUpstream(models, upstream, globalCapabilities)
+	// 实时列表保留视觉回退元数据；仅凭配置发现时，合成的回退 ID 也须能直接路由。
+	fallback := strings.TrimSpace(upstream.VisionFallbackModel)
+	if fallback != "" && (!upstream.SupportsModel(fallback) || config.RedirectModel(fallback, upstream) != fallback) {
+		models = slices.DeleteFunc(models, func(m ModelEntry) bool { return m.ID == fallback })
 	}
-
 	return models
-}
-
-func splitSupportedModelFallbackInput(raw string) []string {
-	return strings.FieldsFunc(raw, func(r rune) bool {
-		return unicode.IsSpace(r) || r == ',' || r == '，' || r == '、'
-	})
 }

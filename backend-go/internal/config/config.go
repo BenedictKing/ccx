@@ -1377,10 +1377,6 @@ func (cm *ConfigManager) RestoreDisabledKeys(apiType string, channelIndex int, k
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return nil, fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
 	}
-	if len(keys) == 0 {
-		return nil, nil
-	}
-
 	keySet := make(map[string]struct{}, len(keys))
 	for _, key := range keys {
 		if key == "" {
@@ -1396,7 +1392,21 @@ func (cm *ConfigManager) RestoreDisabledKeys(apiType string, channelIndex int, k
 	for key := range keySet {
 		defer cm.observeKeyOperationLocked(apiType, channelIndex, key, "restore", "automatic", "")(&operationErr)
 	}
-	restored := make([]string, 0, len(keySet))
+	restored := restoreDisabledKeys(upstream, keySet)
+	if len(restored) == 0 {
+		return nil, nil
+	}
+	if err := cm.saveKeyRecoveryLocked(apiType, channelIndex, candidate, upstream, restored); err != nil {
+		return nil, err
+	}
+	return restored, nil
+}
+
+func restoreDisabledKeys(upstream *UpstreamConfig, keySet map[string]struct{}) []string {
+	if len(keySet) == 0 {
+		return nil
+	}
+	var restored []string
 	newDisabled := make([]DisabledKeyInfo, 0, len(upstream.DisabledAPIKeys))
 	savedConfigs := make(map[string]*APIKeyConfig)
 	for _, dk := range upstream.DisabledAPIKeys {
@@ -1418,7 +1428,7 @@ func (cm *ConfigManager) RestoreDisabledKeys(apiType string, channelIndex int, k
 	}
 
 	if len(restored) == 0 {
-		return nil, nil
+		return nil
 	}
 
 	upstream.DisabledAPIKeys = newDisabled
@@ -1426,14 +1436,7 @@ func (cm *ConfigManager) RestoreDisabledKeys(apiType string, channelIndex int, k
 	for key, cfg := range savedConfigs {
 		upstream.APIKeyConfigs = restoreAPIKeyConfig(upstream.APIKeyConfigs, key, cfg)
 	}
-	if err := cm.saveConfigLocked(candidate); err != nil {
-		return nil, err
-	}
-	for _, key := range restored {
-		delete(cm.failedKeysCache, failedKeyCacheKey(apiType, key))
-	}
-	log.Printf("[%s-Blacklist] 渠道 [%d] %s 自动恢复了 %d 个 Key", apiType, channelIndex, upstream.Name, len(restored))
-	return restored, nil
+	return restored
 }
 
 // DisableKeyModel 将 (apiKey, model) 组合加入限制列表（持久化，默认 1 小时后自动恢复）。
@@ -1554,37 +1557,29 @@ func (cm *ConfigManager) RestoreExpiredKeyModels(apiType string, channelIndex in
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return nil, fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
 	}
-	upstream := &(*upstreams)[channelIndex]
-	if len(upstream.DisabledKeyModels) == 0 {
-		return nil, nil
-	}
-
-	newList := make([]DisabledKeyModelInfo, 0, len(upstream.DisabledKeyModels))
-	restored := make([]string, 0)
-	for _, dm := range upstream.DisabledKeyModels {
-		expired := false
-		if dm.RecoverAt != "" {
-			if recoverAt, err := time.Parse(time.RFC3339, dm.RecoverAt); err == nil {
-				expired = !now.Before(recoverAt)
-			}
-		}
-		if expired {
-			restored = append(restored, utils.MaskAPIKey(dm.Key)+"|"+dm.Model)
-			continue
-		}
-		newList = append(newList, dm)
-	}
+	remaining, restored := splitExpiredKeyModels((*upstreams)[channelIndex].DisabledKeyModels, now)
 	if len(restored) == 0 {
 		return nil, nil
 	}
 
 	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
-	upstream.DisabledKeyModels = newList
+	upstream.DisabledKeyModels = remaining
 	if err := cm.saveConfigLocked(candidate); err != nil {
 		return nil, err
 	}
 	log.Printf("[%s-KeyModel] 渠道 [%d] %s 自动恢复了 %d 个 (Key,模型) 限制", apiType, channelIndex, upstream.Name, len(restored))
 	return restored, nil
+}
+
+func splitExpiredKeyModels(models []DisabledKeyModelInfo, now time.Time) (remaining []DisabledKeyModelInfo, restored []string) {
+	for _, dm := range models {
+		if recoverAt, err := time.Parse(time.RFC3339, dm.RecoverAt); err == nil && !now.Before(recoverAt) {
+			restored = append(restored, utils.MaskAPIKey(dm.Key)+"|"+dm.Model)
+			continue
+		}
+		remaining = append(remaining, dm)
+	}
+	return remaining, restored
 }
 
 // getUpstreamSliceLocked 根据 apiType 获取对应的 upstream slice 指针（调用方需持有锁）

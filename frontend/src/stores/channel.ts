@@ -197,7 +197,7 @@ export const useChannelStore = defineStore('channel', () => {
     if (page !== channelPageVersion.value) return { success: false }
 
     const current = uniqueChannelsByIdentity(currentChannelsData.value.channels)
-    const channel = resolveChannelPingTarget(current, target.identity, channelId)
+    const channel = resolveChannelPingTarget(current, target, channelId, result)
     if (!channel) return { success: false }
     applyPingResult(channel, result, Date.now())
     return { success: channel.latency !== null }
@@ -221,8 +221,8 @@ export const useChannelStore = defineStore('channel', () => {
       const now = Date.now()
       for (const result of results) {
         const target = targets.get(result.id)
-        if (!target || target.name !== result.name) continue
-        const channel = resolveChannelPingTarget(current, target.identity, result.id)
+        if (!target) continue
+        const channel = resolveChannelPingTarget(current, target, result.id, result)
         if (channel) applyPingResult(channel, result, now)
       }
       return { success: true }

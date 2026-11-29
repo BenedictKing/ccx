@@ -552,7 +552,9 @@ func TestModelsHandler_CollectsFivePopularChannelsPerProtocol(t *testing.T) {
 		}
 	}
 	channels[7].ModelMapping = map[string]string{"short-response": "redirect-target"}
-	channels[7].SupportedModels = []string{"explicit-response", "!blocked-*"}
+	channels[7].SupportedModels = []string{"explicit-response|blocked-model", "!blocked-*", "prefix-short-response"}
+	channels[7].VisionFallbackModel = "blocked-model"
+	channels[1].Status = "suspended"
 	channels[2].ModelMapping = map[string]string{"unselected-alias": "other", "native-remapped": "other"}
 	channels[2].SupportedModels = []string{"native-*", "model-4", "!native-blocked"}
 
@@ -571,7 +573,7 @@ func TestModelsHandler_CollectsFivePopularChannelsPerProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(routing.Close)
-	for i, count := range map[int]int{7: 4, 6: 3, 5: 2, 4: 1} {
+	for i, count := range map[int]int{1: 5, 7: 4, 6: 3, 5: 2, 4: 1} {
 		for n := 0; n < count; n++ {
 			id := fmt.Sprintf("proxy-%d-%d", i, n)
 			routing.StartRequest(metrics.RoutingRequest{GatewayRequestID: id, APIType: "responses", ReceivedAt: time.Now()})
@@ -585,6 +587,9 @@ func TestModelsHandler_CollectsFivePopularChannelsPerProtocol(t *testing.T) {
 	router := gin.New()
 	router.GET("/v1/models", ModelsHandler(&config.EnvConfig{ProxyAccessKey: "test-key"}, cfgManager, routing,
 		func(protocol string, ch *config.UpstreamConfig) []string {
+			if ch.ChannelUID == channels[1].ChannelUID {
+				t.Error("暂停渠道不应参与原生模型发现")
+			}
 			if protocol == "responses" && ch.ChannelUID == channels[2].ChannelUID {
 				return []string{"native-tested", "model-4", "native-blocked", "native-remapped"}
 			}
@@ -1025,6 +1030,7 @@ func TestModelsHandler_EnrichesInputModalitiesAndVisionFallback(t *testing.T) {
 			ModelMapping:        map[string]string{"opus": "mimo-v2.5-pro", "sonnet": "mimo-v2.5-pro"},
 			NoVisionModels:      []string{"mimo-v2.5-pro"},
 			VisionFallbackModel: "mimo-v2.5",
+			SupportedModels:     []string{"mimo-v2.5-pro"},
 		}},
 	})
 	sch := newModelsTestScheduler(cfgManager)

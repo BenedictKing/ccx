@@ -11,7 +11,7 @@ import (
 
 func TestManager_GetOrCreate_New(t *testing.T) {
 	m := NewManager()
-	l := m.GetOrCreate("messages", 0, Config{RPM: 60})
+	l := m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
 	if l == nil {
 		t.Fatal("expected non-nil limiter")
 	}
@@ -23,8 +23,8 @@ func TestManager_GetOrCreate_New(t *testing.T) {
 
 func TestManager_GetOrCreate_Existing(t *testing.T) {
 	m := NewManager()
-	l1 := m.GetOrCreate("messages", 0, Config{RPM: 60})
-	l2 := m.GetOrCreate("messages", 0, Config{RPM: 120})
+	l1 := m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
+	l2 := m.GetOrCreate("messages", "uid-0", Config{RPM: 120})
 	if l1 != l2 {
 		t.Fatal("expected same limiter instance for same key")
 	}
@@ -37,11 +37,11 @@ func TestManager_GetOrCreate_Existing(t *testing.T) {
 
 func TestManager_Get(t *testing.T) {
 	m := NewManager()
-	if m.Get("messages", 0) != nil {
+	if m.Get("messages", "uid-0") != nil {
 		t.Fatal("expected nil for non-existent key")
 	}
-	m.GetOrCreate("messages", 0, Config{RPM: 60})
-	if m.Get("messages", 0) == nil {
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
+	if m.Get("messages", "uid-0") == nil {
 		t.Fatal("expected non-nil after create")
 	}
 }
@@ -50,9 +50,9 @@ func TestManager_SetCooldownCreatesLimiter(t *testing.T) {
 	m := NewManager()
 	now := time.Now()
 
-	m.SetCooldown("Responses", 2, 30*time.Second, now)
+	m.SetCooldown("Responses", "uid-2", 30*time.Second, now)
 
-	l := m.Get("Responses", 2)
+	l := m.Get("Responses", "uid-2")
 	if l == nil {
 		t.Fatal("expected limiter created for cooldown")
 	}
@@ -68,11 +68,11 @@ func TestManager_SetCooldownCreatesLimiter(t *testing.T) {
 func TestManager_SetCooldownKeepsExistingConfig(t *testing.T) {
 	m := NewManager()
 	now := time.Now()
-	l := m.GetOrCreate("Responses", 2, Config{RPM: 120, MaxConcurrent: 4})
+	l := m.GetOrCreate("Responses", "uid-2", Config{RPM: 120, MaxConcurrent: 4})
 
-	m.SetCooldown("Responses", 2, 30*time.Second, now)
+	m.SetCooldown("Responses", "uid-2", 30*time.Second, now)
 
-	if got := m.Get("Responses", 2); got != l {
+	if got := m.Get("Responses", "uid-2"); got != l {
 		t.Fatal("expected existing limiter instance")
 	}
 	status := l.Status(now)
@@ -89,26 +89,26 @@ func TestManager_SetCooldownKeepsExistingConfig(t *testing.T) {
 
 func TestManager_Remove(t *testing.T) {
 	m := NewManager()
-	m.GetOrCreate("messages", 0, Config{RPM: 60})
-	m.Remove("messages", 0)
-	if m.Get("messages", 0) != nil {
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
+	m.Remove("messages", "uid-0")
+	if m.Get("messages", "uid-0") != nil {
 		t.Fatal("expected nil after remove")
 	}
 }
 
 func TestManager_UpdateAll(t *testing.T) {
 	m := NewManager()
-	m.GetOrCreate("messages", 0, Config{RPM: 60})
-	m.GetOrCreate("chat", 1, Config{RPM: 30})
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
+	m.GetOrCreate("chat", "uid-1", Config{RPM: 30})
 
-	m.UpdateAll(func(apiType string, channelIndex int) (Config, bool) {
+	m.UpdateAll(func(apiType, channelUID string) (Config, bool) {
 		if apiType == "messages" {
 			return Config{RPM: 120}, true
 		}
 		return Config{}, false
 	})
 
-	l0 := m.Get("messages", 0)
+	l0 := m.Get("messages", "uid-0")
 	if l0 == nil {
 		t.Fatal("messages limiter disappeared")
 	}
@@ -117,7 +117,7 @@ func TestManager_UpdateAll(t *testing.T) {
 	}
 
 	// chat unchanged
-	l1 := m.Get("chat", 1)
+	l1 := m.Get("chat", "uid-1")
 	if l1 == nil {
 		t.Fatal("chat limiter disappeared")
 	}
@@ -128,8 +128,8 @@ func TestManager_UpdateAll(t *testing.T) {
 
 func TestManager_GetStatus(t *testing.T) {
 	m := NewManager()
-	m.GetOrCreate("messages", 0, Config{RPM: 60, MaxConcurrent: 5})
-	m.GetOrCreate("chat", 1, Config{RPM: 30})
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 60, MaxConcurrent: 5})
+	m.GetOrCreate("chat", "uid-1", Config{RPM: 30})
 
 	statuses := m.GetStatus(time.Now())
 	if len(statuses) != 2 {
@@ -141,55 +141,35 @@ func TestManager_DifferentChannelTypes(t *testing.T) {
 	m := NewManager()
 
 	kinds := []struct {
-		apiType      string
-		channelIndex int
+		apiType    string
+		channelUID string
 	}{
-		{"messages", 0},
-		{"chat", 0},
-		{"responses", 0},
-		{"gemini", 0},
-		{"images", 0},
+		{"messages", "uid-0"},
+		{"chat", "uid-0"},
+		{"responses", "uid-0"},
+		{"gemini", "uid-0"},
+		{"images", "uid-0"},
 	}
 
 	for _, k := range kinds {
-		m.GetOrCreate(k.apiType, k.channelIndex, Config{RPM: 60})
+		m.GetOrCreate(k.apiType, k.channelUID, Config{RPM: 60})
 	}
 
 	for _, k := range kinds {
-		if m.Get(k.apiType, k.channelIndex) == nil {
-			t.Fatalf("missing limiter for %s[%d]", k.apiType, k.channelIndex)
+		if m.Get(k.apiType, k.channelUID) == nil {
+			t.Fatalf("missing limiter for %s[%s]", k.apiType, k.channelUID)
 		}
 	}
 }
 
 func TestManager_MultipleChannelsSameType(t *testing.T) {
 	m := NewManager()
-	m.GetOrCreate("messages", 0, Config{RPM: 60})
-	m.GetOrCreate("messages", 1, Config{RPM: 120})
-	m.GetOrCreate("messages", 2, Config{RPM: 30})
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 60})
+	m.GetOrCreate("messages", "uid-1", Config{RPM: 120})
+	m.GetOrCreate("messages", "uid-2", Config{RPM: 30})
 
-	if m.Get("messages", 0) == m.Get("messages", 1) {
-		t.Fatal("different indices should have different limiters")
-	}
-}
-
-func TestParseKey(t *testing.T) {
-	tests := []struct {
-		key      string
-		wantType string
-		wantIdx  int
-	}{
-		{"messages:0", "messages", 0},
-		{"chat:3", "chat", 3},
-		{"responses:10", "responses", 10},
-		{"unknown", "unknown", 0},
-	}
-	for _, tt := range tests {
-		apiType, idx := parseKey(tt.key)
-		if apiType != tt.wantType || idx != tt.wantIdx {
-			t.Errorf("parseKey(%q) = (%q, %d), want (%q, %d)",
-				tt.key, apiType, idx, tt.wantType, tt.wantIdx)
-		}
+	if m.Get("messages", "uid-0") == m.Get("messages", "uid-1") {
+		t.Fatal("different channel UIDs should have different limiters")
 	}
 }
 
@@ -198,14 +178,14 @@ func TestParseKey(t *testing.T) {
 func TestManager_UpdateAllAppliesToScopedLimiters(t *testing.T) {
 	m := NewManager()
 	// 创建 channel 级
-	m.GetOrCreate("messages", 0, Config{RPM: 10})
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 10})
 	// 创建 scoped 级
-	m.GetOrCreateScoped("messages", 0, "key:abc", Config{RPM: 20})
-	m.GetOrCreateScoped("messages", 0, "quota:groupA", Config{RPM: 30})
+	m.GetOrCreateScoped("messages", "uid-0", "key:abc", Config{RPM: 20})
+	m.GetOrCreateScoped("messages", "uid-0", "quota:groupA", Config{RPM: 30})
 
 	// fetch 返回新的 RPM
-	m.UpdateAll(func(apiType string, idx int) (Config, bool) {
-		if apiType == "messages" && idx == 0 {
+	m.UpdateAll(func(apiType, channelUID string) (Config, bool) {
+		if apiType == "messages" && channelUID == "uid-0" {
 			return Config{RPM: 99}, true
 		}
 		return Config{}, false
@@ -213,14 +193,14 @@ func TestManager_UpdateAllAppliesToScopedLimiters(t *testing.T) {
 
 	now := time.Now()
 	// 检查 channel 级
-	if got := m.Get("messages", 0).Status(now).MaxRequests; got != 99 {
+	if got := m.Get("messages", "uid-0").Status(now).MaxRequests; got != 99 {
 		t.Errorf("channel-level MaxRequests = %d, want 99", got)
 	}
 	// 检查 scoped 级
-	if got := m.GetScoped("messages", 0, "key:abc").Status(now).MaxRequests; got != 99 {
+	if got := m.GetScoped("messages", "uid-0", "key:abc").Status(now).MaxRequests; got != 99 {
 		t.Errorf("scoped key MaxRequests = %d, want 99", got)
 	}
-	if got := m.GetScoped("messages", 0, "quota:groupA").Status(now).MaxRequests; got != 99 {
+	if got := m.GetScoped("messages", "uid-0", "quota:groupA").Status(now).MaxRequests; got != 99 {
 		t.Errorf("scoped quota MaxRequests = %d, want 99", got)
 	}
 }
@@ -228,30 +208,30 @@ func TestManager_UpdateAllAppliesToScopedLimiters(t *testing.T) {
 // TestManager_RemoveCleansUpScopedLimiters 验证 Remove 同时清理同 channel 下所有 scoped limiter。
 func TestManager_RemoveCleansUpScopedLimiters(t *testing.T) {
 	m := NewManager()
-	m.GetOrCreate("messages", 0, Config{RPM: 10})
-	m.GetOrCreateScoped("messages", 0, "key:abc", Config{RPM: 20})
-	m.GetOrCreateScoped("messages", 0, "quota:groupA", Config{RPM: 30})
-	// 同 type 但不同 idx 应保留
-	m.GetOrCreate("messages", 1, Config{RPM: 40})
-	m.GetOrCreateScoped("messages", 1, "key:def", Config{RPM: 50})
+	m.GetOrCreate("messages", "uid-0", Config{RPM: 10})
+	m.GetOrCreateScoped("messages", "uid-0", "key:abc", Config{RPM: 20})
+	m.GetOrCreateScoped("messages", "uid-0", "quota:groupA", Config{RPM: 30})
+	// 同 type 但不同 UID 应保留
+	m.GetOrCreate("messages", "uid-1", Config{RPM: 40})
+	m.GetOrCreateScoped("messages", "uid-1", "key:def", Config{RPM: 50})
 
-	m.Remove("messages", 0)
+	m.Remove("messages", "uid-0")
 
 	// channel 0 的 channel 级和 scoped 级应全部删除
-	if m.Get("messages", 0) != nil {
+	if m.Get("messages", "uid-0") != nil {
 		t.Error("channel-level limiter not removed")
 	}
-	if m.GetScoped("messages", 0, "key:abc") != nil {
+	if m.GetScoped("messages", "uid-0", "key:abc") != nil {
 		t.Error("scoped key limiter not removed")
 	}
-	if m.GetScoped("messages", 0, "quota:groupA") != nil {
+	if m.GetScoped("messages", "uid-0", "quota:groupA") != nil {
 		t.Error("scoped quota limiter not removed")
 	}
 	// channel 1 不应受影响
-	if m.Get("messages", 1) == nil {
+	if m.Get("messages", "uid-1") == nil {
 		t.Error("messages:1 channel-level limiter unexpectedly removed")
 	}
-	if m.GetScoped("messages", 1, "key:def") == nil {
+	if m.GetScoped("messages", "uid-1", "key:def") == nil {
 		t.Error("messages:1 scoped limiter unexpectedly removed")
 	}
 }
@@ -282,7 +262,7 @@ func TestManager_ConcurrencyReloadWakesWaiters(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m := NewManager()
 				defer m.Stop()
-				l := m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 1})
+				l := m.GetOrCreate("Messages", "uid-0", Config{MaxConcurrent: 1})
 				old := takePermit(t, l)
 				acquired := make(chan func(), tc.queued)
 				for range tc.queued {
@@ -296,12 +276,12 @@ func TestManager_ConcurrencyReloadWakesWaiters(t *testing.T) {
 					}()
 				}
 				synctest.Wait()
-				m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 1})
+				m.GetOrCreate("Messages", "uid-0", Config{MaxConcurrent: 1})
 				synctest.Wait()
 				if len(acquired) != 0 {
 					t.Fatal("unchanged limit admitted a waiter")
 				}
-				m.GetOrCreate("Messages", 0, Config{MaxConcurrent: tc.limit})
+				m.GetOrCreate("Messages", "uid-0", Config{MaxConcurrent: tc.limit})
 				synctest.Wait()
 				if len(acquired) != tc.queued {
 					t.Fatalf("reload admitted %d waiters, want %d", len(acquired), tc.queued)
@@ -329,9 +309,9 @@ func TestManager_ConcurrencyReloadShrinks(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				m := NewManager()
 				defer m.Stop()
-				l := m.GetOrCreateScoped("Messages", 0, "key:test", Config{MaxConcurrent: tc.start})
+				l := m.GetOrCreateScoped("Messages", "uid-0", "key:test", Config{MaxConcurrent: tc.start})
 				first, second := takePermit(t, l), takePermit(t, l)
-				m.GetOrCreateScoped("Messages", 0, "key:test", Config{MaxConcurrent: 1})
+				m.GetOrCreateScoped("Messages", "uid-0", "key:test", Config{MaxConcurrent: 1})
 				checkPermits(t, l, 2, 1)
 
 				ctx, cancel := context.WithCancel(context.Background())
@@ -379,14 +359,14 @@ func TestManager_ConcurrencyReloadPreservesRPMAndCooldown(t *testing.T) {
 	defer m.Stop()
 	now := time.Now()
 	cfg := Config{RPM: 2, WindowSeconds: 60, MaxConcurrent: 1, AutoFromHeaders: true}
-	l := m.GetOrCreateScoped("Messages", 0, "key:test", cfg)
+	l := m.GetOrCreateScoped("Messages", "uid-0", "key:test", cfg)
 	old, err := l.Acquire(context.Background(), 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	l.ApplyUpstreamHints(http.Header{"Retry-After": {"15"}}, http.StatusTooManyRequests, now)
 	cfg.MaxConcurrent = 2
-	m.GetOrCreateScoped("Messages", 0, "key:test", cfg)
+	m.GetOrCreateScoped("Messages", "uid-0", "key:test", cfg)
 	old()
 	if _, err := l.Acquire(context.Background(), 0, now); err != ErrInCooldown {
 		t.Fatalf("during cooldown: got %v, want ErrInCooldown", err)
@@ -409,7 +389,7 @@ func TestManager_ConcurrencyReloadPreservesRPMAndCooldown(t *testing.T) {
 func TestManager_ConcurrencyReloadDuringRequests(t *testing.T) {
 	m := NewManager()
 	defer m.Stop()
-	l := m.GetOrCreate("Messages", 0, Config{MaxConcurrent: 2})
+	l := m.GetOrCreate("Messages", "uid-0", Config{MaxConcurrent: 2})
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
@@ -425,8 +405,31 @@ func TestManager_ConcurrencyReloadDuringRequests(t *testing.T) {
 		})
 	}
 	for i := range 100 {
-		m.GetOrCreate("Messages", 0, Config{MaxConcurrent: i % 3})
+		m.GetOrCreate("Messages", "uid-0", Config{MaxConcurrent: i % 3})
 	}
 	wg.Wait()
 	checkPermits(t, l, 0, 0)
+}
+
+func TestManagerCleanupPreservesLongRunningPermits(t *testing.T) {
+	m := NewManager()
+	defer m.Stop()
+	const uid = "long-running"
+	l := m.GetOrCreateScoped("Chat", uid, "key:test", Config{MaxConcurrent: 1})
+	release := takePermit(t, l)
+	l.mu.Lock()
+	l.lastActivity = time.Now().Add(-72 * time.Hour)
+	l.mu.Unlock()
+	m.removeStaleLimiters()
+	if got := m.GetScoped("Chat", uid, "key:test"); got != l {
+		t.Fatal("cleanup detached the occupied limiter")
+	}
+	release()
+	l.mu.Lock()
+	l.lastActivity = time.Now().Add(-72 * time.Hour)
+	l.mu.Unlock()
+	m.removeStaleLimiters()
+	if m.GetScoped("Chat", uid, "key:test") != nil {
+		t.Fatal("unused limiter was retained")
+	}
 }

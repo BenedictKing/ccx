@@ -554,7 +554,7 @@ func TestSelectChannelSoftShiftsNewSessionsAtHalfRateLimit(t *testing.T) {
 	scheduler, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 
-	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", 0, ratelimit.Config{
+	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, ratelimit.Config{
 		RPM:           4,
 		WindowSeconds: 60,
 	})
@@ -595,7 +595,7 @@ func TestRateLimitSoftSheddingRequiresSustainedLowWater(t *testing.T) {
 	scheduler, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 
-	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", 0, ratelimit.Config{
+	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, ratelimit.Config{
 		MaxConcurrent: 10,
 	})
 	base := time.Now()
@@ -608,7 +608,7 @@ func TestRateLimitSoftSheddingRequiresSustainedLowWater(t *testing.T) {
 		releases = append(releases, release)
 	}
 
-	deferred, ratio, _ := scheduler.ShouldDeferForRateLimit(ChannelKindMessages, 0, "", ratelimit.Config{}, base)
+	deferred, ratio, _ := scheduler.ShouldDeferForRateLimit(ChannelKindMessages, scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, "", ratelimit.Config{}, base)
 	if !deferred || ratio < rateLimitLoadShedHighWatermark {
 		t.Fatalf("期望 50%% 水位进入软分流，deferred=%v ratio=%.2f", deferred, ratio)
 	}
@@ -617,12 +617,12 @@ func TestRateLimitSoftSheddingRequiresSustainedLowWater(t *testing.T) {
 		release()
 	}
 
-	deferred, ratio, _ = scheduler.ShouldDeferForRateLimit(ChannelKindMessages, 0, "", ratelimit.Config{}, base.Add(time.Second))
+	deferred, ratio, _ = scheduler.ShouldDeferForRateLimit(ChannelKindMessages, scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, "", ratelimit.Config{}, base.Add(time.Second))
 	if !deferred || ratio >= rateLimitLoadShedLowWatermark {
 		t.Fatalf("期望低水位未满 5 分钟仍保持软分流，deferred=%v ratio=%.2f", deferred, ratio)
 	}
 
-	deferred, ratio, _ = scheduler.ShouldDeferForRateLimit(ChannelKindMessages, 0, "", ratelimit.Config{}, base.Add(5*time.Minute+2*time.Second))
+	deferred, ratio, _ = scheduler.ShouldDeferForRateLimit(ChannelKindMessages, scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, "", ratelimit.Config{}, base.Add(5*time.Minute+2*time.Second))
 	if deferred || ratio >= rateLimitLoadShedLowWatermark {
 		t.Fatalf("期望低水位持续 5 分钟后恢复，deferred=%v ratio=%.2f", deferred, ratio)
 	}
@@ -653,7 +653,7 @@ func TestTextRequestReservesVisionChannelDuringSoftShedding(t *testing.T) {
 	scheduler, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 
-	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", 0, ratelimit.Config{
+	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, ratelimit.Config{
 		RPM:           10,
 		WindowSeconds: 60,
 	})
@@ -708,7 +708,7 @@ func TestTextRequestUsesVisionChannelAfterReserveWatermark(t *testing.T) {
 	scheduler, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 
-	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", 0, ratelimit.Config{
+	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, ratelimit.Config{
 		RPM:           10,
 		WindowSeconds: 60,
 	})
@@ -763,7 +763,7 @@ func TestImageRequestCanUseVisionChannelDuringSoftShedding(t *testing.T) {
 	scheduler, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 
-	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", 0, ratelimit.Config{
+	limiter := scheduler.GetRateLimitManager().GetOrCreate("Messages", scheduler.getUpstreamByIndex(0, ChannelKindMessages).ChannelUID, ratelimit.Config{
 		RPM:           10,
 		WindowSeconds: 60,
 	})

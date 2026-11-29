@@ -10,6 +10,37 @@ import (
 	"time"
 )
 
+func TestInvalidReloadPreservesSiteSyncSnapshot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cm := &ConfigManager{configFile: path, backupDir: t.TempDir()}
+	if err := cm.AddChatUpstream(UpstreamConfig{Name: "site", BaseURL: "https://example.invalid", APIKeys: []string{"fixture"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cm.SetChatChannelPromotion(0, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := cm.GetConfig().ChatUpstream[0]
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cm.loadConfig(); err == nil {
+		t.Fatal("非法 JSON 应导致重载失败")
+	}
+	if err := os.Rename(path, path+".previous"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cm.loadConfig(); !os.IsNotExist(err) {
+		t.Fatalf("配置暂时移走时应保留运行状态并返回文件不存在: %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("热重载不应重新创建缺失文件: %v", err)
+	}
+	name := "同步完成"
+	if _, err := cm.UpdateChatUpstream(0, UpstreamUpdate{ExpectedSiteSnapshot: &snapshot, Name: &name}); err != nil {
+		t.Fatalf("失败重载使在途站点同步快照失效: %v", err)
+	}
+}
+
 func TestWatcherSkipsSelfWritesButReloadsExternalChanges(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {

@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"container/list"
 	"context"
 	"fmt"
 	"sync"
@@ -23,7 +24,7 @@ type ChannelLimiter struct {
 	// 并发上限可热更新，已发出的许可始终计入本 limiter。
 	maxConcurrent  int // 0 表示不限并发
 	activeRequests int
-	slotAvailable  chan struct{} // 满载时等待，出现空位时关闭并重置
+	waiters        list.List // FIFO 等待队列，元素为获得许可时关闭的 chan struct{}
 
 	// --- 动态 cooldown ---
 	// cooldownUntil 非零且在当前时间之后时，acquire 直接快速失败。
@@ -53,10 +54,11 @@ var (
 	ErrWindowFull  = fmt.Errorf("rate limited: sliding window full")
 )
 
-// NewChannelLimiter 创建一个新的 ChannelLimiter。now 参数保留用于兼容性但不使用。
+// NewChannelLimiter 创建一个新的 ChannelLimiter。
 func NewChannelLimiter(cfg Config, now time.Time) *ChannelLimiter {
 	l := &ChannelLimiter{
-		timestamps: make([]time.Time, 0),
+		timestamps:   make([]time.Time, 0),
+		lastActivity: now,
 	}
 	l.applyConfig(cfg)
 	return l
@@ -77,7 +79,7 @@ func (l *ChannelLimiter) applyConfig(cfg Config) {
 	}
 
 	l.maxConcurrent = max(0, cfg.MaxConcurrent)
-	l.notifySlotAvailableLocked()
+	l.grantWaitersLocked()
 }
 
 // UpdateConfig 热更新上限，保留在途请求、RPM 窗口和 cooldown。
@@ -138,7 +140,7 @@ func (l *ChannelLimiter) SetCooldown(until time.Time) {
 	l.lastActivity = time.Now()
 }
 
-// LastActivity 返回最后活动时间（用于 reaper 判断是否可清理）。
+// LastActivity 返回最后一次使用该限速器的时间。
 func (l *ChannelLimiter) LastActivity() time.Time {
 	if l == nil {
 		return time.Time{}
@@ -148,12 +150,33 @@ func (l *ChannelLimiter) LastActivity() time.Time {
 	return l.lastActivity
 }
 
+// 在 manager 读锁下登记引用，防止清理与取得许可之间拆出第二个限速器。
+func (l *ChannelLimiter) touch() *ChannelLimiter {
+	if l != nil {
+		l.mu.Lock()
+		l.lastActivity = time.Now()
+		l.mu.Unlock()
+	}
+	return l
+}
+
+func (l *ChannelLimiter) idleSince(cutoff, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.cleanOldTimestampsLocked(now)
+	return l.lastActivity.Before(cutoff) && l.activeRequests == 0 && l.waiters.Len() == 0 &&
+		len(l.timestamps) == 0 && !now.Before(l.cooldownUntil)
+}
+
 // Acquire 尝试获取一个请求许可。返回 release 函数（必须在请求完成后调用以释放并发信号量）。
 // maxWait 是最长排队等待时间；ctx 支持客户端断开取消。
 // 返回的 error 可能是 ErrInCooldown / ErrAcquireBusy / ErrWindowFull / context.Canceled。
 func (l *ChannelLimiter) Acquire(ctx context.Context, maxWait time.Duration, now time.Time) (release func(), err error) {
 	if l == nil {
 		return func() {}, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return func() {}, err
 	}
 
 	// 1. 检查 cooldown
@@ -188,56 +211,61 @@ func (l *ChannelLimiter) tryCooldown(now time.Time) (release func(), ok bool) {
 
 // acquireSemaphore 在当前上限下取得许可，等待始终使用同一个超时期限。
 func (l *ChannelLimiter) acquireSemaphore(ctx context.Context, maxWait time.Duration) (func(), error) {
-	wait := l.takeSlotOrWait()
-	if wait != nil {
-		deadline := time.Now().Add(maxWait)
-		timer := time.NewTimer(maxWait)
-		defer timer.Stop()
-		for wait != nil {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-timer.C:
-				return nil, ErrAcquireBusy
-			case <-wait:
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-				if !time.Now().Before(deadline) {
-					return nil, ErrAcquireBusy
-				}
-				wait = l.takeSlotOrWait()
-			}
-		}
-	}
-	return sync.OnceFunc(l.releaseSlot), nil
-}
-
-// 在锁内检查上限并登记许可，或取得下一次可用容量的通知，避免错过唤醒。
-func (l *ChannelLimiter) takeSlotOrWait() <-chan struct{} {
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent {
+	if l.waiters.Len() == 0 && (l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent) {
 		l.activeRequests++
-		return nil
+		l.mu.Unlock()
+		return sync.OnceFunc(l.releaseSlot), nil
 	}
-	if l.slotAvailable == nil {
-		l.slotAvailable = make(chan struct{})
+	if maxWait <= 0 {
+		l.mu.Unlock()
+		return nil, ErrAcquireBusy
 	}
-	return l.slotAvailable
+	ready := make(chan struct{})
+	waiter := l.waiters.PushBack(ready)
+	deadline := time.Now().Add(maxWait)
+	timer := time.NewTimer(maxWait)
+	l.mu.Unlock()
+	defer timer.Stop()
+
+	select {
+	case <-ready:
+		if ctx.Err() == nil && time.Now().Before(deadline) {
+			return sync.OnceFunc(l.releaseSlot), nil
+		}
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+
+	l.mu.Lock()
+	select {
+	case <-ready:
+		// 取消或超时与授予并发发生，归还已为本请求预留的名额。
+		l.activeRequests--
+		l.grantWaitersLocked()
+	default:
+		l.waiters.Remove(waiter)
+	}
+	l.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return nil, ErrAcquireBusy
 }
 
 func (l *ChannelLimiter) releaseSlot() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.activeRequests--
-	l.notifySlotAvailableLocked()
+	l.lastActivity = time.Now()
+	l.grantWaitersLocked()
 }
 
-func (l *ChannelLimiter) notifySlotAvailableLocked() {
-	if l.slotAvailable != nil && (l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent) {
-		close(l.slotAvailable)
-		l.slotAvailable = nil
+func (l *ChannelLimiter) grantWaitersLocked() {
+	for l.waiters.Len() > 0 && (l.maxConcurrent == 0 || l.activeRequests < l.maxConcurrent) {
+		ready := l.waiters.Remove(l.waiters.Front()).(chan struct{})
+		l.activeRequests++
+		close(ready)
 	}
 }
 

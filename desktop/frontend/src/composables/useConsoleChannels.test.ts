@@ -37,6 +37,76 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+describe('Desktop 渠道写后刷新', () => {
+  const draft = { name: 'created', serviceType: 'openai' as const, baseUrl: '', apiKeys: [] }
+  const created = { ...row('new', 0), name: draft.name }
+  const existing = { ...row('old', 1), name: 'existing' }
+
+  it.each(['top', 'bottom'] as const)('快速添加以写后的列表和提交时的 %s 偏好放置渠道', async placement => {
+    const { newChannelPlacement } = (await import('./useChannelPlacementPreference')).useChannelPlacementPreference()
+    newChannelPlacement.value = placement
+    const finishPoll = delayed()
+    const poll = store.readDashboard('messages')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+
+    reply({})
+    const save = store.saveChannel(draft, null, { isQuickAdd: true })
+    newChannelPlacement.value = placement === 'top' ? 'bottom' : 'top'
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    reply(dashboard(created, existing))
+    reply({})
+    if (placement === 'top') reply({})
+    reply(dashboard(created, existing))
+    finishPoll(dashboard(existing))
+    await Promise.all([poll, save])
+
+    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').slice(1)
+    expect(writes.map(([url, init]) => [new URL(String(url)).pathname, JSON.parse(String(init?.body))])).toEqual(
+      placement === 'top'
+        ? [['/api/messages/channels/reorder', { order: [0, 1] }], ['/api/messages/channels/0/promotion', { duration: 300 }]]
+        : [['/api/messages/channels/reorder', { order: [1, 0] }]],
+    )
+    expect(store.currentChannelsData.value.channels.map(ch => ch.name)).toEqual(['created', 'existing'])
+  })
+
+  it.each(['delete', 'key'] as const)('%s 写入期间切页时，仅更新原协议缓存', async operation => {
+    await load(row('old'))
+    const finishWrite = delayed()
+    const write = operation === 'delete' ? store.deleteChannel(0, 'old', 'messages') : store.addApiKey(0, 'new-key')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    store.activeTab.value = 'chat'
+    reply(dashboard(row('chat')))
+    await store.readDashboard('chat')
+    reply(dashboard())
+    finishWrite({})
+    await write
+
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toMatch(/type=messages$/)
+    expect(store.activeTab.value).toBe('chat')
+    expect(store.channelsByType.value.messages.channels).toEqual([])
+    expect(store.currentChannelsData.value.channels[0].channelUid).toBe('chat')
+  })
+
+  it.each(['dashboard', 'duplicate', 'reorder', 'promotion'] as const)('快速添加的 %s 阶段失败时保留已创建的结果并提示', async failure => {
+    await load(created)
+    const failedResponse = () => fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
+    reply({})
+    if (failure === 'dashboard') failedResponse()
+    else if (failure === 'duplicate') reply(dashboard(created, { ...created, index: 1, channelUid: 'another' }))
+    else {
+      reply(dashboard(created))
+      if (failure === 'promotion') reply({})
+      failedResponse()
+      reply(dashboard(created))
+    }
+    const result = await store.saveChannel(draft, null, { isQuickAdd: true })
+    expect(result.success).toBe(true)
+    expect(store.incompletePlacement.value.messages).toBe('created')
+    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(writes).toHaveLength(failure === 'promotion' ? 3 : failure === 'reorder' ? 2 : 1)
+  })
+})
+
 describe('Desktop 渠道测速', () => {
   it.each(protocols)('%s 的单项和批量使用 GET，保留两种服务端格式的语义', async type => {
     store.activeTab.value = type
@@ -141,6 +211,36 @@ describe('Desktop 渠道测速', () => {
     finish(['same', 'same', 'same', 'same', 'wrong', 'legacy'].map((name, id) => ({ id, name, latency: 7, status: 'ok' })))
     await work
     expect(store.currentChannelsData.value.channels.map(ch => ch.latency)).toEqual([undefined, undefined, undefined, undefined, undefined, 7])
+  })
+
+  it.each(['single', 'batch'])('%s 以服务端 UID 核对目标，旧响应不得跨索引继承', async kind => {
+    store.activeTab.value = 'images'
+    const measure = () => kind === 'single' ? store.pingChannel(0) : store.pingAllChannels()
+    const payload = (channelUid?: string, name = 'same') => kind === 'single' ? { ...single, channelUid } : {
+      channels: [{ index: 0, name, latency: single.latency, success: true, channelUid }],
+    }
+    const latencies = () => store.currentChannelsData.value.channels.map(ch => ch.latency)
+    await load(row('a'))
+    reply(payload('b'))
+    await measure()
+    expect(latencies()).toEqual([undefined])
+
+    const finish = delayed()
+    const work = measure()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    await load(row('b'), { ...row('a', 1), name: '改名' })
+    finish(payload('a', '改名'))
+    await work
+    expect(latencies()).toEqual([undefined, 12])
+    await load(row('a'), row('b', 1))
+    expect(latencies()).toEqual([12, undefined])
+
+    reply(payload())
+    await measure()
+    await load(row('a'), row('b', 1))
+    expect(latencies()).toEqual([12, undefined])
+    await load(row('b'), row('a', 1))
+    expect(latencies()).toEqual([undefined, undefined])
   })
 
   it('单测业务失败和成功零毫秒分别记为 null 和 0，传输错误不产生测速记录', async () => {

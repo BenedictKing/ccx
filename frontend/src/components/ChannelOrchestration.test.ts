@@ -256,6 +256,55 @@ describe('切换协议时的渠道编排', () => {
     expect(store.currentChannelsData.channels.every(ch => ch.latencyTestTime === undefined)).toBe(true)
   })
 
+  it.each(['single', 'batch'])('%s 只接受实际测速的 UID，回包前后重排都只保留已确认的测量', async kind => {
+    const { store } = await openChannels()
+    const a = { ...channel('同名'), channelUid: 'a' }
+    const b = { ...a, channelUid: 'b' }
+    const load = async (...channels: Channel[]) => {
+      vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({ ...dashboard(), channels })
+      await store.refreshChannels()
+    }
+    const measure = (channelUid?: string) => {
+      const result = { channelUid, success: true, latency: 77, status: 'healthy' }
+      if (kind === 'single') {
+        const reply = deferred<typeof result>()
+        vi.spyOn(api, 'pingChannel').mockReturnValueOnce(reply.promise)
+        return { done: store.pingChannel(0), finish: () => reply.resolve(result) }
+      }
+      const rows = [{ ...result, id: 0, name: a.name }]
+      const reply = deferred<typeof rows>()
+      vi.spyOn(api, 'pingAllChannels').mockReturnValueOnce(reply.promise)
+      return { done: store.pingAllChannels(), finish: () => reply.resolve(rows) }
+    }
+    const latencies = () => store.currentChannelsData.channels.map(ch => ch.latency)
+
+    // 服务端已经在首位插入同名 B，页面仍显示 A。
+    await load({ ...a })
+    const mismatch = measure('b')
+    mismatch.finish()
+    await mismatch.done
+    expect(latencies()).toEqual([undefined])
+    await load({ ...b }, { ...a, index: 1 })
+    expect(latencies()).toEqual([undefined, undefined])
+
+    const confirmed = measure('b')
+    await load({ ...a }, { ...b, index: 1, name: '改名' })
+    confirmed.finish()
+    await confirmed.done
+    expect(latencies()).toEqual([undefined, 77])
+    await load({ ...b }, { ...a, index: 1 })
+    expect(latencies()).toEqual([77, undefined])
+
+    // 新的旧版响应覆盖已确认记录，其结果只能在原索引内继续显示。
+    const legacy = measure()
+    legacy.finish()
+    await legacy.done
+    await load({ ...b }, { ...a, index: 1 })
+    expect(latencies()).toEqual([77, undefined])
+    await load({ ...a }, { ...b, index: 1 })
+    expect(latencies()).toEqual([undefined, undefined])
+  })
+
   it.each([true, false])('首次 dashboard 完成前等待，共用读取=%s', async pending => {
     const { router, store } = await openChannels()
     await router.push('/channels/chat')

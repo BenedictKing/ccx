@@ -23,7 +23,6 @@ import {
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import {
   useConsoleSelection,
-  consoleSelectionChannelType,
   type ConsoleSelection,
 } from '@/composables/useConsoleSelection'
 import type { TabValue } from '@/types'
@@ -47,7 +46,7 @@ async function configureOnboardedAgent(platform: AgentPlatform) {
 const { t, initializeLanguage } = useLanguage()
 const { init: initTheme } = useTheme()
 const { consoleSelection, setConsoleSelection } = useConsoleSelection()
-const { readDashboard } = useConsoleChannels()
+const { activeTab: visibleChannelType, readDashboard } = useConsoleChannels()
 const {
   windowVisible,
   isConsoleChannelsActive,
@@ -85,7 +84,7 @@ const handleConsoleSelectionUpdate = (selection: ConsoleSelection) => {
 
 function refreshVisibleChannels() {
   if (!status.value.running || !isConsoleChannelsActive.value) return
-  return readDashboard(consoleSelectionChannelType(consoleSelection.value))
+  return readDashboard(visibleChannelType.value)
 }
 
 function updateDashboardPolling() {
@@ -121,7 +120,7 @@ watch(consoleSelection, (selection) => {
 }, { immediate: true })
 
 watch(
-  [() => status.value.running, windowVisible, activeTab, consoleSelection],
+  [() => status.value.running, windowVisible, activeTab, visibleChannelType],
   updateDashboardPolling,
   { immediate: true },
 )

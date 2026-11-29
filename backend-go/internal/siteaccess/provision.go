@@ -463,9 +463,11 @@ func withLocalExclusionRules(managed, existing []string) []string {
 	if managed == nil {
 		return nil
 	}
-	merged := append([]string(nil), managed...)
-	for _, rule := range existing {
-		if strings.HasPrefix(strings.TrimSpace(rule), "!") && !slices.Contains(merged, rule) {
+	merged := append([]string{}, managed...)
+	_, exclusions := config.SplitSupportedModelRules(existing)
+	for _, pattern := range exclusions {
+		rule := "!" + pattern
+		if !slices.Contains(merged, rule) {
 			merged = append(merged, rule)
 		}
 	}

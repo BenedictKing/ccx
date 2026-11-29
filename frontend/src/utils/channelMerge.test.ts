@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Channel } from '../services/api'
+import { applyPingResult } from '../../../shared/channel-ping'
 import {
   LATENCY_VALID_DURATION,
   freezeImmutableFields,
@@ -53,15 +54,16 @@ describe('mergeChannelsWithLocalData', () => {
   const NOW = 1_700_000_000_000
 
   it.each([
-    { kind: '旧渠道', original: { name: '原渠道' }, inserted: { name: '新渠道' } },
-    { kind: '同名不同 UID', original: { channelUid: 'a' }, inserted: { channelUid: 'b' } },
-  ])('$kind 在首位插入时，测量只跟随原渠道', ({ original, inserted }) => {
+    { kind: '旧渠道', original: { name: '原渠道' }, inserted: { name: '新渠道' }, expected: undefined },
+    { kind: '同名不同 UID', original: { channelUid: 'a' }, inserted: { channelUid: 'b' }, expected: 42 },
+  ])('$kind 在首位插入时，只有确认过 UID 的测量可移动', ({ original, inserted, expected }) => {
     const source = { ...makeChannel(), ...original }
-    const cached = { ...source, latency: 42, latencyTestTime: NOW - 1 }
+    const cached = { ...source }
+    applyPingResult(cached, { channelUid: source.channelUid, latency: 42, status: 'healthy' }, NOW - 1)
     const fresh = [{ ...makeChannel(), ...inserted, latency: 7 }, { ...source, index: 1 }]
     const result = mergeChannelsWithLocalData(fresh, [cached], NOW)
 
-    expect(result.map(ch => [ch.latency, ch.latencyTestTime])).toEqual([[7, undefined], [42, NOW - 1]])
+    expect(result.map(ch => ch.latency)).toEqual([7, expected])
   })
 
   it.each([

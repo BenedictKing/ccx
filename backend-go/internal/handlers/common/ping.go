@@ -21,10 +21,14 @@ type pingResult struct {
 
 func PingSingleBaseURLUpstream(upstream config.UpstreamConfig, builder PingRequestBuilder) gin.H {
 	baseURL := upstream.GetEffectiveBaseURL()
+	var result gin.H
 	if baseURL == "" {
-		return gin.H{"success": false, "error": "No base URL configured", "latency": 0, "status": "error"}
+		result = gin.H{"success": false, "error": "No base URL configured", "latency": 0, "status": "error"}
+	} else {
+		result = pingBaseURL(upstream, baseURL, 10*time.Second, builder)
 	}
-	return pingBaseURL(upstream, baseURL, 10*time.Second, builder)
+	result["channelUid"] = upstream.ChannelUID
+	return result
 }
 
 func PingAllSingleBaseURLUpstreams(upstreams []config.UpstreamConfig, builder PingRequestBuilder, wrapInChannels bool) gin.H {
@@ -50,13 +54,20 @@ func PingAllSingleBaseURLUpstreams(upstreams []config.UpstreamConfig, builder Pi
 
 func PingMultiBaseURLUpstream(upstream config.UpstreamConfig, builder PingRequestBuilder) gin.H {
 	urls := upstream.GetAllBaseURLs()
-	if len(urls) == 0 {
-		return gin.H{"success": false, "latency": 0, "status": "error", "error": "no_base_url"}
+	var result gin.H
+	switch len(urls) {
+	case 0:
+		result = gin.H{"success": false, "latency": 0, "status": "error", "error": "no_base_url"}
+	case 1:
+		result = pingBaseURL(upstream, urls[0], 5*time.Second, builder)
+	default:
+		result = pingFastestBaseURL(upstream, urls, builder)
 	}
-	if len(urls) == 1 {
-		return pingBaseURL(upstream, urls[0], 5*time.Second, builder)
-	}
+	result["channelUid"] = upstream.ChannelUID
+	return result
+}
 
+func pingFastestBaseURL(upstream config.UpstreamConfig, urls []string, builder PingRequestBuilder) gin.H {
 	results := make(chan pingResult, len(urls))
 	for _, baseURL := range urls {
 		go func(url string) {

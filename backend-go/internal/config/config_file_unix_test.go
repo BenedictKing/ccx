@@ -3,11 +3,85 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+	"time"
 )
+
+func TestWatcherKeepsEntryWhenTargetDirectoryCannotBeListed(t *testing.T) {
+	targetDir := t.TempDir()
+	target := filepath.Join(targetDir, "target.json")
+	entry := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(target, []byte(`{"fuzzyModeEnabled":true}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(targetDir, 0300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(targetDir, 0700) })
+	if _, err := os.ReadDir(targetDir); err == nil {
+		t.Skip("当前用户仍可列出目标目录")
+	}
+	cm, err := NewConfigManager(entry, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cm.Close()
+	changes := make(chan bool, 8)
+	cm.RegisterOnConfigChange(func(cfg Config) { changes <- cfg.FuzzyModeEnabled })
+	write := func(path string, enabled bool) {
+		t.Helper()
+		cfg := cm.GetConfig()
+		cfg.FuzzyModeEnabled = enabled
+		data, err := json.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wait := func(want bool) {
+		t.Helper()
+		timeout := time.After(3 * time.Second)
+		for {
+			select {
+			case enabled := <-changes:
+				if enabled == want {
+					return
+				}
+			case <-timeout:
+				t.Fatalf("缺少配置变更回调，期望 fuzzyModeEnabled=%v", want)
+			}
+		}
+	}
+
+	write(entry, false)
+	wait(false)
+	other := filepath.Join(targetDir, "other.json")
+	write(other, true)
+	if err := os.Symlink(other, entry+".new"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(entry+".new", entry); err != nil {
+		t.Fatal(err)
+	}
+	wait(true)
+	// 入口从链接替换成普通文件后，目录监听应重新跟踪新 inode。
+	write(entry+".new", false)
+	if err := os.Rename(entry+".new", entry); err != nil {
+		t.Fatal(err)
+	}
+	wait(false)
+	write(entry, true)
+	wait(true)
+}
 
 // foreignOwnerInfo 伪装原文件属于其他用户和组。
 type foreignOwnerInfo struct {

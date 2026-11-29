@@ -1,45 +1,15 @@
 package transitions
 
-import "github.com/BenedictKing/ccx/internal/metrics"
+import (
+	"github.com/BenedictKing/ccx/internal/config"
+	"github.com/BenedictKing/ccx/internal/metrics"
+)
 
-// RestoreAndHalfOpenResult 描述一次恢复编排结果。
-type RestoreAndHalfOpenResult struct {
-	RestoredKeys     []string
-	ActivatedChannel bool
-}
-
-// RestoreDisabledKeysAndActivate 收口“恢复 disabled keys + half-open + 激活渠道”的编排。
-func RestoreDisabledKeysAndActivate(
-	restoreDisabledKeys func([]string) ([]string, error),
-	moveKeyToHalfOpen func(baseURL, apiKey string),
-	setChannelStatus func(string) error,
-	shouldActivateChannel func() bool,
-	keysToRestore []string,
-) (RestoreAndHalfOpenResult, error) {
-	_ = (*metrics.MetricsManager)(nil)
-	result := RestoreAndHalfOpenResult{}
-	if len(keysToRestore) == 0 {
-		return result, nil
-	}
-
-	restoredKeys, err := restoreDisabledKeys(keysToRestore)
-	if err != nil {
-		return result, err
-	}
-	if len(restoredKeys) == 0 {
-		return result, nil
-	}
-
-	for _, apiKey := range restoredKeys {
-		moveKeyToHalfOpen("", apiKey)
-	}
-
-	result.RestoredKeys = restoredKeys
-	if shouldActivateChannel != nil && shouldActivateChannel() {
-		if err := setChannelStatus("active"); err != nil {
-			return result, err
+// HalfOpenRestoredKeys 按已提交的恢复结果更新各地址的熔断状态。
+func HalfOpenRestoredKeys(manager *metrics.MetricsManager, recovery config.ScheduledKeyRecovery, serviceType string) {
+	for _, key := range recovery.RestoredKeys {
+		for _, baseURL := range recovery.BaseURLs {
+			manager.MoveKeyToHalfOpen(baseURL, key, serviceType)
 		}
-		result.ActivatedChannel = true
 	}
-	return result, nil
 }

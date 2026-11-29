@@ -20,6 +20,9 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 ### Web
 
+- 认证会话更换时关闭能力测试弹窗，清除源渠道与任务。复制、测试和重试只使用打开弹窗时的会话。手动刷新遇到 401 时提示重新认证；同一登录尝试的并发 401 只记一次失败，旧会话的返回不能覆盖新登录。
+- 编辑期间绑定或解绑站点账号，按同一渠道 UID 更新已经保存的绑定信息，保留其他未提交的表单字段。
+
 - `/` 重定向 `/channels/messages`；六协议使用 `/channels/{messages|responses|chat|images|vectors|gemini}`，站点接入为 `/site-onboarding`。
 - 桌面顶栏平铺协议和站点入口，窄屏使用菜单；认证后提供运行诊断、语言和明暗主题控制。
 - `/conversations` 仅保留到 `/channels/messages` 的兼容跳转，不再展示驾驶舱。
@@ -30,17 +33,19 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - Desktop 删除渠道时使用当前行的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递；索引位置与该 UID 不匹配时服务端返回冲突，不得删除替换到该位置的渠道。
 - 单渠道和批量延迟只更新发起请求时的页面。切换协议可立即测试新页面，退出登录会丢弃在途请求的回写和已排队的刷新。删除渠道的确认弹窗跨协议失效。
-- Web 测速等待本页首次 dashboard 成功载入后再发出请求。单渠道和批量测速均记录发起时的目标。当前测速响应没有渠道 UID，回写要求原索引在发起和返回时均对应同一唯一身份；索引已换人即丢弃该次结果。已确认的历史测量仍可随渠道重排保留。成功显示毫秒数，业务失败显示本地化的探测失败标记，两种结果均在 5 分钟后失效。
+- Web 测速等待本页首次 dashboard 成功载入后再发出请求。单项和批量响应返回实际被测渠道的 `channelUid`，两端都按发起时的渠道身份核对。UID 相符且唯一时可随重排或改名保留结果。接入旧网关时仅在原索引回写，批量结果还需核对原名称；此类延迟不随重排保留。成功显示毫秒数，业务失败显示本地化的探测失败标记，两种结果均在 5 分钟后失效。
 - 显式注销、当前登录会话收到 401 或重新登录时清空渠道缓存并隔离刷新队列；新会话可立即刷新，旧响应（含 401）及未发出的恢复、启用、促销和快速添加后续请求随原会话失效，同一会话切换协议仍可完成原渠道的操作。
 - 快速添加创建成功后，若无法唯一识别新渠道或完成排序、促销，提示渠道已创建及放置未完成，结束创建表单。用户可在编排列表继续操作。
 - Web 的 TypeScript `target`/`lib` 与 Vite `build.target` 统一为 ES2022。Web 使用的排序逻辑保留复制后 `sort()`，确认对话框保留 `new Promise()`，避免引入 `toSorted()`、`Promise.withResolvers()` 或对应的 polyfill。Vite 8 的 CSS 目标映射包含 Safari/iOS 16.4；实际运行仍取决于浏览器 API（如 `AbortSignal.timeout()`）及依赖，iOS 15 未经验证。
 
 ### Desktop
 
+- 新增、编辑、删除完成后的刷新读取写入后的目标协议状态。后台刷新不切换可见协议。快速添加按新列表执行排序和促销，创建成功但放置失败时单独提示。
+
 侧边栏包含状态、Agent、渠道、站点/订阅、控制台和环境页；Tab 使用 `v-show` 保留内部状态和滚动位置。状态页提供服务状态、端口、运行时长、日志、Web 地址和数据目录；控制台只在可见且后端运行时轮询。
 
 - 六协议单渠道与批量测速分别调用 `GET /api/{type}/ping/{index}` 和 `GET /api/{type}/ping`。Messages、Responses 的批量结果为数组，Chat、Gemini、Images、Vectors 返回 `{ channels }`；两端共用批量结果转换，各自负责请求与鉴权。Desktop 通过 `useConsoleChannels` 提供单项与批量操作。当前控制台工具栏和渠道卡片均未接入测速操作，也未渲染渠道测速失败标记。
-- 测速以本次协议页访问和请求发出时的渠道为准。首次 dashboard 成功前的调用等待读取渠道，同页共用正在进行的读取；已有 dashboard 时轮询不阻塞测速。测速响应不带渠道 UID，原索引在请求与返回时必须指向同一唯一身份（UID 优先，旧渠道用上述身份规则），批量结果还需与发起时的名称一致。换位、删除、身份重复或名称冲突时均丢弃该项。成功保留毫秒数（含 0），业务失败记录 `null` 和测速时间，未测试保持 `undefined`。切页（含离开再返回）使旧结果失效，新页可立即开始批量测速，旧请求结束不会清除新页的加载状态。
+- 测速以本次协议页访问和请求发出时的渠道为准。首次 dashboard 成功前的调用等待读取渠道，同页共用正在进行的读取；已有 dashboard 时轮询不阻塞测速。结果采用与 Web 一致的 UID 校验和旧网关兼容规则。成功保留毫秒数（含 0），业务失败记录 `null` 和测速时间，未测试保持 `undefined`。切页（含离开再返回）使旧结果失效，新页可立即开始批量测速，旧请求结束不会清除新页的加载状态。
 - 首次设置引导生成/保存代理密钥，完成后才能按向导进入服务与 Agent 配置。
 - 渠道和站点操作使用管理密钥；打开 Web UI 或创建预设渠道需要服务时，先按 Desktop 管理器启动并报告真实错误。
 - 环境页编辑的是 Desktop 数据目录下实际生效的 `.env`，不是源码 `backend-go/.env`；保存后提示重启。
@@ -111,6 +116,8 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 组件测试之外，至少在隔离数据目录完成一次真实管理闭环和本地假客户端请求；涉及用户 Agent 文件的验收只使用临时 HOME/配置副本。
 
 ## 7. 实现与测试索引
+
+- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。

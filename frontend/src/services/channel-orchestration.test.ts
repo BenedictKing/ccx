@@ -67,10 +67,10 @@ describe('渠道编排管理 API', () => {
   })
 
   it.each(protocols)('单渠道与批量延迟请求使用 %s 路由', async type => {
-    const single = { success: true, latency: 1, status: 'ok' }
-    const batch = [{ id: 7, name: 'channel', latency: 2, status: 'error' }]
+    const single = { channelUid: 'measured', success: true, latency: 1, status: 'ok' }
+    const batch = [{ id: 7, name: 'channel', channelUid: 'measured', latency: 2, status: 'error' }]
     const payload = type === 'messages' || type === 'responses' ? batch : {
-      channels: [{ index: 7, name: 'channel', latency: 2, success: false }]
+      channels: [{ index: 7, name: 'channel', channelUid: 'measured', latency: 2, success: false }]
     }
     fetchMock.mockResolvedValueOnce(Response.json(single)).mockResolvedValueOnce(Response.json(payload))
     expect(await api.pingChannel(type, 7)).toEqual(single)

@@ -50,7 +50,7 @@ export * from './key-observability-types'
 import type { DiagnosticReport } from './diagnostic-types'
 export * from './diagnostic-types'
 
-// 登录表单只处理导致本次注销的 401，避免迟到的失败更新下一次登录。
+// 标记 401 所属的注销结果，避免迟到的失败更新下一次登录。
 export class SessionUnauthorizedError extends ApiError {
   constructor(message: string, details: unknown, readonly signedOutVersion: number) {
     super(message, 401, details)
@@ -141,19 +141,20 @@ export class ApiService {
     let response: Response
     try {
       response = await fetch(`${API_BASE}${url}`, { ...options, headers })
-    } finally {
+    } catch (error) {
       auth.assertSession(session)
+      throw error
     }
 
     if (response.status === 401) {
       // 响应头已确定凭证失效；错误体可能迟到或读取失败。
-      auth.clearAuth()
-      const signedOutVersion = auth.sessionVersion
+      const signedOutVersion = auth.invalidateSession(session, this.t('toast.authInvalid'))
       const details = await this.parseResponseBody(response).catch(() => null)
       auth.assertSession(signedOutVersion)
       throw new SessionUnauthorizedError(this.t('service.authFailed'), details, signedOutVersion)
     }
 
+    auth.assertSession(session)
     if (response.status === 204 && format === 'json') return null
     let body: unknown
     try {

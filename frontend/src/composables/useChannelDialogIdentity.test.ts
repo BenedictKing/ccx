@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { createPinia } from 'pinia'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { API_BASE, ApiError, api, type Channel, type ChannelKind } from '../services/api'
 import { useChannelStore } from '../stores/channel'
 import { useAppController } from './useAppController'
+import { useEditChannelModal } from './useEditChannelModal'
 import i18n from '../i18n/vue-i18n'
 
 vi.mock('vuetify', () => ({ useTheme: () => ({ change() {} }) }))
@@ -41,7 +42,7 @@ async function openPage(protocol: ChannelKind = 'messages') {
     { global: { plugins: [pinia, router, i18n] } })
   const store = useChannelStore(pinia)
   await store.refreshChannels()
-  return { app, router, store }
+  return { app, router, store, pinia }
 }
 
 it.each(['messages', 'responses', 'chat', 'gemini', 'images', 'vectors'] as const)(
@@ -157,4 +158,88 @@ it('切回同页重开后，旧能力快照失败不会关闭新弹窗', async (
   await flushPromises()
   expect(app.showCapabilityTestDialog.value).toBe(true)
   expect(app.capabilityTestChannel.value?.channelUid).toBe('messages')
+})
+
+it('会话失效立即清空能力测试，迟到的启动结果和旧弹窗动作均失效', async () => {
+  const { app, store } = await openPage()
+  app.authStore.setApiKey('first')
+  await store.refreshChannels()
+  await app.testChannelCapability(0)
+  let finish!: () => void
+  vi.spyOn(api, 'startChannelCapabilityTest').mockImplementationOnce(() =>
+    new Promise(resolve => { finish = () => resolve({ jobId: 'old-job' }) }))
+  const starting = app.handleTestCapabilityProtocol('messages')
+  app.startCapabilityPolling('messages', 0, 'old-poller')
+  wire.mockResolvedValueOnce(Response.json({}, { status: 401 }))
+  await expect(api.getChannels()).rejects.toMatchObject({ status: 401 })
+  expect(app.showCapabilityTestDialog.value).toBe(false)
+  expect(app.capabilityTestChannel.value).toBeNull()
+  expect(app.capabilityTestChannelName.value).toBe('')
+  expect(app.capabilityTestJob.value).toBeNull()
+  expect(app.capabilityPollers.value).toEqual({})
+  app.authStore.setApiKey('second')
+  await app.handleCopyToTab('responses')
+  await app.handleTestCapabilityProtocol('messages')
+  await app.handleCancelCapabilityTest()
+  await app.handleRetryCapabilityModel('messages', 'fixture')
+  expect(wire).toHaveBeenCalledTimes(1)
+  expect(api.startChannelCapabilityTest).toHaveBeenCalledOnce()
+  await store.refreshChannels()
+  await app.testChannelCapability(0)
+  finish()
+  await starting
+  expect(app.capabilityTestJobId.value).toBe('')
+  expect(app.capabilityPollers.value).toEqual({})
+})
+
+it('同 UID 的绑定和解绑读回只更新已提交字段，保留编辑草稿和提交来源', async () => {
+  const { app, store, pinia, router } = await openPage()
+  const save = vi.fn()
+  let editor!: ReturnType<typeof useEditChannelModal>
+  mount(defineComponent({ setup() {
+    editor = useEditChannelModal({
+      get show() { return app.dialogStore.showEditChannelModal },
+      get channel() { return app.dialogStore.editingChannel },
+      channelType: 'messages',
+    }, save)
+    return () => h('div')
+  } }), { global: { plugins: [pinia, router, i18n] } })
+  app.editChannel(store.currentChannelsData.channels[0])
+  await nextTick()
+  const source = app.dialogStore.editingChannel
+  const key = 'messages-key'
+  editor.form.name = '草稿名'
+  editor.form.apiKeys.push('draft-key')
+  editor.form.apiKeyConfigs = [{ key, weight: 4 }]
+  editor.form.groupMultiplier = 7
+  await app.refreshChannels()
+  expect(editor.form.groupMultiplier).toBe(7)
+  const binding = { key, quotaGroup: 'site/vip', sourceAccountUid: 'site', sourceRemoteTokenId: 10 }
+  vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([
+    row('replacement'),
+    { ...row('messages', 1), siteAccountUid: 'site', siteGroup: 'vip', groupMultiplier: 2, apiKeyConfigs: [binding] },
+  ]))
+  await app.refreshChannels()
+  expect(app.dialogStore.editingChannel).toBe(source)
+  expect(app.editingBindingChannel.value?.index).toBe(1)
+  expect(source).toMatchObject({ siteGroup: 'vip', siteAccountUid: 'site', apiKeyConfigs: [binding] })
+  expect(editor.managedMultiplier.value).toBe(true)
+  expect(editor.form.groupMultiplier).toBe(2)
+  expect(editor.form.apiKeyConfigs).toEqual([{ ...binding, weight: 4 }])
+  editor.formRef.value = { validate: async () => ({ valid: true }) }
+  await editor.handleSubmit()
+  expect(save).toHaveBeenLastCalledWith('save', expect.objectContaining({
+    name: '草稿名', apiKeys: [key, 'draft-key'], apiKeyConfigs: [expect.objectContaining(binding)],
+  }), { sourceChannel: source })
+  await app.refreshChannels()
+  expect(source.siteAccountUid).toBeUndefined()
+  expect(source.siteGroup).toBeUndefined()
+  expect(editor.managedMultiplier.value).toBe(false)
+  expect(editor.form.apiKeyConfigs?.[0].sourceAccountUid).toBeUndefined()
+  expect(editor.form.apiKeyConfigs?.[0].weight).toBe(4)
+  expect(editor.form.name).toBe('草稿名')
+  vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([{ ...row('replacement'), siteGroup: 'other' }]))
+  await app.refreshChannels()
+  expect(app.editingBindingChannel.value).toBeUndefined()
+  expect(source.siteGroup).toBeUndefined()
 })

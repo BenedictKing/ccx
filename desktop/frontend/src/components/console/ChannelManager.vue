@@ -43,10 +43,8 @@ const { t } = useLanguage()
 const { status } = useStatus()
 const { isConsoleChannelsActive } = useDesktopActivity()
 const {
-  activeTab,
   channelsByType,
   dashboardCache,
-  refreshChannels,
   deleteChannel,
   setChannelStatus,
   resumeChannel,
@@ -54,10 +52,9 @@ const {
   reorderChannels,
 } = useConsoleChannels()
 
-watch(() => props.type, (newType) => {
-  activeTab.value = newType
+watch(() => props.type, () => {
   channelMode.value = 'regular'
-}, { immediate: true })
+})
 
 const channels = computed(() => channelsByType.value[props.type]?.channels || [])
 const metrics = computed(() => dashboardCache.value[props.type]?.metrics || [])
@@ -105,7 +102,6 @@ const hasLoaded = computed(() => Boolean(stats.value) || metrics.value.length > 
 const isInitialLoading = computed(() => !hasLoaded.value && !actionError.value)
 const actionLoading = ref(false)
 const actionError = ref('')
-const isRefreshing = ref(false)
 const showChannelEditor = ref(false)
 const editingChannel = ref<Channel | null>(null)
 const logsChannel = ref<Channel | null>(null)
@@ -367,18 +363,6 @@ function isLastOrderedActiveChannel(channel: Channel) {
   return orderedActiveChannels.value[orderedActiveChannels.value.length - 1]?.index === channel.index
 }
 
-async function refreshCurrentChannels() {
-  clearActionError()
-  isRefreshing.value = true
-  try {
-    await refreshChannels(props.type)
-  } catch (e) {
-    actionError.value = e instanceof Error ? e.message : String(e)
-  } finally {
-    isRefreshing.value = false
-  }
-}
-
 async function handleDelete(channel: Channel) {
   clearActionError()
   actionLoading.value = true
@@ -471,11 +455,6 @@ function handleEdit(channel: Channel) {
 function handleAdd() {
   editingChannel.value = null
   showChannelEditor.value = true
-}
-
-function handleSaved() {
-  showChannelEditor.value = false
-  refreshCurrentChannels()
 }
 
 function handleLogs(channel: Channel) {
@@ -805,7 +784,7 @@ onBeforeUnmount(() => {
       :channel="editingChannel"
       :channel-type="type"
       @close="showChannelEditor = false"
-      @saved="handleSaved"
+      @saved="clearActionError"
     />
 
     <ChannelLogsDialog

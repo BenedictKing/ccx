@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"strings"
@@ -185,7 +186,14 @@ func TryUpstreamWithAllKeys(
 	var lastFailoverError *FailoverError
 	deprioritizeCandidates := make(map[string]bool)
 	failedQuotaGroups := make(map[string]bool)
+	excludedAcrossURLs := make(map[string]bool)
 	probeAcquired := make(map[string]bool)
+	// 固定本次选择的 UID。配置重排后，迟到的上游响应仍归属原渠道。
+	rateLimitMgr := channelScheduler.GetRateLimitManager()
+	var channelLimiter *ratelimit.ChannelLimiter
+	if rateLimitMgr != nil {
+		channelLimiter = rateLimitMgr.ForRequest(apiType, upstream.ChannelUID, "", ratelimit.Config{MaxConcurrent: upstream.RateLimitMaxConcurrent})
+	}
 	// 当前持有的限速并发信号量释放函数（兜底：函数任意路径返回时释放，避免泄漏）
 	var activeRateLimitRelease func()
 	defer func() {
@@ -248,8 +256,8 @@ func TryUpstreamWithAllKeys(
 
 	for urlIdx, urlResult := range urlResults {
 		currentBaseURL := urlResult.URL
-		originalIdx := urlResult.OriginalIdx // 原始索引用于指标记录
-		failedKeys := make(map[string]bool)  // 每个 BaseURL 重置失败 Key 列表
+		originalIdx := urlResult.OriginalIdx         // 原始索引用于指标记录
+		failedKeys := maps.Clone(excludedAcrossURLs) // 地址故障可重试，已禁用的凭证跨地址排除。
 		maxRetries := len(upstream.APIKeys)
 		shortEmptyRetried := make(map[string]bool)
 		var retrySelection keypool.Selection
@@ -304,7 +312,7 @@ func TryUpstreamWithAllKeys(
 			} else {
 				keyAttempts++
 				var err error
-				selection, apiKey, err = selectAttemptAPIKey(channelScheduler, kind, channelIndex, upstream, failedKeys, failedQuotaGroups, redirectedModel, preferredCredential, nextAPIKey)
+				selection, apiKey, err = selectAttemptAPIKey(channelScheduler, kind, upstream, failedKeys, failedQuotaGroups, redirectedModel, preferredCredential, nextAPIKey)
 				if err != nil {
 					lastError = err
 					break // 当前 BaseURL 没有可用 Key，尝试下一个 BaseURL
@@ -360,13 +368,12 @@ func TryUpstreamWithAllKeys(
 			}
 
 			// 渠道只限制总并发与服务冷却；RPM 由当前 Key 单独扣减。
-			if rateLimitMgr := channelScheduler.GetRateLimitManager(); rateLimitMgr != nil {
+			if rateLimitMgr != nil {
 				const maxRateLimitWait = 10 * time.Second
 				now := time.Now()
-				keyLimiter := rateLimitMgr.GetOrCreateScoped(apiType, channelIndex, selection.CredentialID, keypool.ConfigForCandidate(*upstream, selection.Config))
-				channelLimiter := rateLimitMgr.Get(apiType, channelIndex)
+				keyLimiter := rateLimitMgr.ForRequest(apiType, upstream.ChannelUID, selection.CredentialID, keypool.ConfigForCandidate(*upstream, selection.Config))
 				if selection.QuotaGroup != "" {
-					if quotaLimiter := rateLimitMgr.GetScoped(apiType, channelIndex, selection.LimiterScope); quotaLimiter != nil {
+					if quotaLimiter := rateLimitMgr.GetScoped(apiType, upstream.ChannelUID, selection.LimiterScope); quotaLimiter != nil {
 						if cooling, _ := quotaLimiter.InCooldown(now); cooling {
 							lastError = ratelimit.ErrInCooldown
 							failedQuotaGroups[selection.QuotaGroup] = true
@@ -521,16 +528,14 @@ func TryUpstreamWithAllKeys(
 			}
 
 			// 配额响应只影响本次出站使用的凭证；5xx 服务退避仍可冷却渠道。
-			if rateLimitMgr := channelScheduler.GetRateLimitManager(); rateLimitMgr != nil {
+			if rateLimitMgr != nil {
 				now := time.Now()
 				if resp.StatusCode >= 500 && upstream.IsRateLimitAutoFromHeadersEnabled() {
-					if limiter := rateLimitMgr.Get(apiType, channelIndex); limiter != nil {
-						limiter.ApplyUpstreamHints(resp.Header, resp.StatusCode, now)
-					}
+					channelLimiter.ApplyUpstreamHints(resp.Header, resp.StatusCode, now)
 				} else if keypool.ConfigForCandidate(*upstream, selection.Config).AutoFromHeaders {
-					limiter := rateLimitMgr.GetScoped(apiType, channelIndex, selection.LimiterScope)
+					limiter := rateLimitMgr.GetScoped(apiType, upstream.ChannelUID, selection.LimiterScope)
 					if limiter == nil && selection.QuotaGroup != "" {
-						limiter = rateLimitMgr.GetOrCreateScoped(apiType, channelIndex, selection.LimiterScope, ratelimit.Config{})
+						limiter = rateLimitMgr.GetOrCreateScoped(apiType, upstream.ChannelUID, selection.LimiterScope, ratelimit.Config{})
 					}
 					limiter.ApplyUpstreamHints(resp.Header, resp.StatusCode, now)
 				}
@@ -563,6 +568,8 @@ func TryUpstreamWithAllKeys(
 						}
 						if err := cfgManager.BlacklistKey(apiType, channelIndex, apiKey, blResult.Reason, blacklistMessage); err != nil {
 							RequestLogf(c, "[%s-Blacklist] 拉黑 Key 失败: %v", apiType, err)
+						} else {
+							excludedAcrossURLs[apiKey] = true
 						}
 					}
 				} else if redirectedModel != "" && isKeyModelRestrictionError(respBodyBytes) {
@@ -571,6 +578,8 @@ func TryUpstreamWithAllKeys(
 					summary := errorBodySummaryForLog(apiType, resp.StatusCode, respBodyBytes)
 					if err := cfgManager.DisableKeyModel(apiType, channelIndex, apiKey, redirectedModel, "model_not_found", summary, ""); err != nil {
 						RequestLogf(c, "[%s-KeyModel] 限制 (Key,模型) 组合失败: %v", apiType, err)
+					} else {
+						excludedAcrossURLs[apiKey] = true
 					}
 				}
 
@@ -625,17 +634,17 @@ func TryUpstreamWithAllKeys(
 					// 必然同样被拦，无意义；冷却渠道后直接切下一个渠道（词库各站独立，
 					// 换渠道可能通过）。冷却同时阻断客户端重试时再次选中本渠道。
 					if isLocalModeration {
-						channelScheduler.MarkChannelCooldown(kind, channelIndex, upstreamLocalModerationCooldown)
+						channelLimiter.SetCooldown(time.Now().Add(upstreamLocalModerationCooldown))
 						RequestLogf(c, "[%s-Channel] 渠道 [%d] %s 命中网关本地内容审核，冷却 %s 并尝试下一个渠道", apiType, channelIndex, upstream.Name, upstreamLocalModerationCooldown)
 						return false, "", 0, lastFailoverError, nil, lastError
 					}
 					if isAccountPoolUnavailable {
-						channelScheduler.MarkChannelCooldown(kind, channelIndex, upstreamAccountPoolCooldown)
+						channelLimiter.SetCooldown(time.Now().Add(upstreamAccountPoolCooldown))
 						RequestLogf(c, "[%s-Channel] 渠道 [%d] %s 上游账号池不可用，冷却 %s 并尝试下一个渠道", apiType, channelIndex, upstream.Name, upstreamAccountPoolCooldown)
 						return false, "", 0, lastFailoverError, nil, lastError
 					}
 					if isTemporarilyOverloaded {
-						channelScheduler.MarkChannelCooldown(kind, channelIndex, upstreamOverloadedCooldown)
+						channelLimiter.SetCooldown(time.Now().Add(upstreamOverloadedCooldown))
 						RequestLogf(c, "[%s-Channel] 渠道 [%d] %s 上游临时过载，冷却 %s 并尝试下一个渠道", apiType, channelIndex, upstream.Name, upstreamOverloadedCooldown)
 						return false, "", 0, lastFailoverError, nil, lastError
 					}
@@ -757,6 +766,8 @@ func TryUpstreamWithAllKeys(
 					if !isBalanceError || upstream.IsAutoBlacklistBalanceEnabled() {
 						if blacklistErr := cfgManager.BlacklistKey(apiType, channelIndex, apiKey, blErr.Reason, blErr.Message); blacklistErr != nil {
 							RequestLogf(c, "[%s-Blacklist] 拉黑 Key 失败: %v", apiType, blacklistErr)
+						} else {
+							excludedAcrossURLs[apiKey] = true
 						}
 					}
 					if !upstream.CircuitBreakerDisabled {
@@ -859,7 +870,7 @@ func waitForHalfOpenProbe(ctx context.Context, metricsManager *metrics.MetricsMa
 	}
 }
 
-func selectAttemptAPIKey(channelScheduler *scheduler.ChannelScheduler, kind scheduler.ChannelKind, channelIndex int, upstream *config.UpstreamConfig, failedKeys map[string]bool, failedQuotaGroups map[string]bool, model, preferredCredential string, fallback NextAPIKeyFunc) (keypool.Selection, string, error) {
+func selectAttemptAPIKey(channelScheduler *scheduler.ChannelScheduler, kind scheduler.ChannelKind, upstream *config.UpstreamConfig, failedKeys map[string]bool, failedQuotaGroups map[string]bool, model, preferredCredential string, fallback NextAPIKeyFunc) (keypool.Selection, string, error) {
 	var ready, high, full []keypool.Selection
 	now := time.Now()
 	for _, candidate := range keypool.CandidatesForModel(upstream, failedKeys, model) {
@@ -874,7 +885,7 @@ func selectAttemptAPIKey(channelScheduler *scheduler.ChannelScheduler, kind sche
 			LimiterScope:   candidate.Scope,
 			Config:         candidate.Config,
 		}
-		deferred, ratio, cooling := channelScheduler.CredentialRateLimitLoad(kind, channelIndex, upstream, candidate, now)
+		deferred, ratio, cooling := channelScheduler.CredentialRateLimitLoad(kind, upstream, candidate, now)
 		if cooling {
 			continue
 		}

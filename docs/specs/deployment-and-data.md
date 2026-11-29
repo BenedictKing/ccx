@@ -73,7 +73,8 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 | `logs/app.log*`                 | 默认单文件 100MB、10 个备份、30 天、gzip 压缩，可禁用文件输出。                                   |
 
 - 配置加载应用缺省值、UID、serviceType、旧字段和 priority 迁移；保存迁移前先备份。热重载忽略自身写入摘要，外部修改成功后通知运行组件。
-- 保存时沿配置路径的符号链接找到实际目标，在目标所在目录写完临时文件后替换。支持原子重命名的文件系统上，按路径重新打开可读取完整新版，已打开的读者可继续读完旧版。已有文件须可写。Unix 保留 rwx 权限位并尽量保留属主、属组；非 root 进程无法转交属主时文件归运行用户，仍尽量保留原属组并记录日志，保存不因此失败。自定义扩展 ACL 需要部署方单独验证。Windows 使用 `ReplaceFileW` 保留目标 DACL，未共享删除权限的句柄会阻止替换。保存成功后才发布运行配置。
+- 保存时沿配置路径的符号链接找到实际目标，在目标所在目录写完临时文件后替换。支持原子重命名的文件系统上，按路径重新打开可读取完整新版，已打开的读者可继续读完旧版。已有文件须可写。Unix 保留 rwx 权限位并尽量保留属主、属组；非 root 进程无法转交属主时文件归运行用户，仍尽量保留原属组并记录日志。macOS 保留文件的扩展 ACL，复制失败时保留旧文件。Windows 使用 `ReplaceFileW` 保留目标 DACL，未共享删除权限的句柄会阻止替换。保存成功后才发布运行配置。
+- 符号链接目标目录无法监听时，继续使用可用的配置入口监听。外部配置读取、解析或迁移失败时保留原运行配置和已发出的站点同步快照。
 - Docker 应挂载整个配置目录，进程需要该目录的创建及重命名权限。单文件挂载点无法替换时，保存返回目录挂载迁移提示；其他硬链接仍指向旧版，读取方需要改用正式配置路径。文件监听覆盖配置入口及符号链接实际目标的外部保存。
 - 外部配置通过缺省值、迁移和自检且所需写盘成功后才替换当前运行配置及自写摘要；迁移写盘失败时保留先前有效配置，不通知变更回调，同一外部文件可重试。
 - priority 迁移只为未配置（`<= 0`）的渠道补写显式优先级，已有正数值保持不变，补写前后调度顺序一致；全部未配置的协议按原数组顺序分配 `1..N`。已随驾驶舱退役的 `overrideTtlMinutes` 在迁移保存时移除，其余 2.9 字段保留。
@@ -83,6 +84,8 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 - 完整迁移包至少包含 config、site_accounts、metrics、thinking、conversation、scheduled recovery 及所需 Agent 状态；只复制 config 不等于完整迁移。
 
 ## 5. 状态、异常与回滚边界
+
+- WebSocket 排空同时关闭客户端连接、取消仍在进行的上游拨号与请求处理，使存储刷盘能在网关退出期限内继续执行。
 
 - 配置损坏、3.0 权威配置、迁移保存失败或证书配置非法时启动失败并保留原数据，不自动清空重建。
 - SQLite 初始化失败可按模块降级内存并记录警告；报表、长期历史和重启恢复能力必须明确降级，不能宣称持久化正常。
@@ -111,6 +114,8 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 部署验收在临时目录和隔离端口执行，使用配置/数据库快照副本；不停止用户实例，不调用生产站点，不修改真实 Agent 配置。
 
 ## 7. 实现与测试索引
+
+- 符号链接监听降级、ACL 保留与配置回滚分别见 `config/config_file_unix_test.go`、`config/config_file_darwin_test.go` 和 `config/config_reload_atomic_test.go`。Responses 上游拨号和握手中的关闭见 `handlers/responses/websocket_lifecycle_test.go`。
 
 - 启动、CLI 和关闭：`backend-go/main.go`。Unix 子进程测试验证健康响应、SIGINT/SIGTERM 在途 HTTP 排空、Responses WebSocket 以 1001 关闭、正常进程退出，以及 HTTP 请求的路由终态、指标和对话落盘。能力测试 worker 取消、job/snapshot/dispatcher GC 停止和队列拒绝新任务见 `backend-go/internal/handlers/capability_test_worker_test.go`；HTTP 强制断开见 `backend-go/lifecycle_shutdown_test.go`，实际 15 秒退出期限见 `backend-go/lifecycle_unix_test.go`。站点对账、熔断指标和 TraceAffinity 清理循环的停止见相应生命周期测试。恢复循环的在途扫描与退出等待见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`；指标异步 flush 的关闭屏障见 `backend-go/internal/metrics/store_lifecycle_test.go`。超时路径不保证所有持久化完成。
 - 环境变量与密钥校验：`config/env.go`及 `middleware/auth_test.go`。

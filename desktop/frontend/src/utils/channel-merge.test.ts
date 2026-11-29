@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Channel } from '@/services/admin-api'
+import { applyPingResult } from '../../../../shared/channel-ping'
 import {
   LATENCY_VALID_DURATION,
   freezeImmutableFields,
@@ -40,21 +41,22 @@ describe('mergeChannelsWithLocalData', () => {
 
   it('同一 UID 改名并移动后仍可复用延迟，不同 UID 即使配置相同也不能复用', () => {
     const original = { ...makeChannel(), channelUid: 'a' }
-    const cached = { ...original, latency: 0, latencyTestTime: NOW - LATENCY_VALID_DURATION + 1 }
+    const cached = { ...original }
+    applyPingResult(cached, { channelUid: 'a', latency: 0, status: 'healthy' }, NOW - LATENCY_VALID_DURATION + 1)
     const fresh = [{ ...original, channelUid: 'b' }, { ...original, index: 1, name: '改名' }]
     const result = mergeChannelsWithLocalData(fresh, [cached], NOW)
 
     expect(result[0]).toBe(fresh[0])
-    expect(result[1]).toEqual({ ...fresh[1], latency: 0, latencyTestTime: cached.latencyTestTime })
+    expect(result[1]).toEqual({ ...cached, ...fresh[1] })
   })
 
   it('旧渠道按名称、服务类型和测速地址匹配，兼容单地址的两种表示', () => {
     const original = makeChannel()
     const cached = { ...original, latency: 42, latencyTestTime: NOW - 1 }
     const fresh = [
-      { ...original, baseUrls: [original.baseUrl, 'https://backup.example'] },
-      makeChannel({ index: 1, serviceType: 'claude' }),
-      makeChannel({ index: 2, baseUrls: [original.baseUrl] }),
+      { ...original, index: 1, baseUrls: [original.baseUrl, 'https://backup.example'] },
+      makeChannel({ index: 2, serviceType: 'claude' }),
+      makeChannel({ index: 0, baseUrls: [original.baseUrl] }),
     ]
     expect(mergeChannelsWithLocalData(fresh, [cached], NOW).map(ch => ch.latency)).toEqual([undefined, undefined, 42])
   })

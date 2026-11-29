@@ -422,22 +422,21 @@ const refreshModels = () => {
 }
 
 watch(() => [props.modelValue, props.channel] as const, ([open, channel]) => {
-  if (!open) return
+  const source = open ? channel : null
   customModel.value = ''
   resetTargetModelOptions()
   keyModelsStatus.value.clear()
   fetchModelsError.value = ''
-  if (!channel) return
   Object.assign(modelsForm, {
-    apiKeys: [...channel.apiKeys],
-    authHeader: channel.authHeader || 'auto',
-    baseUrl: channel.baseUrl || channel.baseUrls?.[0] || '',
-    customHeaders: { ...channel.customHeaders },
-    insecureSkipVerify: channel.insecureSkipVerify ?? false,
-    proxyUrl: channel.proxyUrl ?? '',
-    serviceType: channel.serviceType,
+    apiKeys: [...(source?.apiKeys ?? [])],
+    authHeader: source?.authHeader || 'auto',
+    baseUrl: source?.baseUrl || source?.baseUrls?.[0] || '',
+    customHeaders: { ...source?.customHeaders },
+    insecureSkipVerify: source?.insecureSkipVerify ?? false,
+    proxyUrl: source?.proxyUrl ?? '',
+    serviceType: source?.serviceType ?? 'claude',
   })
-  void fetchTargetModels()
+  if (source) void fetchTargetModels()
 }, { immediate: true })
 const DEFAULT_CAPABILITY_TEST_RPM = 30
 const rpmValue = ref(DEFAULT_CAPABILITY_TEST_RPM)

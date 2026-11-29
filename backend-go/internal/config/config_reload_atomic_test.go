@@ -42,6 +42,9 @@ func TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries(t *testing.T) {
 	if err := cm.loadConfig(); err == nil {
 		t.Fatal("迁移保存到只读文件应失败")
 	}
+	if len(cm.config.Upstream) != 1 || &cm.config.Upstream[0] != &previous.Upstream[0] {
+		t.Fatal("失败重载替换了原渠道对象")
+	}
 	if got := cm.GetConfig(); !reflect.DeepEqual(got, previous) {
 		t.Fatalf("失败重载替换了最后有效配置: %+v", got.Upstream)
 	}

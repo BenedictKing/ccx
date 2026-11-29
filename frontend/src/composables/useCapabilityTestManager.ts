@@ -413,10 +413,12 @@ watch(showCapabilityTestDialog, (open) => {
   if (!open) {
     stopAllCapabilityPolling()
     capabilityRetryPendingUntil.value = {}
+    capabilityTestChannelName.value = ''
     capabilityTestChannel.value = null
     capabilityTestChannelId.value = null
     capabilityTestJob.value = null
     capabilityTestJobId.value = ''
+    capabilityTestPreviousJobId.value = ''
   }
 }, { flush: 'sync' })
 
@@ -453,7 +455,7 @@ const startCapabilityPolling = (channelType: CapabilityChannelKind, channelId: n
   if (!jobId || capabilityPollers.value[jobId]) return
   const source = capabilityTestChannel.value
   capabilityPollers.value[jobId] = setInterval(async () => {
-    if (!jobId) return
+    if (!isCurrentCapabilitySource(source)) return
     try {
       const latest = await api.getChannelCapabilityTestStatus(channelType, channelId, jobId)
       if (!isCurrentCapabilitySource(source)) return
@@ -527,6 +529,7 @@ const testChannelCapability = async (channelId: number, clickedChannel?: Channel
 
   showCapabilityTestDialog.value = true
   stopAllCapabilityPolling()
+  capabilityRetryPendingUntil.value = {}
   capabilityTestPreviousJobId.value = previousJobId
   capabilityTestJobId.value = ''
   capabilityTestJob.value = buildCapabilityIdleJob(channelId, capabilityTestChannelName.value, channelType)

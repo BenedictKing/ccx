@@ -2,6 +2,7 @@ import { ref, computed, watch } from 'vue'
 import { useDesktopActivity } from '@/composables/useDesktopActivity'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
+import { consoleSelectionChannelType, useConsoleSelection } from '@/composables/useConsoleSelection'
 import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../../shared/channel-merge'
 import { applyPingResult } from '../../../../shared/channel-ping'
 import { getChannelTypeApi, type ManagedChannelType } from '@/utils/channel-type-api'
@@ -32,7 +33,7 @@ const EMPTY_CACHE: DashboardCache = { metrics: [], stats: undefined, recentActiv
 
 // ===== 模块级单例状态 =====
 
-const activeTab = ref<ChannelType>('messages')
+const activeTab = ref<ChannelType>(consoleSelectionChannelType(useConsoleSelection().consoleSelection.value))
 
 // 六种协议的频道数据（独立缓存，切换不闪烁）
 const channelsByType = ref<Record<ChannelType, ChannelsResponse>>({
@@ -56,12 +57,8 @@ const dashboardCache = ref<Record<ChannelType, DashboardCache>>({
 
 const isPingingAll = ref(false)
 const refreshError = ref('')
-type DashboardReads = {
-  read?: Promise<string | undefined>
-  refreshLoop?: Promise<void>
-  refreshRequested: boolean
-}
-const readsByType: Partial<Record<ChannelType, DashboardReads>> = {}
+const incompletePlacement = ref<Partial<Record<ChannelType, string>>>({})
+const readsByType: Partial<Record<ChannelType, Promise<string | undefined>>> = {}
 let pingVisit = 0
 
 watch([activeTab, useDesktopActivity().isConsoleChannelsActive], () => {
@@ -125,29 +122,14 @@ async function doRefresh(tab: ChannelType) {
   }
 }
 
-function dashboardReads(tab: ChannelType) {
-  return readsByType[tab] ??= { refreshRequested: false }
-}
-
 function readDashboard(tab: ChannelType) {
-  const reads = dashboardReads(tab)
-  return reads.read ??= doRefresh(tab).finally(() => { reads.read = undefined })
+  return readsByType[tab] ??= doRefresh(tab).finally(() => { delete readsByType[tab] })
 }
 
 async function refreshChannels(tab: ChannelType = activeTab.value) {
-  activeTab.value = tab
-  const reads = dashboardReads(tab)
-  reads.refreshRequested = true
-  return reads.refreshLoop ??= (async () => {
-    try {
-      while (reads.refreshRequested) {
-        reads.refreshRequested = false
-        await readDashboard(tab)
-      }
-    } finally {
-      reads.refreshLoop = undefined
-    }
-  })()
+  // 写入前发出的读取可能返回旧快照。等它发布后再读，同期完成的写入可共用下一次读取。
+  if (readsByType[tab]) await readsByType[tab]
+  return readDashboard(tab)
 }
 
 // ===== 频道 CRUD 操作 =====
@@ -158,49 +140,40 @@ async function saveChannel(
   options?: { isQuickAdd?: boolean },
   channelType: ChannelType = activeTab.value,
 ) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   if (editingIndex !== null) {
     await typeApi.updateChannel(editingIndex, payload)
     await refreshChannels(channelType)
     return { success: true, messageKey: 'channelEditor.toast.updated' }
   }
+  const placement = options?.isQuickAdd ? useChannelPlacementPreference().newChannelPlacement.value : undefined
   await typeApi.addChannel(payload)
-  await refreshChannels(channelType)
+  const refreshFailure = await refreshChannels(channelType)
+  const added = { success: true, messageKey: 'channelEditor.toast.added' }
+  if (!placement) return added
 
-  // 快速添加模式：根据用户偏好将新渠道放到队列顶部（含 5 分钟促销期）或末尾
-  if (options?.isQuickAdd) {
-    const { newChannelPlacement } = useChannelPlacementPreference()
-    const allChannels = channelsByType.value[channelType].channels || []
-    // 后端 AddUpstream 把新渠道 prepend 到首位；通过 name 精确匹配定位
-    const newChannel = allChannels.find(ch => ch.name === payload.name && ch.status !== 'disabled')
-    if (newChannel) {
-      try {
-        const placeAtBottom = newChannelPlacement.value === 'bottom'
-        const otherIndexes = allChannels
-          .filter(ch => ch.index !== newChannel.index && ch.status !== 'disabled')
-          .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
-          .map(ch => ch.index)
-        const newOrder = placeAtBottom
-          ? [...otherIndexes, newChannel.index]
-          : [newChannel.index, ...otherIndexes]
-        await typeApi.reorder(newOrder)
-        if (!placeAtBottom) {
-          await typeApi.promote(newChannel.index, 300)
-        }
-        await refreshChannels(channelType)
-      } catch (err) {
-        console.warn('设置快速添加优先级失败:', err)
-        // 不影响主流程
-      }
+  const enabled = channelsByType.value[channelType].channels.filter(ch => ch.status !== 'disabled')
+  const matches = enabled.filter(ch => ch.name === payload.name)
+  if (refreshFailure === undefined && matches.length === 1) {
+    const [created] = matches
+    const others = enabled.filter(ch => ch.index !== created.index)
+      .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
+      .map(ch => ch.index)
+    try {
+      await typeApi.reorder(placement === 'bottom' ? [...others, created.index] : [created.index, ...others])
+      if (placement === 'top') await typeApi.promote(created.index, 300)
+      return added
+    } catch (err) {
+      console.warn('设置快速添加优先级失败:', err)
+    } finally {
+      await refreshChannels(channelType)
     }
   }
-
-  return { success: true, messageKey: 'channelEditor.toast.added' }
+  incompletePlacement.value[channelType] = payload.name
+  return { success: true, messageKey: 'channelEditor.toast.placementIncomplete' }
 }
 
 async function deleteChannel(channelId: number, expectedChannelUid: string, channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   await typeApi.deleteChannel(channelId, expectedChannelUid)
   await refreshChannels(channelType)
@@ -226,7 +199,7 @@ async function pingChannel(channelId: number) {
   const result = await getChannelTypeApi(tab).pingChannel(channelId)
   if (visit !== pingVisit) return
   const current = uniqueChannelsByIdentity(channelsByType.value[tab].channels)
-  const channel = resolveChannelPingTarget(current, target.identity, channelId)
+  const channel = resolveChannelPingTarget(current, target, channelId, result)
   if (!channel) return
   applyPingResult(channel, result, Date.now())
   return result
@@ -250,8 +223,8 @@ async function pingAllChannels() {
     const now = Date.now()
     for (const result of results) {
       const target = targets.get(result.id)
-      if (!target || target.name !== result.name) continue
-      const channel = resolveChannelPingTarget(current, target.identity, result.id)
+      if (!target) continue
+      const channel = resolveChannelPingTarget(current, target, result.id, result)
       if (channel) applyPingResult(channel, result, now)
     }
   } finally {
@@ -260,21 +233,18 @@ async function pingAllChannels() {
 }
 
 async function reorderChannels(order: number[], channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   await typeApi.reorder(order)
   await refreshChannels(channelType)
 }
 
 async function setChannelStatus(channelId: number, status: 'active' | 'suspended' | 'disabled', channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   await typeApi.setStatus(channelId, status)
   await refreshChannels(channelType)
 }
 
 async function resumeChannel(channelId: number, channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   const result = await typeApi.resume(channelId)
   await typeApi.setStatus(channelId, 'active')
@@ -283,7 +253,6 @@ async function resumeChannel(channelId: number, channelType: ChannelType = activ
 }
 
 async function promoteChannel(channelId: number, durationSeconds: number, channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   await typeApi.promote(channelId, durationSeconds)
   await refreshChannels(channelType)
@@ -291,35 +260,34 @@ async function promoteChannel(channelId: number, durationSeconds: number, channe
 
 // ===== Key 管理 =====
 
-async function addApiKey(channelId: number, key: string) {
-  const typeApi = getChannelTypeApi(activeTab.value)
+async function addApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
+  const typeApi = getChannelTypeApi(channelType)
   await typeApi.addApiKey(channelId, key)
-  await refreshChannels()
+  await refreshChannels(channelType)
 }
 
-async function removeApiKey(channelId: number, key: string) {
-  const typeApi = getChannelTypeApi(activeTab.value)
+async function removeApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
+  const typeApi = getChannelTypeApi(channelType)
   await typeApi.removeApiKey(channelId, key)
-  await refreshChannels()
+  await refreshChannels(channelType)
 }
 
 async function restoreApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
-  activeTab.value = channelType
   const typeApi = getChannelTypeApi(channelType)
   await typeApi.restoreApiKey(channelId, key)
   await refreshChannels(channelType)
 }
 
-async function moveApiKeyToTop(channelId: number, key: string) {
-  const typeApi = getChannelTypeApi(activeTab.value)
+async function moveApiKeyToTop(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
+  const typeApi = getChannelTypeApi(channelType)
   await typeApi.moveApiKeyToTop(channelId, key)
-  await refreshChannels()
+  await refreshChannels(channelType)
 }
 
-async function moveApiKeyToBottom(channelId: number, key: string) {
-  const typeApi = getChannelTypeApi(activeTab.value)
+async function moveApiKeyToBottom(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
+  const typeApi = getChannelTypeApi(channelType)
   await typeApi.moveApiKeyToBottom(channelId, key)
-  await refreshChannels()
+  await refreshChannels(channelType)
 }
 
 export function useConsoleChannels() {
@@ -330,6 +298,7 @@ export function useConsoleChannels() {
     dashboardCache,
     isPingingAll,
     refreshError,
+    incompletePlacement,
 
     // 当前 tab 的计算属性
     currentChannelsData,

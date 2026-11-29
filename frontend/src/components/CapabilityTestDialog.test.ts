@@ -127,6 +127,22 @@ describe('能力测试自选模型', () => {
     }
   })
 
+  it('关闭后丢弃迟到的模型列表和来源，刷新按钮不能再使用旧凭证', async () => {
+    let finish!: (value: ModelsResponse) => void
+    vi.mocked(api.getResponsesChannelModels).mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = renderDialog('responses', channel)
+    try {
+      await wrapper.setProps({ modelValue: false })
+      finish({ object: 'list', data: [{ id: 'previous-model', object: 'model', created: 0, owned_by: 'test' }] })
+      await flushPromises()
+      expect(wrapper.findComponent(field).props('items')).toEqual([])
+      await wrapper.find('button[aria-label="capability.refreshModels"]').trigger('click')
+      expect(api.getResponsesChannelModels).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('切换渠道时忽略旧渠道延迟返回的模型列表', async () => {
     let finishOld!: (_value: ModelsResponse) => void
     vi.mocked(api.getResponsesChannelModels).mockReturnValueOnce(new Promise(resolve => { finishOld = resolve }))

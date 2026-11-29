@@ -238,7 +238,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	if promotedChannel != nil && !failedChannels[promotedChannel.Index] {
 		// 促销渠道存在且未失败，直接使用（不检查健康状态，让用户设置的促销渠道有机会尝试）
 		upstream := upstreamFor(promotedChannel.Index)
-		if upstream != nil && len(upstream.APIKeys) > 0 && !s.channelInRuntimeCooldown(kind, promotedChannel.Index) {
+		if upstream != nil && len(upstream.APIKeys) > 0 && !s.channelInRuntimeCooldown(kind, upstream.ChannelUID) {
 			failureRate := s.channelFailureRate(upstream, kind)
 			prefix := kindSchedulerLogPrefix(kind)
 			log.Printf("[%s-Promotion] 促销期优先选择渠道: [%d] %s (失败率: %.1f%%, 绕过健康检查)", prefix, promotedChannel.Index, upstream.Name, failureRate*100)
@@ -276,7 +276,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 					}
 					// 检查渠道是否健康且未处于运行态冷却
 					upstream := upstreamFor(preferredIdx)
-					if upstream != nil && s.channelIsRuntimeAvailable(upstream, kind, preferredIdx) {
+					if upstream != nil && s.channelIsRuntimeAvailable(upstream, kind) {
 						prefix := kindSchedulerLogPrefix(kind)
 						log.Printf("[%s-Affinity] Trace亲和选择渠道: [%d] %s (user: %s)", prefix, preferredIdx, upstream.Name, maskUserID(userID))
 						return finish(upstream, preferredIdx, "trace_affinity"), nil
@@ -330,7 +330,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		}
 
 		// 跳过运行态 cooldown 中的渠道（如 429 Retry-After 或上游账号池临时不可用）
-		if s.channelInRuntimeCooldown(kind, ch.Index) {
+		if s.channelInRuntimeCooldown(kind, upstream.ChannelUID) {
 			prefix := kindSchedulerLogPrefix(kind)
 			log.Printf("[%s-Channel] 跳过运行态 cooldown 中的渠道: [%d] %s", prefix, ch.Index, ch.Name)
 			trace.skipChannel(ch, "priority_order", "runtime_cooldown", "")
@@ -338,7 +338,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		}
 
 		requestModel := config.RequestModelForAgent(model, upstream, opts.AgentRole)
-		if deferred, ratio, scope, cooldown := s.channelRateLimitSoftDeferred(upstream, kind, ch.Index, requestModel, time.Now()); deferred {
+		if deferred, ratio, scope, cooldown := s.channelRateLimitSoftDeferred(upstream, kind, requestModel, time.Now()); deferred {
 			prefix := kindSchedulerLogPrefix(kind)
 			if cooldown {
 				log.Printf("[%s-RateLimit] 软跳过高水位渠道: [%d] %s scope=%s usage=%.0f%% cooldown (high=%.0f%%, recover<%.0f%%/%s)",
@@ -375,7 +375,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	}
 
 	for _, skipped := range softSkipped {
-		if skipped.upstream == nil || !s.channelIsRuntimeAvailable(skipped.upstream, kind, skipped.channel.Index) {
+		if skipped.upstream == nil || !s.channelIsRuntimeAvailable(skipped.upstream, kind) {
 			continue
 		}
 		prefix := kindSchedulerLogPrefix(kind)
@@ -406,7 +406,7 @@ func (s *ChannelScheduler) channelAvailableForCandidateFilter(ch ChannelInfo, up
 	if ch.Status != "active" || upstream == nil || len(upstream.APIKeys) == 0 {
 		return false
 	}
-	if s.channelInRuntimeCooldown(kind, ch.Index) {
+	if s.channelInRuntimeCooldown(kind, upstream.ChannelUID) {
 		return false
 	}
 	return s.channelCircuitState(upstream, kind) != metrics.CircuitStateOpen
@@ -436,11 +436,11 @@ func (s *ChannelScheduler) channelCircuitState(upstream *config.UpstreamConfig, 
 }
 
 // channelInRuntimeCooldown 判断渠道是否处于运行态 cooldown。
-func (s *ChannelScheduler) channelInRuntimeCooldown(kind ChannelKind, channelIndex int) bool {
+func (s *ChannelScheduler) channelInRuntimeCooldown(kind ChannelKind, channelUID string) bool {
 	if s.rateLimitManager == nil {
 		return false
 	}
-	limiter := s.rateLimitManager.Get(kindAPIType(kind), channelIndex)
+	limiter := s.rateLimitManager.Get(kindAPIType(kind), channelUID)
 	if limiter == nil {
 		return false
 	}
@@ -450,7 +450,7 @@ func (s *ChannelScheduler) channelInRuntimeCooldown(kind ChannelKind, channelInd
 
 // ShouldDeferForRateLimit 判断指定渠道或 key/quota scope 是否应因高水位暂缓新请求。
 // 第三个返回值 inCooldown 标识此次软跳是否由 cooldown 触发。
-func (s *ChannelScheduler) ShouldDeferForRateLimit(kind ChannelKind, channelIndex int, scope string, cfg ratelimit.Config, now time.Time) (bool, float64, bool) {
+func (s *ChannelScheduler) ShouldDeferForRateLimit(kind ChannelKind, channelUID, scope string, cfg ratelimit.Config, now time.Time) (bool, float64, bool) {
 	if s == nil || s.rateLimitManager == nil {
 		return false, 0, false
 	}
@@ -459,9 +459,9 @@ func (s *ChannelScheduler) ShouldDeferForRateLimit(kind ChannelKind, channelInde
 	}
 
 	apiType := kindAPIType(kind)
-	limiter := s.rateLimitManager.Get(apiType, channelIndex)
+	limiter := s.rateLimitManager.Get(apiType, channelUID)
 	if scope != "" {
-		limiter = s.rateLimitManager.GetOrCreateScoped(apiType, channelIndex, scope, cfg)
+		limiter = s.rateLimitManager.ForRequest(apiType, channelUID, scope, cfg)
 	}
 	if limiter == nil {
 		return false, 0, false
@@ -477,12 +477,12 @@ func (s *ChannelScheduler) ShouldDeferForRateLimit(kind ChannelKind, channelInde
 	}
 
 	if status.MaxRequests <= 0 && status.MaxConcurrent <= 0 {
-		s.clearRateLimitLoadShed(apiType, channelIndex, scope)
+		s.clearRateLimitLoadShed(apiType, channelUID, scope)
 		return false, 0, false
 	}
 
 	ratio := status.Utilization()
-	key := rateLimitLoadShedKey(apiType, channelIndex, scope)
+	key := rateLimitLoadShedKey(apiType, channelUID, scope)
 
 	s.loadShedMu.Lock()
 	defer s.loadShedMu.Unlock()
@@ -523,11 +523,11 @@ func (s *ChannelScheduler) ShouldDeferForRateLimit(kind ChannelKind, channelInde
 	return true, ratio, false
 }
 
-func (s *ChannelScheduler) clearRateLimitLoadShed(apiType string, channelIndex int, scope string) {
+func (s *ChannelScheduler) clearRateLimitLoadShed(apiType, channelUID, scope string) {
 	if s == nil {
 		return
 	}
-	key := rateLimitLoadShedKey(apiType, channelIndex, scope)
+	key := rateLimitLoadShedKey(apiType, channelUID, scope)
 	s.loadShedMu.Lock()
 	defer s.loadShedMu.Unlock()
 	delete(s.loadShedStates, key)
@@ -577,34 +577,34 @@ func (s *ChannelScheduler) recoverLoadShedStates() {
 	}
 }
 
-func rateLimitLoadShedKey(apiType string, channelIndex int, scope string) string {
+func rateLimitLoadShedKey(apiType, channelUID, scope string) string {
 	if scope == "" {
 		scope = "channel"
 	}
-	return fmt.Sprintf("%s:%d:%s", apiType, channelIndex, scope)
+	return fmt.Sprintf("%s:%q:%s", apiType, channelUID, scope)
 }
 
 // CredentialRateLimitLoad 合并共享上游冷却与独立 Key 的主动限速水位。
-func (s *ChannelScheduler) CredentialRateLimitLoad(kind ChannelKind, channelIndex int, upstream *config.UpstreamConfig, candidate keypool.Candidate, now time.Time) (bool, float64, bool) {
+func (s *ChannelScheduler) CredentialRateLimitLoad(kind ChannelKind, upstream *config.UpstreamConfig, candidate keypool.Candidate, now time.Time) (bool, float64, bool) {
 	if s == nil || s.rateLimitManager == nil {
 		return false, 0, false
 	}
 	if candidate.QuotaGroup != "" {
-		if limiter := s.rateLimitManager.GetScoped(kindAPIType(kind), channelIndex, candidate.Scope); limiter != nil {
+		if limiter := s.rateLimitManager.GetScoped(kindAPIType(kind), upstream.ChannelUID, candidate.Scope); limiter != nil {
 			if cooling, _ := limiter.InCooldown(now); cooling {
 				return true, 1, true
 			}
 		}
 	}
-	return s.ShouldDeferForRateLimit(kind, channelIndex, keypool.LimiterScope(candidate.APIKey, ""), keypool.ConfigForCandidate(*upstream, candidate.Config), now)
+	return s.ShouldDeferForRateLimit(kind, upstream.ChannelUID, keypool.LimiterScope(candidate.APIKey, ""), keypool.ConfigForCandidate(*upstream, candidate.Config), now)
 }
 
-func (s *ChannelScheduler) channelRateLimitSoftDeferred(upstream *config.UpstreamConfig, kind ChannelKind, channelIndex int, model string, now time.Time) (bool, float64, string, bool) {
+func (s *ChannelScheduler) channelRateLimitSoftDeferred(upstream *config.UpstreamConfig, kind ChannelKind, model string, now time.Time) (bool, float64, string, bool) {
 	if upstream == nil || s == nil || s.rateLimitManager == nil {
 		return false, 0, "", false
 	}
 
-	if deferred, ratio, cooldown := s.ShouldDeferForRateLimit(kind, channelIndex, "", ratelimit.Config{}, now); deferred {
+	if deferred, ratio, cooldown := s.ShouldDeferForRateLimit(kind, upstream.ChannelUID, "", ratelimit.Config{}, now); deferred {
 		return true, ratio, "channel", cooldown
 	}
 
@@ -617,7 +617,7 @@ func (s *ChannelScheduler) channelRateLimitSoftDeferred(upstream *config.Upstrea
 	maxScope := ""
 	maxCooldown := false
 	for _, candidate := range candidates {
-		deferred, ratio, cooldown := s.CredentialRateLimitLoad(kind, channelIndex, upstream, candidate, now)
+		deferred, ratio, cooldown := s.CredentialRateLimitLoad(kind, upstream, candidate, now)
 		if ratio > maxRatio {
 			maxRatio = ratio
 			maxScope = candidate.Scope
@@ -655,7 +655,9 @@ func (s *ChannelScheduler) MarkChannelCooldown(kind ChannelKind, channelIndex in
 	if s == nil || s.rateLimitManager == nil || duration <= 0 {
 		return
 	}
-	s.rateLimitManager.SetCooldown(kindAPIType(kind), channelIndex, duration, time.Now())
+	if upstream := s.getUpstreamByIndex(channelIndex, kind); upstream != nil {
+		s.rateLimitManager.SetCooldown(kindAPIType(kind), upstream.ChannelUID, duration, time.Now())
+	}
 }
 
 func (s *ChannelScheduler) channelFailureRate(upstream *config.UpstreamConfig, kind ChannelKind) float64 {
@@ -675,7 +677,7 @@ func (s *ChannelScheduler) channelIsHealthy(upstream *config.UpstreamConfig, kin
 	return s.getMetricsManager(kind).IsChannelHealthyMultiURL(upstream.GetAllBaseURLs(), upstream.APIKeys, NormalizedMetricsServiceType(kind, upstream.ServiceType))
 }
 
-func (s *ChannelScheduler) channelIsRuntimeAvailable(upstream *config.UpstreamConfig, kind ChannelKind, channelIndex int) bool {
+func (s *ChannelScheduler) channelIsRuntimeAvailable(upstream *config.UpstreamConfig, kind ChannelKind) bool {
 	if upstream == nil {
 		return false
 	}
@@ -685,7 +687,7 @@ func (s *ChannelScheduler) channelIsRuntimeAvailable(upstream *config.UpstreamCo
 	if !s.channelIsHealthy(upstream, kind) {
 		return false
 	}
-	return !s.channelInRuntimeCooldown(kind, channelIndex)
+	return !s.channelInRuntimeCooldown(kind, upstream.ChannelUID)
 }
 
 func (s *ChannelScheduler) filterChannelsByContext(cfg config.Config, activeChannels []ChannelInfo, kind ChannelKind, model, agentRole string, subagentRouting *config.SubagentRoutingPolicy, applySubagentRouting bool, requirement *ContextRequirement, trace *SelectionTrace) ([]ChannelInfo, error) {
@@ -945,7 +947,7 @@ func (s *ChannelScheduler) selectFallbackChannelWithRecord(
 		if channelState == metrics.CircuitStateOpen {
 			continue
 		}
-		if s.channelInRuntimeCooldown(kind, ch.Index) {
+		if s.channelInRuntimeCooldown(kind, upstream.ChannelUID) {
 			continue
 		}
 
@@ -1059,12 +1061,12 @@ func (s *ChannelScheduler) findBestAvailableChannelPriority(
 		if upstream == nil || len(upstream.APIKeys) == 0 {
 			continue
 		}
-		if !s.channelIsRuntimeAvailable(upstream, kind, ch.Index) {
+		if !s.channelIsRuntimeAvailable(upstream, kind) {
 			continue
 		}
 		effectiveUpstream := config.WithSubagentRouting(upstream, subagentRouting, applySubagentRouting)
 		requestModel := config.RequestModelForAgent(model, effectiveUpstream, agentRole)
-		if deferred, _, _, _ := s.channelRateLimitSoftDeferred(upstream, kind, ch.Index, requestModel, time.Now()); deferred {
+		if deferred, _, _, _ := s.channelRateLimitSoftDeferred(upstream, kind, requestModel, time.Now()); deferred {
 			continue
 		}
 

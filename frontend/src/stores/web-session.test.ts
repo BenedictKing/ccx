@@ -155,6 +155,41 @@ describe('Web 登录会话', () => {
     expect(auth.authLoading).toBe(false)
   })
 
+  it.each(['登录先返回', '面板先返回'])('并发 401 在%s时只记录一次登录失败', async order => {
+    const { auth, controller } = await openClient()
+    const verify = deferred<Response>()
+    const panel = deferred<Response>()
+    wire.mockReturnValueOnce(verify.promise).mockReturnValueOnce(panel.promise)
+    auth.setAuthKeyInput('fixture')
+    const login = controller.handleAuthSubmit()
+    const refresh = controller.refreshChannels()
+    const unauthorized = () => Response.json({}, { status: 401 })
+    if (order === '登录先返回') {
+      verify.resolve(unauthorized())
+      await login
+      panel.resolve(unauthorized())
+    } else {
+      panel.resolve(unauthorized())
+      await refresh
+      verify.resolve(unauthorized())
+    }
+    await Promise.all([login, refresh])
+    expect(auth.isAuthenticated).toBe(false)
+    expect(auth.authAttempts).toBe(1)
+    expect(auth.authError).toBe('toast.accessKeyInvalidRemaining')
+  })
+
+  it('手动刷新收到当前会话的 401 时，登录框显示凭证失效且不计入尝试', async () => {
+    const { auth, controller } = await openClient()
+    auth.setApiKey('fixture')
+    auth.setAuthError('')
+    wire.mockResolvedValueOnce(Response.json({}, { status: 401 }))
+    await controller.refreshChannels()
+    expect(controller.showAuthDialog.value).toBe(true)
+    expect(auth.authError).toBeTruthy()
+    expect(auth.authAttempts).toBe(0)
+  })
+
   it('注销后完成的删除不会触发新会话刷新', async () => {
     const { auth, store, controller } = await openClient()
     auth.setApiKey('fixture')

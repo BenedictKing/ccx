@@ -301,12 +301,7 @@ export interface SchedulerStatsResponse {
   circuitBackoffMax?: string
 }
 
-export interface PingResult {
-  success: boolean
-  latency: number
-  status: string
-  error?: string
-}
+export type { PingResult } from '../../../../shared/channel-ping'
 
 export interface ResumeChannelResponse {
   success: boolean

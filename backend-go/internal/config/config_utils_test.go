@@ -181,7 +181,7 @@ func TestParseSupportedModelInput(t *testing.T) {
 }
 
 func TestSplitSupportedModelRulesSeparators(t *testing.T) {
-	includes, excludes := splitSupportedModelRules([]string{"GPT-5*、ada*", "!*image*"})
+	includes, excludes := SplitSupportedModelRules([]string{"GPT-5*、ada*", "!*image*"})
 	wantIncludes := []string{"GPT-5*", "ada*"}
 	wantExcludes := []string{"*image*"}
 

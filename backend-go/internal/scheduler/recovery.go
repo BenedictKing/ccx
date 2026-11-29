@@ -128,23 +128,6 @@ func MissedScheduledRecoveryTimeUTC(lastChecked, now time.Time) (time.Time, bool
 	return time.Time{}, false
 }
 
-func shouldSkipScheduledRecovery(disabledAt, recoverAt string, now time.Time) bool {
-	if recoverAt != "" {
-		parsed, err := time.Parse(time.RFC3339, recoverAt)
-		if err == nil {
-			return now.Before(parsed.UTC())
-		}
-	}
-	if disabledAt == "" {
-		return false
-	}
-	parsed, err := time.Parse(time.RFC3339, disabledAt)
-	if err != nil {
-		return false
-	}
-	return now.Sub(parsed.UTC()) < time.Hour
-}
-
 func kindAPIType(kind ChannelKind) string {
 	switch kind {
 	case ChannelKindResponses:
@@ -168,101 +151,29 @@ func (s *ChannelScheduler) scheduledRecoveryKinds() []ChannelKind {
 
 func (s *ChannelScheduler) restoreScheduledKeysForKind(kind ChannelKind, now time.Time) ([]ScheduledRecoveryResult, error) {
 	cfg := s.configManager.GetConfig()
-	var upstreams []config.UpstreamConfig
-	switch kind {
-	case ChannelKindResponses:
-		upstreams = cfg.ResponsesUpstream
-	case ChannelKindGemini:
-		upstreams = cfg.GeminiUpstream
-	case ChannelKindChat:
-		upstreams = cfg.ChatUpstream
-	case ChannelKindImages:
-		upstreams = cfg.ImagesUpstream
-	case ChannelKindVectors:
-		upstreams = cfg.VectorsUpstream
-	default:
-		upstreams = cfg.Upstream
-	}
-
+	upstreams := config.UpstreamsForProtocol(cfg, string(kind))
 	metricsManager := s.getMetricsManager(kind)
 	apiType := kindAPIType(kind)
-	results := make([]ScheduledRecoveryResult, 0)
-
+	var results []ScheduledRecoveryResult
 	for idx, upstream := range upstreams {
-		if upstream.Status == "disabled" {
+		if upstream.Status == "disabled" || (len(upstream.DisabledAPIKeys) == 0 && len(upstream.DisabledKeyModels) == 0) {
 			continue
 		}
-
-		// (Key,模型) 组合级限制：到期后清理，与整 Key 拉黑恢复相互独立。
-		restoredKeyModels, err := s.configManager.RestoreExpiredKeyModels(apiType, idx, now)
+		recovery, err := s.configManager.RestoreScheduledChannelKeys(apiType, idx, upstream, now)
 		if err != nil {
 			return nil, err
 		}
-
-		keysToRestore := make([]string, 0)
-		for _, dk := range upstream.DisabledAPIKeys {
-			if !config.IsAutoRecoverableDisabledReason(dk.Reason) {
-				continue
-			}
-			if shouldSkipScheduledRecovery(dk.DisabledAt, dk.RecoverAt, now) {
-				continue
-			}
-			keysToRestore = append(keysToRestore, dk.Key)
-		}
-		if len(keysToRestore) == 0 {
-			// 无整 Key 恢复，但可能有 (Key,模型) 组合被恢复，需单独上报。
-			if len(restoredKeyModels) > 0 {
-				name := upstream.Name
-				if updated := s.getUpstreamByIndex(idx, kind); updated != nil {
-					name = updated.Name
-				}
-				results = append(results, ScheduledRecoveryResult{
-					Kind:              kind,
-					ChannelIndex:      idx,
-					ChannelName:       name,
-					RestoredKeyModels: restoredKeyModels,
-				})
-			}
+		if len(recovery.RestoredKeys) == 0 && len(recovery.RestoredKeyModels) == 0 {
 			continue
 		}
-
-		restoreResult, err := transitions.RestoreDisabledKeysAndActivate(
-			func(keys []string) ([]string, error) {
-				return s.configManager.RestoreDisabledKeys(apiType, idx, keys)
-			},
-			func(_ string, apiKey string) {
-				for _, baseURL := range upstream.GetAllBaseURLs() {
-					metricsManager.MoveKeyToHalfOpen(baseURL, apiKey, NormalizedMetricsServiceType(kind, upstream.ServiceType))
-				}
-			},
-			func(status string) error {
-				return s.setChannelStatusByKind(idx, kind, status)
-			},
-			func() bool {
-				latest := s.getUpstreamByIndex(idx, kind)
-				return latest != nil && upstream.Status == "suspended" && len(upstream.APIKeys) == 0 && latest.Status == "suspended"
-			},
-			keysToRestore,
-		)
-		if err != nil {
-			return nil, err
-		}
-		if len(restoreResult.RestoredKeys) == 0 && len(restoredKeyModels) == 0 {
-			continue
-		}
-
-		updatedUpstream := s.getUpstreamByIndex(idx, kind)
-		if updatedUpstream == nil {
-			continue
-		}
-
+		transitions.HalfOpenRestoredKeys(metricsManager, recovery, NormalizedMetricsServiceType(kind, recovery.ServiceType))
 		results = append(results, ScheduledRecoveryResult{
 			Kind:              kind,
 			ChannelIndex:      idx,
-			ChannelName:       updatedUpstream.Name,
-			RestoredKeys:      restoreResult.RestoredKeys,
-			RestoredKeyModels: restoredKeyModels,
-			ActivatedChannel:  restoreResult.ActivatedChannel,
+			ChannelName:       recovery.ChannelName,
+			RestoredKeys:      recovery.RestoredKeys,
+			RestoredKeyModels: recovery.RestoredKeyModels,
+			ActivatedChannel:  recovery.ActivatedChannel,
 		})
 	}
 

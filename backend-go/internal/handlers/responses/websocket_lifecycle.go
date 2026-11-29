@@ -2,6 +2,7 @@ package responses
 
 import (
 	"context"
+	"maps"
 	"sync"
 	"time"
 
@@ -11,28 +12,28 @@ import (
 // WebSocketConnectionTracker closes upgraded connections and waits for their handlers before stores close.
 type WebSocketConnectionTracker struct {
 	mu          sync.Mutex
-	connections map[*websocket.Conn]struct{}
-	closing     bool
+	connections map[*websocket.Conn]context.CancelFunc
+	shutdown    context.Context
 	changed     chan struct{}
 }
 
 // NewWebSocketConnectionTracker creates the gateway-owned upgraded-connection registry.
 func NewWebSocketConnectionTracker() *WebSocketConnectionTracker {
 	return &WebSocketConnectionTracker{
-		connections: make(map[*websocket.Conn]struct{}),
+		connections: make(map[*websocket.Conn]context.CancelFunc),
 		changed:     make(chan struct{}),
 	}
 }
 
 // Register tracks a hijacked connection until its handler returns.
-func (t *WebSocketConnectionTracker) Register(conn *websocket.Conn) bool {
+func (t *WebSocketConnectionTracker) Register(conn *websocket.Conn, cancel context.CancelFunc) bool {
 	t.mu.Lock()
-	if t.closing {
+	if shutdown := t.shutdown; shutdown != nil {
 		t.mu.Unlock()
-		closeWebSocketForShutdown(conn, time.Now().Add(100*time.Millisecond))
+		closeWebSocketForShutdown(shutdown, conn, cancel)
 		return false
 	}
-	t.connections[conn] = struct{}{}
+	t.connections[conn] = cancel
 	t.mu.Unlock()
 	return true
 }
@@ -51,21 +52,11 @@ func (t *WebSocketConnectionTracker) Unregister(conn *websocket.Conn) {
 // Shutdown sends 1001, closes upgraded connections and waits until their handlers return.
 func (t *WebSocketConnectionTracker) Shutdown(ctx context.Context) error {
 	t.mu.Lock()
-	t.closing = true
-	connections := t.snapshotLocked()
+	t.shutdown = ctx
+	connections := maps.Clone(t.connections)
 	t.mu.Unlock()
-	for _, conn := range connections {
-		if err := ctx.Err(); err != nil {
-			for _, remaining := range connections {
-				_ = remaining.Close()
-			}
-			return err
-		}
-		deadline := time.Now().Add(100 * time.Millisecond)
-		if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
-			deadline = ctxDeadline
-		}
-		closeWebSocketForShutdown(conn, deadline)
+	for conn, cancel := range connections {
+		closeWebSocketForShutdown(ctx, conn, cancel)
 	}
 
 	for {
@@ -80,28 +71,20 @@ func (t *WebSocketConnectionTracker) Shutdown(ctx context.Context) error {
 		select {
 		case <-changed:
 		case <-ctx.Done():
-			t.mu.Lock()
-			remaining := t.snapshotLocked()
-			t.mu.Unlock()
-			for _, conn := range remaining {
-				_ = conn.Close()
-			}
 			return ctx.Err()
 		}
 	}
 }
 
-func (t *WebSocketConnectionTracker) snapshotLocked() []*websocket.Conn {
-	connections := make([]*websocket.Conn, 0, len(t.connections))
-	for conn := range t.connections {
-		connections = append(connections, conn)
+func closeWebSocketForShutdown(ctx context.Context, conn *websocket.Conn, cancel context.CancelFunc) {
+	if ctx.Err() == nil {
+		deadline := time.Now().Add(100 * time.Millisecond)
+		if limit, ok := ctx.Deadline(); ok && limit.Before(deadline) {
+			deadline = limit
+		}
+		_ = conn.WriteControl(websocket.CloseMessage,
+			websocket.FormatCloseMessage(websocket.CloseGoingAway, "server shutting down"), deadline)
 	}
-	return connections
-}
-
-func closeWebSocketForShutdown(conn *websocket.Conn, deadline time.Time) {
-	_ = conn.WriteControl(websocket.CloseMessage,
-		websocket.FormatCloseMessage(websocket.CloseGoingAway, "server shutting down"),
-		deadline)
+	cancel()
 	_ = conn.Close()
 }

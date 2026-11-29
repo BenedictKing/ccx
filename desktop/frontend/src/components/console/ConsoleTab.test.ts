@@ -5,17 +5,18 @@ import ConsoleTab from './ConsoleTab.vue'
 const status = ref({ running: true })
 const activeTab = ref('messages')
 const refreshError = ref('')
+const incompletePlacement = ref<Record<string, string | undefined>>({})
 
 vi.mock('@/composables/useStatus', () => ({
   useStatus: () => ({ status }),
 }))
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string, params?: { name: string }) => params ? `${key} ${params.name}` : key }),
 }))
 
 vi.mock('@/composables/useConsoleChannels', () => ({
-  useConsoleChannels: () => ({ activeTab, refreshError }),
+  useConsoleChannels: () => ({ activeTab, refreshError, incompletePlacement }),
 }))
 
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
@@ -39,6 +40,7 @@ describe('ConsoleTab', () => {
     status.value = { running: true }
     activeTab.value = 'messages'
     refreshError.value = ''
+    incompletePlacement.value = {}
     root = document.createElement('div')
     document.body.append(root)
     errors = []
@@ -54,6 +56,28 @@ describe('ConsoleTab', () => {
   function captureUnhandledRejection(event: PromiseRejectionEvent) {
     errors.push(event.reason)
   }
+
+  it('只在对应协议显示创建后放置失败的渠道，并允许关闭提示', async () => {
+    incompletePlacement.value = { messages: 'created' }
+    const app = createApp(ConsoleTab)
+    app.mount(root)
+    try {
+      expect(root.textContent).toContain('channelEditor.toast.placementIncomplete created')
+      findButton('OpenAI Chat').click()
+      await nextTick()
+      expect(root.textContent).not.toContain('channelEditor.toast.placementIncomplete')
+      findButton('Claude').click()
+      await nextTick()
+      refreshError.value = 'offline'
+      await nextTick()
+      expect(root.textContent).toContain('channelEditor.toast.placementIncomplete created')
+      findButton('common.dismiss').click()
+      await nextTick()
+      expect(root.textContent).not.toContain('channelEditor.toast.placementIncomplete')
+    } finally {
+      app.unmount()
+    }
+  })
 
   it('keeps management dashboard scoped to channel protocol tabs', async () => {
     const updates: string[] = []

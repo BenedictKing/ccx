@@ -39,6 +39,7 @@ import { isValidUrl, normalizeModelCapabilities } from '../utils/editChannelHelp
 export interface EditChannelModalProps {
   show: boolean
   channel?: Channel | null
+  bindingChannel?: Channel
   channelType?: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 }
 
@@ -195,7 +196,36 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   })
 
   const managedMultiplier = computed(() => !!props.channel?.siteAccountUid &&
-    !!form.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId))
+    !!props.channel.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId))
+
+  watch(() => [props.channel, props.channel?.apiKeyConfigs, props.channel?.groupMultiplier, managedMultiplier.value] as const,
+    ([channel, saved, multiplier, managed], [previousChannel, previous, previousMultiplier]) => {
+      if (!props.show || !channel?.channelUid || channel !== previousChannel) return
+      if (managed || form.groupMultiplier === (previousMultiplier ?? null)) {
+        form.groupMultiplier = multiplier ?? null
+      }
+      if (saved === previous) return
+
+      // 只合入绑定接口管理的字段，保留 Key 参数、Key 列表和其余表单草稿。
+      const oldConfigs = new Map(previous?.map(config => [config.key, config]))
+      const newConfigs = new Map(saved?.map(config => [config.key, config]))
+      for (const key of new Set([...oldConfigs.keys(), ...newConfigs.keys()])) {
+        const before = oldConfigs.get(key)
+        const after = newConfigs.get(key)
+        if (!before?.sourceAccountUid && !after?.sourceAccountUid) continue
+        const fields = ['sourceAccountUid', 'sourceRemoteTokenId', 'quotaGroup', 'remoteStatus'] as const
+        if (fields.every(field => before?.[field] === after?.[field])) continue
+        const draft = form.apiKeyConfigs?.find(config => config.key === key)
+        if (draft) {
+          Object.assign(draft, {
+            sourceAccountUid: after?.sourceAccountUid, sourceRemoteTokenId: after?.sourceRemoteTokenId,
+            quotaGroup: after?.quotaGroup, remoteStatus: after?.remoteStatus,
+          })
+        } else if (after) {
+          (form.apiKeyConfigs ??= []).push({ ...after })
+        }
+      }
+    })
   const channelTypeRef = computed(() => props.channelType)
   const {
     serviceTypeOptions,

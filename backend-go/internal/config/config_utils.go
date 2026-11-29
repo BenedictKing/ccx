@@ -796,24 +796,39 @@ func (u *UpstreamConfig) ExplainModelSupport(model string) (bool, string) {
 		return true, ""
 	}
 
-	includes, excludes := splitSupportedModelRules(u.SupportedModels)
-	for _, pattern := range excludes {
-		if matchSupportedModelPattern(pattern, model) {
-			return false, "命中排除规则 !" + pattern
-		}
+	includes, excludes := SplitSupportedModelRules(u.SupportedModels)
+	if pattern := firstMatchingModelPattern(excludes, model); pattern != "" {
+		return false, "命中排除规则 !" + pattern
 	}
-	if len(includes) == 0 {
+	if len(includes) == 0 || firstMatchingModelPattern(includes, model) != "" {
 		return true, ""
-	}
-	for _, pattern := range includes {
-		if matchSupportedModelPattern(pattern, model) {
-			return true, ""
-		}
 	}
 	return false, "未命中包含规则"
 }
 
-func splitSupportedModelRules(rules []string) (includes []string, excludes []string) {
+func firstMatchingModelPattern(patterns []string, model string) string {
+	for _, pattern := range patterns {
+		if matchSupportedModelPattern(pattern, model) {
+			return pattern
+		}
+	}
+	return ""
+}
+
+// ExplicitSupportedModelIDs 返回白名单中可枚举且未被排除的具体模型。
+func (u *UpstreamConfig) ExplicitSupportedModelIDs() []string {
+	includes, excludes := SplitSupportedModelRules(u.SupportedModels)
+	var ids []string
+	for _, id := range includes {
+		if !strings.Contains(id, "*") && firstMatchingModelPattern(excludes, id) == "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// SplitSupportedModelRules 按路由语法拆分有效的包含规则和排除规则，排除规则不含前导 !。
+func SplitSupportedModelRules(rules []string) (includes []string, excludes []string) {
 	includes = make([]string, 0, len(rules))
 	excludes = make([]string, 0, len(rules))
 	for _, rawRule := range rules {

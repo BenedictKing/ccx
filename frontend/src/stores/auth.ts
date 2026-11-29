@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 interface AuthState {
   apiKey: string | null
   sessionVersion: number
+  unauthorizedSession: number | null
   authError: string
   authAttempts: number
   authLockoutTime: number | null
@@ -28,6 +29,7 @@ export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     apiKey: null,
     sessionVersion: 0,
+    unauthorizedSession: null,
     authError: '',
     authAttempts: 0,
     authLockoutTime: null,
@@ -48,6 +50,7 @@ export const useAuthStore = defineStore('auth', {
 
   actions: {
     setApiKey(key: string | null) {
+      this.unauthorizedSession = null
       this.apiKey = key
       // 同一密钥重新登录也是新会话。版本仅在当前页面进程内有效。
       this.sessionVersion++
@@ -64,6 +67,19 @@ export const useAuthStore = defineStore('auth', {
       this.authLoading = false
       this.isAutoAuthenticating = false
       this.isInitialized = true
+    },
+
+    invalidateSession(version: number, message: string) {
+      // 同一次登录的并发 401 共用注销结果，允许登录校验报告自己的失败。
+      if (this.unauthorizedSession !== version) {
+        this.assertSession(version)
+        if (this.apiKey) {
+          this.clearAuth()
+          this.unauthorizedSession = version
+          this.authError = message
+        }
+      }
+      return this.sessionVersion
     },
 
     assertSession(version: number) {

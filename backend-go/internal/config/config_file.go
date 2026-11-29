@@ -76,8 +76,14 @@ func writeConfigFile(path string, data []byte) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err = tmp.Write(data); err == nil && info != nil {
+	if info != nil {
 		err = preserveConfigPermissions(tmp, info)
+		if err == nil {
+			err = copyConfigACL(target, tmp.Name())
+		}
+	}
+	if err == nil {
+		_, err = tmp.Write(data)
 	}
 	if err == nil {
 		err = tmp.Sync()

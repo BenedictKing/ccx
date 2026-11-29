@@ -5,8 +5,102 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
+
+func TestConcurrencyFIFOAcrossReleaseAndReload(t *testing.T) {
+	for _, expand := range []bool{false, true} {
+		name := "release"
+		if expand {
+			name = "raise_limit"
+		}
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				l := NewChannelLimiter(Config{MaxConcurrent: 1}, time.Now())
+				held := takePermit(t, l)
+				defer held()
+				type grant struct {
+					index   int
+					release func()
+					err     error
+				}
+				acquired := make(chan grant, 3)
+				for i := range 3 {
+					go func() {
+						release, err := l.Acquire(t.Context(), time.Minute, time.Now())
+						acquired <- grant{i, release, err}
+					}()
+					synctest.Wait()
+				}
+				if expand {
+					l.UpdateConfig(Config{MaxConcurrent: 2})
+				} else {
+					held()
+				}
+				for i := range 3 {
+					if release, err := l.Acquire(t.Context(), 0, time.Now()); err != ErrAcquireBusy {
+						release()
+						t.Fatalf("new arrival took slot before waiter %d: %v", i, err)
+					}
+					got := <-acquired
+					if got.err != nil {
+						t.Fatalf("waiter %d: %v", got.index, got.err)
+					}
+					if got.index != i {
+						t.Fatalf("admitted waiter %d before %d", got.index, i)
+					}
+					got.release()
+				}
+				held()
+				if active := l.Status(time.Now()).ActiveRequests; active != 0 {
+					t.Fatalf("%d permits still held", active)
+				}
+			})
+		})
+	}
+}
+
+func TestConcurrencyCanceledAndExpiredWaitersReturnSlots(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := NewChannelLimiter(Config{MaxConcurrent: 1}, time.Now())
+		held := takePermit(t, l)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		canceled := make(chan error, 1)
+		go func() {
+			release, err := l.Acquire(ctx, time.Minute, time.Now())
+			release()
+			canceled <- err
+		}()
+		synctest.Wait()
+		if _, err := l.Acquire(t.Context(), time.Second, time.Now()); err != ErrAcquireBusy {
+			t.Fatalf("queued request should time out: %v", err)
+		}
+		next := make(chan func(), 1)
+		go func() {
+			release, err := l.Acquire(t.Context(), time.Minute, time.Now())
+			if err != nil {
+				t.Errorf("next waiter: %v", err)
+			}
+			next <- release
+		}()
+		synctest.Wait()
+		// 保证取消和扩容都发生在等待者从队列撤出之前。
+		l.mu.Lock()
+		cancel()
+		l.applyConfig(Config{MaxConcurrent: 2})
+		l.mu.Unlock()
+		if err := <-canceled; err != context.Canceled {
+			t.Fatalf("canceled waiter: %v", err)
+		}
+		release := <-next
+		checkPermits(t, l, 2, 2)
+		release()
+		held()
+		checkPermits(t, l, 0, 2)
+	})
+}
 
 // ── 令牌桶 ──
 

@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"iter"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -30,6 +31,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/handlers/messages"
 	"github.com/BenedictKing/ccx/internal/handlers/responses"
 	"github.com/BenedictKing/ccx/internal/handlers/vectors"
+	"github.com/BenedictKing/ccx/internal/keypool"
 	"github.com/BenedictKing/ccx/internal/logger"
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/middleware"
@@ -304,6 +306,44 @@ func main() {
 	runGateway(cliOpts, startHTTPServer)
 }
 
+// 渠道只计总并发，凭证独立计算 RPM 和并发。初始化、热重载与请求校验使用相同作用域。
+func channelRateLimits(upstream *config.UpstreamConfig) iter.Seq2[string, ratelimit.Config] {
+	return func(yield func(string, ratelimit.Config) bool) {
+		if !yield("", ratelimit.Config{MaxConcurrent: upstream.RateLimitMaxConcurrent}) {
+			return
+		}
+		for _, candidate := range keypool.CandidatesForModel(upstream, nil, "") {
+			if !yield(keypool.LimiterScope(candidate.APIKey, ""), keypool.ConfigForCandidate(*upstream, candidate.Config)) {
+				return
+			}
+		}
+	}
+}
+
+func applyChannelRateLimits(manager *ratelimit.Manager, cfg config.Config) {
+	for _, apiType := range []string{"Messages", "Chat", "Responses", "Gemini", "Images", "Vectors"} {
+		for _, upstream := range config.UpstreamsForProtocol(cfg, strings.ToLower(apiType)) {
+			for scope, limits := range channelRateLimits(&upstream) {
+				manager.GetOrCreateScoped(apiType, upstream.ChannelUID, scope, limits)
+			}
+		}
+	}
+}
+
+func currentRateLimitConfig(cfg config.Config, apiType, channelUID, scope string) (ratelimit.Config, bool) {
+	for _, upstream := range config.UpstreamsForProtocol(cfg, strings.ToLower(apiType)) {
+		if upstream.ChannelUID == channelUID {
+			for current, limits := range channelRateLimits(&upstream) {
+				if current == scope {
+					return limits, true
+				}
+			}
+			break
+		}
+	}
+	return ratelimit.Config{}, false
+}
+
 func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) error) {
 	// 加载环境变量
 	if err := godotenv.Load(); err != nil {
@@ -472,31 +512,18 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	cfgManager.RegisterOnConfigChange(applyCircuitBreakerConfig)
 
 	// 初始化主动限速管理器（渠道并发与服务退避；RPM 由各 Key 独立计数）
-	rateLimitManager := ratelimit.NewManager()
-	applyRateLimitConfig := func(cfg config.Config) {
-		channelTypes := []struct {
-			apiType   string
-			upstreams []config.UpstreamConfig
-		}{
-			{"Messages", cfg.Upstream},
-			{"Chat", cfg.ChatUpstream},
-			{"Responses", cfg.ResponsesUpstream},
-			{"Gemini", cfg.GeminiUpstream},
-			{"Images", cfg.ImagesUpstream},
-			{"Vectors", cfg.VectorsUpstream},
-		}
-		for _, ct := range channelTypes {
-			for idx, upstream := range ct.upstreams {
-				autoFromHeaders := upstream.RateLimitAutoFromHeaders != nil && *upstream.RateLimitAutoFromHeaders
-				rateLimitManager.GetOrCreate(ct.apiType, idx, ratelimit.Config{
-					MaxConcurrent:   upstream.RateLimitMaxConcurrent,
-					AutoFromHeaders: autoFromHeaders,
-				})
-			}
-		}
+	rateLimitManager := ratelimit.NewManagerWithConfigLookup(func(apiType, uid, scope string) (ratelimit.Config, bool) {
+		return currentRateLimitConfig(cfgManager.GetConfig(), apiType, uid, scope)
+	})
+	// 配置回调异步执行。串行读取当前配置，防止较早的回调覆盖新上限。
+	var rateLimitConfigMu sync.Mutex
+	applyRateLimitConfig := func() {
+		rateLimitConfigMu.Lock()
+		defer rateLimitConfigMu.Unlock()
+		applyChannelRateLimits(rateLimitManager, cfgManager.GetConfig())
 	}
-	applyRateLimitConfig(cfgManager.GetConfig())
-	cfgManager.RegisterOnConfigChange(applyRateLimitConfig)
+	cfgManager.RegisterOnConfigChange(func(config.Config) { applyRateLimitConfig() })
+	applyRateLimitConfig()
 	log.Printf("[RateLimit-Init] 主动限速管理器已初始化")
 
 	// 初始化 URL 管理器（非阻塞，动态排序）

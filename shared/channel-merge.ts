@@ -1,12 +1,12 @@
-interface MergeableChannel {
+import { measuredChannelUid, type ChannelPingRow, type LocalChannelLatency, type PingResult } from './channel-ping'
+
+interface MergeableChannel extends LocalChannelLatency {
   index: number
   channelUid?: string
   name: string
   serviceType: string
   baseUrl: string
   baseUrls?: readonly string[]
-  latency?: number | null
-  latencyTestTime?: number
   apiKeys: readonly string[]
   apiKeyConfigs?: readonly unknown[]
   disabledApiKeys?: readonly unknown[]
@@ -52,23 +52,31 @@ export function uniqueChannelsByIdentity<T extends MergeableChannel>(channels: r
   return unique
 }
 
+interface ChannelPingTarget {
+  identity: string
+  name: string
+}
+
 // 索引只用于解释本次请求的返回值；保存身份字符串，避免后续刷新改变目标。
 export function captureChannelPingTargets<T extends MergeableChannel>(channels: readonly T[]) {
-  const targets = new Map<number, { identity: string; name: string }>()
+  const targets = new Map<number, ChannelPingTarget>()
   for (const [identity, channel] of uniqueChannelsByIdentity(channels)) {
     if (channel) targets.set(channel.index, { identity, name: channel.name })
   }
   return targets
 }
 
-// 当前 ping 回包不含 UID，原索引换人时不能确认服务端实际测了哪个渠道。
 export function resolveChannelPingTarget<T extends MergeableChannel>(
   current: ReadonlyMap<string, T | null>,
-  identity: string,
+  target: ChannelPingTarget,
   requestedIndex: number,
+  result: PingResult | ChannelPingRow,
 ): T | undefined {
-  const channel = current.get(identity)
-  return channel?.index === requestedIndex ? channel : undefined
+  const channel = current.get(target.identity)
+  if (!channel) return
+  if (result.channelUid) return channel.channelUid === result.channelUid ? channel : undefined
+  // 旧响应只能在原索引回写；批量测速还可以核对发起时的名称。
+  if (channel.index === requestedIndex && (!('id' in result) || result.name === target.name)) return channel
 }
 
 export function mergeChannelsWithLocalData<T extends MergeableChannel>(
@@ -91,16 +99,15 @@ export function mergeChannelsWithLocalData<T extends MergeableChannel>(
   return channels.map(newCh => {
     const id = channelIdentity(newCh)
     const existingCh = incoming.get(id) ? existing.get(id) : undefined
-    // 只有在 5 分钟有效期内才保留本地延迟测试结果
-    if (existingCh?.latencyTestTime && existingCh.latencyTestTime > validSince) {
-      const merged = {
-        ...newCh,
-        latency: existingCh.latency,
-        latencyTestTime: existingCh.latencyTestTime
-      }
-      return freezeImmutableFields(merged)
-    }
-    return freezeImmutableFields(newCh)
+    if (!existingCh?.latencyTestTime || existingCh.latencyTestTime <= validSince) return freezeImmutableFields(newCh)
+    const measuredUid = existingCh[measuredChannelUid]
+    if (newCh.index !== existingCh.index && (!measuredUid || measuredUid !== newCh.channelUid)) return freezeImmutableFields(newCh)
+    return freezeImmutableFields({
+      ...newCh,
+      latency: existingCh.latency,
+      latencyTestTime: existingCh.latencyTestTime,
+      [measuredChannelUid]: measuredUid,
+    })
   })
 }
 

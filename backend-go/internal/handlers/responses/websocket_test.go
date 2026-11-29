@@ -1,6 +1,7 @@
 package responses
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -261,17 +262,29 @@ func TestResponsesWebSocketHandler_NonResponsesUpstreamKeepsHTTPBridge(t *testin
 
 func newResponsesWebSocketTestRouter(t *testing.T, upstream config.UpstreamConfig, stores ...*metrics.RoutingStore) *gin.Engine {
 	t.Helper()
+	return newTrackedResponsesWebSocketTestRouter(t, upstream, NewWebSocketConnectionTracker(), stores...)
+}
+
+func newTrackedResponsesWebSocketTestRouter(t *testing.T, upstream config.UpstreamConfig, tracker *WebSocketConnectionTracker, stores ...*metrics.RoutingStore) *gin.Engine {
+	t.Helper()
 	cfgManager := setupResponsesTestConfigManager(t, []config.UpstreamConfig{upstream})
+	newMetrics := func() *metrics.MetricsManager {
+		manager := metrics.NewMetricsManager()
+		t.Cleanup(manager.Stop)
+		return manager
+	}
+	affinity := session.NewTraceAffinityManager()
+	t.Cleanup(affinity.Stop)
 	channelScheduler := scheduler.NewChannelScheduler(
-		cfgManager,
-		metrics.NewMetricsManager(),
-		metrics.NewMetricsManager(),
-		metrics.NewMetricsManager(),
-		metrics.NewMetricsManager(),
-		metrics.NewMetricsManager(),
-		session.NewTraceAffinityManager(),
-		nil,
+		cfgManager, newMetrics(), newMetrics(), newMetrics(), newMetrics(), newMetrics(), affinity, nil,
 	)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := tracker.Shutdown(ctx); err != nil {
+			t.Errorf("WebSocket test handler did not drain: %v", err)
+		}
+	})
 	envCfg := &config.EnvConfig{
 		ProxyAccessKey:     "secret-key",
 		MaxRequestBodySize: 1024 * 1024,
@@ -281,7 +294,7 @@ func newResponsesWebSocketTestRouter(t *testing.T, upstream config.UpstreamConfi
 	if len(stores) > 0 {
 		r.Use(common.RoutingStoreMiddleware(stores[0]))
 	}
-	r.GET("/v1/responses", WebSocketHandler(envCfg, cfgManager, session.NewSessionManager(time.Hour, 100, 100000), channelScheduler))
+	r.GET("/v1/responses", WebSocketHandler(envCfg, cfgManager, session.NewSessionManager(time.Hour, 100, 100000), channelScheduler, tracker))
 	return r
 }
 

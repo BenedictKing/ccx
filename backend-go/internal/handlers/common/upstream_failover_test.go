@@ -286,12 +286,12 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 			}
 
 			now := time.Now()
-			deferred, _, cooldown := channelScheduler.ShouldDeferForRateLimit(scheduler.ChannelKindMessages, 0, "", ratelimit.Config{}, now)
+			deferred, _, cooldown := channelScheduler.ShouldDeferForRateLimit(scheduler.ChannelKindMessages, upstream.ChannelUID, "", ratelimit.Config{}, now)
 			if deferred != (tt.cooldown > 0) || cooldown != (tt.cooldown > 0) {
 				t.Fatalf("deferred=%v cooldown=%v, want duration %s", deferred, cooldown, tt.cooldown)
 			}
 			if tt.cooldown > 0 {
-				until := rateLimitManager.Get("Messages", 0).Status(now).CooldownUntil
+				until := rateLimitManager.Get("Messages", upstream.ChannelUID).Status(now).CooldownUntil
 				if until.Before(started.Add(tt.cooldown)) || until.After(now.Add(tt.cooldown)) {
 					t.Errorf("cooldown until %s, want %s after upstream response", until, tt.cooldown)
 				}
@@ -863,7 +863,7 @@ func TestUpstreamRetryAfterUsesCredentialQuotaFor429(t *testing.T) {
 			manager := ratelimit.NewManager()
 			defer manager.Stop()
 			sch.SetRateLimitManager(manager)
-			limiter := manager.GetOrCreate("Messages", 0, ratelimit.Config{RPM: 5, AutoFromHeaders: true})
+			limiter := manager.GetOrCreate("Messages", upstream.ChannelUID, ratelimit.Config{RPM: 5, AutoFromHeaders: true})
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
 			handled, key, _, _, _, err := TryUpstreamWithAllKeys(
@@ -909,7 +909,7 @@ func TestUpstreamRetryAfterUsesCredentialQuotaFor429(t *testing.T) {
 					group = tc.configs[0].QuotaGroup
 				}
 				scope := keypool.LimiterScope("sk-first", group)
-				if scoped := manager.GetScoped("Messages", 0, scope); scoped == nil {
+				if scoped := manager.GetScoped("Messages", upstream.ChannelUID, scope); scoped == nil {
 					t.Fatalf("missing cooldown scope %s", scope)
 				} else if cooling, _ := scoped.InCooldown(time.Now()); !cooling {
 					t.Fatalf("scope %s should still be in cooldown", scope)
@@ -948,7 +948,7 @@ func TestChannelRPMIsPerKeyAndOnlyNewSessionsAvoidHighWater(t *testing.T) {
 			manager := ratelimit.NewManager()
 			defer manager.Stop()
 			sch.SetRateLimitManager(manager)
-			channelLimiter := manager.GetOrCreate("Messages", 0, ratelimit.Config{MaxConcurrent: 1})
+			channelLimiter := manager.GetOrCreate("Messages", upstream.ChannelUID, ratelimit.Config{MaxConcurrent: 1})
 
 			for i, tc := range []struct{ session, want string }{
 				{"existing", "sk-first"}, {"existing", "sk-first"}, {"existing", "sk-first"},
@@ -987,7 +987,7 @@ func TestChannelRPMIsPerKeyAndOnlyNewSessionsAvoidHighWater(t *testing.T) {
 				}
 			}
 			for key, want := range map[string]int{"sk-first": 5, "sk-second": 3} {
-				limiter := manager.GetScoped("Messages", 0, keypool.LimiterScope(key, ""))
+				limiter := manager.GetScoped("Messages", upstream.ChannelUID, keypool.LimiterScope(key, ""))
 				if got := limiter.Status(time.Now()); got.WindowSize != want || got.MaxRequests != 5 {
 					t.Fatalf("%s: limiter = %+v, want %d independent requests of 5", key, got, want)
 				}

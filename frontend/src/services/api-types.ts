@@ -382,12 +382,7 @@ export interface SchedulerDiagnoseResponse {
   trace?: SchedulerSelectionTrace
 }
 
-export interface PingResult {
-  success: boolean
-  latency: number
-  status: string
-  error?: string
-}
+export type { PingResult } from '../../../shared/channel-ping'
 
 export interface ResumeChannelResponse {
   success: boolean

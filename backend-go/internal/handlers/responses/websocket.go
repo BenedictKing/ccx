@@ -74,12 +74,16 @@ func WebSocketHandler(
 		if err != nil {
 			return
 		}
-		if tracker != nil && !tracker.Register(conn) {
-			return
-		}
+		ctx, cancel := context.WithCancel(c.Request.Context())
+		c.Request = c.Request.WithContext(ctx)
 		if tracker != nil {
+			if !tracker.Register(conn, cancel) {
+				cancel()
+				return
+			}
 			defer tracker.Unregister(conn)
 		}
+		defer cancel()
 		defer conn.Close()
 		conn.SetReadLimit(responsesWebSocketReadLimit)
 
@@ -109,7 +113,10 @@ func WebSocketHandler(
 				return
 			}
 			if selection != nil && selection.Upstream != nil && (selection.Upstream.ServiceType == "responses" || selection.Upstream.ServiceType == "copilot") {
-				if err := serveNativeResponsesWebSocket(c, conn, cfgManager, sessionManager, channelScheduler, selection, payload); err != nil {
+				if err := serveNativeResponsesWebSocket(c, cancel, conn, cfgManager, sessionManager, channelScheduler, selection, payload); err != nil {
+					if ctx.Err() != nil {
+						return
+					}
 					if errors.Is(err, copilot.ErrUnsupportedWebSocket) {
 						serveResponsesWebSocketBridgeLoop(c, conn, bridgeRouter, payload)
 						return
@@ -300,6 +307,7 @@ type nativeResponsesWebSocketRequest struct {
 
 func serveNativeResponsesWebSocket(
 	c *gin.Context,
+	cancel context.CancelFunc,
 	clientConn *websocket.Conn,
 	cfgManager *config.ConfigManager,
 	sessionManager *session.SessionManager,
@@ -319,7 +327,13 @@ func serveNativeResponsesWebSocket(
 		channelScheduler.RecordSuccessfulResponse(userID, model, agentRole, selection.ChannelIndex, selection.Upstream, actualModel, baseURL)
 	})
 	firstTurn := observer.Begin(firstPayload)
-	defer observer.Close(metrics.RoutingStatusFailed)
+	defer func() {
+		if c.Request.Context().Err() != nil {
+			observer.Close(metrics.RoutingStatusCancelled)
+		} else {
+			observer.Close(metrics.RoutingStatusFailed)
+		}
+	}()
 	upstream := selection.Upstream
 	if upstream == nil {
 		return errors.New("Responses WebSocket 未选择到上游渠道")
@@ -343,7 +357,7 @@ func serveNativeResponsesWebSocket(
 	if err != nil {
 		return err
 	}
-	dialer, err := newResponsesWebSocketDialer(upstreamCopy)
+	dialer, err := newResponsesWebSocketDialer(c.Request.Context(), upstreamCopy)
 	if err != nil {
 		return err
 	}
@@ -367,31 +381,30 @@ func serveNativeResponsesWebSocket(
 	}
 
 	errCh := make(chan bool, 2)
-	go func() {
+	var relays sync.WaitGroup
+	relays.Go(func() {
 		_ = copyNativeResponsesClientToUpstream(c, clientConn, upstreamConn, upstreamCopy, apiKey, sessionManager, observer, agentRole)
 		errCh <- true
-	}()
-	go func() {
+	})
+	relays.Go(func() {
 		_ = copyNativeResponsesUpstreamToClient(upstreamConn, clientConn, observer)
 		errCh <- false
-	}()
+	})
 	status := metrics.RoutingStatusFailed
 	select {
 	case <-c.Request.Context().Done():
 		status = metrics.RoutingStatusCancelled
 	case clientClosed := <-errCh:
-		if clientClosed {
+		if clientClosed || c.Request.Context().Err() != nil {
 			status = metrics.RoutingStatusCancelled
 		}
 	}
 	observer.Close(status)
 
+	cancel()
 	_ = upstreamConn.Close()
 	_ = clientConn.Close()
-	select {
-	case <-errCh:
-	case <-time.After(time.Second):
-	}
+	relays.Wait()
 	return nil
 }
 
@@ -583,16 +596,28 @@ func httpURLToWebSocketURL(rawURL string) (string, error) {
 	return u.String(), nil
 }
 
-func newResponsesWebSocketDialer(upstream *config.UpstreamConfig) (*websocket.Dialer, error) {
+func newResponsesWebSocketDialer(ctx context.Context, upstream *config.UpstreamConfig) (*websocket.Dialer, error) {
 	dialer := *websocket.DefaultDialer
 	if upstream != nil && upstream.InsecureSkipVerify {
 		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 	}
-	if upstream == nil || strings.TrimSpace(upstream.ProxyURL) == "" {
-		return &dialer, nil
+	if upstream != nil && strings.TrimSpace(upstream.ProxyURL) != "" {
+		if err := applyResponsesWebSocketProxy(&dialer, upstream.ProxyURL); err != nil {
+			return nil, err
+		}
 	}
-	if err := applyResponsesWebSocketProxy(&dialer, upstream.ProxyURL); err != nil {
-		return nil, err
+	dialTCP := dialer.NetDialContext
+	if dialTCP == nil {
+		dialTCP = (&net.Dialer{}).DialContext
+	}
+	dialer.NetDialContext = func(dialCtx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dialTCP(dialCtx, network, addr)
+		if err == nil {
+			// Gorilla 升级及代理 CONNECT 会直接读写 socket，TCP 连通后的取消也要唤醒它们。
+			// dialCtx 的握手超时在升级成功后即取消，连接生命周期由外层请求控制。
+			context.AfterFunc(ctx, func() { _ = conn.Close() })
+		}
+		return conn, err
 	}
 	return &dialer, nil
 }

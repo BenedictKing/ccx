@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -37,8 +38,12 @@ func NewConfigManager(configFile string, backupDir string) (*ConfigManager, erro
 		reloadCh:        make(chan struct{}, 1),
 	}
 
-	// 加载配置
-	if err := cm.loadConfig(); err != nil {
+	// 仅首次启动时创建缺失的配置。热重载期间文件可能暂时被移走。
+	if _, err := os.Stat(configFile); os.IsNotExist(err) {
+		if err := cm.createDefaultConfig(); err != nil {
+			return nil, err
+		}
+	} else if err := cm.loadConfig(); err != nil {
 		return nil, err
 	}
 
@@ -58,10 +63,10 @@ func NewConfigManager(configFile string, backupDir string) (*ConfigManager, erro
 }
 
 // loadConfig 加载配置
-// loadConfig 加载配置
 func (cm *ConfigManager) loadConfig() (loadErr error) {
 	cm.mu.Lock()
-	previousConfig := cm.config.deepCopy()
+	// 迁移只修改下方独立解码的候选配置。回滚要保留原渠道对象及其时间值。
+	previousConfig := cm.config
 	previousSelfWriteSum := cm.selfWriteSum
 	lockHeld := true
 	defer func() {
@@ -73,11 +78,6 @@ func (cm *ConfigManager) loadConfig() (loadErr error) {
 			cm.mu.Unlock()
 		}
 	}()
-
-	// 如果配置文件不存在，创建默认配置
-	if _, err := os.Stat(cm.configFile); os.IsNotExist(err) {
-		return cm.createDefaultConfig()
-	}
 
 	// 读取配置文件
 	data, err := os.ReadFile(cm.configFile)
@@ -730,11 +730,34 @@ func (cm *ConfigManager) startWatcher() error {
 		return err
 	}
 
-	paths, err := configFilePaths(cm.configFile)
-	if err == nil {
-		err = watchConfigDirs(watcher, paths)
+	var paths []string
+	var poll *time.Ticker
+	var pollC <-chan time.Time
+	var watchedTarget os.FileInfo
+	updateWatches := func() error {
+		next, err := configFilePaths(cm.configFile)
+		if err != nil {
+			return err
+		}
+		partial, err := watchConfigDirs(watcher, next)
+		if err != nil {
+			return err
+		}
+		paths = next
+		if partial {
+			// 文件监听跟随 inode，无法得知同名路径已指向目录中的另一个文件。
+			watchedTarget, _ = os.Stat(next[len(next)-1])
+			if poll == nil {
+				poll = time.NewTicker(250 * time.Millisecond)
+				pollC = poll.C
+			}
+		} else if poll != nil {
+			poll.Stop()
+			poll, pollC = nil, nil
+		}
+		return nil
 	}
-	if err != nil {
+	if err := updateWatches(); err != nil {
 		_ = watcher.Close()
 		return err
 	}
@@ -744,41 +767,51 @@ func (cm *ConfigManager) startWatcher() error {
 	cm.backgroundWG.Add(1)
 	go func() {
 		defer cm.backgroundWG.Done()
+		defer func() {
+			if poll != nil {
+				poll.Stop()
+			}
+		}()
 		for {
+			var event fsnotify.Event
 			select {
 			case <-cm.stopChan:
 				return
-			case event, ok := <-watcher.Events:
+			case <-pollC:
+				current, err := os.Stat(cm.configFile)
+				if err != nil || os.SameFile(current, watchedTarget) {
+					continue
+				}
+				// kqueue 的入口目录也可能仍持有旧 inode；重建其隐式文件监听。
+				for _, path := range watcher.WatchList() {
+					_ = watcher.Remove(path)
+				}
+				event = fsnotify.Event{Name: paths[0], Op: fsnotify.Create}
+			case e, ok := <-watcher.Events:
 				if !ok {
 					return
 				}
-				name := filepath.Clean(event.Name)
-				if !slices.Contains(paths, name) {
-					continue
-				}
-				// 文件链接重新指向另一目录后，切换目标目录监听。
-				if name != paths[len(paths)-1] || event.Has(fsnotify.Create) {
-					if next, err := configFilePaths(cm.configFile); err == nil && !slices.Equal(paths, next) {
-						if err := watchConfigDirs(watcher, next); err == nil {
-							paths = next
-						} else {
-							log.Printf("[Config-Watcher] 更新监听目录失败: %v", err)
-						}
-					}
-				}
-				// 覆盖三种文件变更事件：直接写、原子保存（vim/VSCode 走 RENAME+CREATE）。
-				if event.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename) != 0 {
-					// 仅发送信号，由独立 goroutine 负责防抖与重载，避免 watcher 回调内做 IO。
-					select {
-					case cm.reloadCh <- struct{}{}:
-					default:
-					}
-				}
+				event = e
 			case err, ok := <-watcher.Errors:
 				if !ok {
 					return
 				}
 				log.Printf("[Config-Watcher] 警告: 文件监听错误: %v", err)
+				continue
+			}
+			if !slices.Contains(paths, filepath.Clean(event.Name)) {
+				continue
+			}
+			if event.Op&(fsnotify.Create|fsnotify.Rename|fsnotify.Remove) != 0 {
+				if err := updateWatches(); err != nil {
+					log.Printf("[Config-Watcher] 更新监听失败: %v", err)
+				}
+			} else if !event.Has(fsnotify.Write) {
+				continue
+			}
+			select {
+			case cm.reloadCh <- struct{}{}:
+			default:
 			}
 		}
 	}()
@@ -829,23 +862,39 @@ func (cm *ConfigManager) startWatcher() error {
 	return nil
 }
 
-func watchConfigDirs(watcher *fsnotify.Watcher, paths []string) error {
-	dirs := make(map[string]bool)
+func watchConfigDirs(watcher *fsnotify.Watcher, paths []string) (partial bool, err error) {
+	wanted := make(map[string]bool)
+	var watchErr error
 	for _, path := range paths {
 		dir := filepath.Dir(path)
-		if !dirs[dir] {
-			if err := watcher.Add(dir); err != nil {
-				return err
-			}
-			dirs[dir] = true
+		if wanted[dir] {
+			continue
 		}
-	}
-	for _, dir := range watcher.WatchList() {
-		if !dirs[dir] {
+		if err := watcher.Add(dir); err != nil {
+			// kqueue 在列目录失败前可能已经注册了目录描述符。
 			_ = watcher.Remove(dir)
+			watchErr = errors.Join(watchErr, fmt.Errorf("监听目录 %s: %w", dir, err))
+			if err := watcher.Add(path); err != nil {
+				watchErr = errors.Join(watchErr, fmt.Errorf("监听文件 %s: %w", path, err))
+				continue
+			}
+			wanted[path] = true
+		} else {
+			wanted[dir] = true
 		}
 	}
-	return nil
+	if len(wanted) == 0 {
+		return false, watchErr
+	}
+	if watchErr != nil {
+		log.Printf("[Config-Watcher] 部分路径监听失败，继续使用可用监听: %v", watchErr)
+	}
+	for _, path := range watcher.WatchList() {
+		if !wanted[path] {
+			_ = watcher.Remove(path)
+		}
+	}
+	return watchErr != nil, nil
 }
 
 // CloseWatcher 关闭配置文件监听并等待后台 goroutine 退出。

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/BenedictKing/ccx/internal/config"
@@ -68,6 +69,46 @@ func performMessagesHandlerRequest(t *testing.T, router *gin.Engine, body string
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+func TestMessagesHandler_KeyRestrictionsSurviveBaseURLFailover(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		status     int
+		body       string
+		balance    bool
+		wantSecond int32
+	}{
+		{"blacklisted key", http.StatusPaymentRequired, `{"error":{"type":"insufficient_balance","message":"insufficient balance"}}`, true, 0},
+		{"balance blacklisting disabled", http.StatusPaymentRequired, `{"error":{"type":"insufficient_balance","message":"insufficient balance"}}`, false, 1},
+		{"disabled model", http.StatusNotFound, `{"error":{"code":"model_not_found","message":"model_not_found"}}`, true, 0},
+		{"address failure", http.StatusBadGateway, `{"error":{"message":"bad gateway"}}`, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var firstCalls, secondCalls atomic.Int32
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				firstCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer first.Close()
+			second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				secondCalls.Add(1)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"id":"ok","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}`)
+			}))
+			defer second.Close()
+			router := newMessagesTestRouter(t, config.UpstreamConfig{
+				Name: "multi-url", ServiceType: "claude", BaseURL: first.URL, BaseURLs: []string{first.URL, second.URL},
+				APIKeys: []string{"test-key"}, CircuitBreakerDisabled: true, AutoBlacklistBalance: &tc.balance,
+			})
+			result := performMessagesHandlerRequest(t, router, `{"model":"model-test","messages":[{"role":"user","content":"test"}],"max_tokens":8}`)
+			if firstCalls.Load() != 1 || secondCalls.Load() != tc.wantSecond {
+				t.Fatalf("first=%d second=%d want second=%d, HTTP %d", firstCalls.Load(), secondCalls.Load(), tc.wantSecond, result.Code)
+			}
+		})
+	}
 }
 
 func TestMessagesHandler_NonStreamMatrix_AllFourUpstreams(t *testing.T) {

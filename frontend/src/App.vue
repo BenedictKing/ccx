@@ -415,6 +415,7 @@
     <EditChannelModal
       v-model:show="dialogStore.showEditChannelModal"
       :channel="dialogStore.editingChannel"
+      :binding-channel="editingBindingChannel"
       :channel-type="channelStore.activeTab"
       @save="saveChannel"
       @error="showErrorToast"
@@ -769,6 +770,7 @@ const {
   refreshChannels,
   saveChannel,
   editChannel,
+  editingBindingChannel,
   deleteChannel,
   openAddChannelModal,
   addApiKey,

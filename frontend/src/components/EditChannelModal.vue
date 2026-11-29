@@ -51,9 +51,9 @@
                     :group-multiplier="form.groupMultiplier"
                     :managed-multiplier="managedMultiplier"
                     :site-group="props.channel?.siteGroup"
-                    :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
+                    :can-copy-group="canBindSite && !!props.bindingChannel?.apiKeys?.length"
                     @update:group-multiplier="form.groupMultiplier = $event"
-                    @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
+                    @copy-group="openSiteBinding('copy', props.bindingChannel!.apiKeys[0])"
                   />
                 </template>
               </BasicInfoSection>
@@ -90,9 +90,9 @@
                 @restore="restoreDisabledGroupModel"
               />
               <SiteAccountBindingSection
-                v-if="canBindSite && props.channel"
+                v-if="canBindSite && props.bindingChannel"
                 :show="!!bindingKey"
-                :channel="props.channel"
+                :channel="props.bindingChannel"
                 :channel-type="props.channelType"
                 :api-key="bindingKey"
                 :mode="bindingMode"
@@ -556,8 +556,9 @@ const {
 } = useEditChannelModal(props, emit)
 
 const bindingMode = ref<'bind' | 'copy'>('bind')
-const canBindSite = computed(() => isEditing.value && !!props.channel && !['images', 'vectors'].includes(props.channelType))
+const canBindSite = computed(() => isEditing.value && !!props.bindingChannel && !['images', 'vectors'].includes(props.channelType))
 const openSiteBinding = (mode: 'bind' | 'copy', apiKey: string) => {
+  if (!canBindSite.value) return
   bindingMode.value = mode
   bindingKey.value = apiKey
 }
