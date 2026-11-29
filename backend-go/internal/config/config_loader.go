@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -640,7 +641,7 @@ func (cm *ConfigManager) saveConfigLocked(config Config) error {
 		return err
 	}
 
-	if err := os.WriteFile(cm.configFile, data, 0600); err != nil { // 仅所有者可读写，保护敏感配置
+	if err := writeConfigFile(cm.configFile, data); err != nil {
 		return err
 	}
 	sum := sha256.Sum256(data)
@@ -729,10 +730,11 @@ func (cm *ConfigManager) startWatcher() error {
 		return err
 	}
 
-	configDir := filepath.Dir(cm.configFile)
-	configPath := filepath.Clean(cm.configFile)
-
-	if err := watcher.Add(configDir); err != nil {
+	paths, err := configFilePaths(cm.configFile)
+	if err == nil {
+		err = watchConfigDirs(watcher, paths)
+	}
+	if err != nil {
 		_ = watcher.Close()
 		return err
 	}
@@ -750,8 +752,19 @@ func (cm *ConfigManager) startWatcher() error {
 				if !ok {
 					return
 				}
-				if filepath.Clean(event.Name) != configPath {
+				name := filepath.Clean(event.Name)
+				if !slices.Contains(paths, name) {
 					continue
+				}
+				// 文件链接重新指向另一目录后，切换目标目录监听。
+				if name != paths[len(paths)-1] || event.Has(fsnotify.Create) {
+					if next, err := configFilePaths(cm.configFile); err == nil && !slices.Equal(paths, next) {
+						if err := watchConfigDirs(watcher, next); err == nil {
+							paths = next
+						} else {
+							log.Printf("[Config-Watcher] 更新监听目录失败: %v", err)
+						}
+					}
 				}
 				// 覆盖三种文件变更事件：直接写、原子保存（vim/VSCode 走 RENAME+CREATE）。
 				if event.Op&(fsnotify.Write|fsnotify.Create|fsnotify.Rename) != 0 {
@@ -813,6 +826,25 @@ func (cm *ConfigManager) startWatcher() error {
 		}
 	}()
 
+	return nil
+}
+
+func watchConfigDirs(watcher *fsnotify.Watcher, paths []string) error {
+	dirs := make(map[string]bool)
+	for _, path := range paths {
+		dir := filepath.Dir(path)
+		if !dirs[dir] {
+			if err := watcher.Add(dir); err != nil {
+				return err
+			}
+			dirs[dir] = true
+		}
+	}
+	for _, dir := range watcher.WatchList() {
+		if !dirs[dir] {
+			_ = watcher.Remove(dir)
+		}
+	}
 	return nil
 }
 

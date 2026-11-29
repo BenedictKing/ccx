@@ -3,7 +3,6 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,11 +18,13 @@ func TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	readOnly, err := os.Open(configPath)
-	if err != nil {
+	if err := os.Chmod(configPath, 0400); err != nil {
 		t.Fatal(err)
 	}
-	defer readOnly.Close()
+	if writable, err := os.OpenFile(configPath, os.O_WRONLY, 0); err == nil {
+		writable.Close()
+		t.Skip("当前用户可以写入只读文件")
+	}
 
 	previous := Config{
 		FuzzyModeEnabled: false,
@@ -31,7 +32,7 @@ func TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries(t *testing.T) {
 	}
 	cm := &ConfigManager{
 		config:       previous,
-		configFile:   fmt.Sprintf("/dev/fd/%d", readOnly.Fd()),
+		configFile:   configPath,
 		backupDir:    filepath.Join(dir, "backups"),
 		selfWriteSum: "last-successful-save",
 	}
@@ -39,7 +40,7 @@ func TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries(t *testing.T) {
 	cm.RegisterOnConfigChange(func(cfg Config) { callbacks <- cfg })
 
 	if err := cm.loadConfig(); err == nil {
-		t.Fatal("迁移保存到只读描述符应失败")
+		t.Fatal("迁移保存到只读文件应失败")
 	}
 	if got := cm.GetConfig(); !reflect.DeepEqual(got, previous) {
 		t.Fatalf("失败重载替换了最后有效配置: %+v", got.Upstream)
@@ -56,7 +57,9 @@ func TestReloadMigrationSaveFailureKeepsLastGoodConfigAndRetries(t *testing.T) {
 	default:
 	}
 
-	cm.configFile = configPath
+	if err := os.Chmod(configPath, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := cm.loadConfig(); err != nil {
 		t.Fatalf("重试合法的外部配置: %v", err)
 	}
