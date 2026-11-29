@@ -37,7 +37,7 @@ func SetRequestLogContextWithAgent(c *gin.Context, sessionID string, round int, 
 	}
 	agentRole := ""
 	if agentCtx != nil {
-		agentRole = agentCtx.AgentRole
+		agentRole = agentCtx.RoutingRole()
 	}
 	c.Set(requestLogContextKey, RequestLogContext{
 		SessionID: strings.TrimSpace(sessionID),

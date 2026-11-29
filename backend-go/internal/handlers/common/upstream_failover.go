@@ -158,7 +158,7 @@ func TryUpstreamWithAllKeys(
 		return false, "", 0, nil, nil, nil
 	}
 	if agentCtx := AgentContextFromGin(c); agentCtx != nil {
-		upstream = config.WithAgentModel(model, upstream, agentCtx.AgentRole)
+		upstream = config.WithAgentModel(model, upstream, agentCtx.RoutingRole())
 	}
 
 	tryOpts := tryUpstreamOptions{}
@@ -949,7 +949,7 @@ func trackStreamingConversation(c *gin.Context, channelScheduler *scheduler.Chan
 		return ""
 	}
 	if agentCtx := AgentContextFromGin(c); agentCtx != nil && agentRole == "" {
-		agentRole = agentCtx.AgentRole
+		agentRole = agentCtx.RoutingRole()
 	}
 
 	channelScheduler.TrackConversationWithStatusAndMessages(kind, userID, model, channelIndex, channelName, "", lastUserMsgStr, lastUserMessages, userMsgCountInt, agentRole, "streaming", AgentContextFromGin(c))

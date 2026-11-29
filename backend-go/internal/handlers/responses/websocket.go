@@ -222,7 +222,7 @@ func selectResponsesWebSocketChannel(
 	agentRole := ""
 	agentConfidence := ""
 	if agentCtx != nil {
-		agentRole = agentCtx.AgentRole
+		agentRole = agentCtx.RoutingRole()
 		agentConfidence = agentCtx.Confidence
 		c.Set("agentContext", agentCtx)
 	}
@@ -320,7 +320,7 @@ func serveNativeResponsesWebSocket(
 	agentCtx := common.AgentContextFromGin(c)
 	agentRole := ""
 	if agentCtx != nil {
-		agentRole = agentCtx.AgentRole
+		agentRole = agentCtx.RoutingRole()
 	}
 	observer := common.NewSocketRoutingObserver(c, func(model, actualModel string) {
 		channelScheduler.TrackConversation(scheduler.ChannelKindResponses, userID, model, selection.ChannelIndex, selection.Upstream.Name, "", "", 0, agentRole, agentCtx)

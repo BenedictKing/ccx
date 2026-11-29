@@ -11,6 +11,18 @@ type AgentContext struct {
 	Confidence     string `json:"agentConfidence,omitempty"` // "exact" | "heuristic"
 }
 
+// RoutingRole 返回参与调度的角色：只有精确识别的 subagent 才隔离亲和、改写模型；
+// 启发式 subagent 仅用于观测，调度上按主对话处理。
+func (a *AgentContext) RoutingRole() string {
+	if a == nil {
+		return ""
+	}
+	if a.AgentRole == "subagent" && a.Confidence != "exact" {
+		return "main"
+	}
+	return a.AgentRole
+}
+
 type ClaudeRequest struct {
 	Model             string                 `json:"model"`
 	Messages          []ClaudeMessage        `json:"messages"`

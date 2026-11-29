@@ -40,7 +40,7 @@
 
 - Codex Responses：`client_metadata.x-openai-subagent` 或 `x-codex-parent-thread-id` 非空，标记 `subagent/exact`。
 - Claude Code Messages：具有 Claude Code session 标记且 `X-Claude-Code-Agent-Id` 非空，标记 `subagent/exact`。
-- 仅有工具数量和少量 user 消息的 Claude 请求可标记 `heuristic`，但不得改模型或渠道。
+- 仅有工具数量和少量 user 消息的 Claude 请求可标记 `heuristic`，但不得改模型或渠道；调度角色（Trace 亲和、凭证亲和、成功来源、角色模型）统一经 `AgentContext.RoutingRole()` 按主对话处理，观测字段保留原始角色与置信度。
 - HTTP 与 Responses WebSocket 使用同一提取逻辑；日志同时记录观测角色、置信度和策略是否实际应用。
 
 ### 策略执行
@@ -107,7 +107,7 @@
 
 ## 7. 实现与测试索引
 
-- 角色识别：`backend-go/internal/utils/headers.go`。
+- 角色识别：`backend-go/internal/utils/headers.go`；调度角色归一：`backend-go/internal/types/types.go`（`RoutingRole`）。
 - 子代理配置/API：`config/subagent_routing.go`、`handlers/subagent_routing_handler.go`及测试。
 - 调度与重试：`scheduler/subagent_routing_test.go`、`common/subagent_routing_integration_test.go`。
 - Responses 会话：`session/manager.go`、`responses/stream_session.go`、`subagent_continuation_test.go`、`encrypted_affinity_test.go`。

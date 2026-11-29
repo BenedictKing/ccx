@@ -241,7 +241,7 @@ func handleMultiChannel(
 	metricsManager := channelScheduler.GetImagesMetricsManager()
 	agentRole := ""
 	if ac := common.AgentContextFromGin(c); ac != nil {
-		agentRole = ac.AgentRole
+		agentRole = ac.RoutingRole()
 	}
 	common.HandleMultiChannelFailover(
 		c,

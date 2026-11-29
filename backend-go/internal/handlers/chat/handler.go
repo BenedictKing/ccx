@@ -120,7 +120,7 @@ func handleMultiChannel(
 	common.LogContextEstimate(c, "Chat", contextRequirement)
 	agentRole := ""
 	if ac := common.AgentContextFromGin(c); ac != nil {
-		agentRole = ac.AgentRole
+		agentRole = ac.RoutingRole()
 	}
 	common.HandleMultiChannelFailoverWithContextRequirement(
 		c,

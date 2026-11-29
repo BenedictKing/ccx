@@ -125,7 +125,7 @@ func handleMultiChannel(
 	common.LogContextEstimate(c, "Messages", contextRequirement)
 	agentRole := ""
 	if ac := common.AgentContextFromGin(c); ac != nil {
-		agentRole = ac.AgentRole
+		agentRole = ac.RoutingRole()
 	}
 	common.HandleMultiChannelFailoverWithContextRequirement(
 		c,
@@ -342,7 +342,7 @@ func handleSingleChannel(
 			affinityUserID := userID
 			agentCtx := common.AgentContextFromGin(c)
 			if agentCtx != nil {
-				agentRole = agentCtx.AgentRole
+				agentRole = agentCtx.RoutingRole()
 				if agentRole == "subagent" {
 					affinityUserID = userID + ":subagent"
 				}

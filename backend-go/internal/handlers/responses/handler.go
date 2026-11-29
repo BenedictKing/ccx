@@ -118,7 +118,7 @@ func handleMultiChannel(
 	common.LogContextEstimate(c, "Responses", contextRequirement)
 	agentRole := ""
 	if ac := common.AgentContextFromGin(c); ac != nil {
-		agentRole = ac.AgentRole
+		agentRole = ac.RoutingRole()
 	}
 	common.HandleMultiChannelFailoverWithContextRequirement(
 		c,
@@ -358,7 +358,7 @@ func handleSingleChannel(
 			agentRole := ""
 			agentCtx := common.AgentContextFromGin(c)
 			if agentCtx != nil {
-				agentRole = agentCtx.AgentRole
+				agentRole = agentCtx.RoutingRole()
 			}
 			channelScheduler.TrackConversationWithMessages(
 				scheduler.ChannelKindResponses,

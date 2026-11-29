@@ -168,7 +168,7 @@ func TestSubagentModelOverridesFallbackAndReachesUpstream(t *testing.T) {
 	c, _ := gin.CreateTestContext(recorder)
 	body := []byte(`{"model":"client","messages":[{"role":"user","content":"hello"}]}`)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
-	SetRequestLogContextWithAgent(c, "user", 1, &types.AgentContext{AgentRole: "subagent"})
+	SetRequestLogContextWithAgent(c, "user", 1, &types.AgentContext{AgentRole: "subagent", Confidence: "exact"})
 	env := config.NewEnvConfig()
 
 	HandleMultiChannelFailover(c, env, sch, scheduler.ChannelKindChat, "Chat", "user", "client", "subagent", func(selection *scheduler.SelectionResult) MultiChannelAttemptResult {

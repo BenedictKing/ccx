@@ -143,7 +143,7 @@ func handleVectorsFailover(
 	metricsManager := channelScheduler.GetVectorsMetricsManager()
 	agentRole := ""
 	if ac := common.AgentContextFromGin(c); ac != nil {
-		agentRole = ac.AgentRole
+		agentRole = ac.RoutingRole()
 	}
 	common.HandleMultiChannelFailoverWithSelectionFilter(
 		c,
