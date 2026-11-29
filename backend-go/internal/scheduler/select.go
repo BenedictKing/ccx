@@ -66,12 +66,8 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		return nil, err
 	}
 	userID := opts.UserID
-	// subagent 使用隔离的亲和 key，避免被主对话亲和拉到贵渠道；
-	// 这样 subagent 首次请求走 priority 排序选便宜渠道，后续命中自己的亲和复用缓存。
-	affinityUserID := userID
-	if opts.AgentRole == "subagent" {
-		affinityUserID = userID + ":subagent"
-	}
+	// 角色隔离已纳入 traceAffinityKey，避免主对话亲和拉到贵渠道；
+	// 首次请求走 priority 排序选便宜渠道，后续命中对应角色的亲和复用缓存。
 	failedChannels := opts.FailedChannels
 	if failedChannels == nil {
 		failedChannels = map[int]bool{}
@@ -256,7 +252,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 
 	// 1. 检查 Trace 亲和性（促销渠道失败时或无促销渠道时）
 	if userID != "" {
-		if preferredIdx, ok := s.preferredTraceChannel(opts, affinityUserID, activeChannels); ok {
+		if preferredIdx, ok := s.preferredTraceChannel(opts, activeChannels); ok {
 			bestPriority := s.findBestAvailableChannelPriority(cfg, activeChannels, failedChannels, kind, model, opts.AgentRole, opts.SubagentRouting, opts.ApplySubagentRouting)
 			for _, ch := range activeChannels {
 				if ch.Index == preferredIdx && !failedChannels[preferredIdx] {
@@ -828,8 +824,8 @@ func (s *ChannelScheduler) ValidateUpstreamContext(kind ChannelKind, model strin
 		upstream.Name, resolved.ActualModel, channelRequiredWindow, cfg.ContextRouting.EffectiveUnknownSafeWindowTokens())
 }
 
-// preferredTraceChannel 对加密续轮优先恢复成功渠道，普通亲和仍按上下文桶和 TTL 隔离。
-func (s *ChannelScheduler) preferredTraceChannel(opts SelectionOptions, affinityUserID string, channels []ChannelInfo) (int, bool) {
+// preferredTraceChannel 对加密续轮优先恢复成功渠道，普通亲和仍按上下文桶、角色和 TTL 隔离。
+func (s *ChannelScheduler) preferredTraceChannel(opts SelectionOptions, channels []ChannelInfo) (int, bool) {
 	if opts.Kind == ChannelKindResponses && opts.PreserveTraceAffinity {
 		if s.conversationTracker != nil {
 			if channel, ok := s.conversationTracker.GetSuccessfulChannel(string(opts.Kind), opts.UserID, opts.AgentRole); ok {
@@ -842,19 +838,28 @@ func (s *ChannelScheduler) preferredTraceChannel(opts SelectionOptions, affinity
 				return -1, true
 			}
 		}
-		if preferred, ok := s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, affinityUserID, nil)); ok {
+		if preferred, ok := s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, nil)); ok {
 			return preferred, true
 		}
 	}
-	return s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, affinityUserID, opts.ContextRequirement))
+	return s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, opts.ContextRequirement))
 }
 
-func traceAffinityKey(kind ChannelKind, userID string, requirement *ContextRequirement) string {
-	channelRequiredWindow := requirement.effectiveWindowTokens()
-	if channelRequiredWindow <= 0 {
-		return string(kind) + ":" + userID
+func traceAffinityKey(kind ChannelKind, userID string, role string, requirement *ContextRequirement) string {
+	var key string
+	if role != "" && role != "main" {
+		key = string(kind) + ":" + userID + ":" + role
+	} else {
+		key = string(kind) + ":" + userID
 	}
-	return string(kind) + ":" + userID + ":" + contextBucket(channelRequiredWindow)
+
+	if requirement != nil {
+		channelRequiredWindow := requirement.effectiveWindowTokens()
+		if channelRequiredWindow > 0 {
+			key = key + ":" + contextBucket(channelRequiredWindow)
+		}
+	}
+	return key
 }
 
 func contextBucket(tokens int) string {

@@ -227,3 +227,28 @@ func TestSubagentRoutingDefaultsNewChannelsEnabledAndHidesStandby(t *testing.T) 
 		}
 	}
 }
+
+func TestResolveSubagentRoutingAuxiliaryRolesKeepModel(t *testing.T) {
+	cfg := Config{
+		Upstream:        []UpstreamConfig{{Name: "a", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"k"}, Status: "active"}},
+		SubagentRouting: map[string]SubagentRoutingPolicy{"messages": {Model: "cheap-model", Channels: []SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}}},
+	}
+	for _, tc := range []struct {
+		role, confidence, wantModel string
+		wantApply                   bool
+	}{
+		{"subagent", "exact", "cheap-model", true},
+		{"security_monitor", "exact", "", true},
+		{"session_naming", "exact", "", true},
+		{"subagent", "heuristic", "cheap-model", false},
+		{"main", "exact", "cheap-model", false},
+	} {
+		policy, apply := ResolveSubagentRouting(cfg, "messages", tc.role, tc.confidence)
+		if apply != tc.wantApply || policy == nil || policy.Model != tc.wantModel {
+			t.Fatalf("role=%s/%s apply=%v policy=%+v", tc.role, tc.confidence, apply, policy)
+		}
+	}
+	if cfg.SubagentRouting["messages"].Model != "cheap-model" {
+		t.Fatal("旁路角色不得改写配置中的策略模型")
+	}
+}

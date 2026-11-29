@@ -36,17 +36,18 @@ func (s *ChannelScheduler) RecordRequestEnd(baseURL, apiKey, serviceType string,
 
 // SetTraceAffinity 设置 Trace 亲和（按 kind 隔离）
 func (s *ChannelScheduler) SetTraceAffinity(userID string, channelIndex int, kind ChannelKind) {
-	s.SetTraceAffinityForRequirement(userID, channelIndex, kind, nil)
+	s.SetTraceAffinityForRequirement(userID, channelIndex, kind, "", nil)
 }
 
 // SetTraceAffinityForRequirement 设置带上下文桶隔离的 Trace 亲和。
-func (s *ChannelScheduler) SetTraceAffinityForRequirement(userID string, channelIndex int, kind ChannelKind, requirement *ContextRequirement) {
+// role 为代理角色：主对话为空或 "main"，精确 subagent/security_monitor/session_naming 时传递具体角色。
+func (s *ChannelScheduler) SetTraceAffinityForRequirement(userID string, channelIndex int, kind ChannelKind, role string, requirement *ContextRequirement) {
 	if userID != "" {
-		compositeKey := traceAffinityKey(kind, userID, requirement)
+		compositeKey := traceAffinityKey(kind, userID, role, requirement)
 		s.traceAffinity.SetPreferredChannel(compositeKey, channelIndex)
 		if kind == ChannelKindResponses && requirement != nil {
 			// 加密续轮使用不带上下文桶的最近成功渠道；普通请求继续使用原有分桶。
-			s.traceAffinity.SetPreferredChannel(traceAffinityKey(kind, userID, nil), channelIndex)
+			s.traceAffinity.SetPreferredChannel(traceAffinityKey(kind, userID, role, nil), channelIndex)
 		}
 	}
 }

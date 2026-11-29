@@ -144,6 +144,10 @@ func (ct *ConversationTracker) TrackWithStatusAndMessages(kind, userID, model st
 	if userID == "" {
 		return
 	}
+	// 旁路工具（安全监控、会话命名）与主对话共用会话标识，但内容不属于对话本身，不写入卡片。
+	if types.IsAuxiliaryRole(agentRole) {
+		return
+	}
 	if status == "" {
 		status = "active"
 	}

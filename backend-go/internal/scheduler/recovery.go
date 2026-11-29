@@ -63,7 +63,7 @@ type SelectionOptions struct {
 	ContextRequirement    *ContextRequirement
 	HasImageContent       bool
 	PreserveTraceAffinity bool   // 加密续轮不因自动优先级切换渠道；显式覆盖与可用性检查仍生效
-	AgentRole             string // "main" | "subagent" — 角色感知 override 查找与亲和隔离
+	AgentRole             string // "main" | "subagent" | "security_monitor" | "session_naming" — 角色感知 override 查找与亲和隔离
 	AgentConfidence       string
 	SubagentRouting       *config.SubagentRoutingPolicy
 	ApplySubagentRouting  bool

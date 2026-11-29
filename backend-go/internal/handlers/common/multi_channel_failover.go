@@ -62,7 +62,7 @@ func HandleMultiChannelFailover(
 }
 
 // HandleMultiChannelFailoverWithContextRequirement 处理带上下文需求的多渠道 failover。
-// agentRole 用于角色感知 override 查找与 trace affinity 隔离（"" | "main" | "subagent"）。
+// agentRole 用于角色感知 override 查找与 trace affinity 隔离（"" | "main" | "subagent" | "security_monitor" | "session_naming"）。
 func HandleMultiChannelFailoverWithContextRequirement(
 	c *gin.Context,
 	envCfg *config.EnvConfig,
@@ -243,12 +243,8 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 				if result.SuccessKey != "" && (lastUserMsgStr != "" || userMsgCountInt > 0) {
 					// 含图请求成功不写普通 Trace 亲和，避免一次视觉请求覆盖文本亲和
 					if kind == scheduler.ChannelKindImages || !HasImageContentCached(c) {
-						// subagent 使用隔离的亲和 key，避免覆盖主对话亲和
-						affinityUserID := userID
-						if agentRole == "subagent" {
-							affinityUserID = userID + ":subagent"
-						}
-						channelScheduler.SetTraceAffinityForRequirement(affinityUserID, channelIndex, kind, contextRequirement)
+						// 角色已纳入 key 生成，支持多角色隔离亲和
+						channelScheduler.SetTraceAffinityForRequirement(userID, channelIndex, kind, agentRole, contextRequirement)
 					}
 					channelName := ""
 					if upstream != nil {

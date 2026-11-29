@@ -106,15 +106,31 @@ func flattenMetadataUserID(raw interface{}) string {
 }
 
 // ExtractAgentContext 提取请求的代理上下文，用于 subagent 观测与角色路由。
-// Codex Responses：通过 client_metadata 精确识别 subagent（exact）。
-// Claude Code Messages：优先使用 X-Claude-Code-Agent-Id 精确识别 subagent；无该头时
-// 再通过 metadata.user_id + 消息/工具数量弱识别。
+// 识别顺序：系统提示文本（security_monitor / session_naming）→ Codex（subagent）→ Claude Code（subagent / main）
+//   - security_monitor & session_naming：通过 system 字段精确识别（exact）
+//   - Codex Responses：通过 client_metadata 精确识别 subagent（exact）
+//   - Claude Code Messages：优先使用 X-Claude-Code-Agent-Id 精确识别 subagent；无该头时
+//     再通过 metadata.user_id + 消息/工具数量弱识别（heuristic）
 func ExtractAgentContext(c *gin.Context, bodyBytes []byte) *types.AgentContext {
 	ctx := &types.AgentContext{}
 
 	var req map[string]interface{}
 	if err := json.Unmarshal(bodyBytes, &req); err != nil {
 		return ctx
+	}
+
+	// 系统提示文本精确识别（security_monitor / session_naming）
+	if systemTexts := extractSystemPromptTexts(req); systemTexts != "" {
+		if strings.Contains(systemTexts, "You are a security monitor") {
+			ctx.AgentRole = "security_monitor"
+			ctx.Confidence = "exact"
+			return ctx
+		}
+		if strings.Contains(systemTexts, "naming a coding session") {
+			ctx.AgentRole = "session_naming"
+			ctx.Confidence = "exact"
+			return ctx
+		}
 	}
 
 	// Codex / Responses 精确识别
@@ -160,6 +176,36 @@ func ExtractAgentContext(c *gin.Context, bodyBytes []byte) *types.AgentContext {
 	}
 
 	return ctx
+}
+
+// extractSystemPromptTexts 从 system 字段提取所有文本（支持字符串或内容块数组）
+func extractSystemPromptTexts(req map[string]interface{}) string {
+	sys := req["system"]
+	if sys == nil {
+		return ""
+	}
+
+	// 处理字符串格式的 system 提示
+	if sysStr, ok := sys.(string); ok && sysStr != "" {
+		return sysStr
+	}
+
+	// 处理内容块数组格式的 system 提示
+	if sysArr, ok := sys.([]interface{}); ok {
+		var texts []string
+		for _, item := range sysArr {
+			if block, ok := item.(map[string]interface{}); ok {
+				if text, ok := block["text"].(string); ok && text != "" {
+					texts = append(texts, text)
+				}
+			}
+		}
+		if len(texts) > 0 {
+			return strings.Join(texts, "\n")
+		}
+	}
+
+	return ""
 }
 
 // hasClaudeCodeSessionID 判断 metadata 是否为 Claude Code 风格（含 device_id/session_id 的 user_id 对象）

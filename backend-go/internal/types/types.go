@@ -5,14 +5,15 @@ import "encoding/json"
 // ClaudeRequest Claude 请求结构
 // AgentContext 请求的代理上下文信息，用于 subagent 观测与角色路由
 type AgentContext struct {
-	AgentRole      string `json:"agentRole,omitempty"`       // "main" | "subagent"
+	AgentRole      string `json:"agentRole,omitempty"`       // "main" | "subagent" | "security_monitor" | "session_naming"
 	AgentType      string `json:"agentType,omitempty"`       // "codex_subagent" | "claude_code_subagent"
 	ParentThreadID string `json:"parentThreadId,omitempty"`  // Codex parent thread id
 	Confidence     string `json:"agentConfidence,omitempty"` // "exact" | "heuristic"
 }
 
-// RoutingRole 返回参与调度的角色：只有精确识别的 subagent 才隔离亲和、改写模型；
-// 启发式 subagent 仅用于观测，调度上按主对话处理。
+// RoutingRole 返回参与调度的角色：
+// - 精确识别的 subagent、security_monitor、session_naming：返回原角色，隔离亲和与凭证
+// - 启发式 subagent：返回 "main"，仅用于观测，调度上按主对话处理
 func (a *AgentContext) RoutingRole() string {
 	if a == nil {
 		return ""
@@ -21,6 +22,17 @@ func (a *AgentContext) RoutingRole() string {
 		return "main"
 	}
 	return a.AgentRole
+}
+
+// IsAuxiliaryRole 判断是否为旁路工具角色（安全监控、会话命名）：上下文独立于主对话，
+// 走子代理渠道池但保持请求原模型，且不写入会话卡片。
+func IsAuxiliaryRole(role string) bool {
+	return role == "security_monitor" || role == "session_naming"
+}
+
+// UsesSubagentPool 判断路由角色是否进入子代理渠道池与独立亲和（精确 subagent 与旁路工具角色）。
+func UsesSubagentPool(role string) bool {
+	return role == "subagent" || IsAuxiliaryRole(role)
 }
 
 type ClaudeRequest struct {

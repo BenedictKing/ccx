@@ -583,3 +583,19 @@ func requireConversationByRawUserID(t *testing.T, ct *ConversationTracker, rawUs
 	t.Fatalf("expected conversation with rawUserId=%s", rawUserID)
 	return nil
 }
+
+func TestConversationTrackerIgnoresAuxiliaryRoles(t *testing.T) {
+	ct := NewConversationTracker(time.Hour, 2*time.Hour)
+	defer ct.Stop()
+	ct.Track("messages", "user", "claude-fable-5", 0, "main", "", "真实问题", 1, "main")
+	for _, role := range []string{"security_monitor", "session_naming"} {
+		ct.Track("messages", "user", "claude-sonnet-5", 1, "side", "", "transcript dump", 9, role)
+	}
+	conv, ok := ct.GetConversationByUser("messages", "user")
+	if !ok {
+		t.Fatal("主对话应存在")
+	}
+	if conv.LastUserMessage != "真实问题" || conv.MainChannel != 0 || conv.CurrentChannel != 0 || conv.RequestCount != 1 {
+		t.Fatalf("旁路角色不得改写卡片: %+v", conv)
+	}
+}

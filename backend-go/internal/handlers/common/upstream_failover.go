@@ -174,7 +174,7 @@ func TryUpstreamWithAllKeys(
 	tryOpts.channelLogOptions = append(tryOpts.channelLogOptions, WithGatewayRequestID(routingRequestID(c)))
 
 	sessionID, _, agentRole, _ := RequestConversationContextFromGin(c)
-	if agentRole != "subagent" {
+	if !types.UsesSubagentPool(agentRole) {
 		agentRole = "main"
 	}
 	affinityScope := session.CredentialAffinityScope{Protocol: string(kind), ChannelUID: upstream.ChannelUID, Role: agentRole, SessionID: sessionID}

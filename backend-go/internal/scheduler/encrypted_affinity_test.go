@@ -62,7 +62,7 @@ func TestEncryptedResponsesAffinitySurvivesContextBucketChange(t *testing.T) {
 	}}
 	s, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
-	s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, &ContextRequirement{InputTokens: 268126})
+	s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
 	for _, encrypted := range []bool{true, false} {
 		got, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 			UserID: "user", Kind: ChannelKindResponses, Model: "gpt-6.1-sol",
@@ -114,7 +114,7 @@ func TestEncryptedResponsesAffinityRestoresSuccessfulChannel(t *testing.T) {
 			s.traceAffinity.Stop()
 			s.traceAffinity = session.NewTraceAffinityManagerWithTTL(time.Nanosecond)
 			defer s.traceAffinity.Stop()
-			s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, &ContextRequirement{InputTokens: 268126})
+			s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
 			time.Sleep(time.Millisecond)
 			s.traceAffinity.Cleanup()
 			if s.traceAffinity.Size() != 0 {
@@ -166,5 +166,19 @@ func TestEncryptedResponsesAffinitySeparatesAgentRoles(t *testing.T) {
 		if got.ChannelIndex != want {
 			t.Fatalf("role=%q 选择渠道 %d，期望 %d", role, got.ChannelIndex, want)
 		}
+	}
+}
+
+func TestTraceAffinityKeySeparatesRoutingRoles(t *testing.T) {
+	seen := map[string]string{}
+	for _, role := range []string{"", "subagent", "security_monitor", "session_naming"} {
+		key := traceAffinityKey(ChannelKindMessages, "user", role, nil)
+		if prev, dup := seen[key]; dup {
+			t.Fatalf("role=%q 与 %q 共用亲和 key %s", role, prev, key)
+		}
+		seen[key] = role
+	}
+	if traceAffinityKey(ChannelKindMessages, "user", "main", nil) != traceAffinityKey(ChannelKindMessages, "user", "", nil) {
+		t.Fatal("main 与空角色应共用主对话亲和")
 	}
 }

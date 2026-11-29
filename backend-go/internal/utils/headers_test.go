@@ -503,3 +503,25 @@ func TestExtractUnifiedSessionID_ClientRequestIDIsFallback(t *testing.T) {
 		t.Fatalf("ExtractUnifiedSessionID() fallback = %q, want req_per_request", got)
 	}
 }
+
+func TestExtractAgentContextAuxiliaryRolesFromSystemPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		role string
+	}{
+		{"security_monitor_blocks", `{"system":[{"type":"text","text":"You are Claude Code"},{"type":"text","text":"You are a security monitor for autonomous AI coding agents."}],"messages":[{"role":"user","content":"x"}]}`, "security_monitor"},
+		{"session_naming_string", `{"system":"You are naming a coding session.","messages":[{"role":"user","content":"x"}]}`, "session_naming"},
+		{"mention_is_not_role", `{"system":"Act like a security monitor when reviewing.","messages":[{"role":"user","content":"x"}]}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := ExtractAgentContext(nil, []byte(tc.body))
+			if ctx.AgentRole != tc.role {
+				t.Fatalf("AgentRole=%q，期望 %q", ctx.AgentRole, tc.role)
+			}
+			if tc.role != "" && (ctx.Confidence != "exact" || ctx.RoutingRole() != tc.role) {
+				t.Fatalf("旁路角色应精确识别并参与调度: %+v", ctx)
+			}
+		})
+	}
+}

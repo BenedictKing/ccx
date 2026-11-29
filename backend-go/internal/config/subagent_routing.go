@@ -9,6 +9,8 @@ import (
 	"maps"
 	"sort"
 	"strings"
+
+	"github.com/BenedictKing/ccx/internal/types"
 )
 
 var (
@@ -126,7 +128,14 @@ func ResolveSubagentRouting(cfg Config, protocol, agentRole, confidence string) 
 		return nil, false
 	}
 	appendMissingSubagentChannels(cfg, protocol, policy)
-	return policy, agentRole == "subagent" && confidence == "exact"
+	if !types.UsesSubagentPool(agentRole) || confidence != "exact" {
+		return policy, false
+	}
+	// 旁路工具角色只复用子代理渠道池，不改写请求模型。
+	if types.IsAuxiliaryRole(agentRole) {
+		policy.Model = ""
+	}
+	return policy, true
 }
 
 func SubagentRoutingRevision(cfg Config, protocol string) string {

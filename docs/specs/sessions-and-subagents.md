@@ -38,6 +38,13 @@
 
 ### 识别门槛
 
+识别优先级：系统提示文本（exact）→ Codex 元数据（exact）→ Claude Code 头/启发式（exact/heuristic）。
+
+- **系统提示模式匹配**：从 `system` 字段（支持字符串或内容块数组）提取文本，精确识别：
+  - 包含 `"You are a security monitor"` → `security_monitor/exact`（auto 模式权限分类器）
+  - 包含 `"naming a coding session"` → `session_naming/exact`（会话命名助手）
+  - 两者统称旁路工具角色（`types.IsAuxiliaryRole`），上下文独立于主对话：进入子代理渠道池，但策略默认模型不生效、保持请求原模型；Trace 亲和与凭证亲和按各自角色独立隔离；不写入会话卡片（标题、最近消息、渠道、计数），避免与主对话共用 session 时污染卡片。
+
 - Codex Responses：`client_metadata.x-openai-subagent` 或 `x-codex-parent-thread-id` 非空，标记 `subagent/exact`。
 - Claude Code Messages：具有 Claude Code session 标记且 `X-Claude-Code-Agent-Id` 非空，标记 `subagent/exact`。
 - 仅有工具数量和少量 user 消息的 Claude 请求可标记 `heuristic`，但不得改模型或渠道；调度角色（Trace 亲和、凭证亲和、成功来源、角色模型）统一经 `AgentContext.RoutingRole()` 按主对话处理，观测字段保留原始角色与置信度。
@@ -68,9 +75,9 @@
 
 - 成功来源记录渠道 UID、调用时 index/name、请求模型、实际模型、BaseURL 和 serviceType；旧记录允许缺新增字段。
 - `conversation_state.json` 持久保存会话标识、标题/最近用户消息、recap、状态和成功来源；默认闲置 1 小时标记 idle、24 小时过期，停止时 flush。
-- 普通 Trace 亲和保存在内存，默认 30 分钟无活动过期；主子角色隔离，上下文桶也隔离，避免大上下文来源污染小请求。
+- 普通 Trace 亲和保存在内存，默认 30 分钟无活动过期；按路由角色隔离（主对话 / subagent / security_monitor / session_naming，`main` 与空角色共用主对话亲和），上下文桶也隔离，避免大上下文来源污染小请求。
 - 加密续轮优先恢复原成功渠道和实际模型。来源被关闭、策略不再允许或兼容性无法证明时明确失败，不跨渠道发送密文、不降为普通文本、不静默改发其他模型。
-- 常规 HTTP 代理在渠道内记录会话最近一次成功的 Key。该内存亲和按协议、渠道 UID、会话和主/子代理角色隔离，成功续期，30 分钟未使用过期。新会话按 Key 水位选择；已绑定的会话仅在该 Key 无法使用时切换，切换成功才更新亲和。没有可识别会话的请求按当前水位独立选择。这一规则不改变渠道亲和、显式路由或 Responses 加密续轮的来源选择。
+- 常规 HTTP 代理在渠道内记录会话最近一次成功的 Key。该内存亲和按协议、渠道 UID、会话和路由角色（主对话、subagent 及旁路工具角色）隔离，成功续期，30 分钟未使用过期。新会话按 Key 水位选择；已绑定的会话仅在该 Key 无法使用时切换，切换成功才更新亲和。没有可识别会话的请求按当前水位独立选择。这一规则不改变渠道亲和、显式路由或 Responses 加密续轮的来源选择。
 
 ### Thinking 缓存
 
