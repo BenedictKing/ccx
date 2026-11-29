@@ -620,6 +620,8 @@
   "channelCard.keyPaused": "Paused",
   "channelCard.disabledGroupModels": "Disabled group-model pairs",
   "channelCard.groupModelPolicy": "Group model policy",
+  "channelCard.groupModelTarget": "Restriction target",
+  "channelCard.groupModelTargetGroup": "Group {group} · {count} key(s)",
   "channelCard.independentKey": "Single key",
   "channelCard.groupModelPlaceholder": "Model to disable",
   "channelCard.disableModel": "Disable model",

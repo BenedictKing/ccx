@@ -546,6 +546,8 @@
   "channelCard.disabledKeyModels": "受限的密钥-模型组合",
   "channelCard.disabledGroupModels": "已禁用的分组-模型组合",
   "channelCard.groupModelPolicy": "分组模型限制",
+  "channelCard.groupModelTarget": "限制对象",
+  "channelCard.groupModelTargetGroup": "分组 {group} · {count} 个 Key",
   "channelCard.independentKey": "单 Key",
   "channelCard.groupModelPlaceholder": "输入要禁用的模型名",
   "channelCard.disableModel": "禁用模型",

@@ -546,6 +546,8 @@
   "channelCard.disabledKeyModels": "Pasangan key-model dibatasi",
   "channelCard.disabledGroupModels": "Pasangan grup-model dinonaktifkan",
   "channelCard.groupModelPolicy": "Kebijakan model grup",
+  "channelCard.groupModelTarget": "Target pembatasan",
+  "channelCard.groupModelTargetGroup": "Grup {group} · {count} Key",
   "channelCard.independentKey": "Key tunggal",
   "channelCard.groupModelPlaceholder": "Model yang akan dinonaktifkan",
   "channelCard.disableModel": "Nonaktifkan model",

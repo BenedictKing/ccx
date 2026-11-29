@@ -249,6 +249,11 @@ const embeddingTargetModels = computed(() =>
                         :managed-multiplier="managedMultiplier"
                         :site-group="props.channel?.siteGroup"
                         :error="errors.groupMultiplier"
+                        :channel-kind="props.channelType"
+                        :channel-id="props.channel?.index"
+                        :api-keys="props.channel?.apiKeys ?? []"
+                        :api-key-configs="props.channel?.apiKeyConfigs"
+                        :disabled-group-models="disabledGroupModels"
                         @update:group-multiplier="form.groupMultiplier = $event"
                       />
                     </section>
@@ -263,7 +268,6 @@ const embeddingTargetModels = computed(() =>
                         :copied-key-index="copiedKeyIndex"
                         :duplicate-key-index="duplicateKeyIndex"
                         :disabled-api-keys="visibleDisabledKeys"
-                        :disabled-group-models="disabledGroupModels"
                         :historical-api-keys="historicalApiKeys"
                         :restoring-key="restoringKey"
                         :removing-key="removingKey"

@@ -55,8 +55,15 @@
                 :managed-multiplier="managedMultiplier"
                 :site-group="props.channel?.siteGroup"
                 :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
+                :can-edit-group-models="isEditing && props.channel?.index !== undefined"
+                :api-keys="props.channel?.apiKeys ?? []"
+                :api-key-configs="props.channel?.apiKeyConfigs"
+                :disabled-group-models="visibleDisabledGroupModels"
+                :changing-group-model="changingGroupModel"
                 @update:group-multiplier="form.groupMultiplier = $event"
                 @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
+                @disable-group-model="disableGroupModel"
+                @restore-group-model="restoreDisabledGroupModel"
               />
             </section>
 
@@ -66,14 +73,12 @@
                 :api-keys="form.apiKeys"
                 :disabled-keys="visibleDisabledKeys"
                 :disabled-key-models="disabledKeyModels"
-                :disabled-group-models="visibleDisabledGroupModels"
                 :key-models-status="keyModelsStatus"
                 :is-editing="isEditing"
                 :restoring-key="restoringKey"
                 :restoring-key-model="restoringKeyModel"
                 :suspending-key="suspendingKey"
                 :removing-key="removingKey"
-                :changing-group-model="changingGroupModel"
                 :service-type="form.serviceType"
                 :channel-id="props.channel?.index"
                 :proxy-url="form.proxyUrl"
@@ -86,8 +91,6 @@
                 @suspend-key="suspendKey"
                 @resume-key="resumeKey"
                 @remove-key="removeDisabledKey"
-                @disable-group-model="disableGroupModel"
-                @restore-group-model="restoreDisabledGroupModel"
               />
               <SiteAccountBindingSection
                 v-if="canBindSite && props.channel"
