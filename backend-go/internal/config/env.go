@@ -142,10 +142,9 @@ func parseExtraProxyAccessKeys(value string) []string {
 	return keys
 }
 
+// secureCompare 比较两个字符串是否相等，比较用时与内容无关，
+// 避免通过时序差异泄露密钥长度等信息（timing side-channel）。
 func secureCompare(a, b string) bool {
-	if a == "" || b == "" || len(a) != len(b) {
-		return false
-	}
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 

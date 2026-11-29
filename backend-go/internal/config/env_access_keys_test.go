@@ -144,6 +144,27 @@ func TestEnvConfig_ValidateAccessKeys(t *testing.T) {
 	}
 }
 
+func TestSecureCompare(t *testing.T) {
+	tests := []struct {
+		name string
+		a, b string
+		want bool
+	}{
+		{name: "equal keys", a: "primary-key", b: "primary-key", want: true},
+		{name: "different content, same length", a: "primary-key", b: "primary-ke!", want: false},
+		{name: "different length", a: "short", b: "a-bit-longer-key", want: false},
+		{name: "empty vs non-empty", a: "", b: "primary-key", want: false},
+		{name: "both empty", a: "", b: "", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := secureCompare(tt.a, tt.b); got != tt.want {
+				t.Fatalf("secureCompare(%q, %q) = %v, want %v", tt.a, tt.b, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestNewEnvConfig_ParsesExtraProxyAccessKeys(t *testing.T) {
 	t.Setenv("EXTRA_PROXY_ACCESS_KEYS", "extra-a, extra-b")
 
