@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -338,7 +339,6 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	if err != nil {
 		log.Fatalf("初始化配置管理器失败: %v", err)
 	}
-	defer cfgManager.Close()
 
 	// 站点账号接入（new-api 家族）：管理凭证加密存储 + 定期对账（远端删 Key 才停用本地）
 	siteAccessStore := siteaccess.NewAccountStore(filepath.Join(filepath.Dir(paths.ConfigPath), "site_accounts.json"))
@@ -357,7 +357,6 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	}
 	applyThinkingCacheConfig(cfgManager.GetConfig())
 	cfgManager.RegisterOnConfigChange(applyThinkingCacheConfig)
-	defer thinkingcache.Close()
 
 	// 初始化会话管理器（Responses API 专用）
 	sessionManager := session.NewSessionManager(
@@ -366,7 +365,6 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		100000,       // 最多100k tokens
 	)
 	stopSessionCleanup := sessionManager.StartCleanup()
-	defer stopSessionCleanup()
 	log.Printf("[Session-Init] 会话管理器已初始化")
 
 	// 初始化指标持久化存储（可选）
@@ -390,17 +388,12 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		log.Printf("[Routing-Init] 持久化不可用: %v", routingErr)
 		routingStore, _ = metrics.NewRoutingStore(nil)
 	}
-	defer routingStore.Close()
 	keyOperationStore, keyOperationErr := metrics.NewKeyOperationStore(metricsStore, envCfg.RequestHistoryRetentionDays)
 	if keyOperationErr != nil {
 		log.Printf("[KeyOperations-Init] 持久化不可用: %v", keyOperationErr)
 		keyOperationStore, _ = metrics.NewKeyOperationStore(nil, envCfg.RequestHistoryRetentionDays)
 	}
 	cfgManager.SetKeyOperationObserver(keyOperationStore.Record)
-	defer func() {
-		cfgManager.SetKeyOperationObserver(nil)
-		keyOperationStore.Close()
-	}()
 
 	// 初始化多渠道调度器（Messages、Responses、Gemini、Chat、Images 和 Vectors 使用独立的指标管理器）
 	var messagesMetricsManager, responsesMetricsManager, geminiMetricsManager, chatMetricsManager, imagesMetricsManager, vectorsMetricsManager *metrics.MetricsManager
@@ -532,6 +525,8 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 
 	// 创建路由器（使用自定义 Logger，根据 QUIET_POLLING_LOGS 配置过滤轮询日志）
 	r := gin.New()
+	var requests gatewayRequests
+	r.Use(requests.track)
 	r.Use(middleware.FilteredLogger(envCfg))
 	r.Use(gin.Recovery())
 	r.Use(common.RoutingStoreMiddleware(routingStore))
@@ -934,24 +929,27 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	}
 	fmt.Printf("\n")
 
-	// 用于传递关闭结果
-	shutdownDone := make(chan struct{})
-	shutdownDeadline := make(chan time.Time, 1)
-
-	// 开始接收请求前注册信号，健康检查成功后即可安全请求关闭。
+	// Serve 可能先于信号返回，例如监听器被调用方关闭。
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	serveDone := make(chan struct{})
 	go func() {
-		<-sigChan
-		signal.Stop(sigChan) // 停止信号监听，避免资源泄漏
-
-		log.Println("[Server-Shutdown] 收到关闭信号，正在优雅关闭服务器...")
-
-		deadline := time.Now().Add(gatewayShutdownTimeout)
-		shutdownDeadline <- deadline
-		ctx, cancel := context.WithDeadline(context.Background(), deadline)
-		defer cancel()
-
+		defer close(serveDone)
+		if err := serve(srv, envCfg); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("服务器启动失败: %v", err)
+		}
+	}()
+	select {
+	case <-sigChan:
+	case <-serveDone:
+	}
+	signal.Stop(sigChan)
+	deadline := time.Now().Add(gatewayShutdownTimeout)
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	log.Println("[Server-Shutdown] 正在优雅关闭服务器...")
+	shutdownDone := make(chan struct{})
+	go func() {
 		requestCtx, cancelRequests := context.WithTimeout(ctx, gatewayRequestDrainTimeout)
 		if err := shutdownHTTPServer(srv, requestCtx); err != nil {
 			log.Printf("[Server-Shutdown] 警告: 服务器关闭时发生错误: %v", err)
@@ -966,8 +964,11 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		cancelRequests()
 		if err := handlers.ShutdownCapabilityTestRuntime(ctx); err != nil {
 			log.Printf("[CapabilityTest-Shutdown] 警告: 等待能力测试任务退出失败: %v", err)
+			return
 		}
 
+		// Close 只关闭连接。handler 可在连接断开后继续执行收尾。
+		requests.drain()
 		stopSiteAccessReconcile()
 		stopScheduledRecovery()
 		stopSessionCleanup()
@@ -1004,19 +1005,43 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 		conversationTracker.Stop()
 		log.Println("[Conversation-Shutdown] 对话追踪器已安全关闭")
 
+		if err := thinkingcache.Close(); err != nil {
+			log.Printf("[ThinkingCache-Shutdown] 关闭失败: %v", err)
+		}
+		<-serveDone
 		close(shutdownDone)
 	}()
 
-	// 启动服务器（阻塞直到关闭）
-	if err := serve(srv, envCfg); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("服务器启动失败: %v", err)
-	}
-
-	// 从收到信号时开始计算关闭期限，确保 HTTP 排空也计入 15 秒总预算。
-	deadline := <-shutdownDeadline
 	if !waitForGatewayShutdown(shutdownDone, deadline) {
 		log.Println("[Server-Shutdown] 警告: 等待关闭超时")
 	}
+}
+
+// gatewayRequests 覆盖普通 HTTP 请求以及已经升级的连接。
+type gatewayRequests struct {
+	mu      sync.Mutex
+	closing bool
+	active  sync.WaitGroup
+}
+
+func (g *gatewayRequests) track(c *gin.Context) {
+	g.mu.Lock()
+	if g.closing {
+		g.mu.Unlock()
+		c.AbortWithStatus(http.StatusServiceUnavailable)
+		return
+	}
+	g.active.Add(1)
+	g.mu.Unlock()
+	defer g.active.Done()
+	c.Next()
+}
+
+func (g *gatewayRequests) drain() {
+	g.mu.Lock()
+	g.closing = true
+	g.mu.Unlock()
+	g.active.Wait()
 }
 
 func shutdownHTTPServer(srv *http.Server, ctx context.Context) error {

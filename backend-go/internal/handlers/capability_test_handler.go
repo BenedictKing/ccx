@@ -257,9 +257,12 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 				return
 			}
 
-			capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+			if !capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
 				runCapabilityTestJob(ctx, job.JobID, channelKind, id, *channel, protocols, timeout, effectiveRPM, cacheKey, lookupKey, identityKey, executionLookupKey, dispatcherKey, previousResults, normalizedModels, req.SourceTab, reasoningEffort, cfgManager, channelLogStore)
-			})
+			}) {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Capability test worker unavailable"})
+				return
+			}
 
 			c.JSON(http.StatusOK, gin.H{"jobId": updatedJob.JobID, "resumed": true, "job": updatedJob})
 			return
@@ -313,9 +316,12 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 			}
 		}
 
-		capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+		if !capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
 			runCapabilityTestJob(ctx, job.JobID, channelKind, id, *channel, protocols, timeout, effectiveRPM, cacheKey, lookupKey, identityKey, executionLookupKey, dispatcherKey, previousResults, normalizedModels, req.SourceTab, reasoningEffort, cfgManager, channelLogStore)
-		})
+		}) {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Capability test worker unavailable"})
+			return
+		}
 
 		c.JSON(http.StatusOK, gin.H{"jobId": job.JobID, "resumed": false, "job": job})
 		return

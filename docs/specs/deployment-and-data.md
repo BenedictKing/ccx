@@ -85,7 +85,9 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 - 配置损坏、3.0 权威配置、迁移保存失败或证书配置非法时启动失败并保留原数据，不自动清空重建。
 - SQLite 初始化失败可按模块降级内存并记录警告；报表、长期历史和重启恢复能力必须明确降级，不能宣称持久化正常。
 - 生产默认密钥、额外代理 Key 缺独立管理 Key 或 Key 重复属于启动配置错误，必须在监听前修正。
-- 收到 SIGINT/SIGTERM 时开始一个 15 秒总关闭期限。先停止 HTTP 接入，并在前 10 秒等待在途 HTTP 请求完成；期限到达时强制关闭剩余 HTTP 连接。随后向已升级的 Responses WebSocket 发送 1001，并使用同一前 10 秒期限等待 handler 退出；期限到达后关闭剩余连接并继续收尾。随后取消并等待能力测试 worker，停止 job、快照和 dispatcher 队列的 GC 与调度循环；再停止并等待站点账号对账、定时恢复、会话清理和配置文件 watcher，以及调度器、限速器、六协议熔断清理和 TraceAffinity 清理。配置 watcher 退出后解绑 Key 操作观察者，排空 Key 操作、路由和指标写入，并写出有变更的对话状态。SQLite 异步 flush 在关闭门闩内登记并在存储关闭前等待。所有步骤共用收到信号时创建的 15 秒截止时间；超时记录警告并继续进程退出，此时无法保证未完成任务或持久化写出。
+- SIGINT/SIGTERM 启动 15 秒总关闭期限。HTTP 和 Responses WebSocket 共用前 10 秒排空期。HTTP 到期时关闭剩余连接。WebSocket 在剩余时间内发送 1001，到期时直接断开。
+- 网关取消能力测试主任务与重试，停止发送队列和定期清理。并发提交遇到 worker 已关闭时返回 503。已进入的请求处理函数退出后，网关再依次停止站点对账、定时恢复、会话清理、配置 watcher 和调度相关清理，解绑 Key 操作观察者，排空存储并写出对话状态。SQLite 关闭前等待已登记的异步写入。
+- 总期限到达时记录警告并退出。此时仍在执行的请求、任务和存储写入可能无法完成。
 - 回滚二进制前核对新配置和数据库是否被旧版本理解；新子代理策略、UID、密文账号和新增持久字段可能需要同步恢复备份。
 - 恢复配置备份不自动恢复远端站点已删除 Key、远端分组或客户端 Agent 文件；这些需要各自对账/Restore。
 - 日志关闭只影响文件输出，不等于关闭控制台；禁用响应日志也不能追溯删除既有日志，敏感文件轮换和备份仍需访问控制。
@@ -108,7 +110,7 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 
 ## 7. 实现与测试索引
 
-- 启动、CLI 和关闭：`backend-go/main.go`。Unix 子进程测试验证健康响应、SIGINT/SIGTERM 在途 HTTP 排空、Responses WebSocket 以 1001 关闭、正常进程退出，以及 HTTP 请求的路由终态、指标和对话落盘。能力测试 worker 取消、job/snapshot/dispatcher GC 停止和队列拒绝新任务见 `backend-go/internal/handlers/capability_test_worker_test.go`；15 秒信号截止时间见 `backend-go/lifecycle_shutdown_test.go`。站点对账、熔断指标和 TraceAffinity 清理循环的停止见相应生命周期测试。恢复循环的在途扫描与退出等待见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`；指标异步 flush 的关闭屏障见 `backend-go/internal/metrics/store_lifecycle_test.go`。超时路径不保证所有持久化完成。
+- 启动、CLI 和关闭：`backend-go/main.go`。Unix 子进程测试验证健康响应、SIGINT/SIGTERM 在途 HTTP 排空、Responses WebSocket 以 1001 关闭、正常进程退出，以及 HTTP 请求的路由终态、指标和对话落盘。能力测试 worker 取消、job/snapshot/dispatcher GC 停止和队列拒绝新任务见 `backend-go/internal/handlers/capability_test_worker_test.go`；HTTP 强制断开见 `backend-go/lifecycle_shutdown_test.go`，实际 15 秒退出期限见 `backend-go/lifecycle_unix_test.go`。站点对账、熔断指标和 TraceAffinity 清理循环的停止见相应生命周期测试。恢复循环的在途扫描与退出等待见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`；指标异步 flush 的关闭屏障见 `backend-go/internal/metrics/store_lifecycle_test.go`。超时路径不保证所有持久化完成。
 - 环境变量与密钥校验：`config/env.go`及 `middleware/auth_test.go`。
 - 配置加载与迁移：`config/config_loader.go`、`config_upgrade_29_test.go`、`config_priority_migration_test.go`、`config_upgrade_snapshot_test.go`。
 - 配置备份：`config/config_loader.go`的 save/backup 实现。

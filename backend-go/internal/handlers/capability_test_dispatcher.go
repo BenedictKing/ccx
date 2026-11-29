@@ -48,14 +48,14 @@ const capabilityDispatcherQueueLimit = 4096
 
 var capabilityTestDispatcherPool = newCapabilityTestDispatcherPool()
 
-func newCapabilityTestDispatcher() *CapabilityTestDispatcher {
+func newCapabilityTestDispatcher(idleTTL time.Duration) *CapabilityTestDispatcher {
 	d := &CapabilityTestDispatcher{
 		normalQueue:   make(chan capabilityDispatchRequest, capabilityDispatcherQueueLimit),
 		priorityQueue: make(chan capabilityDispatchRequest, capabilityDispatcherQueueLimit),
 		pendingSlots:  make(chan struct{}, capabilityDispatcherQueueLimit),
 		stop:          make(chan struct{}),
 		done:          make(chan struct{}),
-		idleTTL:       capabilityDispatcherIdleTTL,
+		idleTTL:       idleTTL,
 	}
 	d.touch()
 	go d.run()
@@ -124,7 +124,7 @@ func (p *CapabilityTestDispatcherPool) Get(identityKey string) *CapabilityTestDi
 		delete(p.dispatchers, key)
 	}
 
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newCapabilityTestDispatcher(p.idleTTL)
 	p.dispatchers[key] = &capabilityDispatcherEntry{dispatcher: dispatcher}
 	return dispatcher
 }
@@ -174,25 +174,14 @@ func (p *CapabilityTestDispatcherPool) shutdown(ctx context.Context) error {
 }
 
 func (p *CapabilityTestDispatcherPool) gc() {
-	cutoff := time.Now().Add(-p.idleTTL)
 	p.mu.Lock()
-	var idleDispatchers []*CapabilityTestDispatcher
+	defer p.mu.Unlock()
 	for key, entry := range p.dispatchers {
-		if entry == nil || entry.dispatcher == nil {
+		select {
+		case <-entry.dispatcher.done:
 			delete(p.dispatchers, key)
-			continue
+		default:
 		}
-		dispatcher := entry.dispatcher
-		if dispatcher.closed.Load() || dispatcher.lastUsedTime().Before(cutoff) {
-			delete(p.dispatchers, key)
-			if !dispatcher.closed.Load() {
-				idleDispatchers = append(idleDispatchers, dispatcher)
-			}
-		}
-	}
-	p.mu.Unlock()
-	for _, dispatcher := range idleDispatchers {
-		dispatcher.stopLoop()
 	}
 }
 
@@ -328,7 +317,10 @@ func (d *CapabilityTestDispatcher) run() {
 		case <-d.stop:
 			return
 		case <-idleTimer.C:
-			d.mu.Lock()
+			if !d.mu.TryLock() {
+				resetCapabilityDispatcherTimer(idleTimer, d.idleTTL)
+				continue
+			}
 			lastUsed := d.lastUsedTime()
 			idleFor := time.Since(lastUsed)
 			if idleFor >= d.idleTTL && len(pendingPriority) == 0 && len(pendingNormal) == 0 && len(d.priorityQueue) == 0 && len(d.normalQueue) == 0 && len(d.pendingSlots) == 0 {
@@ -352,10 +344,8 @@ func (d *CapabilityTestDispatcher) run() {
 }
 
 func (d *CapabilityTestDispatcher) stopLoop() {
-	d.mu.Lock()
 	d.closed.Store(true)
 	d.stopOnce.Do(func() { close(d.stop) })
-	d.mu.Unlock()
 }
 
 func popCapabilityDispatchRequest(priorityQueue, normalQueue *[]capabilityDispatchRequest) (capabilityDispatchRequest, bool) {

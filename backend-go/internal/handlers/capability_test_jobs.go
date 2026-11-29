@@ -450,19 +450,19 @@ func (s *capabilityTestJobStore) update(jobID string, updater func(job *Capabili
 }
 
 // start 在启动 goroutine 前登记取消函数与任务，关闭 queued 阶段的取消窗口。
-func (s *capabilityTestJobStore) start(jobID string, retry bool, run func(context.Context)) {
+func (s *capabilityTestJobStore) start(jobID string, retry bool, run func(context.Context)) bool {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.Lock()
 	if s.closed {
 		s.Unlock()
 		cancel()
-		return
+		return false
 	}
 	job, ok := s.jobs[jobID]
 	if !ok {
 		s.Unlock()
 		cancel()
-		return
+		return false
 	}
 	if !retry {
 		job.CancelFunc = cancel
@@ -487,6 +487,7 @@ func (s *capabilityTestJobStore) start(jobID string, retry bool, run func(contex
 		}()
 		run(ctx)
 	}()
+	return true
 }
 
 // setCancelFunc 直接设置内部 job 的 CancelFunc（不走 clone，因为 CancelFunc 不可复制）

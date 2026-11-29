@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
+	"github.com/gin-gonic/gin"
 )
 
 const lifecycleTestKey = "local-lifecycle-test-key"
@@ -181,5 +183,56 @@ func checkGatewayShutdownState(t *testing.T, dir string) {
 	}
 	if len(state.Conversations) != 1 || state.Conversations[0].RawUserID != "lifecycle-session" || state.Conversations[0].LastUserMessage != "shutdown probe" {
 		t.Fatalf("关闭后的对话状态=%+v", state.Conversations)
+	}
+}
+
+// 子进程保留一个在连接断开后仍未退出的 handler，验证整个网关的实际退出时间。
+func TestGatewaySignalDeadlineWithStuckHandler(t *testing.T) {
+	if args := flag.Args(); len(args) == 1 && args[0] == "stuck-handler-child" {
+		if err := os.WriteFile("config.json", []byte(`{"upstream":[]}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		signalTime := make(chan time.Time, 1)
+		runGateway(cliOptions{ConfigPath: "config.json", LogDir: "none"}, func(srv *http.Server, _ *config.EnvConfig) error {
+			listener, err := net.Listen("tcp4", "127.0.0.1:0")
+			if err != nil {
+				return err
+			}
+			srv.Handler.(*gin.Engine).GET("/test-stuck", func(c *gin.Context) {
+				signalTime <- time.Now()
+				if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+					panic(err)
+				}
+				<-c.Request.Context().Done()
+				fmt.Println("stuck-handler-connection-closed")
+				select {}
+			})
+			go func() {
+				resp, err := http.Get("http://" + listener.Addr().String() + "/test-stuck")
+				if err == nil {
+					resp.Body.Close()
+				}
+			}()
+			return srv.Serve(listener)
+		})
+		elapsed := time.Since(<-signalTime)
+		if elapsed < 15*time.Second || elapsed > 18*time.Second {
+			t.Fatalf("收到信号后 %s 退出，预期 15 秒总期限", elapsed)
+		}
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 23*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestGatewaySignalDeadlineWithStuckHandler$", "--", "stuck-handler-child")
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"ENV=production", "PROXY_ACCESS_KEY=" + lifecycleTestKey}
+	out, err := cmd.CombinedOutput()
+	if err != nil || !bytes.Contains(out, []byte("stuck-handler-connection-closed")) ||
+		!bytes.Contains(out, []byte("等待关闭超时")) || bytes.Contains(out, []byte("对话追踪器已安全关闭")) {
+		t.Fatalf("关闭期限子进程 err=%v\n%s", err, out)
 	}
 }

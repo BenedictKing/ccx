@@ -21,7 +21,7 @@ func newTestCapabilityDispatcherPool(t *testing.T) *CapabilityTestDispatcherPool
 
 func newTestCapabilityDispatcher(t *testing.T) *CapabilityTestDispatcher {
 	t.Helper()
-	dispatcher := newCapabilityTestDispatcher()
+	dispatcher := newCapabilityTestDispatcher(capabilityDispatcherIdleTTL)
 	t.Cleanup(func() {
 		dispatcher.stopLoop()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -80,7 +80,11 @@ func TestCapabilityTestDispatcherPool_GCRemovesIdleDispatcher(t *testing.T) {
 	pool.idleTTL = time.Millisecond
 
 	dispatcher := pool.Get("identity-a")
-	dispatcher.lastUsed.Store(time.Now().Add(-time.Second).UnixNano())
+	select {
+	case <-dispatcher.done:
+	case <-time.After(time.Second):
+		t.Fatal("idle dispatcher did not retire")
+	}
 
 	pool.gc()
 
@@ -89,11 +93,6 @@ func TestCapabilityTestDispatcherPool_GCRemovesIdleDispatcher(t *testing.T) {
 	pool.mu.RUnlock()
 	if ok {
 		t.Fatal("expected idle dispatcher to be removed by gc")
-	}
-	select {
-	case <-dispatcher.done:
-	case <-time.After(time.Second):
-		t.Fatal("expected idle dispatcher loop to stop after gc")
 	}
 }
 
@@ -259,5 +258,44 @@ func TestCapabilityTestDispatcher_PriorityClosedReturnsImmediately(t *testing.T)
 	}
 	if time.Since(started) > 50*time.Millisecond {
 		t.Fatalf("AcquirePrioritySendSlot blocked too long on closed dispatcher: %s", time.Since(started))
+	}
+}
+
+// Done 在 select 求值阶段报告调用已进入背压等待。
+type dispatchWaitContext struct {
+	context.Context
+	waiting chan struct{}
+}
+
+func (c dispatchWaitContext) Done() <-chan struct{} {
+	select {
+	case <-c.waiting:
+	default:
+		close(c.waiting)
+	}
+	return c.Context.Done()
+}
+
+func TestCapabilityDispatcherShutdownWithFullQueue(t *testing.T) {
+	d := newTestCapabilityDispatcher(t)
+	for range cap(d.pendingSlots) {
+		d.pendingSlots <- struct{}{}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	waiting := make(chan struct{})
+	result := make(chan error, 1)
+	go func() {
+		result <- d.AcquirePrioritySendSlot(dispatchWaitContext{ctx, waiting}, time.Hour)
+	}()
+	<-waiting
+	go d.stopLoop()
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Fatal("队列已满，关闭期间仍放行了请求")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("关闭未唤醒持有读锁的等待者")
 	}
 }

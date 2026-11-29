@@ -158,6 +158,7 @@ G-005 已完成。Web CRUD/Key 方法使用协议参数，Desktop 通过 `getCha
 - 能力测试 job worker 会取消并等待；job、snapshot、dispatcher pool 的 GC 和 dispatcher 调度循环均有停止信号，停止后的队列拒绝新请求。空闲 dispatcher 被 GC 移除时也会退出运行循环。
 - 新增 worker/队列关闭竞态测试、HTTP 截止后连接关闭测试和总期限测试；Unix SIGINT/SIGTERM 与 WebSocket 子进程测试仍覆盖组合根真实退出路径。
 - 验证通过：能力测试相关包 race 测试；HTTP 强制关闭、15 秒 deadline、SIGINT/SIGTERM 与 WebSocket 生命周期测试；后端 `go test ./...`、`go vet ./...`、`make build`；前端 `bun run build` 与 VitePress 文档构建。
+- `b8fa19fb` 接入能力队列关闭。后续回归覆盖队列满时唤醒等待者，以及连接断开后 handler 持续阻塞的情况。真实 SIGTERM 子进程在 15 秒总期限退出。
 
 ## 下一步
 
