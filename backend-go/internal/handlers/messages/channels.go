@@ -2,6 +2,7 @@
 package messages
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -500,8 +501,17 @@ func GetChannelModels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			if resp.StatusCode == http.StatusOK {
 				log.Printf("[Messages-Models] 上游响应: channel=%s, key=%s, status=%d, url=%s",
 					channelName, utils.MaskAPIKey(apiKey), resp.StatusCode, candidateURL)
-				c.Data(resp.StatusCode, "application/json", body)
-				return
+				normalized, err := common.NormalizeModelsListBody(body)
+				if err == nil {
+					c.Data(http.StatusOK, "application/json", normalized)
+					return
+				}
+				// 部分上游以 200 返回错误体，继续尝试其他候选 URL
+				log.Printf("[Messages-Models] 上游响应不是模型列表: channel=%s, key=%s, url=%s, error=%v",
+					channelName, utils.MaskAPIKey(apiKey), candidateURL, err)
+				lastStatusCode = http.StatusBadGateway
+				lastBody, _ = json.Marshal(common.ModelsListErrorPayload(err, body))
+				continue
 			}
 
 			// 401/403 认证失败不继续尝试其他候选 URL

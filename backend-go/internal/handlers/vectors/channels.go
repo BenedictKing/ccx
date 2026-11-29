@@ -412,7 +412,7 @@ func GetChannelModels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Upstream API key is invalid", "statusCode": http.StatusUnauthorized, "details": string(body)})
 			return
 		}
-		c.Data(resp.StatusCode, "application/json", body)
+		common.WriteModelsListResponse(c, resp.StatusCode, body)
 	}
 }
 

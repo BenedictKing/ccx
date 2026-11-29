@@ -527,6 +527,7 @@
   "addChannel.duplicateKeyExists": "Key ini sudah ada",
   "addChannel.fillBaseUrlAndApiKey": "Isi Base URL dan minimal satu API key terlebih dahulu",
   "addChannel.allApiKeysModelsFailed": "Tidak ada API key yang bisa memuat daftar model. Periksa error pada masing-masing API key.",
+  "addChannel.invalidModelsResponse": "Respons upstream bukan daftar model",
   "addChannel.unknownError": "Error tidak diketahui",
   "channelCard.openWebsite": "Buka situs",
   "channelCard.disabled": "Nonaktif",

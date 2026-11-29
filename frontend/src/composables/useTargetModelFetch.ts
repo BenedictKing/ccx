@@ -147,6 +147,10 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
         }
 
         if (generation !== fetchGeneration) return []
+        // 防御非标准响应（如上游以 200 返回错误体），避免读取 undefined.length
+        if (!Array.isArray(response?.data)) {
+          throw new Error(options.t('addChannel.invalidModelsResponse'))
+        }
         keyModelsStatus.value.set(apiKey, {
           loading: false,
           success: true,

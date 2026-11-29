@@ -1357,7 +1357,7 @@ func parseDiscoveryModels(body []byte) []string {
 				models = append(models, model)
 			}
 		case map[string]interface{}:
-			for _, key := range []string{"id", "name", "model"} {
+			for _, key := range []string{"id", "slug", "name", "model"} {
 				if model, ok := typed[key].(string); ok {
 					model = strings.TrimPrefix(strings.TrimSpace(model), "models/")
 					if model != "" {

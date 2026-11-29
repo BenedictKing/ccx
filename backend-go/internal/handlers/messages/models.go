@@ -17,6 +17,7 @@ import (
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/copilot"
+	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/keypool"
 	"github.com/BenedictKing/ccx/internal/metrics"
@@ -292,15 +293,28 @@ func parseModelsResponseForKind(body []byte, upstream *config.UpstreamConfig, gl
 		return nil
 	}
 
-	// 如果 data 为空，尝试 Gemini 格式（Responses 渠道中 serviceType=gemini 的情况）
+	// data 为空时尝试 {"models": [...]} 格式（Codex 模型目录的 slug，或 Responses 渠道中 serviceType=gemini 的 name）
 	if len(resp.Data) == 0 {
-		resp.Data = parseGeminiModelsResponse(body)
+		resp.Data = parseModelsListFallback(body, kind)
 		if len(resp.Data) == 0 {
 			return nil
 		}
 	}
 
 	return enrichModelsForUpstream(resp.Data, upstream, globalCapabilities)
+}
+
+func parseModelsListFallback(body []byte, kind scheduler.ChannelKind) []ModelEntry {
+	items, err := common.ParseModelsListItems(body)
+	if err != nil {
+		log.Printf("[%s-Models] 渠道响应不是模型列表: %v", channelKindLabel(kind), err)
+		return nil
+	}
+	entries := make([]ModelEntry, 0, len(items))
+	for _, item := range items {
+		entries = append(entries, ModelEntry{ID: item.ID, Object: "model", DisplayName: item.DisplayName})
+	}
+	return entries
 }
 
 func enrichModelModalitiesForUpstream(models []ModelEntry, upstream *config.UpstreamConfig) []ModelEntry {

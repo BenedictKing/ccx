@@ -571,7 +571,7 @@ func GetChannelModels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		c.Data(resp.StatusCode, "application/json", body)
+		common.WriteModelsListResponse(c, resp.StatusCode, body)
 	}
 }
 

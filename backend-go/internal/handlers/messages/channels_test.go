@@ -180,3 +180,53 @@ func TestGetChannelModels_InvalidBody(t *testing.T) {
 		t.Errorf("期望 400，实际 %d", w.Code)
 	}
 }
+
+// TestGetChannelModels_Upstream200ErrorBodyFallsBackToNextCandidate 上游以 200 返回错误体时继续尝试下一个候选 URL，
+// 并将 Codex 模型目录格式转换为 OpenAI 兼容格式
+func TestGetChannelModels_Upstream200ErrorBodyFallsBackToNextCandidate(t *testing.T) {
+	var paths []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if bytes.Contains([]byte(r.URL.Path), []byte("/anthropic/")) {
+			_, _ = w.Write([]byte(`{"code":500,"msg":"404 NOT_FOUND","success":false}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"models":[{"slug":"glm-5.4","display_name":"glm-5.4"}]}`))
+	}))
+	defer upstream.Close()
+
+	cm := setupTestConfigManager(t, nil)
+	r := newModelsRouter(cm)
+
+	w := postModels(t, r, "0", GetModelsRequest{Key: "sk-temp", BaseURL: upstream.URL + "/api/anthropic"})
+	if w.Code != http.StatusOK {
+		t.Fatalf("期望 200，实际 %d，body: %s，paths: %v", w.Code, w.Body.String(), paths)
+	}
+	if !bytes.Contains(w.Body.Bytes(), []byte(`"id":"glm-5.4"`)) {
+		t.Fatalf("未转换 Codex 模型目录，body: %s", w.Body.String())
+	}
+	if len(paths) < 2 {
+		t.Fatalf("期望尝试多个候选 URL，实际: %v", paths)
+	}
+}
+
+// TestGetChannelModels_Upstream200ErrorBodyReturns502 所有候选都返回 200 错误体时返回 502 并携带上游错误文本
+func TestGetChannelModels_Upstream200ErrorBodyReturns502(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":1000,"msg":"身份验证失败。","success":false}`))
+	}))
+	defer upstream.Close()
+
+	cm := setupTestConfigManager(t, nil)
+	r := newModelsRouter(cm)
+
+	w := postModels(t, r, "0", GetModelsRequest{Key: "sk-temp", BaseURL: upstream.URL})
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("期望 502，实际 %d，body: %s", w.Code, w.Body.String())
+	}
+	if !bytes.Contains(w.Body.Bytes(), []byte("身份验证失败。")) {
+		t.Fatalf("缺少上游错误文本，body: %s", w.Body.String())
+	}
+}

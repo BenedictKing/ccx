@@ -2,7 +2,6 @@
 package gemini
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -485,60 +484,8 @@ func GetChannelModels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		// 非 200 直接透传
-		if resp.StatusCode != http.StatusOK {
-			c.Data(resp.StatusCode, "application/json", body)
-			return
-		}
-
-		// Gemini 返回 {"models": [{"name": "models/gemini-...", ...}]}
-		// 转换为 OpenAI 兼容格式 {"object": "list", "data": [{"id": "gemini-...", ...}]}
-		// 先检测是否包含 "models" 字段，若无则透传原始响应（如分页空结果或非标准格式）
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(body, &raw); err != nil || raw["models"] == nil {
-			if err != nil {
-				log.Printf("[Gemini-Models] 响应格式解析失败，透传原始响应: %v", err)
-			} else {
-				log.Printf("[Gemini-Models] 响应无 models 字段，透传原始响应")
-			}
-			c.Data(http.StatusOK, "application/json", body)
-			return
-		}
-
-		var geminiResp struct {
-			Models []struct {
-				Name string `json:"name"`
-			} `json:"models"`
-		}
-		if err := json.Unmarshal(body, &geminiResp); err != nil {
-			log.Printf("[Gemini-Models] 响应结构解析失败，透传原始响应: %v", err)
-			c.Data(http.StatusOK, "application/json", body)
-			return
-		}
-
-		type modelEntry struct {
-			ID     string `json:"id"`
-			Object string `json:"object"`
-		}
-		entries := make([]modelEntry, 0, len(geminiResp.Models))
-		for _, m := range geminiResp.Models {
-			// name 格式为 "models/gemini-1.5-pro"，取 "/" 后的部分作为 id
-			id := m.Name
-			if idx := strings.LastIndex(m.Name, "/"); idx >= 0 {
-				id = m.Name[idx+1:]
-			}
-			entries = append(entries, modelEntry{ID: id, Object: "model"})
-		}
-
-		converted, err := json.Marshal(map[string]any{
-			"object": "list",
-			"data":   entries,
-		})
-		if err != nil {
-			c.Data(http.StatusOK, "application/json", body)
-			return
-		}
-		c.Data(http.StatusOK, "application/json", converted)
+		// Gemini 返回 {"models": [{"name": "models/gemini-..."}]}，统一转换为 OpenAI 兼容格式
+		common.WriteModelsListResponse(c, resp.StatusCode, body)
 	}
 }
 

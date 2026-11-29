@@ -1734,3 +1734,24 @@ func TestModelsDetailHandler_Copilot(t *testing.T) {
 		t.Errorf("Authorization = %q, want Bearer copilot-runtime-token", sawAuth)
 	}
 }
+
+func TestParseModelsResponseForKind_CodexModelCatalog(t *testing.T) {
+	body := []byte(`{"models":[{"slug":"glm-5.4","display_name":"glm-5.4","visibility":"list"},{"slug":"glm-5-turbo","display_name":"glm-5-turbo"}]}`)
+	upstream := &config.UpstreamConfig{ServiceType: "openai"}
+
+	result := parseModelsResponseForKind(body, upstream, nil, scheduler.ChannelKindResponses)
+
+	for _, id := range []string{"glm-5.4", "glm-5-turbo"} {
+		if findModelEntry(result, id) == nil {
+			t.Fatalf("缺少 Codex 模型 %s: %#v", id, result)
+		}
+	}
+}
+
+func TestParseModelsResponseForKind_200ErrorBodyReturnsNil(t *testing.T) {
+	body := []byte(`{"code":1000,"msg":"身份验证失败。","success":false}`)
+	result := parseModelsResponseForKind(body, &config.UpstreamConfig{ServiceType: "openai"}, nil, scheduler.ChannelKindResponses)
+	if len(result) != 0 {
+		t.Fatalf("错误体不应解析出模型: %#v", result)
+	}
+}

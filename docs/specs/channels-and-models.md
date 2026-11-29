@@ -93,6 +93,8 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 - 六协议删除在同一写锁内准备候选配置。Messages、Responses、Chat、Gemini 同时移除已启用的子代理策略中对该渠道的引用。保存失败返回 500，已发布的渠道列表、UID、策略和失败 Key 冷却记录均保留，渠道日志与指标也保留。恢复写入后可使用原索引和同一 `expectedChannelUid` 重试。保存成功后发布候选配置，按各协议原有规则清理失败 Key、独占日志和指标。
 - 六协议重复提交 Key 更新时，在通过渠道身份、快照及字段校验后，若归一化结果与已保存的配置等价，则跳过写盘和备份，并返回无需重置指标。
 - `/models` 不可用时，发现可以降级到内置候选，但必须显示来源和 warning；协议全部失败时不得生成可应用的自动推荐。
+- 上游 `/models` 响应按以下顺序识别：OpenAI 兼容 `data[].id`；Codex 模型目录 `models[].slug`（如智谱 `/api/v1/models`）；Gemini `models[].name`（去掉 `models/` 前缀）。六协议的管理端按 Key 拉取模型时统一返回 OpenAI 兼容 `{"object":"list","data":[...]}`。`/v1/models` 聚合与渠道发现也识别上述三种格式。
+- 部分上游出错时仍返回 HTTP 2xx，把错误放在 body 中（如 `{"code":1000,"msg":"...","success":false}`）。若 2xx 响应无法识别为模型列表，管理端按失败处理并返回 502，错误信息依次取上游的 `msg`、`message`、`error.message` 或字符串 `error`，不得作为成功透传给前端。Messages 遇到这种情况会继续尝试下一个候选 URL。
 - 鉴权或额度失败应停止不必要的大量探测；部分兼容测试超时保留其他结果并标记 inconclusive/未知。
 - 无 Key 的连通性测试返回明确失败任务，不伪造兼容协议；取消只影响当前任务，运行中任务不得被重复执行。
 - 模型注册表只提供能力先验和默认候选，真实可用性由请求验证；注册表源 JSON 变更后通过生成脚本同步 Go、Web、Desktop，不手改生成物。
@@ -111,6 +113,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 | 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。 |
 | Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。 |
 | 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。 |
+| 非标准 `/models` 响应        | Codex `models[].slug` 与 Gemini `models[].name` 转换为 `data[].id`；2xx 错误体返回 502 并携带上游错误文本，前端显示该文本而非脚本异常。 |
 | 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。         |
 | 连通性任务                   | 自定义/配置模型、取消、重试、缓存和复用状态正确；日志与默认业务统计隔离。    |
 | Images/Vectors 边界          | 不出现文本能力测试入口；Embedding 元数据非法时拒绝保存。                     |
@@ -125,6 +128,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。
+- `/models` 响应归一化：`internal/handlers/common/models_list.go` 及其测试，由六协议的 `GetChannelModels`、`messages/models.go` 的 `parseModelsResponseForKind` 和 `channel_discovery.go` 的 `parseDiscoveryModels` 复用；Web 兜底位于 `useTargetModelFetch.ts`。
 - 连通性测试：`capability_test_handler.go`、`capability_test_jobs.go`、`capability_test_http_test.go`。
 - Web 表单与结果：`EditChannelModal.vue`、`CapabilityTestDialog.vue`及组件测试。
 - 分组与倍率界面：Web `edit-channel/GroupMultiplierField.vue`、`channel-orchestration/ChannelGroupMultiplierChip.vue`、`utils/groupMultiplier.ts`，按分组建渠道见 `SiteAccountBindingSection.vue` 的 `copy` 模式及其测试；旧版限制列表见 Web `edit-channel/LegacyGroupModelRestrictions.vue`、Desktop `channel-edit/LegacyGroupModelRestrictions.vue`，重新接入保留排除规则见 `siteaccess/provision.go` 的 `withLocalExclusionRules` 及 `TestProvisionProtocol_ReprovisionKeepsLocalExclusionRules`；Desktop `channel-edit/GroupMultiplierField.vue`、`console/ChannelCard.vue`、`utils/group-multiplier.ts`。Web 编辑弹窗已在本地开发服务器目测基础信息与支持的模型提示，Desktop 仅做类型检查与单元测试，未在桌面壳中目测。

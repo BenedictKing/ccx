@@ -527,6 +527,7 @@
   "addChannel.duplicateKeyExists": "该密钥已存在",
   "addChannel.fillBaseUrlAndApiKey": "请先填写 Base URL 和至少一个 API Key",
   "addChannel.allApiKeysModelsFailed": "所有 API Key 都无法获取模型列表，请检查 API 密钥列表中的错误信息",
+  "addChannel.invalidModelsResponse": "上游返回的不是模型列表",
   "addChannel.unknownError": "未知错误",
   "channelCard.openWebsite": "打开官网",
   "channelCard.disabled": "停用",

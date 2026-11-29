@@ -527,6 +527,7 @@
   "addChannel.duplicateKeyExists": "This key already exists",
   "addChannel.fillBaseUrlAndApiKey": "Fill in Base URL and at least one API key first",
   "addChannel.allApiKeysModelsFailed": "No API key could load the model list. Check the error shown for each API key.",
+  "addChannel.invalidModelsResponse": "The upstream response is not a model list",
   "addChannel.unknownError": "Unknown error",
   "channelCard.openWebsite": "Open website",
   "channelCard.disabled": "Disabled",

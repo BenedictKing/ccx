@@ -643,3 +643,10 @@ func TestChannelDiscoveryReportsClaudeThinkingPassbackCapability(t *testing.T) {
 		t.Fatalf("thinking passback recommendations missing: %#v", resp.Recommendation.Compat)
 	}
 }
+
+func TestParseDiscoveryModels_CodexSlug(t *testing.T) {
+	got := parseDiscoveryModels([]byte(`{"models":[{"slug":"glm-5.4","display_name":"glm-5.4"},{"slug":"glm-5.3-flash"}]}`))
+	if strings.Join(got, ",") != "glm-5.3-flash,glm-5.4" {
+		t.Fatalf("parseDiscoveryModels = %v", got)
+	}
+}
