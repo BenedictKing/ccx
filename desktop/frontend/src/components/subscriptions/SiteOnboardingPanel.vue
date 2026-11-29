@@ -140,7 +140,7 @@ async function reconcile() {
       <div v-if="credentialMode !== 'key'" class="space-y-3">
         <Label>{{ t('siteOnboarding.maxMultiplier') }}<Input v-model="maxMultiplier" type="number" min="0" step="any" required class="mt-1 max-w-40" /></Label>
         <div v-for="group in groups" :key="group.name" class="flex flex-wrap items-center gap-3 rounded border border-border p-3 text-sm">
-          <label class="flex flex-1 items-center gap-2"><input v-model="selectedGroups" type="checkbox" :value="group.name" :disabled="!eligible(group)"> {{ group.displayName || group.name }} · ×{{ group.ratio }} <span v-if="group.modelsUnknown" class="text-xs text-muted-foreground">{{ t('siteOnboarding.modelsUnknown') }}</span></label>
+          <label class="flex flex-1 items-center gap-2"><input v-model="selectedGroups" type="checkbox" :value="group.name" :disabled="!eligible(group)"> {{ group.displayName || group.name }} · {{ group.ratio }}x <span v-if="group.modelsUnknown" class="text-xs text-muted-foreground">{{ t('siteOnboarding.modelsUnknown') }}</span></label>
           <select v-model="existingTokenIds[group.name]" class="h-8 rounded border border-input bg-background px-2" :aria-label="t('siteOnboarding.existingKey')"><option :value="undefined">{{ t('siteOnboarding.createKey') }}</option><option v-for="key in remoteKeys.filter(key => key.group === group.name && (key.status === 0 || key.status === 1))" :key="key.id" :value="key.id">{{ key.name }}</option></select>
         </div>
       </div>

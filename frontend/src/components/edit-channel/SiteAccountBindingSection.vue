@@ -124,7 +124,7 @@ const accountOptions = computed(() => [
   ...accounts.value.map(account => ({ title: account.userId ? `${account.baseUrl} · ${account.userId}` : account.baseUrl, value: account.uid })),
 ])
 const groupOptions = computed(() => groups.value.map(group => ({
-  title: `${group.displayName || group.name} · ×${group.ratio}`,
+  title: `${group.displayName || group.name} · ${group.ratio}x`,
   value: group.name,
 })))
 const remoteKeyOptions = computed(() => {

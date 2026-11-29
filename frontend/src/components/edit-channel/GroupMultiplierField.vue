@@ -11,7 +11,7 @@
         type="number"
         min="0"
         step="any"
-        prefix="×"
+        suffix="x"
         variant="outlined"
         density="comfortable"
         class="multiplier-input"
