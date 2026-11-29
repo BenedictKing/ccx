@@ -299,6 +299,8 @@ export interface SubagentRoutingChannelView {
   resolvedModel: string
   modelSupported: boolean
   modelMapping?: Record<string, string>
+  siteGroup?: string
+  groupMultiplier?: number | null
 }
 
 export interface SubagentRoutingView {

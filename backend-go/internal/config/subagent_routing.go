@@ -45,6 +45,9 @@ type SubagentRoutingChannelView struct {
 	ResolvedModel  string            `json:"resolvedModel"`
 	ModelSupported bool              `json:"modelSupported"`
 	ModelMapping   map[string]string `json:"modelMapping,omitempty"`
+	// 与渠道列表一致的计费分组信息，供子代理顺序列表展示倍率徽标。
+	SiteGroup       string   `json:"siteGroup,omitempty"`
+	GroupMultiplier *float64 `json:"groupMultiplier,omitempty"`
 }
 
 type SubagentRoutingView struct {
@@ -206,6 +209,7 @@ func BuildSubagentRoutingView(cfg Config, protocol string) (SubagentRoutingView,
 				ChannelUID: upstream.ChannelUID, ChannelIndex: index, ChannelName: upstream.Name,
 				ServiceType: upstream.ServiceType, Status: GetChannelStatus(&upstream), EffectiveState: GetChannelEffectiveState(&upstream),
 				Enabled: entry.Enabled, RequestModel: requestModel, ResolvedModel: resolvedModel, ModelSupported: supported, ModelMapping: upstream.ModelMapping,
+				SiteGroup: upstream.SiteGroup, GroupMultiplier: upstream.GroupMultiplier,
 			})
 			break
 		}

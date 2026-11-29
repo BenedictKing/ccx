@@ -67,6 +67,38 @@ func TestSubagentRoutingLegacyDraftAndAtomicSave(t *testing.T) {
 	}
 }
 
+func TestSubagentRoutingViewExposesGroupMultiplier(t *testing.T) {
+	free, ratio := 0.0, 0.04
+	cm := newSubagentRoutingTestManager(t, Config{ChatUpstream: []UpstreamConfig{
+		{Name: "free", ChannelUID: "uid-free", Status: "active", SiteGroup: "vip", GroupMultiplier: &free},
+		{Name: "cheap", ChannelUID: "uid-cheap", Status: "active", GroupMultiplier: &ratio},
+		{Name: "plain", ChannelUID: "uid-plain", Status: "active"},
+	}})
+	view, err := cm.GetSubagentRouting("chat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byUID := map[string]SubagentRoutingChannelView{}
+	for _, channel := range view.Channels {
+		byUID[channel.ChannelUID] = channel
+	}
+	tests := []struct {
+		uid   string
+		group string
+		want  *float64
+	}{
+		{"uid-free", "vip", &free},
+		{"uid-cheap", "", &ratio},
+		{"uid-plain", "", nil},
+	}
+	for _, tt := range tests {
+		got := byUID[tt.uid]
+		if got.SiteGroup != tt.group || (got.GroupMultiplier == nil) != (tt.want == nil) || (tt.want != nil && *got.GroupMultiplier != *tt.want) {
+			t.Fatalf("%s 分组倍率未透出: %+v", tt.uid, got)
+		}
+	}
+}
+
 func TestSubagentRoutingRejectsInvalidUIDAndCopiesSlices(t *testing.T) {
 	cm := newSubagentRoutingTestManager(t, Config{Upstream: []UpstreamConfig{{Name: "a", ChannelUID: "uid-a", Status: "active"}}})
 	view, err := cm.GetSubagentRouting("messages")

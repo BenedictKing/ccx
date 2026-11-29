@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Alert } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,6 +11,7 @@ import { AdminApiError, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import type { SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
 import { resolveMappedModel } from '../../../../../shared/model-mapping'
+import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = defineProps<{ type: TextChannelKind }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -74,6 +76,13 @@ async function load() {
 function previewModel(channel: SubagentRoutingChannelView) {
   if (!normalizedModel.value) return t('subagentRouting.keepRequestModel')
   return resolveMappedModel(normalizedModel.value, channel.modelMapping)
+}
+
+function groupMultiplierTitle(channel: SubagentRoutingChannelView) {
+  const ratio = formatGroupMultiplier(channel.groupMultiplier) ?? ''
+  return channel.siteGroup
+    ? t('orchestration.groupMultiplierWithGroup', { ratio, group: channel.siteGroup })
+    : t('orchestration.groupMultiplier', { ratio })
 }
 
 function drop(targetUID: string) {
@@ -201,6 +210,14 @@ watch(() => props.type, () => {
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="truncate text-xs font-semibold">{{ channel.channelName }}</span>
+                <Badge
+                  v-if="formatGroupMultiplier(channel.groupMultiplier)"
+                  class="shrink-0 border text-[10px] tabular-nums"
+                  :class="channel.groupMultiplier === 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-border bg-secondary/60 text-secondary-foreground'"
+                  :title="groupMultiplierTitle(channel)"
+                >
+                  {{ formatGroupMultiplier(channel.groupMultiplier) }}
+                </Badge>
                 <span class="text-[10px] uppercase text-muted-foreground">{{ channel.serviceType }}</span>
                 <span v-if="channel.status !== 'active'" class="text-[10px] text-amber-600">{{ t(`status.${channel.status === 'suspended' ? 'paused' : channel.status}`) }}</span>
               </div>

@@ -91,6 +91,7 @@
               <div class="sa-row__body">
                 <div class="sa-row__title">
                   <span class="sa-name">{{ element.channelName }}</span>
+                  <ChannelGroupMultiplierChip :channel="element" />
                   <v-chip v-if="element.status === 'suspended'" size="x-small" color="warning" variant="tonal" class="sa-badge sa-badge--warn">
                     {{ t('status.paused') }}
                   </v-chip>
@@ -136,6 +137,7 @@ import { api, ApiError, type Channel, type SubagentRoutingChannelView, type Suba
 import { useI18n } from '../i18n'
 import { useChannelModelOptions } from '../composables/useChannelModelOptions'
 import { resolveMappedModel } from '../../../shared/model-mapping'
+import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMultiplierChip.vue'
 
 const props = defineProps<{ channelType: TextChannelKind; availableChannels?: Channel[] }>()
 const emit = defineEmits<{ success: [message: string]; error: [message: string] }>()
