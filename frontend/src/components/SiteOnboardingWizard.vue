@@ -101,7 +101,7 @@
                     <v-checkbox-btn v-model="selectedGroups" :value="group.name" :disabled="!groupEligible(group)" />
                   </td>
                   <td>{{ group.displayName || group.name }}</td>
-                  <td>{{ group.ratio }}</td>
+                  <td>{{ formatGroupMultiplier(group.ratio) ?? '' }}</td>
                   <td>
                     <span v-if="group.error" class="text-warning">{{ t('siteOnboarding.groupQueryFailed') }}</span>
                     <span v-else-if="group.modelsUnknown">{{ t('siteOnboarding.modelsUnknown') }}</span>
@@ -207,6 +207,7 @@ import { useI18n } from '../i18n'
 import api from '../services/api'
 import type { SiteAccount, SiteGroupPreview, SiteProvisionResult, SiteRemoteKey } from '../services/api-types'
 import { parseQuickInput } from '../utils/quickInputParser'
+import { formatGroupMultiplier } from '../utils/groupMultiplier'
 
 defineEmits<{ provisioned: [] }>()
 const { t } = useI18n()

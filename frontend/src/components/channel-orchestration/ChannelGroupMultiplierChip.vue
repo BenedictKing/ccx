@@ -33,5 +33,7 @@ const tooltip = computed(() => props.channel.siteGroup
 .group-multiplier-chip {
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
+  /* 复古主题全局把 .v-chip 转为大写，倍率后缀必须保持小写 x（0.1x）。 */
+  text-transform: none;
 }
 </style>

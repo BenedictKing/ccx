@@ -90,6 +90,7 @@ import { useI18n } from '../../i18n'
 import api from '../../services/api'
 import type { Channel, SiteAccount, SiteGroupPreview, SiteRemoteKey } from '../../services/api-types'
 import { maskApiKey } from '../../utils/apiKeyMask'
+import { formatSiteGroupLabel } from '../../utils/groupMultiplier'
 
 const NEW_ACCOUNT = '__new__'
 // bind：Key 行绑定站点账号；copy：渠道“分组与倍率”区块按其他分组创建渠道副本，apiKey 仅作为附加配置模板。
@@ -124,7 +125,7 @@ const accountOptions = computed(() => [
   ...accounts.value.map(account => ({ title: account.userId ? `${account.baseUrl} · ${account.userId}` : account.baseUrl, value: account.uid })),
 ])
 const groupOptions = computed(() => groups.value.map(group => ({
-  title: `${group.displayName || group.name} · ${group.ratio}x`,
+  title: formatSiteGroupLabel(group.displayName || group.name, group.ratio),
   value: group.name,
 })))
 const remoteKeyOptions = computed(() => {

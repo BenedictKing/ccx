@@ -1,1 +1,1 @@
-export { formatGroupMultiplier } from '../../../../shared/group-multiplier'
+export { formatGroupMultiplier, formatSiteGroupLabel } from '../../../../shared/group-multiplier'
