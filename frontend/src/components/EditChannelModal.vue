@@ -105,7 +105,7 @@
             <section :ref="(el: any) => setSectionRef('redirect', el)" data-section-id="redirect" class="pa-6 scroll-mt-4">
               <v-alert
                 v-if="supportsChannelDiscovery"
-                class="mb-4"
+                class="mb-6"
                 variant="tonal"
                 color="info"
                 density="comfortable"
@@ -317,7 +317,7 @@
               </ModelMappingSection>
 
               <!-- 模型过滤 -->
-              <div class="mt-4">
+              <div class="mt-6">
                 <SupportedModelsFilter
                   :model-value="form.supportedModels"
                   :error="supportedModelsError"

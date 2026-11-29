@@ -57,13 +57,13 @@
         </v-row>
       </v-col>
 
-      <!-- Runtime 运行期策略 -->
-      <v-col cols="12">
+      <!-- Runtime 运行期策略：卡片间距与其他区块内间距统一为 24px -->
+      <v-col cols="12" class="mt-2">
         <RuntimeSwitchGroup :form="form" @update:field="updateField" />
       </v-col>
 
       <!-- Compatibility 协议规范化 -->
-      <v-col cols="12">
+      <v-col cols="12" class="mt-2">
         <CompatibilitySwitchGroup
           v-if="channelType !== 'vectors'"
           :form="form"

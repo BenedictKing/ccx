@@ -13,6 +13,7 @@
           :rules="[rules.required]"
           required
           :error-messages="errors.name"
+          hide-details="auto"
           @update:model-value="updateField('name', $event)"
         />
       </v-col>
@@ -30,6 +31,7 @@
           required
           :error-messages="errors.serviceType"
           eager
+          hide-details="auto"
           @update:model-value="updateField('serviceType', $event)"
           @update:menu="$emit('menu-update', $event)"
         />
@@ -88,6 +90,7 @@
           type="url"
           :rules="[rules.urlOptional]"
           :error-messages="errors.website"
+          hide-details="auto"
           @update:model-value="updateField('website', $event)"
         />
       </v-col>

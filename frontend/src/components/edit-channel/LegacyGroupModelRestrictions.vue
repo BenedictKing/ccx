@@ -1,6 +1,6 @@
 <template>
   <!-- 旧版分组模型限制：界面不再新建，禁用模型改用"支持的模型"的 ! 排除规则；遗留记录仅展示并可恢复。 -->
-  <div v-if="records.length" class="mt-4">
+  <div v-if="records.length" class="mt-6">
     <div class="d-flex align-center ga-2 mb-2">
       <v-icon size="small" color="warning">mdi-alert-circle-outline</v-icon>
       <span class="text-body-2 font-weight-medium text-warning">{{ t('channelCard.disabledGroupModels') }}</span>
