@@ -9,7 +9,7 @@
 
 - 六类渠道分别保存在 `upstream`、`chatUpstream`、`responsesUpstream`、`geminiUpstream`、`imagesUpstream`、`vectorsUpstream`；管理路径统一为 `/api/{type}/channels/*`。
 - `channelUid` 是历史观测和子代理策略使用的稳定身份；数组 `index` 只用于当前管理操作，重排、改名和换 Key 不得改变 UID。
-- `groupMultiplier` 是整个渠道的费用倍率，适用于所有当前及历史 Key。留空按 1，填写 0 表示免费；接受任意有限非负值。不按倍率筛选 Key。Web 和桌面渠道编辑在独立的“分组与倍率”区块展示唯一的倍率字段和已绑定的站点分组，引导不同分组或倍率拆分为独立渠道；该区块的“禁用模型”只填写模型名（支持与 `supportedModels` 相同的通配），不选择限制对象：一个渠道即一个分组，禁用模型直接写为 `supportedModels` 中的 `!` 排除规则，与“支持的模型”编辑同一字段、随渠道保存，请求这些模型时跳过本渠道并故障转移到其他渠道。界面不再新建 `disabledGroupModels` 分组或单 Key 限制，已有记录作为旧版限制在该区块展示并可恢复（后端接口保留以兼容）。站点重新接入会按分组模型刷新白名单，但保留渠道上已有的 `!` 排除规则。Key 管理区不承载分组、倍率或禁用模型。站点托管的倍率由绑定与对账维护。渠道列表在名称旁以 `×N` 标签显示已显式设置的倍率（含 0），悬停说明倍率和站点分组；未设置时不显示，用户无需在渠道名称中填写倍率。
+- `groupMultiplier` 是整个渠道的费用倍率，适用于所有当前及历史 Key。留空按 1，填写 0 表示免费；接受任意有限非负值。不按倍率筛选 Key。Web 和桌面渠道编辑在“基础信息”中紧随名称展示唯一的倍率字段和已绑定的站点分组，并提示不同分组或倍率拆分为独立渠道（Web 的“按其他分组创建渠道”入口同在此处）；不再设独立的分组区块。禁用某个模型不提供单独设置：一个渠道即一个分组，直接在“支持的模型”中添加 `!` 排除规则，请求这些模型时跳过本渠道并故障转移到其他渠道。界面不再新建 `disabledGroupModels` 分组或单 Key 限制，已有记录作为旧版限制在 Key 管理区展示并可恢复（后端接口保留以兼容）。站点重新接入会按分组模型刷新白名单，但保留渠道上已有的 `!` 排除规则。Key 管理区不承载分组或倍率。站点托管的倍率由绑定与对账维护。渠道列表在名称旁以 `×N` 标签显示已显式设置的倍率（含 0），悬停说明倍率和站点分组；未设置时不显示，用户无需在渠道名称中填写倍率。
 - 升级旧配置时，仅当旧渠道各当前及停用 Key 的有效倍率一致才迁移到渠道（未设置的 Key 按 1）；显式渠道倍率优先。旧值不一致时按 1，保留迁移前配置备份并记录渠道名称，供用户按需拆分。旧 Key 倍率和渠道倍率上限不再写出。
 - `serviceType` 描述上游协议，`channelKind` 描述 CCX 对外入口，两者可以不同；不得仅凭模型名称猜测协议。
 - 渠道发现使用表单草稿和临时配置，不直接保存渠道；连通性测试使用已保存渠道，结果不构成对所有上游能力的永久保证。
@@ -127,7 +127,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。
 - 连通性测试：`capability_test_handler.go`、`capability_test_jobs.go`、`capability_test_http_test.go`。
 - Web 表单与结果：`EditChannelModal.vue`、`CapabilityTestDialog.vue`及组件测试。
-- 分组与倍率界面：Web `edit-channel/ChannelGroupSection.vue`、`channel-orchestration/ChannelGroupMultiplierChip.vue`、`utils/groupMultiplier.ts`，按分组建渠道见 `SiteAccountBindingSection.vue` 的 `copy` 模式及其测试；禁用模型见 Web `edit-channel/GroupModelPolicy.vue`、Desktop `channel-edit/GroupModelPolicy.vue`，排除规则读写见两端 `excludedSupportedModels`/`withExcludedSupportedModels` 及其测试，重新接入保留排除规则见 `siteaccess/provision.go` 的 `withLocalExclusionRules` 及 `TestProvisionProtocol_ReprovisionKeepsLocalExclusionRules`；Desktop `channel-edit/GroupPanel.vue`、`console/ChannelCard.vue`、`utils/group-multiplier.ts`。仅做类型检查与单元测试，未在浏览器或桌面壳中目测。
+- 分组与倍率界面：Web `edit-channel/GroupMultiplierField.vue`、`channel-orchestration/ChannelGroupMultiplierChip.vue`、`utils/groupMultiplier.ts`，按分组建渠道见 `SiteAccountBindingSection.vue` 的 `copy` 模式及其测试；旧版限制列表见 Web `edit-channel/LegacyGroupModelRestrictions.vue`、Desktop `channel-edit/LegacyGroupModelRestrictions.vue`，重新接入保留排除规则见 `siteaccess/provision.go` 的 `withLocalExclusionRules` 及 `TestProvisionProtocol_ReprovisionKeepsLocalExclusionRules`；Desktop `channel-edit/GroupMultiplierField.vue`、`console/ChannelCard.vue`、`utils/group-multiplier.ts`。Web 编辑弹窗已在本地开发服务器目测基础信息与支持的模型提示，Desktop 仅做类型检查与单元测试，未在桌面壳中目测。
 - Desktop 对应实现：`desktop/frontend/src/components/`中的渠道编辑、发现和连通性组件。
 - 一键模板源：`shared/channel-presets/claude-messages.json`、`shared/channel-presets/codex-responses.json`；生成物由 `scripts/generate-channel-presets.mjs` 同步到 Web、Desktop 与 Desktop Go。
 - 模板回归测试：`useEditChannelPresets.test.ts`、`useChannelEditPresets.test.ts`、`desktop/internal/channelpreset/preset_test.go`、`desktop/internal/channelpreset/glm_compat_test.go`；本次仅做本地生成与自动化检查，未执行 DeepSeek、Kimi、GLM 真实上游请求验收。

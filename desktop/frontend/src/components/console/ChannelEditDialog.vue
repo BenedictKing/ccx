@@ -14,7 +14,8 @@ import ChannelEditorHeader from './channel-edit/ChannelEditorHeader.vue'
 import QuickCreatePanel from './channel-edit/QuickCreatePanel.vue'
 import BasicConfigPanel from './channel-edit/BasicConfigPanel.vue'
 import AuthPanel from './channel-edit/AuthPanel.vue'
-import GroupPanel from './channel-edit/GroupPanel.vue'
+import GroupMultiplierField from './channel-edit/GroupMultiplierField.vue'
+import LegacyGroupModelRestrictions from './channel-edit/LegacyGroupModelRestrictions.vue'
 import ModelMappingPanel from './channel-edit/ModelMappingPanel.vue'
 import ModelCapabilityPanel from './channel-edit/ModelCapabilityPanel.vue'
 import EmbeddingCompatibilityPanel from './channel-edit/EmbeddingCompatibilityPanel.vue'
@@ -239,24 +240,17 @@ const embeddingTargetModels = computed(() =>
                         :service-type-options="serviceTypeOptions"
                         :expected-request-urls="expectedRequestUrls"
                         @update:form="(updates) => Object.assign(form, updates)"
-                      />
-                    </section>
-
-                    <!-- Section: 分组与倍率（一个渠道对应一个分组，不同分组拆分渠道） -->
-                    <section :ref="(el: any) => setSectionRef('group', el)" data-section-id="group" class="scroll-mt-4">
-                      <GroupPanel
-                        :group-multiplier="form.groupMultiplier"
-                        :managed-multiplier="managedMultiplier"
-                        :site-group="props.channel?.siteGroup"
-                        :error="errors.groupMultiplier"
-                        :channel-kind="props.channelType"
-                        :channel-id="props.channel?.index"
-                        :supported-models-text="form.supportedModelsText"
-                        :supported-models-error="supportedModelsError"
-                        :disabled-group-models="disabledGroupModels"
-                        @update:group-multiplier="form.groupMultiplier = $event"
-                        @update:supported-models-text="form.supportedModelsText = $event"
-                      />
+                      >
+                        <template #group>
+                          <GroupMultiplierField
+                            :group-multiplier="form.groupMultiplier"
+                            :managed-multiplier="managedMultiplier"
+                            :site-group="props.channel?.siteGroup"
+                            :error="errors.groupMultiplier"
+                            @update:group-multiplier="form.groupMultiplier = $event"
+                          />
+                        </template>
+                      </BasicConfigPanel>
                     </section>
 
                     <!-- Section: 认证管理 -->
@@ -286,6 +280,11 @@ const embeddingTargetModels = computed(() =>
                         @copy-api-key="copyApiKey"
                         @handle-disabled-key-restore="handleDisabledKeyRestore"
                         @handle-disabled-key-remove="handleDisabledKeyRemove"
+                      />
+                      <LegacyGroupModelRestrictions
+                        :records="disabledGroupModels"
+                        :channel-kind="props.channelType"
+                        :channel-id="props.channel?.index"
                       />
 
                       <!-- GitHub Copilot OAuth 登录（仅 copilot 渠道显示） -->

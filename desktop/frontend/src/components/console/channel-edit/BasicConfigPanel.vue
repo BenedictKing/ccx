@@ -74,6 +74,9 @@ function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
       </div>
     </div>
 
+    <!-- 分组倍率等渠道级附加字段 -->
+    <slot name="group" />
+
     <div v-if="form.serviceType !== 'copilot'" class="space-y-1.5">
       <div class="flex items-center justify-between gap-3">
         <Label class="text-xs font-semibold text-muted-foreground">

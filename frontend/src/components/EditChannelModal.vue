@@ -45,25 +45,18 @@
                 @update:form="updateForm"
                 @update:base-urls-text="baseUrlsText = $event"
                 @menu-update="onMenuUpdate"
-              />
-            </section>
-
-            <!-- 分组与倍率：一个渠道对应一个分组，不同分组拆分渠道 -->
-            <section :ref="(el: any) => setSectionRef('group', el)" data-section-id="group" class="pa-6 scroll-mt-4">
-              <ChannelGroupSection
-                :group-multiplier="form.groupMultiplier"
-                :managed-multiplier="managedMultiplier"
-                :site-group="props.channel?.siteGroup"
-                :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
-                :supported-models="form.supportedModels"
-                :supported-models-error="supportedModelsError"
-                :disabled-group-models="visibleDisabledGroupModels"
-                :changing-group-model="changingGroupModel"
-                @update:group-multiplier="form.groupMultiplier = $event"
-                @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
-                @update:supported-models="handleSupportedModelsChange"
-                @restore-group-model="restoreDisabledGroupModel"
-              />
+              >
+                <template #group>
+                  <GroupMultiplierField
+                    :group-multiplier="form.groupMultiplier"
+                    :managed-multiplier="managedMultiplier"
+                    :site-group="props.channel?.siteGroup"
+                    :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
+                    @update:group-multiplier="form.groupMultiplier = $event"
+                    @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
+                  />
+                </template>
+              </BasicInfoSection>
             </section>
 
             <!-- 身份认证 -->
@@ -90,6 +83,11 @@
                 @suspend-key="suspendKey"
                 @resume-key="resumeKey"
                 @remove-key="removeDisabledKey"
+              />
+              <LegacyGroupModelRestrictions
+                :records="visibleDisabledGroupModels"
+                :changing-group-model="changingGroupModel"
+                @restore="restoreDisabledGroupModel"
               />
               <SiteAccountBindingSection
                 v-if="canBindSite && props.channel"
@@ -442,7 +440,8 @@ import AddChannelSidebarNav from './edit-channel/AddChannelSidebarNav.vue'
 import BasicInfoSection from './edit-channel/BasicInfoSection.vue'
 import ApiKeyManagementSection from './edit-channel/ApiKeyManagementSection.vue'
 import SiteAccountBindingSection from './edit-channel/SiteAccountBindingSection.vue'
-import ChannelGroupSection from './edit-channel/ChannelGroupSection.vue'
+import GroupMultiplierField from './edit-channel/GroupMultiplierField.vue'
+import LegacyGroupModelRestrictions from './edit-channel/LegacyGroupModelRestrictions.vue'
 import ModelMappingSection from './edit-channel/ModelMappingSection.vue'
 import ModelCapabilitySection from './edit-channel/ModelCapabilitySection.vue'
 import EmbeddingCompatibilitySection from './edit-channel/EmbeddingCompatibilitySection.vue'

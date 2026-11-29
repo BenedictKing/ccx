@@ -35,6 +35,11 @@
         />
       </v-col>
 
+      <!-- 分组倍率等渠道级附加字段 -->
+      <v-col v-if="$slots.group" cols="12">
+        <slot name="group" />
+      </v-col>
+
       <!-- Base URL -->
       <v-col v-if="form.serviceType !== 'copilot'" cols="12">
         <v-textarea

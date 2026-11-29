@@ -10,7 +10,6 @@ export function useChannelEditSectionNav(t: Translator, dialogRef: Ref<HTMLEleme
 
   const sections = computed(() => [
     { id: 'basic', label: t('channelEditor.nav.basic') },
-    { id: 'group', label: t('channelEditor.nav.group') },
     { id: 'auth', label: t('channelEditor.nav.auth') },
     { id: 'redirect', label: t('channelEditor.nav.redirect') },
     { id: 'advanced', label: t('channelEditor.nav.advanced') },
