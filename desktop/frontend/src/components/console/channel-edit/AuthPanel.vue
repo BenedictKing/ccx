@@ -40,8 +40,6 @@ interface KeyModelsStatus {
 
 const props = defineProps<{
   apiKeyConfigs?: APIKeyConfig[]
-  groupMultiplier?: number | null
-  managedMultiplier?: boolean
   existingApiKeys: string[]
   newApiKeysText: string
   copiedKeyIndex: number | null
@@ -61,7 +59,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:apiKeyConfigs': [APIKeyConfig[]]
-  'update:groupMultiplier': [number | null]
   'update:newApiKeysText': [value: string]
   'addNewApiKeys': []
   'removeExistingApiKey': [index: number]
@@ -226,10 +223,6 @@ const visibleDisabledKeys = computed(() => {
 
     <p v-if="errors.apiKeys" class="text-[10px] text-destructive">{{ errors.apiKeys }}</p>
     <p v-if="suspendError" class="text-[10px] text-destructive">{{ suspendError }}</p>
-    <div class="space-y-1">
-      <label class="text-xs">{{ t('channelEditor.auth.groupMultiplier') }}<Input :model-value="groupMultiplier ?? ''" :readonly="managedMultiplier" type="number" min="0" step="any" class="mt-1 max-w-40" @update:model-value="emit('update:groupMultiplier', $event == null || $event === '' ? null : Number($event))" /></label>
-      <p class="text-xs text-muted-foreground">{{ t('channelEditor.auth.groupMultiplierHint') }}</p>
-    </div>
 
     <!-- API Keys 列表 -->
     <div v-if="existingApiKeys.length" class="grid gap-2 max-h-[160px] overflow-y-auto pr-1">

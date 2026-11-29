@@ -40,6 +40,7 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import ActivityChart from './ActivityChart.vue'
+import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = withDefaults(defineProps<{
   channel: Channel
@@ -222,6 +223,11 @@ function formatTokenCount(value: number) {
   return value.toFixed(0)
 }
 
+const groupMultiplierLabel = computed(() => formatGroupMultiplier(props.channel.groupMultiplier))
+const groupMultiplierTitle = computed(() => props.channel.siteGroup
+  ? t('orchestration.groupMultiplierWithGroup', { ratio: groupMultiplierLabel.value ?? '', group: props.channel.siteGroup })
+  : t('orchestration.groupMultiplier', { ratio: groupMultiplierLabel.value ?? '' }))
+
 const websiteUrl = computed(() => {
   if (props.channel.website) return props.channel.website
   try {
@@ -297,6 +303,14 @@ function handleCardClick(event: MouseEvent) {
         >
           {{ channel.name }}
         </button>
+        <Badge
+          v-if="groupMultiplierLabel"
+          class="shrink-0 border text-[10px] tabular-nums"
+          :class="channel.groupMultiplier === 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-border bg-secondary/60 text-secondary-foreground'"
+          :title="groupMultiplierTitle"
+        >
+          {{ groupMultiplierLabel }}
+        </Badge>
         <Badge class="shrink-0 border text-[10px] uppercase" :class="serviceTypeClass">
           {{ channel.serviceType }}
         </Badge>

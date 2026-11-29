@@ -152,6 +152,7 @@
                 @keydown.enter.stop="$emit('edit', element)"
                 @keydown.space.stop="$emit('edit', element)"
               >{{ element.name }}</span>
+              <ChannelGroupMultiplierChip :channel="element" />
               <!-- Promotion period badge -->
               <v-chip
                 v-if="isInPromotion(element)"
@@ -556,6 +557,7 @@
                 @keydown.enter="$emit('edit', channel)"
                 @keydown.space.prevent="$emit('edit', channel)"
               >{{ channel.name }}</span>
+              <ChannelGroupMultiplierChip :channel="channel" />
               <span class="text-caption text-disabled ml-2">{{ channel.serviceType }}</span>
               <v-icon v-if="channel.noVision" size="14" color="warning" class="ml-1">mdi-eye-off</v-icon>
             </div>
@@ -695,6 +697,7 @@ import type { RoutingHistoryDuration, RoutingHistorySelection } from '../service
 import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import ChannelProbeLatency from './channel-orchestration/ChannelProbeLatency.vue'
+import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMultiplierChip.vue'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useChannelActivity } from '../composables/useChannelActivity'
 import ChannelStatusBadge from './ChannelStatusBadge.vue'

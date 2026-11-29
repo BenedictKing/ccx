@@ -533,7 +533,7 @@ const { t } = useLanguage()
     if (form.serviceType !== 'copilot' && submitBaseUrls.value.length === 0) errs.baseUrl = t('channelEditor.basic.baseUrl.required')
     // copilot 渠道通过 OAuth 登录，apiKeys 由登录流程填充，此处豁免必填校验
     if (!hasConfigurableKeys.value && form.serviceType !== 'copilot') errs.apiKeys = t('channelEditor.auth.apiKeyRequired')
-    if (form.groupMultiplier != null && (!Number.isFinite(form.groupMultiplier) || form.groupMultiplier < 0)) errs.apiKeys = t('channelEditor.auth.multiplierInvalid')
+    if (form.groupMultiplier != null && (!Number.isFinite(form.groupMultiplier) || form.groupMultiplier < 0)) errs.groupMultiplier = t('channelEditor.auth.multiplierInvalid')
     if (String(form.requestTimeoutMs).trim()) {
       const timeout = Number(form.requestTimeoutMs)
       if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {

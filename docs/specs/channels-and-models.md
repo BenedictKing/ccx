@@ -9,7 +9,7 @@
 
 - 六类渠道分别保存在 `upstream`、`chatUpstream`、`responsesUpstream`、`geminiUpstream`、`imagesUpstream`、`vectorsUpstream`；管理路径统一为 `/api/{type}/channels/*`。
 - `channelUid` 是历史观测和子代理策略使用的稳定身份；数组 `index` 只用于当前管理操作，重排、改名和换 Key 不得改变 UID。
-- `groupMultiplier` 是整个渠道的费用倍率，适用于所有当前及历史 Key。留空按 1，填写 0 表示免费；接受任意有限非负值。不按倍率筛选 Key。Web 和桌面渠道编辑只展示一个倍率字段，说明不同倍率应拆分渠道；站点托管的倍率由绑定与对账维护。
+- `groupMultiplier` 是整个渠道的费用倍率，适用于所有当前及历史 Key。留空按 1，填写 0 表示免费；接受任意有限非负值。不按倍率筛选 Key。Web 和桌面渠道编辑在独立的“分组与倍率”区块展示唯一的倍率字段和已绑定的站点分组，引导不同分组或倍率拆分为独立渠道；Key 管理区不承载分组或倍率设置。站点托管的倍率由绑定与对账维护。渠道列表在名称旁以 `×N` 标签显示已显式设置的倍率（含 0），悬停说明倍率和站点分组；未设置时不显示，用户无需在渠道名称中填写倍率。
 - 升级旧配置时，仅当旧渠道各当前及停用 Key 的有效倍率一致才迁移到渠道（未设置的 Key 按 1）；显式渠道倍率优先。旧值不一致时按 1，保留迁移前配置备份并记录渠道名称，供用户按需拆分。旧 Key 倍率和渠道倍率上限不再写出。
 - `serviceType` 描述上游协议，`channelKind` 描述 CCX 对外入口，两者可以不同；不得仅凭模型名称猜测协议。
 - 渠道发现使用表单草稿和临时配置，不直接保存渠道；连通性测试使用已保存渠道，结果不构成对所有上游能力的永久保证。
@@ -127,6 +127,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。
 - 连通性测试：`capability_test_handler.go`、`capability_test_jobs.go`、`capability_test_http_test.go`。
 - Web 表单与结果：`EditChannelModal.vue`、`CapabilityTestDialog.vue`及组件测试。
+- 分组与倍率界面：Web `edit-channel/ChannelGroupSection.vue`、`channel-orchestration/ChannelGroupMultiplierChip.vue`、`utils/groupMultiplier.ts`，按分组建渠道见 `SiteAccountBindingSection.vue` 的 `copy` 模式及其测试；Desktop `channel-edit/GroupPanel.vue`、`console/ChannelCard.vue`、`utils/group-multiplier.ts`。仅做类型检查与单元测试，未在浏览器或桌面壳中目测。
 - Desktop 对应实现：`desktop/frontend/src/components/`中的渠道编辑、发现和连通性组件。
 - 一键模板源：`shared/channel-presets/claude-messages.json`、`shared/channel-presets/codex-responses.json`；生成物由 `scripts/generate-channel-presets.mjs` 同步到 Web、Desktop 与 Desktop Go。
 - 模板回归测试：`useEditChannelPresets.test.ts`、`useChannelEditPresets.test.ts`、`desktop/internal/channelpreset/preset_test.go`、`desktop/internal/channelpreset/glm_compat_test.go`；本次仅做本地生成与自动化检查，未执行 DeepSeek、Kimi、GLM 真实上游请求验收。

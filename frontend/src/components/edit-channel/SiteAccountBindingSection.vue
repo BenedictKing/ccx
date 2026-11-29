@@ -2,18 +2,14 @@
   <v-dialog :model-value="show" max-width="760" persistent @update:model-value="$emit('update:show', $event)">
     <v-card rounded="lg">
       <v-card-title class="d-flex align-center ga-2">
-        <v-icon color="primary">mdi-account-switch</v-icon>
-        {{ t('channelEditor.accountBinding.title') }}
+        <v-icon color="primary">{{ mode === 'bind' ? 'mdi-account-switch' : 'mdi-source-branch' }}</v-icon>
+        {{ t(mode === 'bind' ? 'channelEditor.accountBinding.title' : 'channelEditor.accountBinding.copyTitle') }}
       </v-card-title>
-      <v-card-subtitle class="text-wrap">{{ t('channelEditor.accountBinding.subtitle') }}</v-card-subtitle>
+      <v-card-subtitle class="text-wrap">{{ t(mode === 'bind' ? 'channelEditor.accountBinding.subtitle' : 'channelEditor.accountBinding.copySubtitle') }}</v-card-subtitle>
       <v-card-text>
-        <v-alert type="info" variant="tonal" density="compact" class="mb-4">
+        <v-alert v-if="mode === 'bind'" type="info" variant="tonal" density="compact" class="mb-4">
           {{ t('channelEditor.accountBinding.currentKey') }}: <code>{{ maskApiKey(apiKey) }}</code>
         </v-alert>
-        <v-btn-toggle v-model="mode" mandatory color="primary" variant="outlined" class="mb-4">
-          <v-btn value="bind">{{ t('channelEditor.accountBinding.bindCurrent') }}</v-btn>
-          <v-btn value="copy">{{ t('channelEditor.accountBinding.copyGroup') }}</v-btn>
-        </v-btn-toggle>
         <v-alert variant="text" density="compact" class="px-0 mb-2">
           {{ t(mode === 'bind' ? 'channelEditor.accountBinding.bindHint' : 'channelEditor.accountBinding.copyHint') }}
         </v-alert>
@@ -75,7 +71,7 @@
         <v-alert v-if="message" :type="messageType" variant="tonal" density="compact" class="mt-3">{{ message }}</v-alert>
       </v-card-text>
       <v-card-actions>
-        <v-btn v-if="currentBinding" color="warning" variant="text" :loading="saving" @click="unbind">
+        <v-btn v-if="mode === 'bind' && currentBinding" color="warning" variant="text" :loading="saving" @click="unbind">
           {{ t('channelEditor.accountBinding.unbindKey') }}
         </v-btn>
         <v-spacer />
@@ -96,7 +92,8 @@ import type { Channel, SiteAccount, SiteGroupPreview, SiteRemoteKey } from '../.
 import { maskApiKey } from '../../utils/apiKeyMask'
 
 const NEW_ACCOUNT = '__new__'
-const props = defineProps<{ show: boolean; channel: Channel; channelType: string; apiKey: string }>()
+// bind：Key 行绑定站点账号；copy：渠道“分组与倍率”区块按其他分组创建渠道副本，apiKey 仅作为附加配置模板。
+const props = withDefaults(defineProps<{ show: boolean; channel: Channel; channelType: string; apiKey: string; mode?: 'bind' | 'copy' }>(), { mode: 'bind' })
 const emit = defineEmits<{ 'update:show': [boolean]; updated: [] }>()
 const { t } = useI18n()
 
@@ -109,7 +106,6 @@ const siteType = ref('newapi')
 const authTokenMode = ref('bearer')
 const accessToken = ref('')
 const userId = ref('')
-const mode = ref<'bind' | 'copy'>('bind')
 const groups = ref<SiteGroupPreview[]>([])
 const remoteKeys = ref<SiteRemoteKey[]>([])
 const remoteLoaded = ref(false)
@@ -135,30 +131,25 @@ const remoteKeyOptions = computed(() => {
   const items = remoteKeys.value
     .filter(key => key.group === selectedGroup.value && (key.status === 0 || key.status === 1))
     .map(key => ({ title: `${key.name} · #${key.id}`, value: key.id }))
-  if (mode.value === 'copy') items.unshift({ title: t('channelEditor.accountBinding.createRemoteKey'), value: 0 })
+  if (props.mode === 'copy') items.unshift({ title: t('channelEditor.accountBinding.createRemoteKey'), value: 0 })
   return items
 })
 const canLoadRemote = computed(() => !!selectedAccountUid.value && (!needsCredential.value || !!accessToken.value.trim()))
-const canSubmit = computed(() => remoteLoaded.value && !!selectedGroup.value && (mode.value === 'copy' || remoteTokenId.value > 0))
+const canSubmit = computed(() => remoteLoaded.value && !!selectedGroup.value && (props.mode === 'copy' || remoteTokenId.value > 0))
 
-watch(() => [props.show, props.apiKey], ([show]) => {
+watch(() => [props.show, props.apiKey, props.mode], ([show]) => {
   if (show) void initialize()
 }, { immediate: true })
 watch(selectedAccountUid, () => resetRemote())
-watch(mode, () => {
-  if (mode.value === 'bind' && remoteTokenId.value === 0) remoteTokenId.value = -1
-  if (mode.value === 'copy' && remoteTokenId.value < 0) remoteTokenId.value = 0
-})
 watch(selectedGroup, () => {
   const current = currentConfig.value
   remoteTokenId.value = current?.sourceAccountUid === selectedAccountUid.value && current.sourceRemoteTokenId && remoteKeys.value.some(key => key.id === current.sourceRemoteTokenId && key.group === selectedGroup.value)
     ? current.sourceRemoteTokenId
-    : (mode.value === 'copy' ? 0 : -1)
+    : (props.mode === 'copy' ? 0 : -1)
 })
 
 async function initialize() {
   message.value = ''
-  mode.value = 'bind'
   accessToken.value = ''
   resetRemote()
   loadingAccounts.value = true
@@ -215,7 +206,11 @@ async function loadRemote() {
     const currentGroup = currentConfig.value?.quotaGroup?.startsWith(account.uid + '/')
       ? currentConfig.value.quotaGroup.slice(account.uid.length + 1)
       : props.channel.siteGroup
-    selectedGroup.value = groups.value.some(group => group.name === currentGroup) ? currentGroup! : (groups.value[0]?.name || '')
+    // 复制时默认选中与当前渠道不同的分组。
+    const preferred = props.mode === 'copy'
+      ? groups.value.find(group => group.name !== props.channel.siteGroup)?.name
+      : groups.value.find(group => group.name === currentGroup)?.name
+    selectedGroup.value = preferred || groups.value[0]?.name || ''
     remoteLoaded.value = true
   } catch (error) {
     showError(error)
@@ -230,13 +225,13 @@ async function submit() {
   try {
     const account = await ensureAccount()
     const request = { accountUid: account.uid, apiKey: props.apiKey, group: selectedGroup.value, remoteTokenId: remoteTokenId.value }
-    if (mode.value === 'bind') {
+    if (props.mode === 'bind') {
       await api.bindSiteKey(props.channelType, props.channel.index, request)
     } else {
       await api.copySiteChannelGroup(props.channelType, props.channel.index, request)
     }
     messageType.value = 'success'
-    message.value = t(mode.value === 'bind' ? 'channelEditor.accountBinding.bound' : 'channelEditor.accountBinding.copied')
+    message.value = t(props.mode === 'bind' ? 'channelEditor.accountBinding.bound' : 'channelEditor.accountBinding.copied')
     emit('updated')
     emit('update:show', false)
   } catch (error) {

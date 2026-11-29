@@ -48,6 +48,18 @@
               />
             </section>
 
+            <!-- 分组与倍率：一个渠道对应一个分组，不同分组拆分渠道 -->
+            <section :ref="(el: any) => setSectionRef('group', el)" data-section-id="group" class="pa-6 scroll-mt-4">
+              <ChannelGroupSection
+                :group-multiplier="form.groupMultiplier"
+                :managed-multiplier="managedMultiplier"
+                :site-group="props.channel?.siteGroup"
+                :can-copy-group="canBindSite && !!props.channel?.apiKeys?.length"
+                @update:group-multiplier="form.groupMultiplier = $event"
+                @copy-group="openSiteBinding('copy', props.channel!.apiKeys[0])"
+              />
+            </section>
+
             <!-- 身份认证 -->
             <section :ref="(el: any) => setSectionRef('auth', el)" data-section-id="auth" class="pa-6 scroll-mt-4">
               <ApiKeyManagementSection
@@ -66,12 +78,9 @@
                 :channel-id="props.channel?.index"
                 :proxy-url="form.proxyUrl"
                 :api-key-configs="form.apiKeyConfigs"
-                :group-multiplier="form.groupMultiplier"
-                :managed-multiplier="managedMultiplier"
                 @update:api-keys="form.apiKeys = $event"
-                @update:group-multiplier="form.groupMultiplier = $event"
                 @update:proxy-url="form.proxyUrl = $event"
-                @bind-account="bindingKey = $event"
+                @bind-account="openSiteBinding('bind', $event)"
                 @restore-key="restoreDisabledKey"
                 @restore-key-model="restoreDisabledKeyModel"
                 @suspend-key="suspendKey"
@@ -81,11 +90,12 @@
                 @restore-group-model="restoreDisabledGroupModel"
               />
               <SiteAccountBindingSection
-                v-if="isEditing && props.channel && !['images', 'vectors'].includes(props.channelType)"
+                v-if="canBindSite && props.channel"
                 :show="!!bindingKey"
                 :channel="props.channel"
                 :channel-type="props.channelType"
                 :api-key="bindingKey"
+                :mode="bindingMode"
                 @update:show="!$event && (bindingKey = '')"
                 @updated="bindingKey = ''; emit('updated')"
               />
@@ -423,13 +433,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 // 子组件导入
 import AddChannelHeader from './edit-channel/AddChannelHeader.vue'
 import AddChannelSidebarNav from './edit-channel/AddChannelSidebarNav.vue'
 import BasicInfoSection from './edit-channel/BasicInfoSection.vue'
 import ApiKeyManagementSection from './edit-channel/ApiKeyManagementSection.vue'
 import SiteAccountBindingSection from './edit-channel/SiteAccountBindingSection.vue'
+import ChannelGroupSection from './edit-channel/ChannelGroupSection.vue'
 import ModelMappingSection from './edit-channel/ModelMappingSection.vue'
 import ModelCapabilitySection from './edit-channel/ModelCapabilitySection.vue'
 import EmbeddingCompatibilitySection from './edit-channel/EmbeddingCompatibilitySection.vue'
@@ -543,6 +554,13 @@ const {
   setSectionRef,
   t,
 } = useEditChannelModal(props, emit)
+
+const bindingMode = ref<'bind' | 'copy'>('bind')
+const canBindSite = computed(() => isEditing.value && !!props.channel && !['images', 'vectors'].includes(props.channelType))
+const openSiteBinding = (mode: 'bind' | 'copy', apiKey: string) => {
+  bindingMode.value = mode
+  bindingKey.value = apiKey
+}
 </script>
 
 <style scoped src="./edit-channel/edit-channel-modal.css"></style>

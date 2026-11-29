@@ -14,6 +14,7 @@ import ChannelEditorHeader from './channel-edit/ChannelEditorHeader.vue'
 import QuickCreatePanel from './channel-edit/QuickCreatePanel.vue'
 import BasicConfigPanel from './channel-edit/BasicConfigPanel.vue'
 import AuthPanel from './channel-edit/AuthPanel.vue'
+import GroupPanel from './channel-edit/GroupPanel.vue'
 import ModelMappingPanel from './channel-edit/ModelMappingPanel.vue'
 import ModelCapabilityPanel from './channel-edit/ModelCapabilityPanel.vue'
 import EmbeddingCompatibilityPanel from './channel-edit/EmbeddingCompatibilityPanel.vue'
@@ -241,14 +242,22 @@ const embeddingTargetModels = computed(() =>
                       />
                     </section>
 
+                    <!-- Section: 分组与倍率（一个渠道对应一个分组，不同分组拆分渠道） -->
+                    <section :ref="(el: any) => setSectionRef('group', el)" data-section-id="group" class="scroll-mt-4">
+                      <GroupPanel
+                        :group-multiplier="form.groupMultiplier"
+                        :managed-multiplier="managedMultiplier"
+                        :site-group="props.channel?.siteGroup"
+                        :error="errors.groupMultiplier"
+                        @update:group-multiplier="form.groupMultiplier = $event"
+                      />
+                    </section>
+
                     <!-- Section: 认证管理 -->
                     <section :ref="(el: any) => setSectionRef('auth', el)" data-section-id="auth" class="scroll-mt-4">
                       <AuthPanel
                         :api-key-configs="form.apiKeyConfigs"
-                        :group-multiplier="form.groupMultiplier"
-                        :managed-multiplier="managedMultiplier"
                         @update:api-key-configs="form.apiKeyConfigs = $event"
-                        @update:group-multiplier="form.groupMultiplier = $event"
                         :existing-api-keys="existingApiKeys"
                         :new-api-keys-text="newApiKeysText"
                         :copied-key-index="copiedKeyIndex"

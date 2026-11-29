@@ -17,7 +17,6 @@
       </v-card-title>
 
       <v-card-text class="pt-2">
-        <v-text-field :model-value="groupMultiplier" :label="t('channelEditor.auth.groupMultiplier')" :hint="t('channelEditor.auth.groupMultiplierHint')" persistent-hint :clearable="!managedMultiplier" :readonly="managedMultiplier" type="number" min="0" step="any" variant="outlined" density="compact" class="mb-4" :rules="[validMultiplier]" @update:model-value="updateMultiplier" />
         <!-- 现有密钥列表 -->
         <div v-if="apiKeys.length" class="mb-4">
           <v-list density="compact" class="bg-transparent">
@@ -597,15 +596,12 @@ interface Props {
   channelId?: number
   proxyUrl?: string
   apiKeyConfigs?: APIKeyConfig[]
-  groupMultiplier?: number | null
-  managedMultiplier?: boolean
 }
 
 const props = defineProps<Props>()
 
 const emit = defineEmits<{
   'update:apiKeys': [string[]]
-  'update:groupMultiplier': [number | null]
   'update:proxyUrl': [string]
   'bind-account': [string]
   'restore-key': [string]
@@ -664,10 +660,6 @@ const confirmRemoveDisabledKey = (key: string) => {
 const disableGroupModel = (key: string) => {
   const model = groupModelDrafts.value[key]?.trim()
   if (model) emit('disable-group-model', key, model)
-}
-const validMultiplier = (value: unknown) => value == null || value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0) || t('channelEditor.auth.multiplierInvalid')
-const updateMultiplier = (value: unknown) => {
-  emit('update:groupMultiplier', value == null || value === '' ? null : Number(value))
 }
 
 const visibleDisabledKeys = computed(() => {

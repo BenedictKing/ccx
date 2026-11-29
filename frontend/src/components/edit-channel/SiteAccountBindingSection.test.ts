@@ -17,16 +17,15 @@ const box = defineComponent({ setup(_, { slots }) { return () => h('div', slots.
 const field = defineComponent({ props: ['label', 'modelValue'], emits: ['update:modelValue'], setup: () => () => h('div') })
 const select = defineComponent({ props: ['label', 'modelValue'], emits: ['update:modelValue'], setup: () => () => h('div') })
 const button = defineComponent({ emits: ['click'], setup(_, { slots, emit }) { return () => h('button', { onClick: () => emit('click') }, slots.default?.()) } })
-const toggle = defineComponent({ props: ['modelValue'], emits: ['update:modelValue'], setup(_, { slots }) { return () => h('div', slots.default?.()) } })
-const channel = { index: 2, name: 'relay', baseUrl: 'https://relay.example', serviceType: 'openai', apiKeys: ['sk-key'] } as Channel
+const channel = { index: 2, name: 'relay', baseUrl: 'https://relay.example', serviceType: 'openai', apiKeys: ['sk-key'], siteGroup: 'default' } as Channel
 const account = { uid: 'account-1', siteType: 'newapi', credentialMode: 'management' as const, baseUrl: 'https://relay.example', createdAt: '', updatedAt: '' }
 
-function renderSection() {
+function renderSection(mode: 'bind' | 'copy' = 'bind') {
   return mount(SiteAccountBindingSection, {
-    props: { show: true, channel, channelType: 'chat', apiKey: 'sk-key' },
+    props: { show: true, channel, channelType: 'chat', apiKey: 'sk-key', mode },
     global: { stubs: {
       VDialog: box, VCard: box, VCardTitle: box, VCardSubtitle: box, VCardText: box, VCardActions: box,
-      VIcon: box, VAlert: box, VRow: box, VCol: box, VSpacer: box, VBtnToggle: toggle,
+      VIcon: box, VAlert: box, VRow: box, VCol: box, VSpacer: box,
       VSelect: select, VTextField: field, VBtn: button,
     } },
   })
@@ -57,7 +56,7 @@ beforeEach(() => {
   vi.mocked(api.copySiteChannelGroup).mockResolvedValue({ channelIndex: 0, channelName: 'relay / vip', accountUid: 'account-1', group: 'vip', reused: false })
 })
 
-describe('Key 账号绑定与分组复制', () => {
+describe('Key 账号绑定与按分组创建渠道', () => {
   it('可直接输入站点 auth，读取远端记录后绑定当前 Key', async () => {
     const wrapper = renderSection()
     await flushPromises()
@@ -71,13 +70,22 @@ describe('Key 账号绑定与分组复制', () => {
     expect(wrapper.emitted('updated')).toHaveLength(1)
   })
 
-  it('选择其他分组时创建独立渠道副本，可自动创建该组专用 Key', async () => {
+  it('绑定模式不提供按分组复制入口', async () => {
     const wrapper = renderSection()
     await flushPromises()
     await setField(wrapper, 'channelEditor.accountBinding.account', 'account-1')
     await click(wrapper, 'channelEditor.accountBinding.loadRemote')
-    wrapper.findComponent(toggle).vm.$emit('update:modelValue', 'copy')
-    await setField(wrapper, 'channelEditor.accountBinding.group', 'vip')
+    expect(wrapper.findAll('button').some(item => item.text() === 'channelEditor.accountBinding.createCopy')).toBe(false)
+  })
+
+  it('复制模式默认选中其他分组并创建独立渠道，可自动创建该组专用 Key', async () => {
+    const wrapper = renderSection('copy')
+    await flushPromises()
+    await setField(wrapper, 'channelEditor.accountBinding.account', 'account-1')
+    await click(wrapper, 'channelEditor.accountBinding.loadRemote')
+    const group = wrapper.findAllComponents(select).find(item => item.props('label') === 'channelEditor.accountBinding.group')
+    expect(group?.props('modelValue')).toBe('vip')
+    expect(wrapper.findAll('button').some(item => item.text() === 'channelEditor.accountBinding.unbindKey')).toBe(false)
     await click(wrapper, 'channelEditor.accountBinding.createCopy')
     expect(api.copySiteChannelGroup).toHaveBeenCalledWith('chat', 2, { accountUid: 'account-1', apiKey: 'sk-key', group: 'vip', remoteTokenId: 0 })
     expect(api.bindSiteKey).not.toHaveBeenCalled()
