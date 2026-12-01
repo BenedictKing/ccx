@@ -583,8 +583,6 @@
   "app.actions.ping": "Test latency",
   "app.actions.addChannel": "Add channel",
   "orchestration.noActiveChannels": "No channels yet. Click the button above to add one.",
-  "orchestration.multiChannel": "Multi-channel mode",
-  "orchestration.singleChannel": "Single-channel mode",
   "orchestration.failoverSequence": "Failover sequence",
   "orchestration.standbyPool": "Standby pool",
   "orchestration.enable": "Enable",

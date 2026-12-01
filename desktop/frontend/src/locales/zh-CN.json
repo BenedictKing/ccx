@@ -583,8 +583,6 @@
   "app.actions.ping": "测试延迟",
   "app.actions.addChannel": "添加渠道",
   "orchestration.noActiveChannels": "暂无渠道，点击上方按钮添加",
-  "orchestration.multiChannel": "多渠道模式",
-  "orchestration.singleChannel": "单渠道模式",
   "orchestration.failoverSequence": "故障转移序列",
   "orchestration.standbyPool": "备用资源池",
   "orchestration.enable": "启用",

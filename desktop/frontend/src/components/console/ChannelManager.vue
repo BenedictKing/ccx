@@ -581,6 +581,24 @@ onBeforeUnmount(() => {
           <Plus class="h-3.5 w-3.5" />
           {{ t('app.actions.addChannel') }}
         </Button>
+        <div v-if="supportsSubagentRouting" class="flex border border-border bg-background/60 p-0.5" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="channelMode === 'regular'"
+            class="h-7 px-3 text-xs font-semibold transition-colors"
+            :class="channelMode === 'regular' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
+            @click="changeChannelMode('regular')"
+          >{{ t('subagentRouting.regularTab') }}</button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="channelMode === 'subagent'"
+            class="h-7 px-3 text-xs font-semibold transition-colors"
+            :class="channelMode === 'subagent' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
+            @click="changeChannelMode('subagent')"
+          >{{ t('subagentRouting.subagentTab') }}</button>
+        </div>
         <div class="flex-1" />
         <Button
           size="sm"
@@ -602,7 +620,7 @@ onBeforeUnmount(() => {
         </Button>
       </div>
 
-      <div class="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
+      <div class="mt-3 grid grid-cols-3 gap-2">
         <div class="border border-border bg-background/60 px-3 py-2">
           <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Active</div>
           <div class="font-mono text-lg font-bold text-emerald-600 dark:text-emerald-300">{{ activeCount }}</div>
@@ -614,12 +632,6 @@ onBeforeUnmount(() => {
         <div class="border border-border bg-background/60 px-3 py-2">
           <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Disabled</div>
           <div class="font-mono text-lg font-bold text-rose-600 dark:text-rose-300">{{ disabledCount }}</div>
-        </div>
-        <div class="border border-border bg-background/60 px-3 py-2">
-          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Mode</div>
-          <div class="truncate text-sm font-semibold text-foreground">
-            {{ stats?.multiChannelMode ? t('orchestration.multiChannel') : t('orchestration.singleChannel') }}
-          </div>
         </div>
       </div>
 
@@ -646,25 +658,6 @@ onBeforeUnmount(() => {
           />
         </div>
       </div>
-    </div>
-
-    <div v-if="supportsSubagentRouting" class="flex gap-1 border border-border bg-card/60 p-1" role="tablist">
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="channelMode === 'regular'"
-        class="flex-1 px-3 py-2 text-xs font-semibold transition-colors"
-        :class="channelMode === 'regular' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
-        @click="changeChannelMode('regular')"
-      >{{ t('subagentRouting.regularTab') }}</button>
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="channelMode === 'subagent'"
-        class="flex-1 px-3 py-2 text-xs font-semibold transition-colors"
-        :class="channelMode === 'subagent' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
-        @click="changeChannelMode('subagent')"
-      >{{ t('subagentRouting.subagentTab') }}</button>
     </div>
 
     <SubagentRoutingPanel v-if="supportsSubagentRouting && channelMode === 'subagent'" ref="subagentRoutingPanel" :type="type as TextChannelKind" />
