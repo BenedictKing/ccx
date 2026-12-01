@@ -61,7 +61,7 @@
 - `GET /api/reports/usage.csv` 需要 SQLite，参数为本地时区、YYYY-MM 月份、all/单渠道及 hour/day；默认 UTC 和 hour，未来月份及非法参数返回 400。
 - CSV 带 UTF-8 BOM，包含桶开始时间、协议、渠道、模型、请求/成功/失败、Token、缓存、平均 RPM/TPM、估算 USD 和 attribution。
 - 渠道归属按协议+指标身份匹配：唯一匹配为 matched，多渠道共享身份为 shared，无法归属为 unattributed；选择单渠道时不把共享/未知记录强行归入。
-- 人民币折算：全局统计和 Key 趋势的汇总返回 `totalCostCNY`，渠道日志每条返回 `costCNY`，按“该渠道 USD 费用 × 渠道 `rechargeRate`”计算，未设置汇率的渠道按 6.8。跨渠道统计中，若同一指标身份被多个汇率不同的渠道共享，按 6.8 计算。Web/Desktop 在汇总卡片的 USD 总费用旁显示“≈ ¥X”；Web 渠道日志在费用提示和详情中显示人民币。图表序列与 CSV 仍只用 USD。
+- 人民币折算：全局统计和 Key 趋势的汇总返回 `totalCostCNY`，渠道日志每条返回 `costCNY`，按“该渠道 USD 费用 × 渠道 `rechargeRate`”计算，未设置汇率的渠道按 6.8。跨渠道统计中，若同一指标身份被多个汇率不同的渠道共享，按 6.8 计算。Web/Desktop 在汇总卡片的 USD 总费用旁显示“≈ ¥X”；Web/Desktop 渠道日志在费用提示和详情中显示人民币。图表序列与 CSV 仍只用 USD。
 - 费用按当前模型/渠道价格配置计算，只作估算。单价来源的优先级：渠道手工 `modelCapabilities` 价格 → 渠道站点价格快照 `sitePricing`（先按重定向后的实际模型匹配，再按请求模型）→ 全局能力覆盖 → 内置注册表；得到的单价再乘渠道分组倍率。只有站点快照区分缓存写入价，其他来源的缓存写入仍按输入价计算。渠道名、serviceType、模型等 CSV 文本防公式注入。
 
 ## 5. 持久化、安全与异常边界
@@ -95,7 +95,7 @@
 
 - 请求记录与存储：`backend-go/internal/metrics/routing_observability.go`；启动恢复位于 `metrics/routing_recovery.go`，历史快照、分批恢复与清理宽限回归位于 `metrics/routing_history_regression_test.go`。
 - 查询接口：`handlers/routing_handler.go`、`routing_handler_test.go`、`routing_integration_test.go`；完整保留范围的游标寿命、过期和越界回归位于 `handlers/routing_history_regression_test.go`。
-- 渠道日志：`metrics/channel_log.go`；写入钩子位于 `handlers/common/routing_observation.go`；流式标识由 `handlers/common/channel_log_helper.go` 的 `WithStreamMode` 写入，单条费用在 `handlers/channel_logs_handler.go` 查询时估算，指标身份与脱敏 Key 冲突回归位于 `handlers/channel_logs_cost_test.go`；Web 展示为 `ChannelLogsDialog.vue` 及测试。
+- 渠道日志：`metrics/channel_log.go`；写入钩子位于 `handlers/common/routing_observation.go`；流式标识由 `handlers/common/channel_log_helper.go` 的 `WithStreamMode` 写入，单条费用在 `handlers/channel_logs_handler.go` 查询时估算，指标身份与脱敏 Key 冲突回归位于 `handlers/channel_logs_cost_test.go`；Web 展示为 `ChannelLogsDialog.vue` 及测试，Desktop 为 `console/ChannelLogsDialog.vue` 及测试，两端列表五栏、展开详情三区和复制导出行为保持一致（Desktop 不含复测模型和调度历史入口）。
 - Key 运维：`handlers/key_observability.go`、`metrics/key_operations.go`及测试。
 - 运行诊断：`handlers/diagnostics.go`。
 - 用量报表：`handlers/usage_report_handler.go`、`usage_report_handler_test.go`、`group_multiplier_cost_test.go`。

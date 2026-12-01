@@ -695,7 +695,16 @@ export interface ChannelLogEntry {
   cacheCreationTokens?: number
   cacheReadTokens?: number
   contextTokens?: number
+  estimatedContextTokens?: number
   tokensPerSecond?: number
+  isStream?: boolean  // 客户端请求是否流式；缺省表示旧日志未记录
+  costUSD?: number    // 查询时按当前价格与 Key 倍率估算
+  costCNY?: number    // 查询时按渠道充值汇率折算
+  selectionReason?: string
+  selectionTraceSummary?: string // 仅随复制日志导出，界面不展示
+  firstContentLatencyMs?: number
+  maxStreamIdleMs?: number
+  maxToolCallIdleMs?: number
   success: boolean
   keyMask: string
   baseUrl: string
