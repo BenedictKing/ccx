@@ -71,7 +71,7 @@
             <v-chip size="x-small" class="ml-2">{{ enabledCount }}</v-chip>
           </div>
         </div>
-        <div v-if="!enabledCount" class="sa-notice sa-notice--warn">
+        <div v-if="!usableCount" class="sa-notice sa-notice--warn">
           <v-icon size="small" class="sa-notice__icon">mdi-alert</v-icon>
           <span>{{ t('subagentRouting.noEnabled') }}</span>
         </div>
@@ -161,6 +161,8 @@ let latestView: SubagentRoutingView | undefined
 
 const normalizedModel = computed(() => (typeof draftModel.value === 'string' ? draftModel.value.trim() : ''))
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
+// 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
+const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
 const searchActive = computed(() => Boolean(searchQuery.value?.trim()))
 const currentState = computed(() => JSON.stringify({ model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) }))
 const dirty = computed(() => Boolean(savedState.value) && currentState.value !== savedState.value)

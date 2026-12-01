@@ -76,7 +76,7 @@ func (s *ChannelScheduler) ConfigSnapshot() config.Config {
 	return s.configManager.GetConfig()
 }
 
-func (s *ChannelScheduler) RecordSuccessfulResponse(userID, model, agentRole string, index int, upstream *config.UpstreamConfig, actualModel, baseURL string) {
+func (s *ChannelScheduler) RecordSuccessfulResponse(userID, model, agentRole string, index int, upstream *config.UpstreamConfig, actualModel, baseURL string, regularPoolFallback bool) {
 	if s.conversationTracker == nil || upstream == nil {
 		return
 	}
@@ -84,7 +84,17 @@ func (s *ChannelScheduler) RecordSuccessfulResponse(userID, model, agentRole str
 		ChannelEntry: conversation.ChannelEntry{ChannelIndex: index, ChannelName: upstream.Name},
 		ChannelUID:   upstream.ChannelUID, RequestModel: config.RequestModelForAgent(model, upstream, agentRole),
 		Model: actualModel, BaseURL: baseURL, ServiceType: upstream.ServiceType,
+		RegularPoolFallback: regularPoolFallback,
 	})
+}
+
+// SubagentContinuationFellBack 判断子代理 Responses 续轮的成功来源是否来自普通池退回。
+func (s *ChannelScheduler) SubagentContinuationFellBack(userID, agentRole string) bool {
+	if s.conversationTracker == nil {
+		return false
+	}
+	source, ok := s.conversationTracker.GetSuccessfulChannel("responses", userID, agentRole)
+	return ok && source.RegularPoolFallback
 }
 
 func (s *ChannelScheduler) ResolveSubagentRouting(kind ChannelKind, agentRole, confidence string) (*config.SubagentRoutingPolicy, bool) {

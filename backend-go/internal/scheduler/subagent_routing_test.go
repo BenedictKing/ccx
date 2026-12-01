@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,7 +95,7 @@ func TestEncryptedContinuationKeepsRequestModelOnSuccessfulChannel(t *testing.T)
 	defer tracker.Stop()
 	tracker.Track("responses", "user", "astra", 1, "source", "", "child", 1, "subagent")
 	s.SetConversationTracker(tracker)
-	s.RecordSuccessfulResponse("user", "astra", "subagent", 1, s.configManager.GetConfig().ResponsesUpstream[1].Clone(), "original-actual", "https://b.example")
+	s.RecordSuccessfulResponse("user", "astra", "subagent", 1, s.configManager.GetConfig().ResponsesUpstream[1].Clone(), "original-actual", "https://b.example", false)
 	policy := &config.SubagentRoutingPolicy{Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-b", Enabled: true}}}
 	result, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 		UserID: "user", Kind: ChannelKindResponses, Model: "astra", AgentRole: "subagent", AgentConfidence: "exact",
@@ -105,5 +106,42 @@ func TestEncryptedContinuationKeepsRequestModelOnSuccessfulChannel(t *testing.T)
 	}
 	if result.ChannelIndex != 1 || config.RedirectModel("astra", result.Upstream) != "original-actual" {
 		t.Fatalf("加密续聊应保持成功来源和原模型，实际 channel=%d model=%s", result.ChannelIndex, config.RedirectModel("astra", result.Upstream))
+	}
+}
+
+// 显式 X-Channel 不享有绕过权：暂停、无 Key 的渠道直接拒绝并给出原因。
+func TestChannelPinRejectsUnavailableChannel(t *testing.T) {
+	cfg := config.Config{Upstream: []config.UpstreamConfig{
+		{Name: "paused", ChannelUID: "uid-paused", BaseURL: "https://a.example", APIKeys: []string{"a"}, Status: "suspended"},
+		{Name: "active", ChannelUID: "uid-active", BaseURL: "https://b.example", APIKeys: []string{"b"}, Status: "active"},
+		{Name: "keyless", ChannelUID: "uid-keyless", BaseURL: "https://c.example", Status: "active"},
+	}}
+	cases := []struct {
+		channel    string
+		wantReason string
+	}{
+		{channel: "paused", wantReason: "inactive_status"},
+		// 配置加载会把无 Key 渠道自动置为 suspended，因此同样按暂停拒绝
+		{channel: "keyless", wantReason: "inactive_status"},
+		{channel: "active"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.channel, func(t *testing.T) {
+			s, done := createTestScheduler(t, cfg)
+			defer done()
+			result, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{Kind: ChannelKindMessages, Model: "sonnet", ChannelName: tc.channel})
+			if tc.wantReason == "" {
+				if err != nil || result.Upstream.Name != tc.channel || result.Reason != "channel_pin" {
+					t.Fatalf("result=%+v err=%v", result, err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("指定不可用渠道 %s 却被选中: %s", tc.channel, result.Upstream.Name)
+			}
+			if !strings.Contains(err.Error(), tc.wantReason) {
+				t.Fatalf("错误未说明原因 %s: %v", tc.wantReason, err)
+			}
+		})
 	}
 }

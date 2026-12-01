@@ -229,29 +229,45 @@ func selectResponsesWebSocketChannel(
 	common.SetRequestLogContextWithAgent(c, userID, countResponsesUserMessages(req["input"]), agentCtx)
 	cfg := cfgManager.GetConfig()
 	subagentRouting, applySubagentRouting := config.ResolveSubagentRouting(cfg, "responses", agentRole, agentConfidence)
-	c.Set("ccxSubagentRoutingApplied", applySubagentRouting)
-	if applySubagentRouting && subagentRouting != nil {
-		c.Set("ccxSubagentRoutingModel", subagentRouting.Model)
+	preserveTraceAffinity := common.RequiresResponsesSourceAffinity(payload)
+	baseRequirement := common.BuildResponsesContextRequirement(payload, cfg.ContextRouting)
+	common.ApplyAgentModelProfile(baseRequirement, model, cfg)
+
+	selectWith := func(apply bool) (*scheduler.SelectionResult, error) {
+		common.SetSubagentRoutingContext(c, subagentRouting, apply, applySubagentRouting && !apply)
+		var contextRequirement *scheduler.ContextRequirement
+		if baseRequirement != nil {
+			requirement := *baseRequirement
+			contextRequirement = &requirement
+		}
+		channelScheduler.ApplySubagentRoutingProfile(contextRequirement, subagentRouting, apply, cfg)
+		return channelScheduler.SelectChannelWithOptions(c.Request.Context(), scheduler.SelectionOptions{
+			UserID:                userID,
+			Kind:                  scheduler.ChannelKindResponses,
+			Model:                 model,
+			RoutePrefix:           c.Param("routePrefix"),
+			ChannelName:           c.GetHeader("X-Channel"),
+			ContextRequirement:    contextRequirement,
+			PreserveTraceAffinity: preserveTraceAffinity,
+			AgentRole:             agentRole,
+			AgentConfidence:       agentConfidence,
+			SubagentRouting:       subagentRouting,
+			ApplySubagentRouting:  apply,
+			ConfigSnapshot:        &cfg,
+		})
 	}
 
-	contextRequirement := common.BuildResponsesContextRequirement(payload, cfg.ContextRouting)
-	common.ApplyAgentModelProfile(contextRequirement, model, cfg)
-	channelScheduler.ApplySubagentRoutingProfile(contextRequirement, subagentRouting, applySubagentRouting, cfg)
-
-	return channelScheduler.SelectChannelWithOptions(c.Request.Context(), scheduler.SelectionOptions{
-		UserID:                userID,
-		Kind:                  scheduler.ChannelKindResponses,
-		Model:                 model,
-		RoutePrefix:           c.Param("routePrefix"),
-		ChannelName:           c.GetHeader("X-Channel"),
-		ContextRequirement:    contextRequirement,
-		PreserveTraceAffinity: common.RequiresResponsesSourceAffinity(payload),
-		AgentRole:             agentRole,
-		AgentConfidence:       agentConfidence,
-		SubagentRouting:       subagentRouting,
-		ApplySubagentRouting:  applySubagentRouting,
-		ConfigSnapshot:        &cfg,
-	})
+	// 上一轮已退回普通池成功的加密续轮，跟随来源按普通请求处理
+	if applySubagentRouting && preserveTraceAffinity && channelScheduler.SubagentContinuationFellBack(userID, agentRole) {
+		return selectWith(false)
+	}
+	selection, err := selectWith(applySubagentRouting)
+	// 原生 WebSocket 只选一次渠道：子代理池选不出时按普通请求退回普通池
+	if err != nil && common.SubagentPoolFallbackAllowed(c, subagentRouting, applySubagentRouting, preserveTraceAffinity) {
+		common.RequestLogf(c, "[Responses-WS-SubagentFallback] 子代理渠道池无可用渠道，按普通请求改用普通渠道池: %v", err)
+		return selectWith(false)
+	}
+	return selection, err
 }
 
 func serveResponsesWebSocketBridgeLoop(
@@ -324,7 +340,7 @@ func serveNativeResponsesWebSocket(
 	}
 	observer := common.NewSocketRoutingObserver(c, func(model, actualModel string) {
 		channelScheduler.TrackConversation(scheduler.ChannelKindResponses, userID, model, selection.ChannelIndex, selection.Upstream.Name, "", "", 0, agentRole, agentCtx)
-		channelScheduler.RecordSuccessfulResponse(userID, model, agentRole, selection.ChannelIndex, selection.Upstream, actualModel, baseURL)
+		channelScheduler.RecordSuccessfulResponse(userID, model, agentRole, selection.ChannelIndex, selection.Upstream, actualModel, baseURL, c.GetBool(common.SubagentPoolFallbackKey))
 	})
 	firstTurn := observer.Begin(firstPayload)
 	defer func() {

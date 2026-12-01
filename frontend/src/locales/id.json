@@ -475,7 +475,7 @@
   "subagentRouting.modelsUnavailable": "Daftar model belum dapat dimuat. Silakan coba lagi nanti.",
   "subagentRouting.keepRequestModel": "Pertahankan model request",
   "subagentRouting.channelSequence": "Urutan channel subagent",
-  "subagentRouting.noEnabled": "Tidak ada channel subagent aktif. Request subagent akan gagal setelah disimpan; request reguler tidak terpengaruh.",
+  "subagentRouting.noEnabled": "Tidak ada channel subagent yang dapat dijadwalkan (tidak aktif atau dijeda). Request subagent akan memakai channel reguler dengan model request asli.",
   "subagentRouting.channelEnabled": "Gunakan untuk subagent",
   "subagentRouting.noChannels": "Belum ada channel. Tambahkan channel terlebih dahulu.",
   "subagentRouting.unsaved": "Ada perubahan yang belum disimpan",

@@ -475,7 +475,7 @@
   "subagentRouting.modelsUnavailable": "Unable to load the model list. Please try again later.",
   "subagentRouting.keepRequestModel": "Keep request model",
   "subagentRouting.channelSequence": "Subagent channel sequence",
-  "subagentRouting.noEnabled": "No subagent channels are enabled. Precise subagent requests will fail after saving; regular requests are unaffected.",
+  "subagentRouting.noEnabled": "No schedulable subagent channels (none enabled or all paused). Precise subagent requests will use regular channels with the original request model.",
   "subagentRouting.channelEnabled": "Use for subagents",
   "subagentRouting.noChannels": "No channels yet. Add a channel first.",
   "subagentRouting.unsaved": "Unsaved changes",

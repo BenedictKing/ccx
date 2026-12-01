@@ -373,7 +373,7 @@ func handleSingleChannel(
 				agentRole,
 				agentCtx,
 			)
-			channelScheduler.RecordSuccessfulResponse(userID, responsesReq.Model, agentRole, channelIndex, upstream, c.GetString("ccxSuccessfulRequestModel"), c.GetString("ccxSuccessfulBaseURL"))
+			channelScheduler.RecordSuccessfulResponse(userID, responsesReq.Model, agentRole, channelIndex, upstream, c.GetString("ccxSuccessfulRequestModel"), c.GetString("ccxSuccessfulBaseURL"), c.GetBool(common.SubagentPoolFallbackKey))
 		}
 	}
 

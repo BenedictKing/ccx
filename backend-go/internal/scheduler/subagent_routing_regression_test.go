@@ -28,7 +28,7 @@ func TestSubagentRoutingEncryptedSecondTurnKeepsActualModel(t *testing.T) {
 	}
 	firstModel := config.RedirectModel("astra", first.Upstream)
 	tracker.Track("responses", "child", "astra", first.ChannelIndex, first.Upstream.Name, "", "hello", 1, "subagent")
-	s.RecordSuccessfulResponse("child", "astra", "subagent", first.ChannelIndex, first.Upstream, firstModel, first.Upstream.BaseURL)
+	s.RecordSuccessfulResponse("child", "astra", "subagent", first.ChannelIndex, first.Upstream, firstModel, first.Upstream.BaseURL, false)
 	opts.PreserveTraceAffinity = true
 	second, err := s.SelectChannelWithOptions(context.Background(), opts)
 	if err != nil {
@@ -49,7 +49,7 @@ func TestSubagentRoutingClosedEncryptedSourceFails(t *testing.T) {
 	s.SetConversationTracker(tracker)
 	source := s.ConfigSnapshot().ResponsesUpstream[0].Clone()
 	source.SubagentModel = "sol"
-	s.RecordSuccessfulResponse("child", "astra", "subagent", 0, source, "cheap-actual", source.BaseURL)
+	s.RecordSuccessfulResponse("child", "astra", "subagent", 0, source, "cheap-actual", source.BaseURL, false)
 	_, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{UserID: "child", Kind: ChannelKindResponses, Model: "astra", AgentRole: "subagent", AgentConfidence: "exact", SubagentRouting: &config.SubagentRoutingPolicy{Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: false}, {ChannelUID: "uid-b", Enabled: true}}}, ApplySubagentRouting: true, PreserveTraceAffinity: true})
 	if err == nil {
 		t.Fatal("closed encrypted source silently failed over to B")
@@ -63,7 +63,7 @@ func TestSubagentRoutingStandbyEncryptedSourceFails(t *testing.T) {
 	tracker.Track("responses", "child", "astra", 0, "A", "", "hello", 1, "subagent")
 	s.SetConversationTracker(tracker)
 	source := s.ConfigSnapshot().ResponsesUpstream[0].Clone()
-	s.RecordSuccessfulResponse("child", "astra", "subagent", 0, source, "cheap-actual", source.BaseURL)
+	s.RecordSuccessfulResponse("child", "astra", "subagent", 0, source, "cheap-actual", source.BaseURL, false)
 	if err := s.configManager.SetResponsesChannelStatus(0, "disabled"); err != nil {
 		t.Fatal(err)
 	}

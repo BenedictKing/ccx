@@ -34,6 +34,8 @@ let requestSequence = 0
 
 const normalizedModel = computed(() => draftModel.value.trim())
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
+// 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
+const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
 const visibleChannels = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return channels.value.filter(channel => !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query))
@@ -185,7 +187,7 @@ watch(() => props.type, () => {
           <div class="flex-1" />
           <Input v-model="searchQuery" class="w-full sm:w-56" :placeholder="t('orchestration.searchPlaceholder')" />
         </div>
-        <p v-if="!enabledCount" class="text-xs text-amber-600 dark:text-amber-400">{{ t('subagentRouting.noEnabled') }}</p>
+        <p v-if="!usableCount" class="text-xs text-amber-600 dark:text-amber-400">{{ t('subagentRouting.noEnabled') }}</p>
 
         <div class="divide-y divide-border border border-border">
           <div

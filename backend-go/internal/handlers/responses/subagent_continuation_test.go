@@ -188,3 +188,65 @@ func TestSubagentResponsesNativeWebSocketReconnectRestoresSuccessfulSource(t *te
 	saveContinuationPolicy(t, cm, "luna", true)
 	request("resp_ws", "error")
 }
+
+// 子代理池暂停时退回普通池成功，下一轮加密续轮应跟随该来源按普通请求处理，而不是因来源不在子代理池而失败。
+func TestSubagentResponsesFallbackContinuationFollowsRegularSource(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	models := make(chan string, 4)
+	const response = `{"id":"resp_ok","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}`
+	regular := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		models <- gjson.GetBytes(body, "model").String()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, response)
+	}))
+	defer regular.Close()
+	var poolCalls atomic.Int32
+	pool := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		poolCalls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, response)
+	}))
+	defer pool.Close()
+	cm, sch := newEncryptedAffinityTestScheduler(t, []config.UpstreamConfig{
+		{Name: "regular", BaseURL: regular.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"astra": "regular-strong"}},
+		{Name: "pool", BaseURL: pool.URL, APIKeys: []string{"b"}, ServiceType: "responses", Status: "suspended", ModelMapping: map[string]string{"sol": "pool-cheap"}},
+	})
+	tracker := conversation.NewConversationTracker(time.Hour, 24*time.Hour)
+	defer tracker.Stop()
+	sch.SetConversationTracker(tracker)
+	view, err := cm.GetSubagentRouting("responses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	upstreams := cm.GetConfig().ResponsesUpstream
+	view.Policy.Model = "sol"
+	view.Policy.Channels = []config.SubagentRoutingChannel{{ChannelUID: upstreams[1].ChannelUID, Enabled: true}, {ChannelUID: upstreams[0].ChannelUID, Enabled: false}}
+	if _, err := cm.UpdateSubagentRouting("responses", view.Revision, view.Policy); err != nil {
+		t.Fatal(err)
+	}
+	router := gin.New()
+	router.POST("/v1/responses", Handler(&config.EnvConfig{ProxyAccessKey: "secret", MaxRequestBodySize: 1 << 20}, cm, session.NewSessionManager(time.Hour, 100, 100000), sch))
+	request := func(input string) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"astra","input":`+input+`,`+subagentMetadata+`}`))
+		r.Header.Set("x-api-key", "secret")
+		r.Header.Set("Session_id", "fallback-child")
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		if w.Code != 200 {
+			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+		}
+		if model := <-models; model != "regular-strong" {
+			t.Fatalf("退回普通池应使用原请求模型映射，实际=%s", model)
+		}
+	}
+	request(`[{"role":"user","content":"hello"}]`)
+	if saved, ok := tracker.GetSuccessfulChannel("responses", "fallback-child", "subagent"); !ok || !saved.RegularPoolFallback {
+		t.Fatalf("成功来源未标记普通池退回: %+v", saved)
+	}
+	request(`[{"type":"reasoning","encrypted_content":"sealed+/=="},{"role":"user","content":"continue"}]`)
+	if poolCalls.Load() != 0 {
+		t.Fatal("暂停的子代理渠道收到了请求")
+	}
+}

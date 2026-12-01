@@ -27,6 +27,8 @@ type SuccessfulChannel struct {
 	Model        string `json:"model,omitempty"`
 	BaseURL      string `json:"baseUrl,omitempty"`
 	ServiceType  string `json:"serviceType,omitempty"`
+	// RegularPoolFallback 表示子代理请求因子代理池耗尽而退回普通池成功；续轮按普通请求处理
+	RegularPoolFallback bool `json:"regularPoolFallback,omitempty"`
 }
 
 type Conversation struct {
