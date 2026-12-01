@@ -119,5 +119,26 @@
 **关键提交：**
 - `b72d8dcf` 原生协议默认透明转发，保留现有流式错误边界。
 
+## [ ] Messages 结构化输出：仅支持 json_object 的 Chat 上游返回 4xx
+
+`4589e4cd` 起，Messages 请求中的 `output_config.format` / `output_format`（`json_schema`）会转为 Chat 上游的 `response_format: {type: "json_schema"}`。只支持 `json_object` 的 Chat 兼容上游（如 OpenAI 协议的 DeepSeek）预期返回 4xx 并触发 failover；此前这类请求成功但没有结构约束。最可能受影响的是 Claude Code 会话标题生成（子代理池路由到此类渠道时）。DeepSeek 走 Anthropic 兼容接口为原生透传，不受影响。
+
+遇到真实报错时再处理，候选方案：按渠道开关关闭结构化输出转换，或对该类上游降级为 `json_object`。需先改 `docs/specs/protocol-gateway.md`。
+
+## [ ] Messages 结构化输出：转换路径未设置 strict
+
+Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出，不如 Claude 原生强制保证。未开启的原因：OpenAI `strict: true` 要求所有属性均为必填，Anthropic schema 允许可选属性，强行开启会被拒绝。
+
+若出现输出不符合 schema 导致客户端解析失败，再评估：仅在 schema 满足 strict 约束（全部属性必填、各层 `additionalProperties: false`）时开启 strict。
+
+## [ ] 结构化输出：refusal 字段与反方向转换未处理
+
+以下两项不在 `4589e4cd` 范围内：
+
+- OpenAI 结构化输出拒答时返回的 `message.refusal`（Chat）/ `refusal` 内容项（Responses），转回 Messages 时未映射，可能表现为空文本。
+- 反方向转换：Chat `response_format`、Responses `text.format`、Gemini `responseSchema`/`responseJsonSchema` 转给 Claude 上游时，未映射为 `output_config.format`。
+
+遇到客户端依赖这些行为时再补，需先更新规格并补流式/非流式测试。
+
 ---
 
