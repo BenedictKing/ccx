@@ -120,6 +120,12 @@ func (p *GeminiProvider) convertToGeminiRequest(claudeReq *types.ClaudeRequest, 
 		genConfig["temperature"] = claudeReq.Temperature
 	}
 
+	// responseJsonSchema 接受标准 JSON Schema（含 additionalProperties），responseSchema 仅支持 OpenAPI 子集
+	if schema := claudeStructuredOutputSchema(claudeReq); schema != nil {
+		genConfig["responseMimeType"] = "application/json"
+		genConfig["responseJsonSchema"] = schema
+	}
+
 	if len(genConfig) > 0 {
 		req["generationConfig"] = genConfig
 	}

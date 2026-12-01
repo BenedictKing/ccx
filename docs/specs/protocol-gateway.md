@@ -27,6 +27,7 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 | Models    | `GET /v1/models`、`GET /v1/models/:model`；按渠道聚合或查询模型信息，模型能力可包含上下文与输出上限。                                                           |
 
 - 文本协议之间的转换由 provider/converter 执行；原生响应中的未知扩展字段和大整数不得因无条件 JSON 往返而丢失。
+- Messages 结构化输出：GA 字段 `output_config.format` 优先，缺失时兼容旧 beta 顶层 `output_format`；仅 `type: "json_schema"` 且 `schema` 为 JSON 对象时转换，schema 字节原样保留（不经工具 schema 清洗）。Chat 写入 `response_format: {type: "json_schema", json_schema: {name: "output", schema}}`，Responses 写入 `text.format: {type: "json_schema", name: "output", schema}`，Gemini 写入 `generationConfig.responseMimeType: "application/json"` 与 `responseJsonSchema`（标准 JSON Schema，接受 `additionalProperties`）。转换路径不设置 `strict`，上游按自身能力约束输出；不支持 JSON Schema 输出的上游会以 4xx 拒绝并按普通错误处理，不静默丢弃字段。Claude 原生路径透传原字段；其他 format 类型及其他入口方向的结构化输出转换不在当前范围。
 - Responses WebSocket 每个文本消息是独立的 `response.create` 逻辑请求；非文本或非法消息明确关闭。原生 WS、HTTP/SSE bridge 的选择取决于实际上游模型端点能力，不能把连接握手计为成功推理。
 - Images 的 generations 按请求 Schema 分流校验：OpenAI 形态必须含顶层 `model`、`prompt`；通义千问等原生形态以非空 `input.messages` 数组承载提示词，不强制顶层 `prompt`，缺省 `model` 时使用与 edits/variations 相同的实现默认值。空 `input.messages`、`input` 非对象或 `messages` 非数组都不算有效提示词，仍按 OpenAI 形态报错。edits/variations 缺省模型使用当前实现默认值。
 - 两种 generations Schema 都按原生 JSON 透传，`input`、`parameters` 等扩展字段不丢弃，模型映射只重写 `model`；不保证原生形态响应被转换成 OpenAI `data[]` 结构。
@@ -104,6 +105,7 @@ Responses 特殊流程：
 | 鉴权与查询参数            | CCX key 不泄露到上游，重复查询参数保留；非法代理认证在选渠前失败。                       |
 | 禁用响应压缩              | Messages HTTP/SSE 的假上游实际收到 `identity`；默认 HTTP 协商 gzip、SSE 不自动协商，客户端收到可读响应。 |
 | Chat 转 Responses 缓存用量 | 多轮 HTTP/SSE 的客户端用量包含缓存；原生 Responses 不重复加缓存，内部统计口径保持一致。 |
+| Messages 结构化输出        | `output_config.format` 与旧 `output_format` 在 Chat/Responses/Gemini 上游分别出现为 `response_format`、`text.format`、`responseJsonSchema`，流式与非流式请求一致，schema 内容不被改写；非 `json_schema` 类型不产生字段。 |
 | 通用模型列表               | 六类各选最多五个近期常用渠道；合并可用上游、配置的明确模型和通过原生测试的模型；保持路由隔离，重定向源名称本身不产生列表项。 |
 
 验收使用本地假上游覆盖 HTTP、SSE、WS 和 multipart，至少核对上游实际收到的字节/模型与客户端实际收到的事件；不只验证 handler 返回 200。
@@ -113,6 +115,7 @@ Responses 特殊流程：
 - 路由注册：`backend-go/main.go`。
 - 通用模型列表：`messages/models.go`、`messages/models_collection.go`；用量排序见 `metrics/routing_channel_usage.go`，原生测试来源见 `capability_snapshot_store.go`。本地回归覆盖 72 小时时间窗、并行查询、部分故障、测试结果过期、路由隔离及重定向源名称不生成列表项；真实上游未复测。
 - 公共重试与流处理：`backend-go/internal/handlers/common/`。
+- Messages 结构化输出：`providers/structured_output.go`（字段提取），接入 `openai.go`、`responses.go`、`gemini.go`；测试 `providers/structured_output_test.go` 覆盖三类上游、GA/旧字段优先级、流式/非流式及非法形态。真实上游未复测，DeepSeek 等仅支持 `json_object` 的 Chat 兼容上游预期返回 4xx。
 - 原生字节契约：`messages/native_passthrough_test.go`、`chat/native_passthrough_test.go`、`responses/native_passthrough_test.go`、`gemini/native_passthrough_test.go`。
 - Responses WS 与 compact：`websocket.go`、`compact.go`、`compact_local.go`及同目录测试。
 - Images/Vectors：`images/handler.go`、`vectors/handler.go`及各自 `native_passthrough_test.go`、`handler_test.go`；generations 的 OpenAI/原生 Schema 分流校验见 `images/native_schema_test.go` 与 `handlers/images_native_schema_integration_test.go`（假上游字节级透传）。真实 ZeroCat/通义千问上游尚未实测。

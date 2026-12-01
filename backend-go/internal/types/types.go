@@ -47,6 +47,9 @@ type ClaudeRequest struct {
 	ToolChoice        interface{}            `json:"tool_choice,omitempty"`
 	ParallelToolCalls *bool                  `json:"parallel_tool_calls,omitempty"`
 	Metadata          map[string]interface{} `json:"metadata,omitempty"` // Claude Code CLI 等客户端发送的元数据
+	// 结构化输出：保留原始字节，形态异常时不导致整体解析失败
+	OutputConfig json.RawMessage `json:"output_config,omitempty"` // GA：{"format":{...},"effort":...}
+	OutputFormat json.RawMessage `json:"output_format,omitempty"` // 旧 beta 顶层字段
 }
 
 // ClaudeMessage Claude 消息

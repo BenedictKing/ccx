@@ -470,6 +470,11 @@ func (p *ResponsesProvider) buildResponsesRequestFromClaude(c *gin.Context, body
 	if userID, ok := claudeReq.Metadata["user_id"].(string); ok && userID != "" {
 		responsesReq["user"] = userID
 	}
+	if schema := claudeStructuredOutputSchema(&claudeReq); schema != nil {
+		responsesReq["text"] = map[string]interface{}{
+			"format": map[string]interface{}{"type": "json_schema", "name": structuredOutputName, "schema": schema},
+		}
+	}
 	if len(claudeReq.Tools) > 0 {
 		tools := make([]map[string]interface{}, 0, len(claudeReq.Tools))
 		for _, tool := range claudeReq.Tools {

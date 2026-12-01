@@ -73,6 +73,12 @@ func (p *OpenAIProvider) ConvertToProviderRequest(c *gin.Context, upstream *conf
 	if userID, ok := claudeReq.Metadata["user_id"].(string); ok && userID != "" {
 		requestMap["user_id"] = userID
 	}
+	if schema := claudeStructuredOutputSchema(&claudeReq); schema != nil {
+		requestMap["response_format"] = map[string]interface{}{
+			"type":        "json_schema",
+			"json_schema": map[string]interface{}{"name": structuredOutputName, "schema": schema},
+		}
+	}
 	if effort := config.ResolveReasoningEffort(claudeReq.Model, upstream); effort != "" {
 		config.ApplyReasoningParamStyle(requestMap, upstream.ReasoningParamStyle, effort)
 	}
