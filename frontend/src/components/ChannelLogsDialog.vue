@@ -959,7 +959,7 @@ onUnmounted(() => {
 }
 
 .log-cache__item--read { --tone: var(--v-theme-info); }
-.log-cache__item--write { --tone: var(--v-theme-warning); }
+.log-cache__item--write { --tone: var(--v-theme-accent); }
 
 .log-cache__tag {
   min-width: 16px;
