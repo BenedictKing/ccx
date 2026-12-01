@@ -25,6 +25,7 @@
             prepend-inner-icon="mdi-robot-outline"
             hide-details
             class="sa-field sa-model"
+            @update:model-value="persist"
             @update:menu="onModelMenu"
           >
             <template #selection="{ internalItem }">
@@ -68,7 +69,14 @@
           <div class="text-subtitle-2 text-medium-emphasis d-flex align-center flex-shrink-0 text-no-wrap">
             <v-icon size="small" class="mr-1" color="success">mdi-play-circle</v-icon>
             {{ t('subagentRouting.channelSequence') }}
-            <v-chip size="x-small" class="ml-2">{{ enabledCount }}</v-chip>
+            <v-chip size="x-small" class="ml-2">{{ enabledCount }}/{{ channels.length }}</v-chip>
+          </div>
+          <div class="d-flex align-center ga-2">
+            <span class="text-caption text-medium-emphasis">{{ t('orchestration.dragHint') }}</span>
+            <v-progress-circular v-if="saving" indeterminate size="16" width="2" color="primary" />
+            <v-btn v-if="!activated" color="primary" variant="flat" size="small" class="sa-btn sa-btn--primary" :disabled="!canActivate" @click="persist">
+              {{ t('subagentRouting.activate') }}
+            </v-btn>
           </div>
         </div>
         <div v-if="!usableCount" class="sa-notice sa-notice--warn">
@@ -81,8 +89,9 @@
           item-key="channelUid"
           handle=".drag-handle"
           ghost-class="ghost"
-          :disabled="searchActive || saving"
+          :disabled="searchActive || saving || loading"
           class="sa-list"
+          @change="persist"
         >
           <template #item="{ element, index }">
             <div v-show="matchesSearch(element)" class="sa-row" :class="{ 'sa-row--off': !element.enabled, 'sa-row--paused': element.status === 'suspended' }">
@@ -110,7 +119,7 @@
               <div class="sa-row__tools">
                 <div class="sa-toggle" :title="t('subagentRouting.channelEnabled')">
                   <span class="sa-toggle__text">{{ t('subagentRouting.enabledShort') }}</span>
-                  <v-switch v-model="element.enabled" color="primary" density="compact" hide-details inset :disabled="saving" :aria-label="t('subagentRouting.channelEnabled')" />
+                  <v-switch v-model="element.enabled" color="primary" density="compact" hide-details inset :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="persist" />
                 </div>
               </div>
             </div>
@@ -120,20 +129,12 @@
         <div v-if="!channels.length" class="sa-empty">{{ t('subagentRouting.noChannels') }}</div>
       </div>
 
-      <div class="sa-foot">
-        <span v-if="dirty" class="sa-foot__dirty"><span class="sa-foot__dot"></span>{{ t('subagentRouting.unsaved') }}</span>
-        <span v-else class="sa-foot__hint">{{ enabledCount }}/{{ channels.length }} {{ t('subagentRouting.enabledShort') }}</span>
-        <v-spacer />
-        <v-btn variant="outlined" class="sa-btn" :disabled="!dirty || saving" @click="cancel">{{ t('app.actions.cancel') }}</v-btn>
-        <v-btn color="primary" variant="flat" class="sa-btn sa-btn--primary" :loading="saving" :disabled="!canSave" @click="save">{{ t('app.actions.save') }}</v-btn>
-      </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import draggable from 'vuedraggable'
 import { api, ApiError, type Channel, type SubagentRoutingChannelView, type SubagentRoutingView, type TextChannelKind } from '../services/api'
 import { useI18n } from '../i18n'
@@ -154,7 +155,6 @@ const channels = ref<SubagentRoutingChannelView[]>([])
 const draftModel = ref<string | null>('')
 const searchQuery = ref('')
 const errorMessage = ref('')
-const savedState = ref('')
 let requestSequence = 0
 let pendingLoad = 0
 let latestView: SubagentRoutingView | undefined
@@ -164,9 +164,9 @@ const enabledCount = computed(() => channels.value.filter(channel => channel.ena
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
 const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
 const searchActive = computed(() => Boolean(searchQuery.value?.trim()))
-const currentState = computed(() => JSON.stringify({ model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) }))
-const dirty = computed(() => Boolean(savedState.value) && currentState.value !== savedState.value)
-const canSave = computed(() => Boolean(savedState.value) && !loading.value && !saving.value && (dirty.value || !activated.value))
+// 加载失败时没有服务端视图，禁止把空策略写回。
+const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
+const canActivate = computed(() => canPersist.value && !activated.value)
 const { modelOptions, fetchingModels, modelsUnavailable, fetchModelOptions } = useChannelModelOptions(
   computed(() => props.channelType), computed(() => props.availableChannels || [])
 )
@@ -192,28 +192,7 @@ function applyView(view: SubagentRoutingView) {
   legacyModels.value = (view.legacyModels || []).filter(item => visibleUIDs.has(item.channelUid))
   channels.value = visible
   draftModel.value = view.policy.model || null
-  savedState.value = JSON.stringify({ model: view.policy.model.trim(), channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) })
   errorMessage.value = ''
-}
-
-function synchronizeView(view: SubagentRoutingView) {
-  if (!dirty.value) return applyView(view)
-  latestView = view
-  const incoming = viewChannels(view)
-  activated.value = view.activated
-  legacyMixed.value = view.legacyMixed
-  const incomingUIDs = new Set(incoming.map(channel => channel.channelUid))
-  legacyModels.value = (view.legacyModels || []).filter(item => incomingUIDs.has(item.channelUid))
-  const byUID = new Map(incoming.map(channel => [channel.channelUid, channel]))
-  const previousUIDs = new Set(channels.value.map(channel => channel.channelUid))
-  // 后台刷新只更新渠道信息；用户的模型、开关、顺序和保存版本仍留在草稿中。
-  channels.value = [
-    ...channels.value.flatMap(channel => {
-      const updated = byUID.get(channel.channelUid)
-      return updated ? [{ ...updated, enabled: channel.enabled }] : []
-    }),
-    ...incoming.filter(channel => !previousUIDs.has(channel.channelUid))
-  ]
 }
 
 async function load(background = false) {
@@ -223,7 +202,7 @@ async function load(background = false) {
   if (!background) loading.value = true
   try {
     const view = await api.getSubagentRouting(props.channelType)
-    if (sequence === requestSequence) synchronizeView(view)
+    if (sequence === requestSequence) applyView(view)
   } catch (error) {
     if (sequence === requestSequence && !background) errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
@@ -245,58 +224,63 @@ function previewModel(channel: SubagentRoutingChannelView) {
   return resolveMappedModel(model, channel.modelMapping)
 }
 
-function cancel() {
-  if (latestView) applyView(latestView)
+function currentPolicy() {
+  return {
+    model: normalizedModel.value,
+    channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
+  }
 }
 
-async function save() {
-  if (!canSave.value) return
+function policyChanged() {
+  const saved = latestView ? { model: latestView.policy.model.trim(), channels: viewChannels(latestView).map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) } : undefined
+  return JSON.stringify(currentPolicy()) !== JSON.stringify(saved)
+}
+
+// 与普通请求排序一致：拖拽、开关和模型选择后立即写回完整可见策略。
+async function persist() {
+  if (!canPersist.value || (activated.value && !policyChanged())) return
   const sequence = ++requestSequence
+  const wasActivated = activated.value
   saving.value = true
   errorMessage.value = ''
   try {
-    const view = await api.updateSubagentRouting(props.channelType, revision.value, {
-      model: normalizedModel.value,
-      channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
-    })
+    const view = await api.updateSubagentRouting(props.channelType, revision.value, currentPolicy())
     if (sequence !== requestSequence) return
     applyView(view)
-    emit('success', t('subagentRouting.saved'))
+    if (!wasActivated) emit('success', t('subagentRouting.saved'))
   } catch (error) {
     if (sequence !== requestSequence) return
-    errorMessage.value = error instanceof Error ? error.message : String(error)
+    let message = error instanceof Error ? error.message : String(error)
+    let restored = false
     if (error instanceof ApiError && error.status === 409) {
       try {
         const view = await api.getSubagentRouting(props.channelType)
         if (sequence !== requestSequence) return
-        synchronizeView(view)
+        applyView(view)
+        restored = true
       } catch {
-        // 自动刷新会继续重试，保存失败时不丢弃当前草稿。
+        // 读回失败时退回最近一次服务端视图，后台刷新会继续重试。
       }
       if (sequence !== requestSequence) return
-      errorMessage.value = `${errorMessage.value} ${t('subagentRouting.conflictHint')}`
+      message = `${message} ${t('subagentRouting.conflictHint')}`
     }
-    emit('error', errorMessage.value)
+    // 保存失败回滚到服务端视图，避免界面顺序与实际调度不一致。
+    if (!restored && latestView) applyView(latestView)
+    errorMessage.value = message
+    emit('error', message)
   } finally {
     saving.value = false
   }
 }
 
-function confirmDiscard() {
-  return !dirty.value || window.confirm(t('subagentRouting.discardConfirm'))
-}
-
 watch(() => props.channelType, () => {
   searchQuery.value = ''
   channels.value = []
-  savedState.value = ''
   latestView = undefined
   draftModel.value = null
   void load()
 }, { immediate: true })
 watch(() => props.availableChannels, () => { void load(true) })
-onBeforeRouteUpdate(() => confirmDiscard())
-onBeforeRouteLeave(() => confirmDiscard())
 </script>
 
 <style scoped>
@@ -313,7 +297,6 @@ onBeforeRouteLeave(() => confirmDiscard())
   overflow: visible;
 }
 .v-theme--dark .subagent-panel { --sa-ink: rgba(255, 255, 255, 0.78); }
-.v-theme--dark .sa-foot__hint,
 .v-theme--dark .sa-toggle__text { color: rgba(var(--v-theme-on-surface), 0.82); }
 
 /* Shared retro badge */
@@ -479,29 +462,6 @@ onBeforeRouteLeave(() => confirmDiscard())
   border: 2px dashed var(--sa-ink);
 }
 
-/* Save bar stays reachable on long channel lists */
-.sa-foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: var(--sa-edge);
-  background: rgb(var(--v-theme-surface));
-}
-.sa-foot__hint { font-size: 0.8125rem; color: rgba(var(--v-theme-on-surface), 0.72); }
-.sa-foot__dirty {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: rgb(var(--v-theme-warning));
-}
-.sa-foot__dot { width: 8px; height: 8px; background: rgb(var(--v-theme-warning)); border: 1px solid var(--sa-ink); }
-
 @media (max-width: 1100px) {
   .sa-row { grid-template-columns: 26px 26px minmax(0, 1fr) auto; gap: 4px; height: auto; }
   .sa-row__body { grid-column: 3; grid-row: 1; }
@@ -513,7 +473,6 @@ onBeforeRouteLeave(() => confirmDiscard())
   .sa-search { width: 100%; }
   .sa-config__col { flex-wrap: wrap; gap: 8px; }
   .sa-config__col .sa-model { flex: 1 1 160px; max-width: none; }
-  .sa-foot { padding: 12px 14px; }
   .sa-row { grid-template-columns: 26px 28px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
   .sa-row__body { grid-column: 3; grid-row: 1; min-height: 0; }
   .sa-row__model { grid-column: 3; grid-row: 2; }

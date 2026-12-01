@@ -14,7 +14,6 @@ import { resolveMappedModel } from '../../../../../shared/model-mapping'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = defineProps<{ type: TextChannelKind }>()
-const emit = defineEmits<{ saved: [] }>()
 const { t } = useLanguage()
 const api = useAdminApi()
 const loading = ref(false)
@@ -27,10 +26,9 @@ const legacyModels = ref<NonNullable<SubagentRoutingView['legacyModels']>>([])
 const legacyMixed = ref(false)
 const searchQuery = ref('')
 const errorMessage = ref('')
-const savedMessage = ref('')
-const savedState = ref('')
 const draggedUID = ref<string | null>(null)
 let requestSequence = 0
+let latestView: SubagentRoutingView | undefined
 
 const normalizedModel = computed(() => draftModel.value.trim())
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
@@ -40,24 +38,28 @@ const visibleChannels = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return channels.value.filter(channel => !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query))
 })
-const currentState = computed(() => JSON.stringify({ model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) }))
-const dirty = computed(() => Boolean(savedState.value) && currentState.value !== savedState.value)
-const canSave = computed(() => Boolean(savedState.value) && !loading.value && !saving.value && (dirty.value || !activated.value))
+const currentPolicy = () => ({ model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) })
+// 加载失败时没有服务端视图，禁止把空策略写回。
+const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
 const modelOptions = computed(() => props.type === 'messages'
   ? ['haiku', 'sonnet', 'opus', 'fable']
   : props.type === 'gemini'
     ? ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-pro']
     : ['sol', 'luna', 'terra', 'astra'])
 
+function viewChannels(view: SubagentRoutingView) {
+  return (view.channels || []).filter(channel => channel.status !== 'disabled').map(channel => ({ ...channel, enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled }))
+}
+
 function applyView(view: SubagentRoutingView) {
+  latestView = view
   activated.value = view.activated
   revision.value = view.revision
-  channels.value = (view.channels || []).filter(channel => channel.status !== 'disabled').map(channel => ({ ...channel, enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled }))
+  channels.value = viewChannels(view)
   const visibleUIDs = new Set(channels.value.map(channel => channel.channelUid))
   legacyModels.value = (view.legacyModels || []).filter(item => visibleUIDs.has(item.channelUid))
   legacyMixed.value = view.legacyMixed
   draftModel.value = view.policy.model
-  savedState.value = JSON.stringify({ model: view.policy.model.trim(), channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) })
   errorMessage.value = ''
 }
 
@@ -95,52 +97,59 @@ function drop(targetUID: string) {
   const [channel] = channels.value.splice(sourceIndex, 1)
   channels.value.splice(targetIndex, 0, channel)
   draggedUID.value = null
+  void persist()
 }
 
-function cancel() {
-  if (!savedState.value) return
-  const state = JSON.parse(savedState.value) as SubagentRoutingView['policy']
-  draftModel.value = state.model
-  channels.value = state.channels.map(entry => ({ ...channels.value.find(channel => channel.channelUid === entry.channelUid)!, enabled: entry.enabled }))
-  errorMessage.value = ''
+function policyChanged() {
+  if (!latestView) return true
+  const saved = { model: latestView.policy.model.trim(), channels: viewChannels(latestView).map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) }
+  return JSON.stringify(currentPolicy()) !== JSON.stringify(saved)
 }
 
-async function save() {
-  if (!canSave.value) return
+// 与普通请求排序一致：拖拽、开关和模型提交后立即写回完整可见策略。
+async function persist() {
+  if (!canPersist.value || (activated.value && !policyChanged())) return
   const sequence = ++requestSequence
   saving.value = true
   errorMessage.value = ''
-  savedMessage.value = ''
   try {
     const view = await api.put<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`, {
       revision: revision.value,
-      policy: { model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) },
+      policy: currentPolicy(),
     })
-    if (sequence !== requestSequence) return
-    applyView(view)
-    savedMessage.value = t('subagentRouting.saved')
-    emit('saved')
+    if (sequence === requestSequence) applyView(view)
   } catch (error) {
     if (sequence !== requestSequence) return
-    errorMessage.value = error instanceof Error ? error.message : String(error)
+    let message = error instanceof Error ? error.message : String(error)
+    let restored = false
     if (error instanceof AdminApiError && error.status === 409) {
-      errorMessage.value += ` ${t('subagentRouting.conflictHint')}`
+      try {
+        const view = await api.get<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`)
+        if (sequence !== requestSequence) return
+        applyView(view)
+        restored = true
+      } catch {
+        // 读回失败时退回最近一次服务端视图，用户可手动重新加载。
+      }
+      message += ` ${t('subagentRouting.conflictHint')}`
     }
+    // 保存失败回滚到服务端视图，避免界面顺序与实际调度不一致。
+    if (!restored && latestView) applyView(latestView)
+    errorMessage.value = message
   } finally {
     saving.value = false
   }
 }
 
-function confirmDiscard() {
-  return !dirty.value || window.confirm(t('subagentRouting.discardConfirm'))
+function setChannelEnabled(channel: SubagentRoutingChannelView, enabled: boolean) {
+  channel.enabled = enabled
+  void persist()
 }
-defineExpose({ confirmDiscard })
 
 watch(() => props.type, () => {
   searchQuery.value = ''
-  savedMessage.value = ''
   channels.value = []
-  savedState.value = ''
+  latestView = undefined
   void load()
 }, { immediate: true })
 </script>
@@ -157,7 +166,6 @@ watch(() => props.type, () => {
         </div>
       </Alert>
       <Alert v-if="errorMessage" variant="destructive"><p class="text-xs">{{ errorMessage }}</p></Alert>
-      <Alert v-if="savedMessage"><p class="text-xs">{{ savedMessage }}</p></Alert>
 
       <Skeleton v-if="loading && !channels.length" class="h-40 w-full rounded-none" />
       <template v-else>
@@ -169,11 +177,12 @@ watch(() => props.type, () => {
               {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
             </span>
             <div class="flex-1" />
+            <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{ t('subagentRouting.activate') }}</Button>
             <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load">
               <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
             </Button>
           </div>
-          <Input :id="`subagent-model-${type}`" v-model="draftModel" :disabled="saving || loading" :list="`subagent-models-${type}`" :placeholder="t('subagentRouting.keepRequestModel')" />
+          <Input :id="`subagent-model-${type}`" v-model="draftModel" :disabled="saving || loading" @change="persist" @keydown.enter="persist" :list="`subagent-models-${type}`" :placeholder="t('subagentRouting.keepRequestModel')" />
           <datalist :id="`subagent-models-${type}`">
             <option value="">{{ t('subagentRouting.keepRequestModel') }}</option>
             <option v-for="model in modelOptions" :key="model" :value="model" />
@@ -184,6 +193,8 @@ watch(() => props.type, () => {
         <div class="flex flex-wrap items-center gap-3 border-t border-border pt-3">
           <span class="text-xs font-bold">{{ t('subagentRouting.channelSequence') }}</span>
           <span class="font-mono text-xs text-muted-foreground">{{ enabledCount }}/{{ channels.length }}</span>
+          <span class="text-[11px] text-muted-foreground">{{ t('subagentRouting.dragHint') }}</span>
+          <Loader2 v-if="saving" class="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           <div class="flex-1" />
           <Input v-model="searchQuery" class="w-full sm:w-56" :placeholder="t('orchestration.searchPlaceholder')" />
         </div>
@@ -193,7 +204,7 @@ watch(() => props.type, () => {
           <div
             v-for="(channel, index) in visibleChannels"
             :key="channel.channelUid"
-            :draggable="!searchQuery.trim() && !saving"
+            :draggable="!searchQuery.trim() && !saving && !loading"
             class="grid grid-cols-[20px_28px_minmax(0,1fr)_auto] items-center gap-2 bg-background/50 px-3 py-2.5 transition-opacity"
             :class="{ 'opacity-50': !channel.enabled || draggedUID === channel.channelUid }"
             @dragstart="draggedUID = channel.channelUid"
@@ -221,16 +232,11 @@ watch(() => props.type, () => {
                 {{ normalizedModel ? `${normalizedModel} → ${previewModel(channel)}` : t('subagentRouting.keepRequestModel') }}
               </div>
             </div>
-            <Switch v-model="channel.enabled" :disabled="saving" :aria-label="t('subagentRouting.channelEnabled')" />
+            <Switch :model-value="channel.enabled" :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="setChannelEnabled(channel, $event)" />
           </div>
           <div v-if="!channels.length" class="py-8 text-center text-xs text-muted-foreground">{{ t('subagentRouting.noChannels') }}</div>
         </div>
 
-        <div class="flex items-center justify-end gap-2">
-          <span v-if="dirty" class="mr-auto text-[11px] text-muted-foreground">{{ t('subagentRouting.unsaved') }}</span>
-          <Button variant="outline" :disabled="!dirty || saving" @click="cancel">{{ t('common.cancel') }}</Button>
-          <Button :disabled="!canSave" @click="save"><Loader2 v-if="saving" class="h-3.5 w-3.5 animate-spin" />{{ t('common.save') }}</Button>
-        </div>
       </template>
     </div>
   </section>

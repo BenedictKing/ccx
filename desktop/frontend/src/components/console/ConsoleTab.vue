@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -30,7 +30,6 @@ const { status } = useStatus()
 const { t } = useLanguage()
 const { activeTab, refreshError, incompletePlacement } = useConsoleChannels()
 const incompletePlacementName = computed(() => incompletePlacement.value[activeTab.value])
-const channelManager = ref<InstanceType<typeof ChannelManager> | null>(null)
 
 // 子 Tab 定义
 const protocolTabs: { value: ManagedChannelType; label: string }[] = [
@@ -46,14 +45,7 @@ const applySelection = (selection: ConsoleSelection) => {
   activeTab.value = consoleSelectionChannelType(selection)
 }
 
-const canChangeProtocol = (next: ManagedChannelType) => {
-  if (next === activeTab.value) return true
-  const confirm = channelManager.value?.confirmDiscard
-  return typeof confirm !== 'function' || confirm()
-}
-
 const updateProtocolTab = (next: ManagedChannelType) => {
-  if (!canChangeProtocol(next)) return
   activeTab.value = next
   emit('update:selection', channelSelectionPath(next))
 }
@@ -78,14 +70,7 @@ onMounted(() => {
   applySelection(props.selection)
 })
 
-watch(() => props.selection, (selection) => {
-  const next = consoleSelectionChannelType(selection)
-  if (!canChangeProtocol(next)) {
-    emit('update:selection', channelSelectionPath(activeTab.value))
-    return
-  }
-  applySelection(selection)
-})
+watch(() => props.selection, applySelection)
 
 </script>
 
@@ -148,7 +133,7 @@ watch(() => props.selection, (selection) => {
         <div class="h-full">
           <ScrollArea class="h-full">
             <div class="p-3">
-              <ChannelManager ref="channelManager" :type="activeTab" />
+              <ChannelManager :type="activeTab" />
             </div>
           </ScrollArea>
         </div>

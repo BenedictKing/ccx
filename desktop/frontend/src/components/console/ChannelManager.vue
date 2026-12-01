@@ -29,15 +29,6 @@ interface Props {
 
 const props = defineProps<Props>()
 const channelMode = ref<'regular' | 'subagent'>('regular')
-const subagentRoutingPanel = ref<InstanceType<typeof SubagentRoutingPanel> | null>(null)
-
-function confirmDiscard() {
-  return channelMode.value !== 'subagent' || (subagentRoutingPanel.value?.confirmDiscard() ?? true)
-}
-function changeChannelMode(mode: 'regular' | 'subagent') {
-  if (mode !== channelMode.value && confirmDiscard()) channelMode.value = mode
-}
-defineExpose({ confirmDiscard })
 
 const { t } = useLanguage()
 const { status } = useStatus()
@@ -588,7 +579,7 @@ onBeforeUnmount(() => {
             :aria-selected="channelMode === 'regular'"
             class="h-7 px-3 text-xs font-semibold transition-colors"
             :class="channelMode === 'regular' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
-            @click="changeChannelMode('regular')"
+            @click="channelMode = 'regular'"
           >{{ t('subagentRouting.regularTab') }}</button>
           <button
             type="button"
@@ -596,7 +587,7 @@ onBeforeUnmount(() => {
             :aria-selected="channelMode === 'subagent'"
             class="h-7 px-3 text-xs font-semibold transition-colors"
             :class="channelMode === 'subagent' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
-            @click="changeChannelMode('subagent')"
+            @click="channelMode = 'subagent'"
           >{{ t('subagentRouting.subagentTab') }}</button>
         </div>
         <div class="flex-1" />
@@ -660,7 +651,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <SubagentRoutingPanel v-if="supportsSubagentRouting && channelMode === 'subagent'" ref="subagentRoutingPanel" :type="type as TextChannelKind" />
+    <SubagentRoutingPanel v-if="supportsSubagentRouting && channelMode === 'subagent'" :type="type as TextChannelKind" />
 
     <div v-if="channelMode === 'regular' && isInitialLoading" class="space-y-2">
       <Skeleton v-for="i in 5" :key="i" class="h-16 w-full rounded-none" />

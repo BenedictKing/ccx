@@ -6,7 +6,6 @@ import { ApiError, type Channel, type SubagentRoutingView } from '../services/ap
 import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
 
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: vi.fn() }))
 vi.mock('../services/api', async importOriginal => {
   const actual = await importOriginal<typeof import('../services/api')>()
   return { ...actual, api: { getSubagentRouting: vi.fn(), updateSubagentRouting: vi.fn(), getProtocolChannelModels: vi.fn() } }
@@ -62,9 +61,10 @@ function mountPanel(availableChannels: Channel[] = []) {
     global: {
       stubs: {
         draggable: {
-          props: ['modelValue'],
+          props: ['modelValue', 'disabled'],
+          emits: ['update:modelValue', 'change'],
           template:
-            '<div><template v-for="(element, index) in modelValue" :key="element.channelUid"><slot name="item" :element="element" :index="index" /></template></div>'
+            '<div><button class="drag-reverse" :disabled="disabled" @click="$emit(\'update:modelValue\', [...modelValue].reverse()); $emit(\'change\', {})">reverse</button><template v-for="(element, index) in modelValue" :key="element.channelUid"><slot name="item" :element="element" :index="index" /></template></div>'
         },
         'v-switch': {
           props: ['modelValue', 'disabled'],
@@ -90,7 +90,8 @@ function mountPanel(availableChannels: Channel[] = []) {
         'v-card': { template: '<div><slot /></div>' },
         'v-spacer': true,
         'v-divider': true,
-        'v-skeleton-loader': true
+        'v-skeleton-loader': true,
+        'v-progress-circular': true
       }
     }
   })
@@ -109,71 +110,93 @@ describe('SubagentRoutingPanel', () => {
     vi.mocked(api.getProtocolChannelModels).mockReset()
   })
 
-  it('接受未改动的迁移草稿也可直接启用', async () => {
+  const activateButton = (wrapper: ReturnType<typeof mountPanel>) =>
+    wrapper.findAll('button').find(button => button.text().includes('subagentRouting.activate'))
+  const checked = (wrapper: ReturnType<typeof mountPanel>, index: number) =>
+    (wrapper.findAll('.policy-switch')[index].element as unknown as { checked: boolean }).checked
+
+  it('未激活的迁移草稿可不做调整直接启用', async () => {
     const draft = { ...cloneView(), activated: false }
     vi.mocked(api.getSubagentRouting).mockResolvedValue(draft)
     vi.mocked(api.updateSubagentRouting).mockResolvedValue(cloneView())
     const wrapper = mountPanel()
     await flushPromises()
-    const save = wrapper.findAll('button').find(button => button.text().includes('app.actions.save'))!
-    expect(save.attributes('disabled')).toBeUndefined()
-    await save.trigger('click')
+    await activateButton(wrapper)!.trigger('click')
     await flushPromises()
     expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r1', draft.policy)
-  })
-
-  it('按 UID 和开关保存草稿，并采用服务端返回的 revision', async () => {
-    const wrapper = mountPanel()
-    await flushPromises()
-    await wrapper.findAll('.policy-switch')[0].setValue(false)
-    const expectedPolicy = {
-      model: 'sol',
-      channels: [
-        { channelUid: 'a', enabled: false },
-        { channelUid: 'b', enabled: true }
-      ]
-    }
-    vi.mocked(api.updateSubagentRouting).mockResolvedValue({ ...cloneView(), revision: 'r2', policy: expectedPolicy })
-    await wrapper
-      .findAll('button')
-      .find(button => button.text().includes('app.actions.save'))!
-      .trigger('click')
-    await flushPromises()
-    expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r1', expectedPolicy)
     expect(wrapper.emitted('success')).toHaveLength(1)
+    expect(activateButton(wrapper)).toBeUndefined()
   })
 
-  it('保存冲突时保留草稿并自动获取最新配置', async () => {
-    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('conflict', 409))
+  it('切换参与开关立即按 UID 自动保存，并采用服务端返回的 revision', async () => {
     const wrapper = mountPanel()
     await flushPromises()
-    const firstSwitch = wrapper.findAll('.policy-switch')[0]
-    await firstSwitch.setValue(false)
-    await wrapper
-      .findAll('button')
-      .find(button => button.text().includes('app.actions.save'))!
-      .trigger('click')
+    const firstPolicy = { model: 'sol', channels: [{ channelUid: 'a', enabled: false }, { channelUid: 'b', enabled: true }] }
+    vi.mocked(api.updateSubagentRouting).mockResolvedValueOnce({ ...cloneView(), revision: 'r2', policy: firstPolicy })
+    await wrapper.findAll('.policy-switch')[0].setValue(false)
     await flushPromises()
-    expect((wrapper.findAll('.policy-switch')[0].element as unknown as { checked: boolean }).checked).toBe(false)
-    expect(wrapper.text()).toContain('subagentRouting.conflictHint')
-    expect(api.getSubagentRouting).toHaveBeenCalledTimes(2)
+    expect(api.updateSubagentRouting).toHaveBeenLastCalledWith('responses', 'r1', firstPolicy)
+    vi.mocked(api.updateSubagentRouting).mockResolvedValueOnce({ ...cloneView(), revision: 'r3' })
+    await wrapper.findAll('.policy-switch')[0].setValue(true)
+    await flushPromises()
+    expect(api.updateSubagentRouting).toHaveBeenLastCalledWith('responses', 'r2', cloneView().policy)
+    expect(wrapper.emitted('success')).toBeUndefined()
   })
 
-  it('慢速保存期间锁定所有草稿操作，失败后恢复编辑并保留输入', async () => {
+  it('拖拽结束立即按新顺序自动保存', async () => {
+    const reversed = { model: 'sol', channels: [{ channelUid: 'b', enabled: true }, { channelUid: 'a', enabled: true }] }
+    const saved = cloneView()
+    saved.policy = reversed
+    saved.channels.reverse()
+    vi.mocked(api.updateSubagentRouting).mockResolvedValue(saved)
+    const wrapper = mountPanel()
+    await flushPromises()
+    await wrapper.find('.drag-reverse').trigger('click')
+    await flushPromises()
+    expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r1', reversed)
+    expect(wrapper.findAll('.sa-name').map(name => name.text())).toEqual(['B', 'A'])
+  })
+
+  it('未变化的模型选择不重复保存', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+    await wrapper.find('.policy-model').setValue('sol')
+    await flushPromises()
+    expect(api.updateSubagentRouting).not.toHaveBeenCalled()
+  })
+
+  it('保存冲突时读回最新配置并提示重新调整', async () => {
+    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('conflict', 409))
+    const latest = cloneView()
+    latest.revision = 'r2'
+    latest.policy.model = 'astra'
+    const wrapper = mountPanel()
+    await flushPromises()
+    vi.mocked(api.getSubagentRouting).mockResolvedValue(latest)
+    await wrapper.findAll('.policy-switch')[0].setValue(false)
+    await flushPromises()
+    expect(api.getSubagentRouting).toHaveBeenCalledTimes(2)
+    expect(checked(wrapper, 0)).toBe(true)
+    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'astra')
+    expect(wrapper.text()).toContain('subagentRouting.conflictHint')
+    expect(wrapper.emitted('error')).toHaveLength(1)
+  })
+
+  it('保存期间锁定编辑，失败后回滚到服务端配置并提示错误', async () => {
     let rejectSave!: (_error: Error) => void
     vi.mocked(api.updateSubagentRouting).mockImplementation(() => new Promise((_, reject) => { rejectSave = reject }))
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.find('.policy-model').setValue('luna')
-    await wrapper.findAll('button').find(button => button.text().includes('app.actions.save'))!.trigger('click')
     expect(wrapper.find('.policy-model').attributes('disabled')).toBeDefined()
     expect(wrapper.findAll('.policy-switch').every(input => input.attributes('disabled') !== undefined)).toBe(true)
-    expect(wrapper.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
+    expect(wrapper.find('.drag-reverse').attributes('disabled')).toBeDefined()
     rejectSave(new Error('offline'))
     await flushPromises()
     expect(wrapper.find('.policy-model').attributes('disabled')).toBeUndefined()
-    expect((wrapper.find('.policy-model').element as unknown as { value: string }).value).toBe('luna')
+    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'sol')
     expect(wrapper.text()).toContain('offline')
+    expect(api.updateSubagentRouting).toHaveBeenCalledTimes(1)
   })
 
   it('暂停状态复用已存在的翻译，映射平局采用固定规则', async () => {
@@ -189,7 +212,7 @@ describe('SubagentRoutingPanel', () => {
     expect(wrapper.findAll('.model-preview')[0].text()).toContain('sol-target')
   })
 
-  it('备用池渠道不进入子代理序列，也不会随保存写回', async () => {
+  it('备用池渠道不进入子代理序列，也不会随自动保存写回', async () => {
     const data = cloneView()
     data.policy.channels.splice(1, 0, { channelUid: 'c', enabled: true })
     data.channels.splice(1, 0, {
@@ -208,10 +231,6 @@ describe('SubagentRoutingPanel', () => {
     expect(wrapper.text()).not.toContain('status.disabled')
     expect(wrapper.findAll('.sa-name').map(name => name.text())).toEqual(['A', 'B'])
     await wrapper.findAll('.policy-switch')[0].setValue(false)
-    await wrapper
-      .findAll('button')
-      .find(button => button.text().includes('app.actions.save'))!
-      .trigger('click')
     await flushPromises()
     expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r1', {
       model: 'sol',
@@ -228,7 +247,6 @@ describe('SubagentRoutingPanel', () => {
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.find('.policy-model').setValue('luna')
-    await wrapper.findAll('button').find(button => button.text().includes('app.actions.save'))!.trigger('click')
     const nextView = cloneView()
     nextView.protocol = 'messages'
     nextView.policy.model = 'haiku'
@@ -237,67 +255,45 @@ describe('SubagentRoutingPanel', () => {
     await flushPromises()
     resolveSave(cloneView())
     await flushPromises()
-    expect((wrapper.find('.policy-model').element as unknown as { value: string }).value).toBe('haiku')
-    expect(wrapper.emitted('success')).toBeUndefined()
+    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'haiku')
+    expect(wrapper.find('.policy-model').attributes('disabled')).toBeUndefined()
   })
 
-  it('后台更新渠道时保留模型、开关与顺序，取消后使用最新配置', async () => {
+  it('后台刷新直接采用服务端变化，保存发起后到达的旧刷新结果被丢弃', async () => {
     const wrapper = mountPanel()
     await flushPromises()
-    await wrapper.find('.policy-model').setValue('luna')
-    await wrapper.findAll('.policy-switch')[0].setValue(false)
     const next = cloneView()
-    next.revision = 'r2'
     next.policy.model = 'astra'
-    next.policy.channels.reverse()
-    next.channels.reverse()
-    next.channels[1].channelName = 'A updated'
+    next.channels[0].channelName = 'A updated'
     vi.mocked(api.getSubagentRouting).mockResolvedValue(next)
     await wrapper.setProps({ availableChannels: [] })
     await flushPromises()
+    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'astra')
     expect(wrapper.text()).toContain('A updated')
-    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'luna')
-    expect(wrapper.findAll('.policy-switch')[0].element).toHaveProperty('checked', false)
-    expect(wrapper.text().indexOf('A updated')).toBeLessThan(wrapper.text().indexOf('B'))
-    await wrapper.findAll('button').find(button => button.text().includes('app.actions.cancel'))!.trigger('click')
-    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'astra')
-    await wrapper.findAll('.policy-switch')[0].setValue(false)
-    vi.mocked(api.updateSubagentRouting).mockResolvedValue(next)
-    await wrapper.findAll('button').find(button => button.text().includes('app.actions.save'))!.trigger('click')
-    await flushPromises()
-    expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r2', expect.objectContaining({ model: 'astra' }))
-  })
 
-  it('干净页面自动采用后端变化，刷新途中开始编辑也不会被覆盖', async () => {
-    const wrapper = mountPanel()
-    await flushPromises()
-    const next = cloneView()
-    next.policy.model = 'astra'
-    vi.mocked(api.getSubagentRouting).mockResolvedValue(next)
-    await wrapper.setProps({ availableChannels: [] })
-    await flushPromises()
-    expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'astra')
     let resolveLoad!: (_view: SubagentRoutingView) => void
     vi.mocked(api.getSubagentRouting).mockImplementation(() => new Promise(resolve => { resolveLoad = resolve }))
     await wrapper.setProps({ availableChannels: [] })
-    expect(wrapper.find('.policy-model').attributes('disabled')).toBeUndefined()
+    const saved = cloneView()
+    saved.policy.model = 'luna'
+    vi.mocked(api.updateSubagentRouting).mockResolvedValue(saved)
     await wrapper.find('.policy-model').setValue('luna')
+    await flushPromises()
     resolveLoad(cloneView())
     await flushPromises()
     expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'luna')
   })
 
-  it('模型搜索不修改保存值，清空选择保存为空而非占位文案', async () => {
+  it('模型搜索不修改保存值，清空选择自动保存为空而非占位文案', async () => {
     const wrapper = mountPanel()
     await flushPromises()
     const select = wrapper.findComponent({ name: 'ModelSelect' })
     select.vm.$emit('update:search', 'uuu')
     await flushPromises()
     expect(wrapper.find('.policy-model').element).toHaveProperty('value', 'sol')
-    select.vm.$emit('update:modelValue', null)
-    await flushPromises()
+    expect(api.updateSubagentRouting).not.toHaveBeenCalled()
     vi.mocked(api.updateSubagentRouting).mockResolvedValue({ ...cloneView(), policy: { ...view.policy, model: '' } })
-    await wrapper.findAll('button').find(button => button.text().includes('app.actions.save'))!.trigger('click')
+    select.vm.$emit('update:modelValue', null)
     await flushPromises()
     expect(api.updateSubagentRouting).toHaveBeenCalledWith('responses', 'r1', expect.objectContaining({ model: '' }))
   })

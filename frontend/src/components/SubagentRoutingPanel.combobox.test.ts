@@ -7,7 +7,6 @@ import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
 
 const { get, update } = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: vi.fn() }))
 vi.mock('../services/api', () => ({
   ApiError: class extends Error {},
   api: { getSubagentRouting: get, updateSubagentRouting: update }
@@ -18,7 +17,7 @@ afterEach(() => {
   cleanup?.()
   vi.unstubAllGlobals()
 })
-it('真实模型下拉框选中 sol 后保存字符串模型值', async () => {
+it('真实模型下拉框选中 sol 后自动保存字符串模型值', async () => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -86,11 +85,6 @@ it('真实模型下拉框选中 sol 后保存字符串模型值', async () => {
   ) as HTMLElement
   expect(option).toBeTruthy()
   option.click()
-  await nextTick()
-  const save = [...container.querySelectorAll('button')].find(
-    button => button.textContent?.trim() === 'app.actions.save'
-  )!
-  save.click()
   await Promise.resolve()
   await nextTick()
   expect(update).toHaveBeenCalledWith('responses', 'r1', { model: 'sol', channels: [] })

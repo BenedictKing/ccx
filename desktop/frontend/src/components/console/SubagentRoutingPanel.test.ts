@@ -6,7 +6,7 @@ import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
 vi.mock('@/composables/useLanguage', () => ({ useLanguage: () => ({ t: (key: string) => key }) }))
 vi.mock('@/composables/useAdminApi', () => ({
-  AdminApiError: class extends Error {},
+  AdminApiError: class extends Error { constructor(message: string, public status?: number) { super(message) } },
   useAdminApi: () => ({ get, put })
 }))
 vi.mock('@/components/ui/button', () => ({
@@ -39,6 +39,10 @@ async function setInput(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await nextTick()
 }
+async function flush() {
+  for (let i = 0; i < 4; i++) await Promise.resolve()
+  await nextTick()
+}
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
@@ -54,72 +58,52 @@ async function renderPanel() {
     app.unmount()
     container.remove()
   })
-  await Promise.resolve()
-  await nextTick()
+  await flush()
   return container
 }
 describe('SubagentRoutingPanel', () => {
-  it('直接保存未修改的迁移草稿，成功后禁止重复保存', async () => {
+  const button = (container: HTMLElement, text: string) =>
+    [...container.querySelectorAll('button')].find(item => item.textContent?.includes(text))
+  const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[draggable]')]
+
+  it('未激活草稿可直接启用，启用后按钮消失', async () => {
     get.mockResolvedValue(draft)
     put.mockResolvedValue({ ...draft, activated: true, revision: 'r2' })
     const container = await renderPanel()
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    expect(save.disabled).toBe(false)
-    save.click()
-    await Promise.resolve()
-    await nextTick()
-    expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1',
-      policy: draft.policy
-    })
-    expect(save.disabled).toBe(true)
+    button(container, 'subagentRouting.activate')!.click()
+    await flush()
+    expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', { revision: 'r1', policy: draft.policy })
+    expect(button(container, 'subagentRouting.activate')).toBeUndefined()
   })
+
   it('加载失败时不允许提交空策略', async () => {
     get.mockRejectedValue(new Error('offline'))
     const container = await renderPanel()
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    expect(save.disabled).toBe(true)
+    expect(button(container, 'subagentRouting.activate')?.disabled ?? true).toBe(true)
     expect(put).not.toHaveBeenCalled()
   })
 
-  it('搜索时只显示匹配项并禁止拖动，保存仍写回完整序列', async () => {
-    const view = channelView()
-    get.mockResolvedValue(view)
-    put.mockResolvedValue({ ...view, activated: true })
+  it('搜索时只显示匹配项并禁止拖动', async () => {
+    get.mockResolvedValue(channelView())
     const container = await renderPanel()
     const search = container.querySelector<HTMLInputElement>('input[placeholder="orchestration.searchPlaceholder"]')!
     await setInput(search, 'Match')
-    const rows = [...container.querySelectorAll<HTMLElement>('[draggable]')]
-    expect(rows.map(row => row.textContent)).toEqual([
+    expect(rows(container).map(row => row.textContent)).toEqual([
       expect.stringContaining('Match A'), expect.stringContaining('Match B')
     ])
-    expect(rows.every(row => row.getAttribute('draggable') === 'false')).toBe(true)
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    save.click()
-    await Promise.resolve()
-    await nextTick()
-    expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1', policy: { model: 'sol-sun', channels: [
-        { channelUid: '0', enabled: true }, { channelUid: '1', enabled: true }, { channelUid: '2', enabled: true }
-      ] }
-    })
+    expect(rows(container).every(row => row.getAttribute('draggable') === 'false')).toBe(true)
+    expect(put).not.toHaveBeenCalled()
   })
 
-  it('备用池渠道不展示，也不会随保存写回策略', async () => {
+  it('备用池渠道不展示，也不会随自动保存写回策略', async () => {
     const view = channelView()
     view.channels[1].status = 'disabled'
     get.mockResolvedValue(view)
     put.mockResolvedValue({ ...view, activated: true })
     const container = await renderPanel()
-    const rows = [...container.querySelectorAll<HTMLElement>('[draggable]')]
-    expect(rows.map(row => row.textContent)).toEqual([
-      expect.stringContaining('Match A'), expect.stringContaining('Match B')
-    ])
     expect(container.textContent).not.toContain('Hidden')
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    save.click()
-    await Promise.resolve()
-    await nextTick()
+    button(container, 'subagentRouting.activate')!.click()
+    await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
       revision: 'r1', policy: { model: 'sol-sun', channels: [
         { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
@@ -127,48 +111,59 @@ describe('SubagentRoutingPanel', () => {
     })
   })
 
-  it('拖拽调整顺序后按新序列保存', async () => {
+  it('拖拽放下后立即按新序列自动保存', async () => {
     const view = channelView()
     get.mockResolvedValue(view)
-    put.mockResolvedValue({ ...view, activated: true })
+    put.mockImplementation((_url, body) => Promise.resolve({ ...view, activated: true, policy: body.policy, channels: body.policy.channels.map((entry: { channelUid: string }) => view.channels.find(channel => channel.channelUid === entry.channelUid)) }))
     const container = await renderPanel()
-    const row = (name: string) => [...container.querySelectorAll<HTMLElement>('[draggable]')].find(row => row.textContent?.includes(name))!
+    const row = (name: string) => rows(container).find(item => item.textContent?.includes(name))!
     row('Match A').dispatchEvent(new Event('dragstart'))
     await nextTick()
     row('Hidden').dispatchEvent(new Event('drop'))
-    await nextTick()
-    expect([...container.querySelectorAll('[draggable]')].map(row => row.textContent)).toEqual([
-      expect.stringContaining('Hidden'), expect.stringContaining('Match A'), expect.stringContaining('Match B')
-    ])
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    save.click()
-    await Promise.resolve()
-    await nextTick()
+    await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
       revision: 'r1', policy: { model: 'sol-sun', channels: [
         { channelUid: '1', enabled: true }, { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
       ] }
     })
+    expect(rows(container).map(item => item.textContent)).toEqual([
+      expect.stringContaining('Hidden'), expect.stringContaining('Match A'), expect.stringContaining('Match B')
+    ])
   })
 
-  it('慢速保存期间锁定模型、开关、拖动和重新加载，失败后保留草稿', async () => {
-    get.mockResolvedValue(channelView())
+  it('模型输入提交时自动保存，未变化时不重复保存', async () => {
+    const view = { ...channelView(), activated: true }
+    get.mockResolvedValue(view)
+    put.mockResolvedValue({ ...view, policy: { ...view.policy, model: 'luna' } })
+    const container = await renderPanel()
+    const input = container.querySelector<HTMLInputElement>('#subagent-model-responses')!
+    await setInput(input, 'luna')
+    expect(put).not.toHaveBeenCalled()
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await flush()
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put.mock.calls[0][1].policy.model).toBe('luna')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await flush()
+    expect(put).toHaveBeenCalledTimes(1)
+  })
+
+  it('保存期间锁定模型、拖动和重新加载，失败后回滚并提示', async () => {
+    get.mockResolvedValue({ ...channelView(), activated: true })
     let rejectSave!: (error: Error) => void
     put.mockImplementation(() => new Promise((_, reject) => { rejectSave = reject }))
     const container = await renderPanel()
     const input = container.querySelector<HTMLInputElement>('#subagent-model-responses')!
     await setInput(input, 'luna')
-    const save = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('common.save'))!
-    save.click()
+    input.dispatchEvent(new Event('change', { bubbles: true }))
     await nextTick()
     expect(input.disabled).toBe(true)
-    expect([...container.querySelectorAll('button')].every(button => button.disabled)).toBe(true)
-    expect([...container.querySelectorAll('[draggable]')].every(row => row.getAttribute('draggable') === 'false')).toBe(true)
+    expect([...container.querySelectorAll('button')].every(item => item.disabled)).toBe(true)
+    expect(rows(container).every(row => row.getAttribute('draggable') === 'false')).toBe(true)
     rejectSave(new Error('offline'))
-    await Promise.resolve()
-    await nextTick()
+    await flush()
     expect(input.disabled).toBe(false)
-    expect(input.value).toBe('luna')
+    expect(input.value).toBe('sol-sun')
     expect(container.textContent).toContain('offline')
   })
 
