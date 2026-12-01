@@ -78,6 +78,7 @@
       <div v-if="(summaryData.totalCostUSD || 0) > 0" class="summary-card">
         <div class="summary-label">{{ t('chart.totalCost') }}</div>
         <div class="summary-value">${{ formatCost(summaryData.totalCostUSD || 0) }}</div>
+        <div v-if="(summaryData.totalCostCNY || 0) > 0" class="text-caption text-medium-emphasis">{{ t('chart.totalCostCNY', { amount: formatCost(summaryData.totalCostCNY || 0) }) }}</div>
       </div>
     </div>
 

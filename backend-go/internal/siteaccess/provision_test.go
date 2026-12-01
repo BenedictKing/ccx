@@ -58,6 +58,8 @@ func (f *fakeNewApiSite) handler(w http.ResponseWriter, r *http.Request) {
 			groups[name] = map[string]any{"desc": "", "ratio": ratio}
 		}
 		writeEnvelope(w, true, groups, "")
+	case path == "/api/status":
+		writeEnvelope(w, true, map[string]any{"price": 7.3, "quota_per_unit": 500000}, "")
 	case path == "/api/pricing" && !f.pricingFails:
 		writeEnvelope(w, true, f.pricing, "")
 	case path == "/api/user/models":

@@ -70,7 +70,7 @@ func (cm *ConfigManager) AddImagesUpstream(upstream UpstreamConfig) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	if err := validateGroupMultiplier(upstream.GroupMultiplier); err != nil {
+	if err := validateChannelRates(upstream.GroupMultiplier, upstream.RechargeRate); err != nil {
 		return err
 	}
 
@@ -140,7 +140,7 @@ func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate)
 		return false, fmt.Errorf("无效的 Images 上游索引: %d", index)
 	}
 
-	if err := validateGroupMultiplier(updates.GroupMultiplier.Value); err != nil {
+	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
 		return false, err
 	}
 

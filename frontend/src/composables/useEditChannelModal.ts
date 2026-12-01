@@ -150,6 +150,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     apiKeys: [] as string[],
     apiKeyConfigs: undefined as Channel['apiKeyConfigs'],
     groupMultiplier: null as number | null,
+    rechargeRate: null as number | null,
     modelMapping: {} as Record<string, string>,
     modelCapabilitiesText: '',
     modelCapabilityRows: [] as ModelCapabilityRow[],
@@ -803,6 +804,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.apiKeys = []
     form.apiKeyConfigs = undefined
     form.groupMultiplier = null
+    form.rechargeRate = null
     form.modelMapping = {}
     form.modelCapabilitiesText = ''
     form.modelCapabilityRows = []
@@ -890,6 +892,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     // 直接存储原始密钥，不需要映射关系
     form.apiKeys = [...channel.apiKeys]
     form.groupMultiplier = channel.groupMultiplier ?? null
+    form.rechargeRate = channel.rechargeRate ?? null
     form.apiKeyConfigs = channel.apiKeyConfigs
       ? channel.apiKeyConfigs.map(cfg => ({
           ...cfg,

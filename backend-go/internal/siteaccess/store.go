@@ -51,6 +51,10 @@ type SiteAccount struct {
 	LastSyncAt    *time.Time         `json:"lastSyncAt,omitempty"`
 	LastSyncError string             `json:"lastSyncError,omitempty"`
 	Plans         []ProvisionRequest `json:"plans,omitempty"`
+
+	// SiteRechargePrice 是站点 /api/status 公示的充值价格（¥/$），仅供参考，不写入渠道。
+	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
+	SiteRechargePriceAt *time.Time `json:"siteRechargePriceAt,omitempty"`
 }
 
 // DeriveAccountUID 优先使用站点用户身份；尚未识别用户时才以令牌指纹兜底。
@@ -181,6 +185,7 @@ func (s *AccountStore) Upsert(account SiteAccount) (string, error) {
 			account.Evidence = existing.Evidence
 			account.LastSyncAt, account.LastSyncError = existing.LastSyncAt, existing.LastSyncError
 			account.Plans = existing.Plans
+			account.SiteRechargePrice, account.SiteRechargePriceAt = existing.SiteRechargePrice, existing.SiteRechargePriceAt
 			if account.UserID == "" {
 				account.UserID = existing.UserID
 			}

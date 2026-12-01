@@ -73,7 +73,7 @@ func (cm *ConfigManager) AddVectorsUpstream(upstream UpstreamConfig) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	if err := validateGroupMultiplier(upstream.GroupMultiplier); err != nil {
+	if err := validateChannelRates(upstream.GroupMultiplier, upstream.RechargeRate); err != nil {
 		return err
 	}
 
@@ -163,7 +163,7 @@ func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate
 		return false, err
 	}
 
-	if err := validateGroupMultiplier(updates.GroupMultiplier.Value); err != nil {
+	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
 		return false, err
 	}
 

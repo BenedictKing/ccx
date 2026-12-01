@@ -561,6 +561,7 @@ func (cfg Config) forChannelUpdate(protocol string, index int) (Config, *Upstrea
 func (u *UpstreamConfig) Clone() *UpstreamConfig {
 	cloned := *u // 浅拷贝
 	cloned.GroupMultiplier = cloneGroupMultiplier(u.GroupMultiplier)
+	cloned.RechargeRate = cloneGroupMultiplier(u.RechargeRate)
 	cloned.SitePricing = maps.Clone(u.SitePricing)
 	cloned.ReasoningMapping = maps.Clone(u.ReasoningMapping)
 
@@ -701,6 +702,9 @@ func applyAPIKeyConfigUpdate(upstream *UpstreamConfig, updates UpstreamUpdate) {
 	}
 	if updates.GroupMultiplier.Present {
 		upstream.GroupMultiplier = cloneGroupMultiplier(updates.GroupMultiplier.Value)
+	}
+	if updates.RechargeRate.Present {
+		upstream.RechargeRate = cloneGroupMultiplier(updates.RechargeRate.Value)
 	}
 	if updates.SitePricing != nil {
 		upstream.SitePricing = maps.Clone(*updates.SitePricing)

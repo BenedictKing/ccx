@@ -31,10 +31,15 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	if !found {
 		return nil, fmt.Errorf("账号不存在: %s", accountUID)
 	}
+	var siteRechargePrice *float64
 	defer func() {
 		_ = store.Patch(accountUID, func(current *SiteAccount) error {
 			now := time.Now()
 			current.LastSyncAt = &now
+			if siteRechargePrice != nil {
+				current.SiteRechargePrice = siteRechargePrice
+				current.SiteRechargePriceAt = &now
+			}
 			current.LastSyncError = ""
 			if retErr != nil {
 				current.LastSyncError = retErr.Error()
@@ -52,6 +57,10 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	if account.SiteType != "sub2api" && account.CredentialMode != "key" {
 		if token, tokenErr := account.plaintextAccessToken(); tokenErr == nil && token != "" {
 			actions = append(actions, syncSitePricing(ctx, cfgManager, adapter, account, token)...)
+			// 公示充值价格只作参考展示，读取失败保留旧值且不产生诊断。
+			if price, priceErr := adapter.FetchSiteRechargePrice(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode); priceErr == nil {
+				siteRechargePrice = &price
+			}
 		}
 	}
 	managed := false

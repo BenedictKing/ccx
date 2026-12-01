@@ -18,6 +18,7 @@ describe('buildChannelPayload', () => {
       description: '  desc  ',
       apiKeys: ['sk-1', '  ', 'sk-2'],
       groupMultiplier: 0,
+      rechargeRate: 1.2,
       apiKeyConfigs: [{ key: 'sk-1', quotaGroup: 'shared' }, { key: 'sk-2', weight: 2 }],
       modelMapping: { 'gpt-5': 'gpt-5.4' },
       reasoningMapping: { 'gpt-5': 'max' },
@@ -50,6 +51,7 @@ describe('buildChannelPayload', () => {
     expect(result.description).toBe('desc')
     expect(result.apiKeys).toEqual(['sk-1', 'sk-2'])
     expect(result.groupMultiplier).toBe(0)
+    expect(result.rechargeRate).toBe(1.2)
     expect(result.apiKeyConfigs).toEqual([
       { key: 'sk-1', name: undefined, quotaGroup: 'shared', models: undefined },
       { key: 'sk-2', weight: 2, name: undefined, quotaGroup: undefined, models: undefined },

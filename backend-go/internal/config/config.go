@@ -24,6 +24,7 @@ type UpstreamConfig struct {
 	SiteAccountUID        string                             `json:"siteAccountUid,omitempty"` // 托管归属独立于用户可编辑的渠道名称
 	SiteGroup             string                             `json:"siteGroup,omitempty"`
 	GroupMultiplier       *float64                           `json:"groupMultiplier,omitempty"`     // 渠道计费倍率：nil 按 1，0 表示免费
+	RechargeRate          *float64                           `json:"rechargeRate,omitempty"`        // 充值汇率：每 1 美元计费额度的人民币成本，nil 按默认汇率
 	SitePricing           map[string]SiteModelPrice          `json:"sitePricing,omitempty"`         // 站点对账写入的只读模型价格快照（USD/1M，未含分组倍率）
 	APIKeyConfigs         []APIKeyConfig                     `json:"apiKeyConfigs,omitempty"`       // API Key 附加配置（限速、权重、配额组等），通过 Key 关联 APIKeys
 	HistoricalAPIKeys     []string                           `json:"historicalApiKeys,omitempty"`   // 历史 API Key（用于统计聚合，换 Key 后保留旧 Key 的统计数据）
@@ -468,6 +469,7 @@ type UpstreamUpdate struct {
 	SiteAccountUID                *string                            `json:"siteAccountUid"`
 	SiteGroup                     *string                            `json:"siteGroup"`
 	GroupMultiplier               OptionalMultiplier                 `json:"groupMultiplier"`
+	RechargeRate                  OptionalMultiplier                 `json:"rechargeRate"`
 	SitePricing                   *map[string]SiteModelPrice         `json:"-"` // 仅站点对账写入，管理 API 不接受
 	Name                          *string                            `json:"name"`
 	ServiceType                   *string                            `json:"serviceType"`

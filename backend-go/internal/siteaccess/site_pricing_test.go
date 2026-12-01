@@ -126,4 +126,10 @@ func TestReconcileAccount_SyncsSitePricingAndKeepsSnapshotOnFailure(t *testing.T
 	if account.LastSyncError != "" {
 		t.Fatalf("pricing failure must not set LastSyncError, got %q", account.LastSyncError)
 	}
+	if account.SiteRechargePrice == nil || *account.SiteRechargePrice != 7.3 || account.SiteRechargePriceAt == nil {
+		t.Fatalf("site recharge price should be recorded as reference, got %v", account.SiteRechargePrice)
+	}
+	if rate := cfgManager.GetConfig().ChatUpstream[0].RechargeRate; rate != nil {
+		t.Fatalf("site recharge price must not be written into channel rechargeRate, got %v", *rate)
+	}
 }

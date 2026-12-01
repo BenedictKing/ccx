@@ -20,6 +20,7 @@ func BuildChannelView(up config.UpstreamConfig, index int) gin.H {
 		"siteAccountUid":                up.SiteAccountUID,
 		"siteGroup":                     up.SiteGroup,
 		"groupMultiplier":               up.GroupMultiplier,
+		"rechargeRate":                  up.RechargeRate,
 		"apiKeyConfigs":                 config.NormalizeAPIKeyConfigsForView(up),
 		"description":                   up.Description,
 		"website":                       up.Website,

@@ -170,6 +170,7 @@ export interface Channel {
   siteAccountUid?: string
   siteGroup?: string
   groupMultiplier?: number | null
+  rechargeRate?: number | null
   name: string
   serviceType: 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot'
   authHeader?: ChannelAuthHeader | ''
@@ -264,6 +265,7 @@ export interface SubagentRoutingChannelView {
   modelMapping?: Record<string, string>
   siteGroup?: string
   groupMultiplier?: number | null
+  rechargeRate?: number | null
 }
 
 export interface SubagentRoutingView {
@@ -646,6 +648,7 @@ export interface GlobalStatsSummary {
   totalCacheCreationTokens: number
   totalCacheReadTokens: number
   totalCostUSD?: number
+  totalCostCNY?: number
   avgSuccessRate: number
   duration: string
   intervalSeconds?: number

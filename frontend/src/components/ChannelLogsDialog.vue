@@ -162,7 +162,7 @@
 
                   <div class="log-cell">
                     <span class="log-cell__label">{{ t('channelLogs.col.cost') }}</span>
-                    <span v-if="(log.costUSD || 0) > 0" class="log-cost log-num" :title="t('channelLogs.costDetail')">
+                    <span v-if="(log.costUSD || 0) > 0" class="log-cost log-num" :title="costTitle(log)">
                       ${{ formatCost(log.costUSD!) }}
                     </span>
                     <span v-else class="log-cell__primary log-cell__empty" :title="hasUsage(log) ? t('channelLogs.costUnpriced') : undefined">—</span>
@@ -312,6 +312,9 @@
                       </div>
                       <div v-if="(log.costUSD || 0) > 0" class="log-detail-row" :title="t('channelLogs.costDetail')">
                         <dt>{{ t('channelLogs.col.cost') }}</dt><dd>${{ formatCost(log.costUSD!) }}</dd>
+                      </div>
+                      <div v-if="(log.costCNY || 0) > 0" class="log-detail-row">
+                        <dt>{{ t('channelLogs.costCNY') }}</dt><dd>¥{{ formatCost(log.costCNY!) }}</dd>
                       </div>
                     </dl>
                   </section>
@@ -563,6 +566,12 @@ const formatCost = (usd: number): string => {
   if (usd >= 0.01) return usd.toFixed(4)
   if (usd < 0.000001) return '<0.000001'
   return usd.toFixed(6).replace(/0+$/, '')
+}
+
+// 费用提示附带人民币折算，方便核对按渠道充值汇率换算后的实际支出
+const costTitle = (log: ChannelLogEntry): string => {
+  const detail = t('channelLogs.costDetail')
+  return (log.costCNY || 0) > 0 ? `${detail}\n${t('channelLogs.costCNY')}: ¥${formatCost(log.costCNY!)}` : detail
 }
 
 // 进行中请求按当前时间计算已耗时，结束后使用完成时间

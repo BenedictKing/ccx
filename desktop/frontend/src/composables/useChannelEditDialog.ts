@@ -164,6 +164,7 @@ const { t } = useLanguage()
     apiKeysText: '',
     apiKeyConfigs: undefined as Channel['apiKeyConfigs'],
     groupMultiplier: null as number | null,
+    rechargeRate: null as number | null,
     customHeadersText: '{}',
     modelMappingText: '{}',
     modelCapabilitiesText: '',
@@ -352,6 +353,7 @@ const { t } = useLanguage()
     form.apiKeysText = ''
     form.apiKeyConfigs = undefined
     form.groupMultiplier = null
+    form.rechargeRate = null
     form.customHeadersText = '{}'
     form.modelMappingText = '{}'
     form.modelCapabilitiesText = ''
@@ -433,6 +435,7 @@ const { t } = useLanguage()
     existingApiKeys.value = [...(ch.apiKeys || [])]
     form.apiKeyConfigs = ch.apiKeyConfigs?.map(cfg => ({ ...cfg, models: cfg.models ? [...cfg.models] : undefined }))
     form.groupMultiplier = ch.groupMultiplier ?? null
+    form.rechargeRate = ch.rechargeRate ?? null
     form.apiKeysText = ''
     newApiKeysText.value = ''
     copiedKeyIndex.value = null
@@ -534,6 +537,7 @@ const { t } = useLanguage()
     // copilot 渠道通过 OAuth 登录，apiKeys 由登录流程填充，此处豁免必填校验
     if (!hasConfigurableKeys.value && form.serviceType !== 'copilot') errs.apiKeys = t('channelEditor.auth.apiKeyRequired')
     if (form.groupMultiplier != null && (!Number.isFinite(form.groupMultiplier) || form.groupMultiplier < 0)) errs.groupMultiplier = t('channelEditor.auth.multiplierInvalid')
+    if (form.rechargeRate != null && (!Number.isFinite(form.rechargeRate) || form.rechargeRate <= 0)) errs.rechargeRate = t('channelEditor.auth.rechargeRateInvalid')
     if (String(form.requestTimeoutMs).trim()) {
       const timeout = Number(form.requestTimeoutMs)
       if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
@@ -1033,6 +1037,7 @@ const { t } = useLanguage()
       apiKeys: getSubmitApiKeys(),
       apiKeyConfigs: form.apiKeyConfigs,
       groupMultiplier: managedMultiplier.value ? undefined : form.groupMultiplier,
+      rechargeRate: form.rechargeRate,
       modelMapping,
       modelCapabilityRows: modelCapabilityRows.value,
       embeddingCapabilityRows: form.embeddingCapabilityRows,

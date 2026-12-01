@@ -458,6 +458,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 				}
 			}
 
+			result.Summary.TotalCostCNY = metrics.CostCNYForChannel(result.Summary.TotalCostUSD, &upstream)
 			c.JSON(200, result)
 			return
 		}
@@ -528,6 +529,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 			}
 		}
 
+		result.Summary.TotalCostCNY = metrics.CostCNYForChannel(result.Summary.TotalCostUSD, &upstream)
 		c.JSON(200, result)
 	}
 }

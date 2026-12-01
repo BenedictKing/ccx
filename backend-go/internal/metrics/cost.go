@@ -6,7 +6,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/config"
 )
 
-const cnyToUSD = 1.0 / 6.8
+const cnyToUSD = 1.0 / config.DefaultUSDToCNYRate
 
 // CalculateTokenCostUSD 根据当前模型价格估算 token 成本，返回 USD。
 func CalculateTokenCostUSD(model string, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens int64) float64 {
@@ -65,6 +65,11 @@ func calcCostWithSitePrice(price config.SiteModelPrice, inputTokens, outputToken
 		float64(cacheCreationTokens)*price.CacheWrite +
 		float64(cacheReadTokens)*price.CacheRead +
 		float64(outputTokens)*price.Output) / 1_000_000
+}
+
+// CostCNYForChannel 按渠道充值汇率把 USD 费用折算为人民币，未设置汇率时按默认汇率。
+func CostCNYForChannel(costUSD float64, upstream *config.UpstreamConfig) float64 {
+	return costUSD * upstream.EffectiveRechargeRate()
 }
 
 // calcCostWithPricing 根据给定价格估算 token 成本（USD）。

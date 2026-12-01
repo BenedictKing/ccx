@@ -166,6 +166,7 @@ export interface Channel {
   siteAccountUid?: string
   siteGroup?: string
   groupMultiplier?: number | null
+  rechargeRate?: number | null
   name: string
   serviceType: 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot'
   authHeader?: ChannelAuthHeader | ''
@@ -301,6 +302,7 @@ export interface SubagentRoutingChannelView {
   modelMapping?: Record<string, string>
   siteGroup?: string
   groupMultiplier?: number | null
+  rechargeRate?: number | null
 }
 
 export interface SubagentRoutingView {
@@ -635,6 +637,7 @@ export interface GlobalStatsSummary {
   totalCacheCreationTokens: number
   totalCacheReadTokens: number
   totalCostUSD?: number
+  totalCostCNY?: number
   avgSuccessRate: number
   duration: string
   intervalSeconds?: number
@@ -688,6 +691,7 @@ export interface ChannelLogEntry {
   tokensPerSecond?: number
   isStream?: boolean  // 客户端请求是否流式；缺省表示旧日志未记录
   costUSD?: number    // 查询时按当前价格与 Key 倍率估算
+  costCNY?: number    // 查询时按渠道充值汇率折算
   success: boolean
   keyMask: string
   baseUrl: string
@@ -922,6 +926,9 @@ export interface SiteAccount {
   updatedAt: string
   provisionedKeys?: SiteAccountProvisionedKey[]
   evidence?: SiteChannelEvidence[]
+  /** 站点公示充值价格（¥/$），仅供参考 */
+  siteRechargePrice?: number
+  siteRechargePriceAt?: string
 }
 
 export interface SiteAccountUpsertRequest {

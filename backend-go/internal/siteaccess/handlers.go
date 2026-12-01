@@ -36,6 +36,9 @@ type accountResponse struct {
 	LastSyncAt      *time.Time           `json:"lastSyncAt,omitempty"`
 	LastSyncError   string               `json:"lastSyncError,omitempty"`
 	Plans           []ProvisionRequest   `json:"plans,omitempty"`
+	// SiteRechargePrice 是站点公示充值价格（¥/$），仅供参考。
+	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
+	SiteRechargePriceAt *time.Time `json:"siteRechargePriceAt,omitempty"`
 }
 
 func toAccountResponse(a SiteAccount) accountResponse {
@@ -54,6 +57,9 @@ func toAccountResponse(a SiteAccount) accountResponse {
 		UpdatedAt:       a.UpdatedAt,
 		ProvisionedKeys: a.ProvisionedKeys,
 		Evidence:        a.Evidence,
+
+		SiteRechargePrice:   a.SiteRechargePrice,
+		SiteRechargePriceAt: a.SiteRechargePriceAt,
 	}
 }
 

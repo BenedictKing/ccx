@@ -49,10 +49,13 @@
                 <template #group>
                   <GroupMultiplierField
                     :group-multiplier="form.groupMultiplier"
+                    :recharge-rate="form.rechargeRate"
                     :managed-multiplier="managedMultiplier"
                     :site-group="props.channel?.siteGroup"
+                    :site-account-uid="props.channel?.siteAccountUid"
                     :can-copy-group="canBindSite && !!props.bindingChannel?.apiKeys?.length"
                     @update:group-multiplier="form.groupMultiplier = $event"
+                    @update:recharge-rate="form.rechargeRate = $event"
                     @copy-group="openSiteBinding('copy', props.bindingChannel!.apiKeys[0])"
                   />
                 </template>

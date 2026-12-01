@@ -37,3 +37,41 @@ func TestChannelUpdateFromAPIKeepsSitePricing(t *testing.T) {
 		t.Fatalf("internal sync should replace snapshot")
 	}
 }
+
+func TestRechargeRateValidationAndUpdate(t *testing.T) {
+	cm, err := NewConfigManager(filepath.Join(t.TempDir(), "config.json"), "")
+	if err != nil {
+		t.Fatalf("NewConfigManager: %v", err)
+	}
+	t.Cleanup(func() { _ = cm.Close() })
+	zero := 0.0
+	if err := cm.AddChatUpstream(UpstreamConfig{Name: "bad", BaseURL: "https://relay.invalid", APIKeys: []string{"sk-a"}, ServiceType: "openai", RechargeRate: &zero}); err == nil {
+		t.Fatalf("zero recharge rate must be rejected")
+	}
+	if err := cm.AddChatUpstream(UpstreamConfig{Name: "ok", BaseURL: "https://relay.invalid", APIKeys: []string{"sk-a"}, ServiceType: "openai"}); err != nil {
+		t.Fatalf("AddChatUpstream: %v", err)
+	}
+	for _, tc := range []struct {
+		body    string
+		wantErr bool
+		want    float64
+	}{
+		{`{"rechargeRate":1.2}`, false, 1.2},
+		{`{"rechargeRate":-1}`, true, 1.2},
+		{`{"name":"ok"}`, false, 1.2},
+		{`{"rechargeRate":null}`, false, DefaultUSDToCNYRate},
+	} {
+		var updates UpstreamUpdate
+		if err := json.Unmarshal([]byte(tc.body), &updates); err != nil {
+			t.Fatalf("unmarshal %s: %v", tc.body, err)
+		}
+		_, err := cm.UpdateChatUpstream(0, updates)
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("%s: err = %v, wantErr %v", tc.body, err, tc.wantErr)
+		}
+		channel := cm.GetConfig().ChatUpstream[0]
+		if got := channel.EffectiveRechargeRate(); got != tc.want {
+			t.Fatalf("%s: effective rate = %v, want %v", tc.body, got, tc.want)
+		}
+	}
+}

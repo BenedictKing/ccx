@@ -244,10 +244,14 @@ const embeddingTargetModels = computed(() =>
                         <template #group>
                           <GroupMultiplierField
                             :group-multiplier="form.groupMultiplier"
+                            :recharge-rate="form.rechargeRate"
                             :managed-multiplier="managedMultiplier"
                             :site-group="props.channel?.siteGroup"
+                            :site-account-uid="props.channel?.siteAccountUid"
                             :error="errors.groupMultiplier"
+                            :recharge-rate-error="errors.rechargeRate"
                             @update:group-multiplier="form.groupMultiplier = $event"
+                            @update:recharge-rate="form.rechargeRate = $event"
                           />
                         </template>
                       </BasicConfigPanel>

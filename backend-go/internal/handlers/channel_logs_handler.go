@@ -65,7 +65,7 @@ func GetChannelLogs(
 	}
 }
 
-// applyChannelLogCosts 按当前模型价格与渠道倍率估算日志费用。
+// applyChannelLogCosts 按当前模型价格与渠道倍率估算日志费用，并按渠道充值汇率折算人民币。
 func applyChannelLogCosts(logs []*metrics.ChannelLog, upstream *config.UpstreamConfig, global map[string]config.UpstreamModelCapability) {
 	for _, entry := range logs {
 		if entry == nil || (entry.InputTokens == 0 && entry.OutputTokens == 0 && entry.CacheCreationTokens == 0 && entry.CacheReadTokens == 0) {
@@ -73,6 +73,7 @@ func applyChannelLogCosts(logs []*metrics.ChannelLog, upstream *config.UpstreamC
 		}
 		entry.CostUSD = metrics.CalculateTokenCostUSDForChannel(entry.Model, upstream, global,
 			int64(entry.InputTokens), int64(entry.OutputTokens), int64(entry.CacheCreationTokens), int64(entry.CacheReadTokens))
+		entry.CostCNY = metrics.CostCNYForChannel(entry.CostUSD, upstream)
 	}
 }
 

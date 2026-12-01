@@ -26,6 +26,28 @@ func validateGroupMultiplier(value *float64) error {
 	return nil
 }
 
+// DefaultUSDToCNYRate 是未设置渠道充值汇率时折算人民币使用的默认汇率。
+const DefaultUSDToCNYRate = 6.8
+
+// validateChannelRates 校验渠道倍率与充值汇率：倍率允许 0（免费），汇率必须为正。
+func validateChannelRates(multiplier, rechargeRate *float64) error {
+	if err := validateGroupMultiplier(multiplier); err != nil {
+		return err
+	}
+	if rechargeRate != nil && (math.IsNaN(*rechargeRate) || math.IsInf(*rechargeRate, 0) || *rechargeRate <= 0) {
+		return fmt.Errorf("渠道充值汇率必须是有限正数或 null")
+	}
+	return nil
+}
+
+// EffectiveRechargeRate 返回渠道每 1 美元计费额度的人民币成本，未设置时按默认汇率。
+func (u *UpstreamConfig) EffectiveRechargeRate() float64 {
+	if u == nil || u.RechargeRate == nil {
+		return DefaultUSDToCNYRate
+	}
+	return *u.RechargeRate
+}
+
 func cloneGroupMultiplier(value *float64) *float64 {
 	if value == nil {
 		return nil

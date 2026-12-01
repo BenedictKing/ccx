@@ -23,7 +23,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 3. **模型**：显式选择主模型/备用模型及映射；无模型目录时允许人工输入，映射目标必须属于已选模型。
 4. **验收**：展示逐组创建/复用/跳过结果和证据，可主动执行最小真实请求或立即对账；失败显示诊断且不阻断已保存配置。
 
-账号列表展示脱敏令牌、站点身份、余额/信息（适配器支持时）、证据、最近同步时间和错误；编辑凭证保留 UID、托管记录、计划和证据。账号身份冲突必须要求单独接入，不合并同站点不同用户。
+账号列表展示脱敏令牌、站点身份、站点公示充值价格（已读取时）、余额/信息（适配器支持时）、证据、最近同步时间和错误；编辑凭证保留 UID、托管记录、计划和证据。账号身份冲突必须要求单独接入，不合并同站点不同用户。
 
 渠道编辑中的账号绑定区允许选择账号、远端分组和匹配的已有 Key：绑定只更新归属与渠道的可信倍率，不隐式创建/删除 Key；解绑保留渠道倍率及推理配置。不同分组应建立独立渠道：Key 行只提供“绑定站点账号”，按其他分组创建渠道副本的入口位于渠道的“分组与倍率”区块，以首个现用 Key 的附加配置为模板。所有创建、验证和对账按钮具有加载、防重复、错误和部分成功状态，窄屏步骤标题可读。
 
@@ -43,6 +43,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 对账读取完整远端 Token 和分组倍率。远端明确删除才按 Token ID/归属/指纹停用本地 Key；查询失败保留最近可信状态，不把管理面失败当成推理失败。
 - 远端停用、过期和分组变更同步到 Key 状态；可信且匹配渠道绑定分组的倍率变化更新渠道倍率。不同分组的 Key 不得覆盖该倍率。本地已删除对象标记 `missing_local`，不自动复活人工删除或排除对象。
 - 管理令牌模式的 newapi 账号在对账时还读取站点 `/api/pricing`，为绑定到该账号的渠道刷新只读的 `sitePricing`（站点模型价格快照）。快照只包含两类模型：一是在渠道站点分组或 `all` 中启用的模型（渠道未记录分组时不按分组过滤）；二是渠道支持或作为映射目标的模型。只收按 token 计费的模型：`quota_type=0`，没有计费表达式，倍率有限且不为负。换算规则：`model_ratio=1` 记为输入 $2/1M，输出再乘 `completion_ratio`，缓存读取乘 `cache_ratio`（缺省 1），缓存写入乘 `create_cache_ratio`（缺省 1.25）。按次计费、计费表达式和无效价格不写入快照，这些模型回退到原有价格来源。接口不可用、返回非数组或解析失败时，保留最近可信快照，只返回 `pricing_unavailable` 动作，不写入账号同步错误。sub2api 账号与仅推理 Key 账号不同步站点价格。
+- 同一对账还读取 newapi 公开的 `/api/status`，记录 `price` 为账号的 `siteRechargePrice`（站点公示充值价格，¥/$）和读取时间。只接受有限正数；读取失败或值无效时保留旧值，不写入同步错误。sub2api 与仅推理 Key 账号不读取。
 - 只有账号显式启用 `autoSyncGroups` 时，才为符合原计划的新分组补建 Key/渠道。
 - 证据按协议+分组记录：`configured` → `info_verified` → `real_request`，等级只升不降；失败只更新诊断，真实业务成功也可升级为真实请求证据。
 
@@ -67,6 +68,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 管理 API 只返回令牌尾部 4 位；日志、证据和错误摘要不得包含完整管理令牌、推理 Key、Authorization 或站点敏感响应。
 - 账号删除只删除本地账号托管记录，不隐式删除远端资源；渠道解绑不删除渠道或 Key。执行远端创建/回收必须限定本次明确归属的资源。
 - 管理面适配器遇到不兼容接口、HTML 错误或分页不完整时返回诊断，不能据此宣称远端 Key 已删除或余额准确。
+- `siteRechargePrice` 只作参考。实际充值成本还取决于用户分组的充值倍率、充值档位折扣，以及是否通过兑换码购买，所以不会写入渠道 `rechargeRate`，也不参与费用计算。
 - 余额只读展示，不参与调度，也不作为站点总成本的权威真相。接入计划的倍率上限只筛选自动接入的分组，不写入渠道或参与线上调度。
 - 配置保存与账号元数据更新可能分属两个存储，失败必须返回真实结果并保留诊断，不能展示跨存储“全成功”假象。
 
@@ -96,7 +98,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 账号与凭证：`siteaccess/store.go`、`credentials.go`及 `store_test.go`。
 - 接入：`provision.go`、`import.go`、`binding.go`及测试。
 - 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`。
-- 站点价格快照：`siteaccess/site_pricing.go`（`/api/pricing` 拉取、筛选与换算）及 `site_pricing_test.go`；假站点契约见 `provision_test.go`。尚未用真实 new-api 站点验证，fork 的价格字段差异按 `pricing_unavailable` 或跳过处理。
+- 站点价格快照：`siteaccess/site_pricing.go`（`/api/pricing` 拉取、筛选与换算）及 `site_pricing_test.go`；假站点契约见 `provision_test.go`。站点公示充值价格由同文件的 `FetchSiteRechargePrice` 读取，在 `reconcile.go` 中与同步时间一并写入，`site_pricing_test.go` 覆盖“不写入渠道”。尚未用真实 new-api 站点验证，fork 的价格字段差异按 `pricing_unavailable` 或跳过处理。
 - 证据与真实验证：`evidence.go`、`verify_request.go`及测试。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。
 - 六协议手工 Key 增删与排序见 `internal/config/channel_api_keys.go`，配置与冷却回归见 `channel_api_keys_test.go`，管理 API 的写盘失败重试见 `internal/handlers/channel_api_keys_retry_test.go`。

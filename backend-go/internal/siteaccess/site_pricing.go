@@ -42,6 +42,21 @@ func (a *NewApiAdapter) FetchPricing(ctx context.Context, baseURL, accessToken, 
 	return items, nil
 }
 
+// FetchSiteRechargePrice 读取站点公示充值价格。对应公开的 GET /api/status 的 price 字段。
+// 只接受有限正数；new-api 默认值 7.3 也会原样返回，调用方只能作参考展示。
+func (a *NewApiAdapter) FetchSiteRechargePrice(ctx context.Context, baseURL, accessToken, userID, authTokenMode string) (float64, error) {
+	var status struct {
+		Price float64 `json:"price"`
+	}
+	if err := a.doRequest(ctx, http.MethodGet, baseURL, "/api/status", accessToken, userID, authTokenMode, nil, &status); err != nil {
+		return 0, fmt.Errorf("[NewApiAdapter-FetchSiteRechargePrice] %w", err)
+	}
+	if !validNewApiGroupRatio(status.Price) || status.Price == 0 {
+		return 0, fmt.Errorf("[NewApiAdapter-FetchSiteRechargePrice] 站点未公示有效充值价格")
+	}
+	return status.Price, nil
+}
+
 // siteModelPricesForChannel 按渠道分组与支持模型筛选站点价格，并换算为 USD/1M 单价。
 // 按次计费、计费表达式和无效倍率不写入，费用回退到原有价格来源。
 func siteModelPricesForChannel(items []NewApiPricingItem, channel config.UpstreamConfig) map[string]config.SiteModelPrice {

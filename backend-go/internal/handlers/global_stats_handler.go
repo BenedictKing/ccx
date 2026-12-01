@@ -14,7 +14,15 @@ import (
 // GET /api/{messages|responses}/global/stats/history?duration={1h|6h|24h|today|7d|30d}
 func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		calculateCost := globalCostCalculator(cfgManager.GetConfig(), kind)
+		cfg := cfgManager.GetConfig()
+		costTable := newChannelCostTable(channelUpstreamsByKind(cfg, kind), kind, cfg.UpstreamModelCapabilities)
+		// 计算器对每个计入 USD 总额的桶/记录恰好调用一次，借此同步累加人民币折算。
+		var totalCostCNY float64
+		calculateCost := func(metricsKey, model string, input, output, cacheCreate, cacheRead int64) float64 {
+			costUSD := costTable.costUSD(metricsKey, model, input, output, cacheCreate, cacheRead)
+			totalCostCNY += costTable.costCNY(metricsKey, costUSD)
+			return costUSD
+		}
 		durationStr := c.DefaultQuery("duration", "24h")
 		duration, err := parseExtendedDuration(durationStr)
 		if err != nil || duration < time.Minute {
@@ -107,6 +115,7 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 					TotalCacheCreationTokens: totalCacheCreate,
 					TotalCacheReadTokens:     totalCacheRead,
 					TotalCostUSD:             totalCostUSD,
+					TotalCostCNY:             totalCostCNY,
 				},
 				DataPoints:      dataPoints,
 				ModelDataPoints: modelDataPoints,
@@ -121,6 +130,7 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 			return calculateCost(metricsKey, record.Model, record.InputTokens, record.OutputTokens, record.CacheCreationInputTokens, record.CacheReadInputTokens)
 		})
 		result.Summary.IntervalSeconds = int64(interval.Seconds())
+		result.Summary.TotalCostCNY = totalCostCNY
 		if durationStr == "today" {
 			result.Summary.Duration = "today"
 		} else if durationStr == "thisyear" {
@@ -171,14 +181,27 @@ func globalCostCalculator(cfg config.Config, kind scheduler.ChannelKind) tokenCo
 }
 
 func costCalculatorForUpstreams(upstreams []config.UpstreamConfig, kind scheduler.ChannelKind, global map[string]config.UpstreamModelCapability) tokenCostCalculator {
-	type keyCostConfig struct {
-		upstream   *config.UpstreamConfig
-		multiplier float64
-	}
+	return newChannelCostTable(upstreams, kind, global).costUSD
+}
+
+type keyCostConfig struct {
+	upstream     *config.UpstreamConfig
+	multiplier   float64
+	rechargeRate float64
+}
+
+// channelCostTable 按指标身份归属渠道价格、倍率与充值汇率。
+type channelCostTable struct {
+	byMetricsKey map[string]keyCostConfig
+	global       map[string]config.UpstreamModelCapability
+}
+
+func newChannelCostTable(upstreams []config.UpstreamConfig, kind scheduler.ChannelKind, global map[string]config.UpstreamModelCapability) channelCostTable {
 	byMetricsKey := make(map[string]keyCostConfig)
 	for i := range upstreams {
 		upstream := &upstreams[i]
 		multiplier := upstream.BillingMultiplier()
+		rechargeRate := upstream.EffectiveRechargeRate()
 		serviceType := scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType)
 		for _, baseURL := range upstream.GetAllBaseURLs() {
 			for _, key := range channelStatsAPIKeys(*upstream) {
@@ -188,22 +211,35 @@ func costCalculatorForUpstreams(upstreams []config.UpstreamConfig, kind schedule
 						if previous.multiplier != multiplier {
 							previous.multiplier = 1 // 倍率冲突时沿用未知倍率的默认值。
 						}
+						if previous.rechargeRate != rechargeRate {
+							previous.rechargeRate = config.DefaultUSDToCNYRate // 汇率冲突时按默认汇率折算。
+						}
 						byMetricsKey[identity] = previous
 					} else if !exists {
-						byMetricsKey[identity] = keyCostConfig{upstream: upstream, multiplier: multiplier}
+						byMetricsKey[identity] = keyCostConfig{upstream: upstream, multiplier: multiplier, rechargeRate: rechargeRate}
 					}
 				}
 			}
 		}
 	}
-	return func(metricsKey, model string, input, output, cacheCreate, cacheRead int64) float64 {
-		keyConfig, exists := byMetricsKey[metricsKey]
-		if !exists {
-			keyConfig.multiplier = 1
-		}
-		if keyConfig.multiplier == 0 {
-			return 0
-		}
-		return keyConfig.multiplier * metrics.CalculateTokenCostUSDWithConfig(model, keyConfig.upstream, global, input, output, cacheCreate, cacheRead)
+	return channelCostTable{byMetricsKey: byMetricsKey, global: global}
+}
+
+func (t channelCostTable) costUSD(metricsKey, model string, input, output, cacheCreate, cacheRead int64) float64 {
+	keyConfig, exists := t.byMetricsKey[metricsKey]
+	if !exists {
+		keyConfig.multiplier = 1
 	}
+	if keyConfig.multiplier == 0 {
+		return 0
+	}
+	return keyConfig.multiplier * metrics.CalculateTokenCostUSDWithConfig(model, keyConfig.upstream, t.global, input, output, cacheCreate, cacheRead)
+}
+
+// costCNY 按指标身份所属渠道的充值汇率折算人民币，未知身份按默认汇率。
+func (t channelCostTable) costCNY(metricsKey string, costUSD float64) float64 {
+	if keyConfig, exists := t.byMetricsKey[metricsKey]; exists {
+		return costUSD * keyConfig.rechargeRate
+	}
+	return costUSD * config.DefaultUSDToCNYRate
 }

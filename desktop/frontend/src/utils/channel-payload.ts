@@ -54,6 +54,7 @@ export interface ChannelFormLike {
   apiKeys: string[]
   apiKeyConfigs?: Channel['apiKeyConfigs']
   groupMultiplier?: number | null
+  rechargeRate?: number | null
   modelMapping: Record<string, string>
   modelCapabilitiesText?: string
   modelCapabilityRows?: ModelCapabilityRow[]
@@ -554,6 +555,7 @@ export function buildChannelPayload(
     channelData.apiKeyConfigs = processedApiKeyConfigs
   }
   if (form.groupMultiplier !== undefined) channelData.groupMultiplier = form.groupMultiplier
+  if (form.rechargeRate !== undefined) channelData.rechargeRate = form.rechargeRate
 
   if (deduplicatedUrls.length > 1) {
     channelData.baseUrls = deduplicatedUrls

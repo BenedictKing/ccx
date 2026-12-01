@@ -985,6 +985,7 @@ type GlobalStatsSummary struct {
 	TotalCacheCreationTokens int64   `json:"totalCacheCreationTokens"`
 	TotalCacheReadTokens     int64   `json:"totalCacheReadTokens"`
 	TotalCostUSD             float64 `json:"totalCostUSD"`
+	TotalCostCNY             float64 `json:"totalCostCNY"` // 按渠道充值汇率折算，未设置汇率的渠道按默认汇率
 	AvgSuccessRate           float64 `json:"avgSuccessRate"`
 	Duration                 string  `json:"duration"`
 	IntervalSeconds          int64   `json:"intervalSeconds,omitempty"`

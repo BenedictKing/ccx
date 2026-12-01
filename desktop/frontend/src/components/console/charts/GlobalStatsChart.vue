@@ -97,6 +97,7 @@
       >
         <div class="text-xs text-muted-foreground font-medium mb-1">{{ t('chart.totalCost') }}</div>
         <div class="text-sm font-semibold">${{ formatCost(summary.totalCostUSD || 0) }}</div>
+        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-[10px] text-muted-foreground">{{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}</div>
       </div>
     </div>
 
@@ -119,6 +120,7 @@
       </span>
       <span v-if="(summary.totalCostUSD || 0) > 0">
         <strong>${{ formatCost(summary.totalCostUSD || 0) }}</strong> {{ t('chart.totalCost') }}
+        <span v-if="(summary.totalCostCNY || 0) > 0" class="text-muted-foreground">({{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }})</span>
       </span>
     </div>
 

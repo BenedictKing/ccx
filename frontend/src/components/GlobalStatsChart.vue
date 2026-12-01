@@ -110,6 +110,7 @@
       <div v-if="(summary.totalCostUSD || 0) > 0" class="summary-card">
         <div class="summary-label">{{ t('chart.totalCost') }}</div>
         <div class="summary-value">${{ formatCost(summary.totalCostUSD || 0) }}</div>
+        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-caption text-medium-emphasis">{{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}</div>
       </div>
     </div>
 
@@ -126,6 +127,7 @@
       </span>
       <span v-if="(summary.totalCostUSD || 0) > 0">
         <strong>${{ formatCost(summary.totalCostUSD || 0) }}</strong> {{ t('chart.totalCost') }}
+        <span v-if="(summary.totalCostCNY || 0) > 0" class="text-medium-emphasis">({{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }})</span>
       </span>
     </div>
 
