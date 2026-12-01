@@ -56,7 +56,7 @@ async function openChannels(route: RouteRecordRaw = { path: '/channels/:type', c
         VListItemTitle: slot, VDivider: true, VExpandTransition: slot, VProgressCircular: true,
         VBtn: { template: '<button><slot /></button>' }, VListItem: { template: '<button><slot /></button>' },
         VTextField: true, VTooltip: true, VMenu: slot, ChannelStatusBadge: true,
-        VTabs: true, VTab: true, ChannelLogsDialog: true, SchedulerDiagnoseDialog: true,
+        VTabs: true, VTab: true, ChannelLogsDialog: true,
         draggable: { props: ['modelValue'], template: '<div><slot v-for="(element,index) in modelValue" name="item" :element="element" :index="index" /></div>' }
       }
     }

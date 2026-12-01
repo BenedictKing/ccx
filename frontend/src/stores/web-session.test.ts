@@ -270,7 +270,7 @@ describe('促销续写', () => {
       global: { plugins: [pinia], stubs: {
         VCard: box, VCardTitle: box, VAvatar: box, VChip: box, VIcon: box, VList: box, VListItemTitle: box,
         VExpandTransition: box, VDivider: true, VBtn: box, VTextField: true, VTooltip: true, VMenu: box, VProgressCircular: true,
-        VListItem: { template: '<button><slot /></button>' }, ChannelStatusBadge: true, ChannelLogsDialog: true, SchedulerDiagnoseDialog: true,
+        VListItem: { template: '<button><slot /></button>' }, ChannelStatusBadge: true, ChannelLogsDialog: true,
         draggable: { props: ['modelValue'], template: '<div><slot v-for="(element,index) in modelValue" name="item" :element="element" :index="index" /></div>' },
       } },
     })

@@ -267,6 +267,9 @@
                       <div v-if="log.selectionReason" class="log-detail-row">
                         <dt>{{ t('channelLogs.selectionReason') }}</dt><dd>{{ log.selectionReason }}</dd>
                       </div>
+                      <div v-if="log.selectionTraceSummary" class="log-detail-row">
+                        <dt>{{ t('channelLogs.selectionTrace') }}</dt><dd class="log-detail-code">{{ log.selectionTraceSummary }}</dd>
+                      </div>
                     </dl>
                   </section>
 

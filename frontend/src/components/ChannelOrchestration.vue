@@ -49,13 +49,6 @@
         <v-chip v-else size="small" color="warning" variant="tonal" class="ml-3 mode-chip"> {{ t('orchestration.singleChannel') }} </v-chip>
       </div>
       <div class="d-flex align-center ga-2">
-        <v-tooltip :text="t('schedulerDiagnose.title')" location="bottom" content-class="ccx-tooltip">
-          <template #activator="{ props: tooltipProps }">
-            <v-btn icon size="small" variant="text" v-bind="tooltipProps" @click="showSchedulerDiagnoseDialog = true">
-              <v-icon size="small">mdi-routes</v-icon>
-            </v-btn>
-          </template>
-        </v-tooltip>
         <v-text-field
           v-model="searchQuery"
           density="compact"
@@ -675,10 +668,6 @@
       @retest-model="handleRetestModel"
       @request-history="openLogsHistory"
     />
-    <SchedulerDiagnoseDialog
-      v-model="showSchedulerDiagnoseDialog"
-      :channel-type="channelType"
-    />
     <KeyOperationsDialog
       v-if="keyOperationsChannel"
       v-model="showKeyOperations"
@@ -704,7 +693,6 @@ import ChannelStatusBadge from './ChannelStatusBadge.vue'
 // Lazy-load chart components to reduce initial JS bundle size
 const KeyTrendChart = defineAsyncComponent(() => import('./KeyTrendChart.vue'))
 import ChannelLogsDialog from './ChannelLogsDialog.vue'
-import SchedulerDiagnoseDialog from './SchedulerDiagnoseDialog.vue'
 const KeyOperationsDialog = defineAsyncComponent(() => import('./KeyOperationsDialog.vue'))
 import { availableChannelApiKeyCount, disabledChannelApiKeyCount, pausedChannelApiKeyCount } from '../utils/channelApiKeys'
 
@@ -757,7 +745,6 @@ const isSavingOrder = ref(false)
 const auth = useAuthStore()
 let channelPage = { type: props.channelType, session: auth.sessionVersion }
 let metricsRequest = 0
-const showSchedulerDiagnoseDialog = ref(false)
 const showKeyOperations = ref(false)
 const keyOperationsChannelUid = ref('')
 const keyOperationsChannel = computed(() =>
