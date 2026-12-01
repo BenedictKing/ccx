@@ -4,9 +4,6 @@
       <v-card-title class="d-flex align-center dialog-header">
         <span class="dialog-title text-truncate">{{ t('channelLogs.title', { channel: channelName }) }}</span>
         <v-spacer />
-        <v-btn v-if="historyAvailable" size="small" variant="tonal" class="flex-shrink-0 mr-1 history-btn" @click="emit('requestHistory')">
-          {{ t('routing.history') }}
-        </v-btn>
         <v-tooltip :text="t('app.actions.close') + ' (Esc)'" location="bottom" content-class="ccx-tooltip">
           <template #activator="{ props: tooltipProps }">
             <v-btn icon size="small" variant="text" v-bind="tooltipProps" @click="$emit('update:modelValue', false)">
@@ -347,13 +344,11 @@ const props = defineProps<{
   channelIndex: number
   channelName: string
   channelType: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
-  historyAvailable?: boolean
 }>()
 
 const emit = defineEmits<{
   (_e: 'update:modelValue', _v: boolean): void
   (_e: 'retestModel', _request: ChannelLogRetestRequest): void
-  (_e: 'requestHistory'): void
 }>()
 const { t } = useI18n()
 
@@ -753,12 +748,6 @@ onUnmounted(() => {
 <style scoped>
 .dialog-header {
   gap: 8px;
-}
-
-.history-btn {
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
-  text-transform: none;
 }
 
 .channel-logs-scroll {

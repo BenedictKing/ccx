@@ -657,9 +657,7 @@
       :channel-index="logsChannelIndex"
       :channel-name="logsChannelName"
       :channel-type="channelType"
-      :history-available="!!logsChannel?.channelUid"
       @retest-model="handleRetestModel"
-      @request-history="openLogsHistory"
     />
     <KeyOperationsDialog
       v-if="keyOperationsChannel"
@@ -675,7 +673,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, nextTick } from 'vue'
 import draggable from 'vuedraggable'
 import { api, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
-import type { RoutingHistoryDuration, RoutingHistorySelection } from '../services/routing-types'
+import type { RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import ChannelProbeLatency from './channel-orchestration/ChannelProbeLatency.vue'
@@ -752,20 +750,10 @@ const openKeyOperations = (channel: Channel) => {
 const showLogsDialog = ref(false)
 const logsChannelIndex = ref(0)
 const logsChannelName = ref('')
-const logsChannel = computed(() => props.channels.find(ch => ch.index === logsChannelIndex.value))
 const openLogsDialog = (ch: Channel) => {
   logsChannelIndex.value = ch.index
   logsChannelName.value = ch.name
   showLogsDialog.value = true
-}
-const openRequestHistory = (ch: Channel, duration: RoutingHistoryDuration) => {
-  if (!ch.channelUid) return
-  emit('requestHistory', { apiType: props.channelType, channelUid: ch.channelUid, channelName: ch.name, duration })
-}
-const openLogsHistory = () => {
-  if (!logsChannel.value?.channelUid) return
-  showLogsDialog.value = false
-  openRequestHistory(logsChannel.value, '24h')
 }
 const handleRetestModel = (request: ChannelLogRetestRequest) => {
   showLogsDialog.value = false
