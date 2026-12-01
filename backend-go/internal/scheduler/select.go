@@ -215,6 +215,11 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 					trace.skipChannel(ch, "channel_pin", "missing_upstream", "")
 					return nil, traceErr(fmt.Errorf("指定渠道 %q 配置异常", channelName))
 				}
+				// 显式渠道不享有绕过权：与普通调度共享暂停、Key、cooldown 与熔断限制
+				if reason := s.channelUnavailableReason(ch, upstream, kind); reason != "" {
+					trace.skipChannel(ch, "channel_pin", reason, ch.Status)
+					return nil, traceErr(fmt.Errorf("指定渠道 %q 当前不可用（%s）", channelName, reason))
+				}
 				prefix := kindSchedulerLogPrefix(kind)
 				log.Printf("[%s-Pin] 通过 X-Channel 指定渠道: [%d] %s", prefix, ch.Index, ch.Name)
 				return finish(upstream, ch.Index, "channel_pin"), nil
@@ -399,13 +404,22 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 }
 
 func (s *ChannelScheduler) channelAvailableForCandidateFilter(ch ChannelInfo, upstream *config.UpstreamConfig, kind ChannelKind) bool {
-	if ch.Status != "active" || upstream == nil || len(upstream.APIKeys) == 0 {
-		return false
+	return s.channelUnavailableReason(ch, upstream, kind) == ""
+}
+
+// channelUnavailableReason 返回渠道当前不可调度的原因；可用时返回空串。
+func (s *ChannelScheduler) channelUnavailableReason(ch ChannelInfo, upstream *config.UpstreamConfig, kind ChannelKind) string {
+	switch {
+	case ch.Status != "active":
+		return "inactive_status"
+	case upstream == nil || len(upstream.APIKeys) == 0:
+		return "missing_upstream_or_keys"
+	case s.channelInRuntimeCooldown(kind, upstream.ChannelUID):
+		return "runtime_cooldown"
+	case s.channelCircuitState(upstream, kind) == metrics.CircuitStateOpen:
+		return "circuit_open"
 	}
-	if s.channelInRuntimeCooldown(kind, upstream.ChannelUID) {
-		return false
-	}
-	return s.channelCircuitState(upstream, kind) != metrics.CircuitStateOpen
+	return ""
 }
 
 func traceCandidateFilterSkips(before, after []ChannelInfo, trace *SelectionTrace) {
