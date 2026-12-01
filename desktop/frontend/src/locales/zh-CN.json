@@ -32,7 +32,6 @@
   "nav.subscriptionsDesc": "账号授权与订阅接入",
   "subagentRouting.regularTab": "普通请求",
   "subagentRouting.subagentTab": "子代理",
-  "subagentRouting.title": "子代理默认调度",
   "subagentRouting.description": "保存一次，同一协议下所有对话的精确子代理请求都会使用这里的模型和渠道优先级。",
   "subagentRouting.active": "已启用",
   "subagentRouting.draft": "保存后启用",

@@ -32,7 +32,6 @@
   "nav.subscriptionsDesc": "Account auth and subscription access",
   "subagentRouting.regularTab": "Regular requests",
   "subagentRouting.subagentTab": "Subagents",
-  "subagentRouting.title": "Default subagent routing",
   "subagentRouting.description": "Save once to apply this model and channel priority to precisely identified subagent requests in every conversation for this protocol.",
   "subagentRouting.active": "Active",
   "subagentRouting.draft": "Save to activate",

@@ -145,22 +145,6 @@ watch(() => props.type, () => {
 
 <template>
   <section class="border border-border bg-card/60">
-    <div class="flex flex-wrap items-start gap-3 border-b border-border px-4 py-3">
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2">
-          <Bot class="h-4 w-4 text-primary" />
-          <h2 class="text-sm font-bold">{{ t('subagentRouting.title') }}</h2>
-          <span class="border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
-            {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
-          </span>
-        </div>
-        <p class="mt-1 text-xs text-muted-foreground">{{ t('subagentRouting.description') }}</p>
-      </div>
-      <Button variant="outline" size="sm" :disabled="loading || saving" @click="load">
-        <RefreshCw class="h-3.5 w-3.5" />{{ t('subagentRouting.reload') }}
-      </Button>
-    </div>
-
     <div class="space-y-4 p-4">
       <Alert v-if="!activated && legacyModels.length">
         <p class="text-xs">{{ t('subagentRouting.legacyHint') }}</p>
@@ -176,7 +160,17 @@ watch(() => props.type, () => {
       <Skeleton v-if="loading && !channels.length" class="h-40 w-full rounded-none" />
       <template v-else>
         <div>
-          <label class="mb-1.5 block text-xs font-semibold" :for="`subagent-model-${type}`">{{ t('subagentRouting.modelLabel') }}</label>
+          <div class="mb-1.5 flex items-center gap-2">
+            <Bot class="h-4 w-4 shrink-0 text-primary" />
+            <label class="text-xs font-semibold" :for="`subagent-model-${type}`" :title="t('subagentRouting.description')">{{ t('subagentRouting.modelLabel') }}</label>
+            <span class="border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
+              {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
+            </span>
+            <div class="flex-1" />
+            <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load">
+              <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
+            </Button>
+          </div>
           <Input :id="`subagent-model-${type}`" v-model="draftModel" :disabled="saving || loading" :list="`subagent-models-${type}`" :placeholder="t('subagentRouting.keepRequestModel')" />
           <datalist :id="`subagent-models-${type}`">
             <option value="">{{ t('subagentRouting.keepRequestModel') }}</option>
