@@ -45,7 +45,6 @@ describe('JSON locale files', () => {
 
   it('includes known critical keys', () => {
     const requiredKeys = [
-      'orchestration.title',
       'orchestration.searchPlaceholder',
       'addChannel.editTitle',
       'addChannel.createTitle',

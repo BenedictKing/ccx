@@ -1,22 +1,14 @@
 <template>
-  <v-tabs
-    v-if="supportsSubagentRouting"
-    :model-value="isSubagentTab ? 'subagent' : 'regular'"
-    color="primary"
-    density="comfortable"
-    class="mb-4"
-    @update:model-value="changeMode"
-  >
-    <v-tab value="regular" prepend-icon="mdi-swap-vertical-bold">{{ t('subagentRouting.regularTab') }}</v-tab>
-    <v-tab value="subagent" prepend-icon="mdi-account-multiple-outline">{{ t('subagentRouting.subagentTab') }}</v-tab>
-  </v-tabs>
-
   <SubagentRoutingPanel
     v-if="isSubagentTab"
     :channel-type="channelType as TextChannelKind"
     :available-channels="channelStore.currentChannelsData.channels"
     v-bind="$attrs"
-  />
+  >
+    <template #leading>
+      <RoutingModeToggle :model-value="routingMode" @update:model-value="changeMode" />
+    </template>
+  </SubagentRoutingPanel>
 
   <ChannelOrchestration
     v-else-if="channelStore.currentChannelsData.channels.length"
@@ -28,7 +20,11 @@
     :dashboard-recent-activity="channelStore.currentDashboardRecentActivity"
     class="mb-6"
     v-bind="$attrs"
-  />
+  >
+    <template v-if="supportsSubagentRouting" #leading>
+      <RoutingModeToggle :model-value="routingMode" @update:model-value="changeMode" />
+    </template>
+  </ChannelOrchestration>
 
   <v-card v-if="!isSubagentTab && !channelStore.currentChannelsData.channels.length" elevation="2" class="text-center pa-12" rounded="lg">
     <v-avatar size="120" color="primary" class="mb-6">
@@ -51,6 +47,7 @@ import { useChannelStore } from '@/stores/channel'
 import { useDialogStore } from '@/stores/dialog'
 import ChannelOrchestration from '@/components/ChannelOrchestration.vue'
 import SubagentRoutingPanel from '@/components/SubagentRoutingPanel.vue'
+import RoutingModeToggle, { type RoutingMode } from '@/components/RoutingModeToggle.vue'
 import { channelKindFromRoute, type TextChannelKind } from '@/services/api'
 import { useI18n } from '@/i18n'
 
@@ -60,7 +57,8 @@ const supportsSubagentRouting = computed(() => ['messages', 'chat', 'responses',
 const route = useRoute()
 const router = useRouter()
 const isSubagentTab = computed(() => supportsSubagentRouting.value && route.query.tab === 'subagent')
-const changeMode = (value: unknown) => {
+const routingMode = computed<RoutingMode>(() => (isSubagentTab.value ? 'subagent' : 'regular'))
+const changeMode = (value: RoutingMode) => {
   const query = { ...route.query }
   if (value === 'subagent') query.tab = 'subagent'
   else delete query.tab

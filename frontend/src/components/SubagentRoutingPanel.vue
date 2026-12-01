@@ -1,28 +1,15 @@
 <template>
   <div class="subagent-panel">
-    <div v-if="!activated && legacyModels.length" class="sa-notice sa-notice--info">
-      <v-icon size="small" class="sa-notice__icon">mdi-information</v-icon>
-      <div>
-        <div>{{ t('subagentRouting.legacyHint') }}</div>
-        <div v-if="legacyMixed" class="sa-notice__chips">
-          <v-chip v-for="item in legacyModels" :key="item.channelUid" size="small" variant="outlined" class="sa-badge">
-            {{ item.channelName }}: {{ item.model }}
-          </v-chip>
-        </div>
-      </div>
-    </div>
-    <v-alert v-if="errorMessage" type="error" variant="tonal" density="comfortable" class="sa-alert" closable @click:close="errorMessage = ''">
-      {{ errorMessage }}
-    </v-alert>
-
-    <v-skeleton-loader v-if="loading && !channels.length" type="list-item-three-line" class="sa-skeleton" />
+    <template v-if="loading && !channels.length">
+      <section class="sa-config sa-model-toolbar">
+        <slot name="leading" />
+      </section>
+      <v-skeleton-loader type="list-item-three-line" class="sa-skeleton" />
+    </template>
     <template v-else>
       <section class="sa-config sa-model-toolbar">
         <div class="sa-config__col">
-          <div class="sa-config__label">
-            <span class="sa-config__mark"><v-icon size="14">mdi-robot-outline</v-icon></span>
-            {{ t('subagentRouting.modelLabel') }}
-          </div>
+          <slot name="leading" />
           <v-autocomplete
             v-model="draftModel"
             :items="modelOptions"
@@ -59,6 +46,21 @@
           class="sa-search"
         />
       </section>
+      <div v-if="!activated && legacyModels.length" class="sa-notice sa-notice--info">
+        <v-icon size="small" class="sa-notice__icon">mdi-information</v-icon>
+        <div>
+          <div>{{ t('subagentRouting.legacyHint') }}</div>
+          <div v-if="legacyMixed" class="sa-notice__chips">
+            <v-chip v-for="item in legacyModels" :key="item.channelUid" size="small" variant="outlined" class="sa-badge">
+              {{ item.channelName }}: {{ item.model }}
+            </v-chip>
+          </div>
+        </div>
+      </div>
+      <v-alert v-if="errorMessage" type="error" variant="tonal" density="comfortable" class="sa-alert" closable @click:close="errorMessage = ''">
+        {{ errorMessage }}
+      </v-alert>
+
       <div v-if="modelsUnavailable" class="text-caption text-warning mb-2">{{ t('subagentRouting.modelsUnavailable') }}</div>
       <v-divider />
       <div class="sa-list-wrap">
@@ -342,7 +344,7 @@ onBeforeRouteLeave(() => confirmDiscard())
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin: 14px 20px 0;
+  margin: 0 0 12px;
   padding: 10px 12px;
   border: var(--sa-edge);
   box-shadow: var(--sa-shadow);
@@ -354,7 +356,7 @@ onBeforeRouteLeave(() => confirmDiscard())
 .sa-notice__icon { flex: 0 0 auto; margin-top: 2px; }
 .sa-notice__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sa-alert.v-alert {
-  margin: 14px 20px 0;
+  margin: 0 0 12px;
   border: var(--sa-edge);
   border-radius: 0;
   box-shadow: var(--sa-shadow);
@@ -366,27 +368,6 @@ onBeforeRouteLeave(() => confirmDiscard())
 .sa-model-toolbar > .sa-model { flex: 1; margin-bottom: 0; }
 .sa-config__col { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0; }
 .sa-config__col .sa-field { flex: 1 1 auto; min-width: 0; }
-.sa-config__label {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 6px;
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-on-surface));
-}
-.sa-config__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--sa-ink);
-  background: rgba(var(--v-theme-primary), 0.14);
-}
 .sa-sequence-toolbar {
   display: flex;
   align-items: center;
@@ -525,15 +506,11 @@ onBeforeRouteLeave(() => confirmDiscard())
   .sa-row__model { grid-column: 3; grid-row: 2; min-height: 0; padding-left: 0; border-left: 0; }
   .sa-row__tools { grid-column: 4; grid-row: 1 / 3; }
 }
-@media (max-width: 900px) {
-  .sa-config__col { flex-direction: column; align-items: stretch; gap: 4px; }
-  .sa-config__col .sa-field { width: 100%; }
-  .sa-model { max-width: 100%; }
-}
 @media (max-width: 700px) {
   .sa-model-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .sa-search { width: 100%; }
-  .sa-notice, .sa-alert.v-alert { margin: 12px 14px 0; }
+  .sa-config__col { gap: 8px; }
+  .sa-model { max-width: none; }
   .sa-foot { padding: 12px 14px; }
   .sa-row { grid-template-columns: 26px 28px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
   .sa-row__body { grid-column: 3; grid-row: 1; min-height: 0; }

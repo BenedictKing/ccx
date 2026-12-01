@@ -38,17 +38,10 @@
       </defs>
     </svg>
 
-    <!-- Scheduler statistics -->
-    <v-card-title class="d-flex align-center justify-space-between py-3 px-0">
-      <div class="d-flex align-center" style="flex-shrink: 1; min-width: 0;">
-        <v-icon class="mr-2" color="primary">mdi-swap-vertical-bold</v-icon>
-        <span class="text-h6" style="white-space: nowrap;">{{ t('orchestration.title') }}</span>
-        <v-chip v-if="isMultiChannelMode" size="small" color="success" variant="tonal" class="ml-3 mode-chip">
-          {{ t('orchestration.multiChannel') }}
-        </v-chip>
-        <v-chip v-else size="small" color="warning" variant="tonal" class="ml-3 mode-chip"> {{ t('orchestration.singleChannel') }} </v-chip>
-      </div>
-      <div class="d-flex align-center ga-2">
+    <!-- 工具栏：左侧由父级注入的模式切换，右侧搜索 -->
+    <div class="orchestration-toolbar">
+      <slot name="leading" />
+      <div class="orchestration-toolbar__actions">
         <v-text-field
           v-model="searchQuery"
           density="compact"
@@ -62,7 +55,7 @@
         />
         <v-progress-circular v-if="isLoadingMetrics" indeterminate size="16" width="2" color="primary" />
       </div>
-    </v-card-title>
+    </div>
 
     <v-divider />
 
@@ -965,18 +958,6 @@ watch(inactiveChannels, (channels) => {
     lastKnownInactiveOrder.value = nextOrder
   }
 }, { immediate: true })
-
-// Computed: whether multi-channel mode is enabled
-// Multi-channel mode detection logic:
-// 1. Only one enabled channel → single-channel mode
-// 2. One active channel + several suspended channels → single-channel mode
-// 3. Multiple active channels → multi-channel mode
-const isMultiChannelMode = computed(() => {
-  const activeCount = props.channels.filter(
-    ch => ch.status === 'active' || ch.status === undefined || ch.status === ''
-  ).length
-  return activeCount > 1
-})
 
 // 初始化渠道编排列表 - 活跃与挂起渠道共同参与 failover 序列
 // 排序数组由组件持有，行数据始终来自当前 dashboard。

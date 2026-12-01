@@ -16,9 +16,9 @@
 
 ## 2. 页面与配置契约
 
-文本协议渠道列表提供“普通请求｜子代理”Tab。子代理页包含：
+文本协议渠道列表不再单独占用一行 Tab：“普通请求｜子代理”分段切换嵌在各自工具栏最左侧（普通请求页与搜索同行，子代理页与默认模型选择同行），切换状态写入 `?tab=subagent`；渠道列表不显示“渠道编排”标题和单/多渠道模式标签。Images、Vectors 不显示该切换。窄屏下切换按钮隐藏图标、只保留文字；子代理页工具栏折为“切换 + 默认模型”与“搜索”两行。子代理页包含：
 
-- 默认模型选择/手工输入，空值表示保持原请求模型；模型选项按需加载，失败时保留输入并显示不可用提示。
+- 默认模型选择/手工输入，空值表示保持原请求模型，不额外显示文字标签（以图标、占位与无障碍名称表达）；模型选项按需加载，失败时保留输入并显示不可用提示。
 - 渠道搜索、顺序、参与开关、映射后模型预览、模型不支持警示、共享暂停状态及与普通请求列表一致的分组倍率徽标（视图透出 `siteGroup` / `groupMultiplier`，未设置倍率不显示）；备用池渠道不进入列表，Web 子代理渠道行高、拖拽手柄与序号的间距对齐普通请求列表。
 - 未启用任何渠道时显示警示但允许明确保存；无渠道时展示空态；旧 `SubagentModel` 显示迁移提示，多个不同旧模型不得静默合并。
 - 首次加载显示骨架；错误可关闭；未保存草稿有标识，保存/取消根据 dirty 和运行状态禁用，保存期间锁定编辑并防止重复提交。
@@ -121,7 +121,7 @@
 - 网关拥有清理任务的代码见 `backend-go/main.go`。清理启停、历史隔离和 `store:false` 回写边界分别由 `session/manager_lifecycle_test.go`、`providers/responses_session_test.go` 和 `handlers/responses/handler_session_test.go` 覆盖。
 - 成功来源：`conversation/tracker.go`、`persistence.go`及测试。渠道内 Key 亲和见 `session/trace_affinity.go` 与 `common/upstream_failover_test.go`。
 - Thinking：`thinkingcache/thinking_cache.go`及收集器测试。
-- Web 面板：`SubagentRoutingPanel.vue`及组件测试；Desktop 对应面板位于 `desktop/frontend/src/components/`。
+- Web 面板：`SubagentRoutingPanel.vue`及组件测试，模式切换为 `RoutingModeToggle.vue`，由 `ChannelsView.vue` 注入两侧面板的 `leading` 插槽；Desktop 对应面板位于 `desktop/frontend/src/components/`。
 - 2026-11-25 实现差异：备用池在配置视图、Web/Desktop 列表、普通候选和加密续聊中统一排除；新增及策略中缺失的非备用渠道默认开启；Web 子代理行高改为 60px，手柄/序号列宽与间距复用普通请求尺寸。
 - 本次验证：`go test ./...`、Web/Desktop 全量组件测试、Web 生产构建、Desktop 类型检查及本次 Web 文件 ESLint 通过；隔离浏览器模拟视图实测两种列表行高均为 60px、手柄至序号间距均为 2px。
 - 未验证项：未调用真实客户端或生产上游；全量 Web ESLint 仍有本任务未修改图表文件中的既有 `ApexCharts` 未定义错误。
