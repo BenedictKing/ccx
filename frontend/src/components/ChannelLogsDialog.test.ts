@@ -119,9 +119,8 @@ describe('渠道日志列表', () => {
       await firstLog.trigger('click')
       expect(firstLog.attributes('aria-expanded')).toBe('true')
       expect(wrapper.find('#channel-log-details-0').text()).toContain('https://upstream.test')
-      // 调度轨迹只在展开的详情中展示，折叠摘要不显示
-      expect(wrapper.find('#channel-log-details-0').text()).toContain('channelLogs.selectionTrace')
-      expect(wrapper.find('#channel-log-details-0').text()).toContain('highest priority')
+      // 调度摘要仅随复制日志导出，界面不展示
+      expect(wrapper.find('#channel-log-details-0').text()).not.toContain('highest priority')
       expect(wrapper.find('#channel-log-details-0').text()).toContain('channelLogs.duration.connect')
       expect(wrapper.find('#channel-log-details-0').text()).toContain('channelLogs.input')
 

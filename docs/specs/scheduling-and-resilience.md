@@ -47,7 +47,7 @@
 8. **压力与降级**：低水位候选不可用时允许高水位渠道兜底；健康候选均不可用时按当前降级规则选择失败率较低的候选并记录原因。
 
 - 限流水位达到 50% 进入软跳过；降到 30% 以下并持续 5 分钟后恢复。文本请求可在普通文本池压力达到当前阈值时保留视觉渠道，避免占满图片能力。
-- 不提供按当前配置模拟选择的诊断入口；调度原因与跳过轨迹只从真实请求观测读取（渠道日志的调度、调度轨迹字段），不能用当前配置重放冒充历史。
+- 不提供按当前配置模拟选择的诊断入口；调度原因与跳过轨迹只从真实请求观测读取（渠道日志详情的调度原因，及复制日志导出的调度轨迹字段），不能用当前配置重放冒充历史。
 - 模型 fallback 策略按用户顺序逐目标执行；显式 `X-Channel`、激活的子代理默认模型或加密来源保护会禁用普通模型候选链，防止重试改回主模型。
 
 ## 4. 重试、熔断与限速运行逻辑
@@ -115,4 +115,4 @@
 - 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。
 - 熔断：`metrics/channel_metrics_circuit.go`、`channel_metrics_circuit_breaker_test.go`。
 - 主动限速：`ratelimit/limiter.go`、`hints.go`、`keypool/keyconfig.go`及包内测试。Messages 假上游覆盖按 Key 独立计数、共享配额组、已有与新对话分流。原生 Responses WebSocket 和上游 compact 的独立传输路径不在此规则内。智谱 429/1308 的出站次数、共享配额组和 5xx 渠道退避见 `upstream_failover_test.go` 的本地假上游测试；未再次请求真实上游。
-- 调度轨迹：`scheduler/selection_trace.go` 生成摘要，经 `handlers/common/channel_log_helper.go` 写入渠道日志 `selectionTraceSummary`，Web `ChannelLogsDialog.vue` 详情展示。
+- 调度轨迹：`scheduler/selection_trace.go` 生成摘要，经 `handlers/common/channel_log_helper.go` 写入渠道日志 `selectionTraceSummary`，Web `ChannelLogsDialog.vue` 不展示，仅随复制日志导出。

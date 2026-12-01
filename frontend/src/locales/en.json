@@ -555,7 +555,6 @@
   "channelLogs.retry": "Retry",
   "channelLogs.sourceCapabilityTest": "Model Connectivity Test",
   "channelLogs.selectionReason": "Selection",
-  "channelLogs.selectionTrace": "Selection trace",
   "channelLogs.subagentPolicy": "Subagent policy model",
   "channelLogs.duration.connect": "Connect",
   "channelLogs.duration.firstByte": "First Byte",
