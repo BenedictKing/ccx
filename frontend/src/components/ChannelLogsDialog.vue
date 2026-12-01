@@ -143,11 +143,19 @@
                       </span>
                       <span v-if="(log.cacheReadTokens || 0) > 0 || (log.cacheCreationTokens || 0) > 0" class="log-cell__secondary log-num log-cache">
                         <span>{{ t('channelLogs.cache') }}</span>
-                        <span v-if="(log.cacheReadTokens || 0) > 0" :title="t('channelLogs.cacheReadDetail', { tokens: formatTokenCount(log.cacheReadTokens!) })">
-                          ↓ {{ formatTokenCount(log.cacheReadTokens!) }}
+                        <span
+                          v-if="(log.cacheReadTokens || 0) > 0"
+                          class="log-cache__item log-cache__item--read"
+                          :title="t('channelLogs.cacheReadDetail', { tokens: formatTokenCount(log.cacheReadTokens!) })"
+                        >
+                          <span class="log-cache__tag">R</span>{{ formatTokenCount(log.cacheReadTokens!) }}
                         </span>
-                        <span v-if="(log.cacheCreationTokens || 0) > 0" :title="t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens!) })">
-                          ↑ {{ formatTokenCount(log.cacheCreationTokens!) }}
+                        <span
+                          v-if="(log.cacheCreationTokens || 0) > 0"
+                          class="log-cache__item log-cache__item--write"
+                          :title="t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens!) })"
+                        >
+                          <span class="log-cache__tag">W</span>{{ formatTokenCount(log.cacheCreationTokens!) }}
                         </span>
                       </span>
                     </template>
@@ -938,8 +946,31 @@ onUnmounted(() => {
 .log-cache {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  align-items: center;
+  gap: 2px 10px;
   white-space: normal;
+}
+
+.log-cache__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(var(--tone), 0.9);
+}
+
+.log-cache__item--read { --tone: var(--v-theme-info); }
+.log-cache__item--write { --tone: var(--v-theme-warning); }
+
+.log-cache__tag {
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(var(--tone), 0.14);
+  color: rgb(var(--tone));
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 .log-cost {

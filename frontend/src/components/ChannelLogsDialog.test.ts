@@ -110,7 +110,7 @@ describe('渠道日志列表', () => {
       expect(summary.text()).toContain('42.5 t/s')
       expect(summary.text()).toContain(`${(1200).toLocaleString()} / 300`)
       expect(summary.text()).toContain('channelLogs.cache')
-      expect(summary.text()).toContain(`↓ ${(500).toLocaleString()}`)
+      expect(summary.find('.log-cache__item--read').text()).toBe(`R${(500).toLocaleString()}`)
       expect(summary.text()).toContain('$0.0318')
       expect(summary.find('.log-latency--good').exists()).toBe(true)
       expect(wrapper.text()).not.toContain('https://upstream.test')
