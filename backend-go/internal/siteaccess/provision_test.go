@@ -22,6 +22,9 @@ type fakeNewApiSite struct {
 	nextID int
 	groups map[string]float64
 	models map[string][]string // group → models
+	// pricing 是 /api/pricing 的 data 数组；pricingFails 模拟 fork 不支持该端点。
+	pricing      []map[string]any
+	pricingFails bool
 }
 
 func newFakeNewApiSite() *fakeNewApiSite {
@@ -33,6 +36,11 @@ func newFakeNewApiSite() *fakeNewApiSite {
 			"default": {"gpt-4o", "claude-sonnet-4"},
 			"vip":     {"gpt-4o"},
 			"empty":   {},
+		},
+		pricing: []map[string]any{
+			{"model_name": "gpt-4o", "quota_type": 0, "model_ratio": 1.25, "completion_ratio": 4, "enable_groups": []string{"default", "vip"}},
+			{"model_name": "claude-sonnet-4", "quota_type": 0, "model_ratio": 1.5, "completion_ratio": 5, "cache_ratio": 0.1, "enable_groups": []string{"default"}},
+			{"model_name": "per-call-model", "quota_type": 1, "model_price": 0.05, "enable_groups": []string{"all"}},
 		},
 	}
 }
@@ -50,6 +58,8 @@ func (f *fakeNewApiSite) handler(w http.ResponseWriter, r *http.Request) {
 			groups[name] = map[string]any{"desc": "", "ratio": ratio}
 		}
 		writeEnvelope(w, true, groups, "")
+	case path == "/api/pricing" && !f.pricingFails:
+		writeEnvelope(w, true, f.pricing, "")
 	case path == "/api/user/models":
 		group := r.URL.Query().Get("group")
 		writeEnvelope(w, true, f.models[group], "")

@@ -20,6 +20,12 @@ func CalculateTokenCostUSDWithConfig(model string, upstream *config.UpstreamConf
 	}
 	resolved := config.ResolveUpstreamCapability(model, upstream, global)
 	pricing := resolved.Capability.Pricing
+	if resolved.Source != "channel" || pricing == nil {
+		// 站点快照只让位于渠道手工价格，优先于全局与内置价格。
+		if price, ok := lookupSitePrice(upstream, resolved.ActualModel, resolved.RequestModel); ok {
+			return calcCostWithSitePrice(price, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens)
+		}
+	}
 	if pricing == nil && upstream != nil {
 		pricing = upstream.DefaultCapability.Pricing
 	}
@@ -39,6 +45,26 @@ func CalculateTokenCostUSDForChannel(model string, upstream *config.UpstreamConf
 		return 0
 	}
 	return multiplier * CalculateTokenCostUSDWithConfig(model, upstream, global, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens)
+}
+
+// lookupSitePrice 先按重定向后的实际模型、再按请求模型精确匹配站点价格快照。
+func lookupSitePrice(upstream *config.UpstreamConfig, actualModel, requestModel string) (config.SiteModelPrice, bool) {
+	if upstream == nil || len(upstream.SitePricing) == 0 {
+		return config.SiteModelPrice{}, false
+	}
+	if price, ok := upstream.SitePricing[actualModel]; ok {
+		return price, true
+	}
+	price, ok := upstream.SitePricing[requestModel]
+	return price, ok
+}
+
+// calcCostWithSitePrice 按站点快照估算 token 成本（USD），缓存写入使用独立单价。
+func calcCostWithSitePrice(price config.SiteModelPrice, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens int64) float64 {
+	return (float64(inputTokens)*price.Input +
+		float64(cacheCreationTokens)*price.CacheWrite +
+		float64(cacheReadTokens)*price.CacheRead +
+		float64(outputTokens)*price.Output) / 1_000_000
 }
 
 // calcCostWithPricing 根据给定价格估算 token 成本（USD）。

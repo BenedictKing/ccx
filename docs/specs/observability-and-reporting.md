@@ -61,7 +61,7 @@
 - `GET /api/reports/usage.csv` 需要 SQLite，参数为本地时区、YYYY-MM 月份、all/单渠道及 hour/day；默认 UTC 和 hour，未来月份及非法参数返回 400。
 - CSV 带 UTF-8 BOM，包含桶开始时间、协议、渠道、模型、请求/成功/失败、Token、缓存、平均 RPM/TPM、估算 USD 和 attribution。
 - 渠道归属按协议+指标身份匹配：唯一匹配为 matched，多渠道共享身份为 shared，无法归属为 unattributed；选择单渠道时不把共享/未知记录强行归入。
-- 费用按当前模型/渠道价格配置计算，只作估算。渠道名、serviceType、模型等 CSV 文本防公式注入。
+- 费用按当前模型/渠道价格配置计算，只作估算。单价来源的优先级：渠道手工 `modelCapabilities` 价格 → 渠道站点价格快照 `sitePricing`（先按重定向后的实际模型匹配，再按请求模型）→ 全局能力覆盖 → 内置注册表；得到的单价再乘渠道分组倍率。只有站点快照区分缓存写入价，其他来源的缓存写入仍按输入价计算。渠道名、serviceType、模型等 CSV 文本防公式注入。
 
 ## 5. 持久化、安全与异常边界
 
@@ -98,6 +98,7 @@
 - Key 运维：`handlers/key_observability.go`、`metrics/key_operations.go`及测试。
 - 运行诊断：`handlers/diagnostics.go`。
 - 用量报表：`handlers/usage_report_handler.go`、`usage_report_handler_test.go`、`group_multiplier_cost_test.go`。
+- 单价来源优先级：`metrics/cost.go` 的 `CalculateTokenCostUSDWithConfig`/`lookupSitePrice`，回归见 `metrics/cost_test.go` 的 `TestCalculateTokenCostUSDWithConfigSitePricingPriority`。
 - Web 展示：`GlobalStatsChart.vue`、`ModelRoutingFlow.vue`、`ModelRoutingPanel.vue`、`KeyOperationsDialog.vue`及对应测试。
 
 2026-11-23 本地验收：定向回归、后端全量测试、metrics/handlers race、`go vet`、全栈与前端构建通过；使用临时 SQLite，不涉及真实上游或运行实例重启。运行实例生效与真实环境验收仍需另行执行。

@@ -103,3 +103,61 @@ func TestCalculateTokenCostUSD_CachePricingFallback(t *testing.T) {
 		t.Fatalf("expected 4 USD, got %v", cost)
 	}
 }
+
+func TestCalculateTokenCostUSDWithConfigSitePricingPriority(t *testing.T) {
+	site := map[string]config.SiteModelPrice{
+		"site-model": {Input: 1, Output: 2, CacheRead: 0.5, CacheWrite: 1.25},
+	}
+	global := map[string]config.UpstreamModelCapability{
+		"site-model": {Pricing: &config.ModelPricing{Currency: "USD", InputCacheMissPrice: floatPtr(9), OutputPrice: floatPtr(9)}},
+	}
+	tests := []struct {
+		name     string
+		model    string
+		upstream *config.UpstreamConfig
+		want     float64
+	}{
+		{
+			name:     "site snapshot beats global and uses separate cache write price",
+			model:    "site-model",
+			upstream: &config.UpstreamConfig{SitePricing: site},
+			want:     1 + 2 + 0.5 + 1.25,
+		},
+		{
+			name:  "channel manual price beats site snapshot",
+			model: "site-model",
+			upstream: &config.UpstreamConfig{SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
+				"site-model": {Pricing: &config.ModelPricing{Currency: "USD", InputCacheMissPrice: floatPtr(3), OutputPrice: floatPtr(3)}},
+			}},
+			want: 3 + 3 + 3 + 3,
+		},
+		{
+			name:  "channel capability without price falls through to site snapshot",
+			model: "site-model",
+			upstream: &config.UpstreamConfig{SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
+				"site-model": {ContextWindowTokens: 1000},
+			}},
+			want: 1 + 2 + 0.5 + 1.25,
+		},
+		{
+			name:     "redirected actual model matches site snapshot",
+			model:    "alias",
+			upstream: &config.UpstreamConfig{SitePricing: site, ModelMapping: map[string]string{"alias": "site-model"}},
+			want:     1 + 2 + 0.5 + 1.25,
+		},
+		{
+			name:     "missing site entry falls back to global",
+			model:    "site-model",
+			upstream: &config.UpstreamConfig{SitePricing: map[string]config.SiteModelPrice{"other": {Input: 1}}},
+			want:     9 + 9 + 9 + 9,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := CalculateTokenCostUSDWithConfig(tt.model, tt.upstream, global, 1_000_000, 1_000_000, 1_000_000, 1_000_000)
+			if math.Abs(got-tt.want) > 1e-9 {
+				t.Fatalf("cost = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

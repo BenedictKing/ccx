@@ -15,7 +15,7 @@ type ReconcileAction struct {
 	Group       string `json:"group"`
 	KeyName     string `json:"keyName"`
 	ChannelName string `json:"channelName"`
-	Action      string `json:"action"` // "disabled" / "missing_local" / "error"
+	Action      string `json:"action"` // "disabled" / "missing_local" / "pricing_unavailable" / "error"
 	Detail      string `json:"detail"`
 }
 
@@ -48,6 +48,12 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 			return nil
 		})
 	}()
+	// 站点价格按渠道绑定关系同步，不依赖托管 Key，失败只产生诊断动作。
+	if account.SiteType != "sub2api" && account.CredentialMode != "key" {
+		if token, tokenErr := account.plaintextAccessToken(); tokenErr == nil && token != "" {
+			actions = append(actions, syncSitePricing(ctx, cfgManager, adapter, account, token)...)
+		}
+	}
 	managed := false
 	for _, meta := range account.ProvisionedKeys {
 		if meta.TokenID > 0 {
@@ -56,7 +62,7 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 		}
 	}
 	if !managed {
-		return nil, nil
+		return actions, nil
 	}
 	site := adapterForAccount(account, adapter)
 	accessToken, err := account.plaintextAccessToken()

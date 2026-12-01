@@ -24,6 +24,7 @@ type UpstreamConfig struct {
 	SiteAccountUID        string                             `json:"siteAccountUid,omitempty"` // 托管归属独立于用户可编辑的渠道名称
 	SiteGroup             string                             `json:"siteGroup,omitempty"`
 	GroupMultiplier       *float64                           `json:"groupMultiplier,omitempty"`     // 渠道计费倍率：nil 按 1，0 表示免费
+	SitePricing           map[string]SiteModelPrice          `json:"sitePricing,omitempty"`         // 站点对账写入的只读模型价格快照（USD/1M，未含分组倍率）
 	APIKeyConfigs         []APIKeyConfig                     `json:"apiKeyConfigs,omitempty"`       // API Key 附加配置（限速、权重、配额组等），通过 Key 关联 APIKeys
 	HistoricalAPIKeys     []string                           `json:"historicalApiKeys,omitempty"`   // 历史 API Key（用于统计聚合，换 Key 后保留旧 Key 的统计数据）
 	DisabledAPIKeys       []DisabledKeyInfo                  `json:"disabledApiKeys,omitempty"`     // 被拉黑的 API Key（持久化，需手动恢复）
@@ -196,6 +197,14 @@ type EmbeddingCapability struct {
 	Dimensions          int    `json:"dimensions,omitempty"`
 	SupportedDimensions []int  `json:"supportedDimensions,omitempty"`
 	Normalized          *bool  `json:"normalized,omitempty"`
+}
+
+// SiteModelPrice 是站点模型价格快照，单位 USD/1M token，未含分组倍率。
+type SiteModelPrice struct {
+	Input      float64 `json:"input"`
+	Output     float64 `json:"output"`
+	CacheRead  float64 `json:"cacheRead"`
+	CacheWrite float64 `json:"cacheWrite"`
 }
 
 // ModelPricing 描述模型公开计费信息，单位与币种由 unit/currency 标明。
@@ -459,6 +468,7 @@ type UpstreamUpdate struct {
 	SiteAccountUID                *string                            `json:"siteAccountUid"`
 	SiteGroup                     *string                            `json:"siteGroup"`
 	GroupMultiplier               OptionalMultiplier                 `json:"groupMultiplier"`
+	SitePricing                   *map[string]SiteModelPrice         `json:"-"` // 仅站点对账写入，管理 API 不接受
 	Name                          *string                            `json:"name"`
 	ServiceType                   *string                            `json:"serviceType"`
 	AuthHeader                    *string                            `json:"authHeader"`

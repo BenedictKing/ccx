@@ -42,6 +42,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 后台默认每 1 小时对账，间隔硬下限 30 分钟，单轮上下文超时 2 分钟；单账号失败不中断其他账号。
 - 对账读取完整远端 Token 和分组倍率。远端明确删除才按 Token ID/归属/指纹停用本地 Key；查询失败保留最近可信状态，不把管理面失败当成推理失败。
 - 远端停用、过期和分组变更同步到 Key 状态；可信且匹配渠道绑定分组的倍率变化更新渠道倍率。不同分组的 Key 不得覆盖该倍率。本地已删除对象标记 `missing_local`，不自动复活人工删除或排除对象。
+- 管理令牌模式的 newapi 账号在对账时还读取站点 `/api/pricing`，为绑定到该账号的渠道刷新只读的 `sitePricing`（站点模型价格快照）。快照只包含两类模型：一是在渠道站点分组或 `all` 中启用的模型（渠道未记录分组时不按分组过滤）；二是渠道支持或作为映射目标的模型。只收按 token 计费的模型：`quota_type=0`，没有计费表达式，倍率有限且不为负。换算规则：`model_ratio=1` 记为输入 $2/1M，输出再乘 `completion_ratio`，缓存读取乘 `cache_ratio`（缺省 1），缓存写入乘 `create_cache_ratio`（缺省 1.25）。按次计费、计费表达式和无效价格不写入快照，这些模型回退到原有价格来源。接口不可用、返回非数组或解析失败时，保留最近可信快照，只返回 `pricing_unavailable` 动作，不写入账号同步错误。sub2api 账号与仅推理 Key 账号不同步站点价格。
 - 只有账号显式启用 `autoSyncGroups` 时，才为符合原计划的新分组补建 Key/渠道。
 - 证据按协议+分组记录：`configured` → `info_verified` → `real_request`，等级只升不降；失败只更新诊断，真实业务成功也可升级为真实请求证据。
 
@@ -95,6 +96,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 账号与凭证：`siteaccess/store.go`、`credentials.go`及 `store_test.go`。
 - 接入：`provision.go`、`import.go`、`binding.go`及测试。
 - 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`。
+- 站点价格快照：`siteaccess/site_pricing.go`（`/api/pricing` 拉取、筛选与换算）及 `site_pricing_test.go`；假站点契约见 `provision_test.go`。尚未用真实 new-api 站点验证，fork 的价格字段差异按 `pricing_unavailable` 或跳过处理。
 - 证据与真实验证：`evidence.go`、`verify_request.go`及测试。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。
 - 六协议手工 Key 增删与排序见 `internal/config/channel_api_keys.go`，配置与冷却回归见 `channel_api_keys_test.go`，管理 API 的写盘失败重试见 `internal/handlers/channel_api_keys_retry_test.go`。
