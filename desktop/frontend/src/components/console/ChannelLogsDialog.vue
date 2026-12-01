@@ -538,11 +538,11 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
 
-                  <div v-if="expandedKey === getLogCopyKey(log, index)" :id="`channel-log-details-${index}`" class="space-y-3 px-4 pb-4 sm:pl-[76px]">
-                    <div v-if="log.errorInfo?.trim()" class="whitespace-pre-wrap break-all border border-destructive/20 bg-destructive/10 p-2 text-xs text-destructive">
+                  <div v-if="expandedKey === getLogCopyKey(log, index)" :id="`channel-log-details-${index}`" class="log-details bg-primary/[0.035]">
+                    <div v-if="log.errorInfo?.trim()" class="mb-3 whitespace-pre-wrap break-all border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
                       {{ log.errorInfo }}
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="log-detail-grid">
                       <section class="log-detail-section">
                         <div class="log-detail-title">{{ t('channelLogs.details.request') }}</div>
                         <dl class="log-detail-list">
@@ -620,33 +620,49 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
   color: var(--color-muted-foreground);
 }
-.log-detail-section {
-  border: 1px solid var(--color-border);
-  padding: 8px 10px;
+.log-details {
+  padding: 4px 72px 18px 76px;
+}
+.log-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+/* 请求信息占满整行，内部两列；耗时与 Token 并排 */
+.log-detail-section:first-child {
+  grid-column: 1 / -1;
+}
+.log-detail-section:first-child .log-detail-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
 }
 .log-detail-title {
   margin-bottom: 6px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 .log-detail-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11px;
+  display: grid;
+  gap: 5px;
 }
 .log-detail-row {
-  display: grid;
-  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
-  gap: 8px;
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.55;
 }
 .log-detail-row dt {
+  min-width: 64px;
+  flex-shrink: 0;
   color: var(--color-muted-foreground);
 }
 .log-detail-row dd {
+  min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
-  text-align: right;
 }
 @media (max-width: 760px) {
   .log-summary-grid {
@@ -657,6 +673,16 @@ onBeforeUnmount(() => {
   }
   .log-cell__label {
     display: block;
+  }
+  .log-details {
+    padding: 12px 16px;
+  }
+  .log-detail-grid,
+  .log-detail-section:first-child .log-detail-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .log-detail-section:first-child {
+    grid-column: auto;
   }
 }
 @media (max-width: 480px) {
