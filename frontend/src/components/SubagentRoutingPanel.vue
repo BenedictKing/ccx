@@ -509,8 +509,8 @@ onBeforeRouteLeave(() => confirmDiscard())
 @media (max-width: 700px) {
   .sa-model-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .sa-search { width: 100%; }
-  .sa-config__col { gap: 8px; }
-  .sa-model { max-width: none; }
+  .sa-config__col { flex-wrap: wrap; gap: 8px; }
+  .sa-config__col .sa-model { flex: 1 1 160px; max-width: none; }
   .sa-foot { padding: 12px 14px; }
   .sa-row { grid-template-columns: 26px 28px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
   .sa-row__body { grid-column: 3; grid-row: 1; min-height: 0; }

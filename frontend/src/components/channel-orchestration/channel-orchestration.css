@@ -493,13 +493,13 @@
 }
 
 @media (max-width: 600px) {
+  /* 切换与搜索放不下时换行，搜索框至少保留可输入宽度 */
   .orchestration-toolbar {
-    flex-wrap: nowrap;
     gap: 8px;
   }
 
   .orchestration-toolbar__actions {
-    flex: 1 1 0;
+    flex: 1 1 160px;
   }
 
   .channel-search-field {

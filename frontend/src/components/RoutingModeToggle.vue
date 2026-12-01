@@ -36,11 +36,6 @@ const { t } = useI18n()
   height: 40px;
 }
 
-.routing-mode-toggle__btn.v-btn {
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 .routing-mode-toggle__icon {
   margin-right: 6px;
 }
