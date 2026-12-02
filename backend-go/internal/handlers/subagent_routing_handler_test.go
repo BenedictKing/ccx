@@ -43,7 +43,7 @@ func TestSubagentRoutingHandlers(t *testing.T) {
 		t.Fatalf("GET 应返回 revision 且不泄露 Key: %+v", view)
 	}
 
-	payload, _ := json.Marshal(subagentRoutingUpdateRequest{Revision: view.Revision, Policy: config.SubagentRoutingPolicy{Model: " sol ", Channels: view.Policy.Channels}})
+	payload, _ := json.Marshal(subagentRoutingUpdateRequest{Revision: view.Revision, Policy: config.SubagentRoutingPolicy{Channels: view.Policy.Channels}})
 	put := httptest.NewRecorder()
 	router.ServeHTTP(put, httptest.NewRequest(http.MethodPut, "/api/messages/channels/subagent-routing", bytes.NewReader(payload)))
 	if put.Code != http.StatusOK {

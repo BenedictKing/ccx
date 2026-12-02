@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"sort"
 	"strings"
@@ -16,7 +17,6 @@ import (
 var (
 	ErrSubagentRoutingRevisionConflict = errors.New("子代理配置已变化，请重新加载后合并修改")
 	ErrInvalidSubagentRouting          = errors.New("无效的子代理配置")
-	ErrSubagentLegacyModelConflict     = errors.New("该协议已启用独立子代理配置，请在渠道列表的子代理标签页修改默认模型")
 )
 
 type SubagentRoutingChannel struct {
@@ -24,42 +24,30 @@ type SubagentRoutingChannel struct {
 	Enabled    bool   `json:"enabled"`
 }
 
+// SubagentRoutingPolicy 只描述子代理独立渠道池；网关不改写子代理请求模型。
 type SubagentRoutingPolicy struct {
-	Model    string                   `json:"model"`
 	Channels []SubagentRoutingChannel `json:"channels"`
 }
 
-type SubagentRoutingLegacyModel struct {
-	ChannelUID  string `json:"channelUid"`
-	ChannelName string `json:"channelName"`
-	Model       string `json:"model"`
-}
-
 type SubagentRoutingChannelView struct {
-	ChannelUID     string            `json:"channelUid"`
-	ChannelIndex   int               `json:"channelIndex"`
-	ChannelName    string            `json:"channelName"`
-	ServiceType    string            `json:"serviceType"`
-	Status         string            `json:"status"`
-	EffectiveState string            `json:"effectiveState"`
-	Enabled        bool              `json:"enabled"`
-	RequestModel   string            `json:"requestModel"`
-	ResolvedModel  string            `json:"resolvedModel"`
-	ModelSupported bool              `json:"modelSupported"`
-	ModelMapping   map[string]string `json:"modelMapping,omitempty"`
+	ChannelUID     string `json:"channelUid"`
+	ChannelIndex   int    `json:"channelIndex"`
+	ChannelName    string `json:"channelName"`
+	ServiceType    string `json:"serviceType"`
+	Status         string `json:"status"`
+	EffectiveState string `json:"effectiveState"`
+	Enabled        bool   `json:"enabled"`
 	// 与渠道列表一致的计费分组信息，供子代理顺序列表展示倍率徽标。
 	SiteGroup       string   `json:"siteGroup,omitempty"`
 	GroupMultiplier *float64 `json:"groupMultiplier,omitempty"`
 }
 
 type SubagentRoutingView struct {
-	Protocol     string                       `json:"protocol"`
-	Activated    bool                         `json:"activated"`
-	Revision     string                       `json:"revision"`
-	Policy       SubagentRoutingPolicy        `json:"policy"`
-	Channels     []SubagentRoutingChannelView `json:"channels"`
-	LegacyModels []SubagentRoutingLegacyModel `json:"legacyModels,omitempty"`
-	LegacyMixed  bool                         `json:"legacyMixed"`
+	Protocol  string                       `json:"protocol"`
+	Activated bool                         `json:"activated"`
+	Revision  string                       `json:"revision"`
+	Policy    SubagentRoutingPolicy        `json:"policy"`
+	Channels  []SubagentRoutingChannelView `json:"channels"`
 }
 
 func NormalizeSubagentProtocol(protocol string) (string, bool) {
@@ -96,7 +84,6 @@ func SubagentRoutingForConfig(cfg Config, protocol string) (*SubagentRoutingPoli
 	if !ok {
 		return nil, false
 	}
-	policy.Model = strings.TrimSpace(policy.Model)
 	policy.Channels = append([]SubagentRoutingChannel(nil), policy.Channels...)
 	return &policy, true
 }
@@ -128,14 +115,7 @@ func ResolveSubagentRouting(cfg Config, protocol, agentRole, confidence string) 
 		return nil, false
 	}
 	appendMissingSubagentChannels(cfg, protocol, policy)
-	if !types.UsesSubagentPool(agentRole) || confidence != "exact" {
-		return policy, false
-	}
-	// 旁路工具角色只复用子代理渠道池，不改写请求模型。
-	if types.IsAuxiliaryRole(agentRole) {
-		policy.Model = ""
-	}
-	return policy, true
+	return policy, types.UsesSubagentPool(agentRole) && confidence == "exact"
 }
 
 func SubagentRoutingRevision(cfg Config, protocol string) string {
@@ -156,26 +136,8 @@ func BuildSubagentRoutingView(cfg Config, protocol string) (SubagentRoutingView,
 	}
 	upstreams := UpstreamsForProtocol(cfg, protocol)
 	policy, activated := SubagentRoutingForConfig(cfg, protocol)
-	legacyModels := make([]SubagentRoutingLegacyModel, 0)
-	uniqueModels := map[string]struct{}{}
-	for _, upstream := range upstreams {
-		if GetChannelStatus(&upstream) == "disabled" {
-			continue
-		}
-		model := strings.TrimSpace(upstream.SubagentModel)
-		if model == "" {
-			continue
-		}
-		legacyModels = append(legacyModels, SubagentRoutingLegacyModel{ChannelUID: upstream.ChannelUID, ChannelName: upstream.Name, Model: model})
-		uniqueModels[model] = struct{}{}
-	}
 	if !activated {
 		policy = &SubagentRoutingPolicy{Channels: make([]SubagentRoutingChannel, 0, len(upstreams))}
-		if len(uniqueModels) == 1 {
-			for model := range uniqueModels {
-				policy.Model = model
-			}
-		}
 		type indexedUpstream struct {
 			upstream UpstreamConfig
 			index    int
@@ -207,17 +169,10 @@ func BuildSubagentRoutingView(cfg Config, protocol string) (SubagentRoutingView,
 				break
 			}
 			visibleChannels = append(visibleChannels, entry)
-			requestModel := policy.Model
-			resolvedModel := ""
-			supported := true
-			if requestModel != "" {
-				resolvedModel = RedirectModel(requestModel, &upstream)
-				supported, _ = upstream.ExplainModelSupport(requestModel)
-			}
 			views = append(views, SubagentRoutingChannelView{
 				ChannelUID: upstream.ChannelUID, ChannelIndex: index, ChannelName: upstream.Name,
 				ServiceType: upstream.ServiceType, Status: GetChannelStatus(&upstream), EffectiveState: GetChannelEffectiveState(&upstream),
-				Enabled: entry.Enabled, RequestModel: requestModel, ResolvedModel: resolvedModel, ModelSupported: supported, ModelMapping: upstream.ModelMapping,
+				Enabled:   entry.Enabled,
 				SiteGroup: upstream.SiteGroup, GroupMultiplier: upstream.GroupMultiplier,
 			})
 			break
@@ -226,7 +181,7 @@ func BuildSubagentRoutingView(cfg Config, protocol string) (SubagentRoutingView,
 	policy.Channels = visibleChannels
 	return SubagentRoutingView{
 		Protocol: protocol, Activated: activated, Revision: SubagentRoutingRevision(cfg, protocol), Policy: *policy,
-		Channels: views, LegacyModels: legacyModels, LegacyMixed: len(uniqueModels) > 1,
+		Channels: views,
 	}, nil
 }
 
@@ -267,7 +222,6 @@ func (cm *ConfigManager) UpdateSubagentRouting(protocol, revision string, policy
 		seen[uid] = struct{}{}
 		policy.Channels[i].ChannelUID = uid
 	}
-	policy.Model = strings.TrimSpace(policy.Model)
 	policy.Channels = append([]SubagentRoutingChannel(nil), policy.Channels...)
 	next := cm.config.deepCopy()
 	if next.SubagentRouting == nil {
@@ -307,31 +261,42 @@ func removeSubagentChannelLocked(cfg *Config, protocol, uid string) {
 	cfg.SubagentRouting[protocol] = *policy
 }
 
-func rejectLegacySubagentModelUpdate(cfg Config, protocol string, updates UpstreamUpdate) error {
-	if updates.SubagentModel == nil {
-		return nil
-	}
-	if _, activated := SubagentRoutingForConfig(cfg, protocol); activated {
-		return ErrSubagentLegacyModelConflict
-	}
-	return nil
+// retiredSubagentModelSources 列出可能残留已退役子代理模型字段的渠道数组。
+var retiredSubagentModelSources = []struct{ key, protocol string }{
+	{"upstream", "messages"}, {"responsesUpstream", "responses"}, {"chatUpstream", "chat"},
+	{"geminiUpstream", "gemini"}, {"imagesUpstream", "images"}, {"vectorsUpstream", "vectors"},
 }
 
-func WithSubagentRouting(upstream *UpstreamConfig, policy *SubagentRoutingPolicy, apply bool) *UpstreamConfig {
-	if upstream == nil || policy == nil {
-		return upstream
+// warnRetiredSubagentModels 检测已退役的子代理模型配置（策略 model 与渠道 subagentModel）。
+// 这些字段解码时已被忽略；存在非空值时告警并返回 true，让加载流程重写配置以清除残留。
+func warnRetiredSubagentModels(rawConfig map[string]json.RawMessage) bool {
+	found := false
+	var routing map[string]struct {
+		Model string `json:"model"`
 	}
-	clone := upstream.Clone()
-	clone.SubagentModel = ""
-	if apply {
-		clone.SubagentModel = strings.TrimSpace(policy.Model)
-		if clone.SubagentModel != "" {
-			if clone.ModelMapping == nil {
-				clone.ModelMapping = make(map[string]string)
+	if raw, ok := rawConfig["subagentRouting"]; ok && json.Unmarshal(raw, &routing) == nil {
+		for protocol, policy := range routing {
+			if model := strings.TrimSpace(policy.Model); model != "" {
+				log.Printf("[Config-Subagent] 警告: %s 子代理默认模型 %q 已退役，子代理将使用客户端请求模型；如需指定请改在客户端配置", protocol, model)
+				found = true
 			}
-			// 新策略沿用完整模型映射规则；旧渠道字段仍保持原兼容语义。
-			clone.ModelMapping[clone.SubagentModel] = RedirectModel(clone.SubagentModel, upstream)
 		}
 	}
-	return clone
+	for _, source := range retiredSubagentModelSources {
+		var channels []struct {
+			Name          string `json:"name"`
+			SubagentModel string `json:"subagentModel"`
+		}
+		raw, ok := rawConfig[source.key]
+		if !ok || json.Unmarshal(raw, &channels) != nil {
+			continue
+		}
+		for _, channel := range channels {
+			if model := strings.TrimSpace(channel.SubagentModel); model != "" {
+				log.Printf("[Config-Subagent] 警告: %s 渠道 %s 的子代理模型 %q 已退役，子代理将使用客户端请求模型", source.protocol, channel.Name, model)
+				found = true
+			}
+		}
+	}
+	return found
 }

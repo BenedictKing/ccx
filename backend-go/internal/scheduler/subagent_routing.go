@@ -56,15 +56,18 @@ func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts 
 		if pinned.ModelMapping == nil {
 			pinned.ModelMapping = make(map[string]string)
 		}
+		// 本轮请求模型与上一轮请求模型都固定到成功来源的实际模型，密文不改发其他模型。
 		pinned.ModelMapping[source.RequestModel] = source.Model
 		pinned.ModelMapping[source.Model] = source.Model
+		if opts.Model != "" {
+			pinned.ModelMapping[opts.Model] = source.Model
+		}
 		if source.BaseURL != "" {
 			pinned.BaseURL, pinned.BaseURLs = source.BaseURL, nil
 		}
 		cfg.ResponsesUpstream = append([]config.UpstreamConfig(nil), cfg.ResponsesUpstream...)
 		cfg.ResponsesUpstream[index] = *pinned
 		opts.SubagentRouting = &config.SubagentRoutingPolicy{
-			Model:    source.RequestModel,
 			Channels: []config.SubagentRoutingChannel{{ChannelUID: source.ChannelUID, Enabled: true}},
 		}
 		return nil
@@ -82,7 +85,7 @@ func (s *ChannelScheduler) RecordSuccessfulResponse(userID, model, agentRole str
 	}
 	s.conversationTracker.RecordSuccessfulChannel("responses", userID, agentRole, conversation.SuccessfulChannel{
 		ChannelEntry: conversation.ChannelEntry{ChannelIndex: index, ChannelName: upstream.Name},
-		ChannelUID:   upstream.ChannelUID, RequestModel: config.RequestModelForAgent(model, upstream, agentRole),
+		ChannelUID:   upstream.ChannelUID, RequestModel: model,
 		Model: actualModel, BaseURL: baseURL, ServiceType: upstream.ServiceType,
 		RegularPoolFallback: regularPoolFallback,
 	})
@@ -104,20 +107,4 @@ func (s *ChannelScheduler) ResolveSubagentRouting(kind ChannelKind, agentRole, c
 func (s *ChannelScheduler) HasSubagentRouting(kind ChannelKind, agentRole, confidence string) bool {
 	policy, apply := s.ResolveSubagentRouting(kind, agentRole, confidence)
 	return policy != nil && apply
-}
-
-func (s *ChannelScheduler) ApplySubagentRoutingProfile(requirement *ContextRequirement, policy *config.SubagentRoutingPolicy, apply bool, snapshots ...config.Config) {
-	if requirement == nil || !apply || policy == nil || policy.Model == "" {
-		return
-	}
-	var cfg config.Config
-	if len(snapshots) > 0 {
-		cfg = snapshots[0]
-	} else {
-		cfg = s.ConfigSnapshot()
-	}
-	resolved := config.ResolveAgentModelProfile(policy.Model, cfg.AgentModelProfiles)
-	if resolved.Known && resolved.MatchedPattern != "*" && resolved.Profile.ContextWindowTokens > 0 {
-		requirement.MinimumContextWindowTokens = resolved.Profile.ContextWindowTokens
-	}
 }

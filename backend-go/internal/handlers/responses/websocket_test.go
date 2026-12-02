@@ -114,13 +114,12 @@ func TestResponsesWebSocketHandler_ResponsesUpstreamKeepsNativeV2Continuation(t 
 	store, _ := metrics.NewRoutingStore(nil)
 	defer store.Close()
 	router := newResponsesWebSocketTestRouter(t, config.UpstreamConfig{
-		Name:          "responses-ws-test",
-		BaseURL:       upstream.URL,
-		APIKeys:       []string{"sk-test"},
-		ServiceType:   "responses",
-		Status:        "active",
-		SubagentModel: "sol",
-		ModelMapping:  map[string]string{"sol": "gpt-subagent"},
+		Name:         "responses-ws-test",
+		BaseURL:      upstream.URL,
+		APIKeys:      []string{"sk-test"},
+		ServiceType:  "responses",
+		Status:       "active",
+		ModelMapping: map[string]string{"gpt-5": "gpt-subagent", "gpt-second": "gpt-subagent"},
 	}, store)
 	server := httptest.NewServer(router)
 	defer server.Close()
@@ -179,7 +178,7 @@ func TestResponsesWebSocketHandler_ResponsesUpstreamKeepsNativeV2Continuation(t 
 		t.Fatalf("native continuation was not forwarded: first=%v second=%v", first, second)
 	}
 	if first["model"] != "gpt-subagent" || second["model"] != "gpt-subagent" {
-		t.Fatalf("subagent model was not applied to both turns: first=%v second=%v", first, second)
+		t.Fatalf("model mapping was not applied to both turns: first=%v second=%v", first, second)
 	}
 }
 

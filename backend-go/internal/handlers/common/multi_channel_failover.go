@@ -2,7 +2,6 @@ package common
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
@@ -154,7 +153,6 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 			}
 			RequestLogf(c, "[%s-SubagentFallback] 子代理渠道池无可用渠道或均已失败，按普通请求改用普通渠道池", apiType)
 		}
-		channelScheduler.ApplySubagentRoutingProfile(contextRequirement, subagentRouting, applySubagentRouting, cfg)
 		SetSubagentRoutingContext(c, subagentRouting, applySubagentRouting, subagentPolicyActive && !applySubagentRouting)
 		maxChannelAttempts := channelScheduler.GetActiveChannelCount(kind, cfg)
 		if applySubagentRouting && subagentRouting != nil {
@@ -165,7 +163,8 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 		}
 		targets := []string{model}
 		policy := channelScheduler.ModelFallbackPolicy(kind, model, c.Param("routePrefix"), cfg)
-		if applySubagentRouting && subagentRouting != nil && (strings.TrimSpace(subagentRouting.Model) != "" || preserveTraceAffinity) {
+		// 加密续轮必须固定成功来源的实际模型，不走普通模型候选链。
+		if applySubagentRouting && subagentRouting != nil && preserveTraceAffinity {
 			policy = nil
 		}
 		if c.GetHeader("X-Channel") != "" {
@@ -182,7 +181,7 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 			}
 			c.Set(retryBudgetContextKey, &retryBudget{remaining: attempts, deadline: time.Now().Add(time.Duration(seconds) * time.Second)})
 		}
-		for targetIndex, target := range targets {
+		for _, target := range targets {
 			c.Set("ccxRoutingEffectiveModel", target)
 			c.Set("ccxRoutingPolicy", policy != nil)
 			failedChannels := make(map[int]bool)
@@ -193,7 +192,7 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 			}
 			filter := candidateFilter
 			if policy != nil {
-				filter = exactTargetFilter(target, targetIndex == 0 && agentRole == "subagent", candidateFilter)
+				filter = exactTargetFilter(target, candidateFilter)
 			}
 
 			for channelAttempt := 0; channelAttempt < maxChannelAttempts; channelAttempt++ {
@@ -230,9 +229,7 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 					break
 				}
 
-				hasSubagentModel := agentRole == "subagent" && selection.Upstream != nil && strings.TrimSpace(selection.Upstream.SubagentModel) != ""
-				c.Set("ccxRoutingPolicy", policy != nil && !hasSubagentModel)
-				if policy != nil && selection.Upstream != nil && !hasSubagentModel {
+				if policy != nil && selection.Upstream != nil {
 					selection.Upstream = selection.Upstream.Clone()
 					if selection.Upstream.ModelMapping == nil {
 						selection.Upstream.ModelMapping = map[string]string{}
@@ -329,9 +326,4 @@ const SubagentPoolFallbackKey = "ccxSubagentPoolFallback"
 func SetSubagentRoutingContext(c *gin.Context, policy *config.SubagentRoutingPolicy, apply, regularPoolFallback bool) {
 	c.Set("ccxSubagentRoutingApplied", apply)
 	c.Set(SubagentPoolFallbackKey, regularPoolFallback)
-	model := ""
-	if apply && policy != nil {
-		model = policy.Model
-	}
-	c.Set("ccxSubagentRoutingModel", model)
 }

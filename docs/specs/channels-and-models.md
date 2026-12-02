@@ -103,7 +103,7 @@ GLM-5.4 的内置能力先验覆盖 `glm-5.4`、日期后缀及 `[1m]` 长上下
 - 鉴权或额度失败应停止不必要的大量探测；部分兼容测试超时保留其他结果并标记 inconclusive/未知。
 - 无 Key 的连通性测试返回明确失败任务，不伪造兼容协议；取消只影响当前任务，运行中任务不得被重复执行。
 - 模型注册表只提供能力先验和默认候选，真实可用性由请求验证；注册表源 JSON 变更后通过生成脚本同步 Go、Web、Desktop，不手改生成物。
-- 旧 `stripCodexClientTools`、旧 `SubagentModel` 等字段仅按迁移兼容逻辑读取；新协议策略激活后不得再被旧写入静默覆盖。
+- 旧 `stripCodexClientTools` 等字段仅按迁移兼容逻辑读取；新协议策略激活后不得再被旧写入静默覆盖。已退役的渠道级 `subagentModel` 加载时忽略并告警，写入时静默忽略。
 - `rateLimitWindowMinutes` 是保留的 JSON 字段名，当前值按秒解释；`rateLimitBurst` 已废弃，不再作为现行突发配置契约。
 - Images/Vectors 没有 capability-test/snapshot 路由；Embedding 兼容性必须通过元数据和真实向量调用验证，不能用文本测试推断。
 

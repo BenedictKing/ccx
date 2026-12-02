@@ -1,38 +1,14 @@
 <template>
   <div class="subagent-panel">
     <template v-if="loading && !channels.length">
-      <section class="sa-config sa-model-toolbar">
-        <slot name="leading" />
+      <section class="sa-toolbar">
+        <slot name="leading"></slot>
       </section>
       <v-skeleton-loader type="list-item-three-line" class="sa-skeleton" />
     </template>
     <template v-else>
-      <section class="sa-config sa-model-toolbar">
-        <div class="sa-config__col">
-          <slot name="leading" />
-          <v-autocomplete
-            v-model="draftModel"
-            :items="modelOptions"
-            :return-object="false"
-            :loading="fetchingModels"
-            clearable
-            :disabled="saving || loading"
-            :placeholder="t('subagentRouting.keepRequestModel')"
-            :aria-label="t('subagentRouting.modelLabel')"
-            :title="t('subagentRouting.modelHint')"
-            variant="outlined"
-            density="compact"
-            prepend-inner-icon="mdi-robot-outline"
-            hide-details
-            class="sa-field sa-model"
-            @update:model-value="persist"
-            @update:menu="onModelMenu"
-          >
-            <template #selection="{ internalItem }">
-              <span class="v-autocomplete__selection-text">{{ internalItem.title }}</span>
-            </template>
-          </v-autocomplete>
-        </div>
+      <section class="sa-toolbar">
+        <slot name="leading"></slot>
         <v-text-field
           v-model="searchQuery"
           density="compact"
@@ -47,22 +23,10 @@
           class="sa-search"
         />
       </section>
-      <div v-if="!activated && legacyModels.length" class="sa-notice sa-notice--info">
-        <v-icon size="small" class="sa-notice__icon">mdi-information</v-icon>
-        <div>
-          <div>{{ t('subagentRouting.legacyHint') }}</div>
-          <div v-if="legacyMixed" class="sa-notice__chips">
-            <v-chip v-for="item in legacyModels" :key="item.channelUid" size="small" variant="outlined" class="sa-badge">
-              {{ item.channelName }}: {{ item.model }}
-            </v-chip>
-          </div>
-        </div>
-      </div>
       <v-alert v-if="errorMessage" type="error" variant="tonal" density="comfortable" class="sa-alert" closable @click:close="errorMessage = ''">
         {{ errorMessage }}
       </v-alert>
 
-      <div v-if="modelsUnavailable" class="text-caption text-warning mb-2">{{ t('subagentRouting.modelsUnavailable') }}</div>
       <v-divider />
       <div class="sa-list-wrap">
         <div class="sa-sequence-toolbar">
@@ -108,14 +72,6 @@
                   </v-chip>
                 </div>
               </div>
-              <div class="sa-row__model">
-                <div v-if="normalizedModel" class="model-preview sa-preview">
-                  <span class="sa-preview__mark">↳</span>
-                  <span>{{ previewModel(element) }}</span>
-                  <span v-if="previewModel(element) !== normalizedModel" class="sa-preview__from">{{ normalizedModel }} →</span>
-                  <v-icon v-if="!element.modelSupported" size="14" color="warning" class="ml-1">mdi-alert-circle-outline</v-icon>
-                </div>
-              </div>
               <div class="sa-row__tools">
                 <div class="sa-toggle" :title="t('subagentRouting.channelEnabled')">
                   <span class="sa-toggle__text">{{ t('subagentRouting.enabledShort') }}</span>
@@ -138,8 +94,6 @@ import { computed, ref, watch } from 'vue'
 import draggable from 'vuedraggable'
 import { api, ApiError, type Channel, type SubagentRoutingChannelView, type SubagentRoutingView, type TextChannelKind } from '../services/api'
 import { useI18n } from '../i18n'
-import { useChannelModelOptions } from '../composables/useChannelModelOptions'
-import { resolveMappedModel } from '../../../shared/model-mapping'
 import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMultiplierChip.vue'
 
 const props = defineProps<{ channelType: TextChannelKind; availableChannels?: Channel[] }>()
@@ -149,17 +103,13 @@ const loading = ref(false)
 const saving = ref(false)
 const activated = ref(false)
 const revision = ref('')
-const legacyModels = ref<NonNullable<SubagentRoutingView['legacyModels']>>([])
-const legacyMixed = ref(false)
 const channels = ref<SubagentRoutingChannelView[]>([])
-const draftModel = ref<string | null>('')
 const searchQuery = ref('')
 const errorMessage = ref('')
 let requestSequence = 0
 let pendingLoad = 0
 let latestView: SubagentRoutingView | undefined
 
-const normalizedModel = computed(() => (typeof draftModel.value === 'string' ? draftModel.value.trim() : ''))
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
 const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
@@ -167,13 +117,6 @@ const searchActive = computed(() => Boolean(searchQuery.value?.trim()))
 // 加载失败时没有服务端视图，禁止把空策略写回。
 const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
 const canActivate = computed(() => canPersist.value && !activated.value)
-const { modelOptions, fetchingModels, modelsUnavailable, fetchModelOptions } = useChannelModelOptions(
-  computed(() => props.channelType), computed(() => props.availableChannels || [])
-)
-
-function onModelMenu(open: boolean) {
-  if (open) void fetchModelOptions()
-}
 
 // 备用池不属于子代理选择空间；保存时只写回可见渠道。
 function viewChannels(view: SubagentRoutingView) {
@@ -186,12 +129,7 @@ function applyView(view: SubagentRoutingView) {
   latestView = view
   activated.value = view.activated
   revision.value = view.revision
-  legacyMixed.value = view.legacyMixed
-  const visible = viewChannels(view)
-  const visibleUIDs = new Set(visible.map(channel => channel.channelUid))
-  legacyModels.value = (view.legacyModels || []).filter(item => visibleUIDs.has(item.channelUid))
-  channels.value = visible
-  draftModel.value = view.policy.model || null
+  channels.value = viewChannels(view)
   errorMessage.value = ''
 }
 
@@ -218,25 +156,20 @@ function matchesSearch(channel: SubagentRoutingChannelView) {
   return !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query)
 }
 
-function previewModel(channel: SubagentRoutingChannelView) {
-  const model = normalizedModel.value
-  if (!model) return t('subagentRouting.keepRequestModel')
-  return resolveMappedModel(model, channel.modelMapping)
+function policyChannels(list: SubagentRoutingChannelView[]) {
+  return list.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
 }
 
 function currentPolicy() {
-  return {
-    model: normalizedModel.value,
-    channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
-  }
+  return { channels: policyChannels(channels.value) }
 }
 
 function policyChanged() {
-  const saved = latestView ? { model: latestView.policy.model.trim(), channels: viewChannels(latestView).map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) } : undefined
+  const saved = latestView ? { channels: policyChannels(viewChannels(latestView)) } : undefined
   return JSON.stringify(currentPolicy()) !== JSON.stringify(saved)
 }
 
-// 与普通请求排序一致：拖拽、开关和模型选择后立即写回完整可见策略。
+// 与普通请求排序一致：拖拽和开关变更后立即写回完整可见策略。
 async function persist() {
   if (!canPersist.value || (activated.value && !policyChanged())) return
   const sequence = ++requestSequence
@@ -277,7 +210,6 @@ watch(() => props.channelType, () => {
   searchQuery.value = ''
   channels.value = []
   latestView = undefined
-  draftModel.value = null
   void load()
 }, { immediate: true })
 watch(() => props.availableChannels, () => { void load(true) })
@@ -339,7 +271,6 @@ watch(() => props.availableChannels, () => { void load(true) })
 }
 .sa-notice--warn { background: rgba(var(--v-theme-warning), 0.12); }
 .sa-notice__icon { flex: 0 0 auto; margin-top: 2px; }
-.sa-notice__chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sa-alert.v-alert {
   margin: 0 0 12px;
   border: var(--sa-edge);
@@ -348,11 +279,8 @@ watch(() => props.availableChannels, () => { void load(true) })
 }
 .sa-skeleton { padding: 20px; }
 
-/* Default model configuration */
-.sa-model-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
-.sa-model-toolbar > .sa-model { flex: 1; margin-bottom: 0; }
-.sa-config__col { display: flex; align-items: center; flex: 1; gap: 10px; min-width: 0; }
-.sa-config__col .sa-field { flex: 1 1 auto; min-width: 0; }
+/* Toolbar: mode toggle + search */
+.sa-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
 .sa-sequence-toolbar {
   display: flex;
   align-items: center;
@@ -360,23 +288,13 @@ watch(() => props.availableChannels, () => { void load(true) })
   gap: 16px;
   margin-bottom: 8px;
 }
-.sa-model { width: 100%; max-width: 360px; }
-.sa-model.v-autocomplete--active-menu :deep(.v-autocomplete__selection) { display: none; }
 .sa-search { width: clamp(220px, 28vw, 320px); max-width: 100%; flex: 0 1 auto; }
-/* Retro form fields: hard 2px outline, square corners */
-.sa-field :deep(.v-field__outline) {
-  --v-field-border-width: 2px;
-  --v-field-border-opacity: 1;
-  color: var(--sa-ink);
-}
-.sa-field :deep(.v-field) { border-radius: 0 !important; box-shadow: 3px 3px 0 0 var(--sa-ink); }
-
 /* Channel list */
 .sa-list-wrap { padding: 12px 0 8px; }
 .sa-list { display: flex; flex-direction: column; gap: 8px; }
 .sa-row {
   display: grid;
-  grid-template-columns: 28px 28px minmax(0, 1fr) minmax(140px, 240px) auto;
+  grid-template-columns: 28px 28px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   height: 60px;
@@ -430,24 +348,6 @@ watch(() => props.availableChannels, () => { void load(true) })
 .sa-row__body { min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
 .sa-row__title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .sa-name { font-size: 0.875rem; font-weight: 700; color: rgb(var(--v-theme-on-surface)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sa-row__model {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 36px;
-}
-.sa-preview {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: rgba(var(--v-theme-on-surface), 0.78);
-  overflow-wrap: anywhere;
-}
-.sa-preview__mark { color: rgba(var(--v-theme-on-surface), 0.62); font-weight: 700; }
-.sa-preview__from { color: rgba(var(--v-theme-on-surface), 0.55); }
-
 .sa-row__tools { display: flex; align-items: center; }
 .sa-toggle { display: flex; align-items: center; gap: 8px; }
 .sa-toggle__text { font-size: 0.75rem; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.72); white-space: nowrap; }
@@ -462,21 +362,12 @@ watch(() => props.availableChannels, () => { void load(true) })
   border: 2px dashed var(--sa-ink);
 }
 
-@media (max-width: 1100px) {
-  .sa-row { grid-template-columns: 26px 26px minmax(0, 1fr) auto; gap: 4px; height: auto; }
-  .sa-row__body { grid-column: 3; grid-row: 1; }
-  .sa-row__model { grid-column: 3; grid-row: 2; min-height: 0; padding-left: 0; border-left: 0; }
-  .sa-row__tools { grid-column: 4; grid-row: 1 / 3; }
-}
 @media (max-width: 700px) {
-  .sa-model-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sa-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
   .sa-search { width: 100%; }
-  .sa-config__col { flex-wrap: wrap; gap: 8px; }
-  .sa-config__col .sa-model { flex: 1 1 160px; max-width: none; }
   .sa-row { grid-template-columns: 26px 28px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
-  .sa-row__body { grid-column: 3; grid-row: 1; min-height: 0; }
-  .sa-row__model { grid-column: 3; grid-row: 2; }
-  .sa-row__tools { grid-column: 4; grid-row: 1 / 3; justify-content: flex-end; }
+  .sa-row__body { min-height: 0; }
+  .sa-row__tools { justify-content: flex-end; }
   .sa-toggle__text { display: none; }
   .sa-row:hover { transform: none; }
 }

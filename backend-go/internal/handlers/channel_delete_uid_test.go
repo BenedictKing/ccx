@@ -47,7 +47,7 @@ func newChannelDeleteFixture(t *testing.T) *channelDeleteFixture {
 	}
 	cfg.SubagentRouting = make(map[string]config.SubagentRoutingPolicy)
 	for _, protocol := range []string{"messages", "responses", "chat", "gemini"} {
-		policy := config.SubagentRoutingPolicy{Model: "test-model"}
+		policy := config.SubagentRoutingPolicy{}
 		for i, ch := range config.UpstreamsForProtocol(cfg, protocol) {
 			policy.Channels = append(policy.Channels, config.SubagentRoutingChannel{ChannelUID: ch.ChannelUID, Enabled: i != 0})
 		}

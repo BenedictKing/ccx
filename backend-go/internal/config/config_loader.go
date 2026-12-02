@@ -123,6 +123,9 @@ func (cm *ConfigManager) loadConfig() (loadErr error) {
 	if cm.migrateFableReasoningMapping() {
 		needSaveDefaults = true
 	}
+	if warnRetiredSubagentModels(rawConfig) {
+		needSaveDefaults = true
+	}
 
 	// 兼容旧格式：检测是否需要迁移
 	needMigration := cm.migrateOldFormat()

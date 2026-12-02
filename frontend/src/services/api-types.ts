@@ -182,7 +182,6 @@ export interface Channel {
   website?: string
   insecureSkipVerify?: boolean
   modelMapping?: Record<string, string>
-  subagentModel?: string                 // 子代理请求模型大类或具体模型名，为空沿用请求模型
   modelCapabilities?: Record<string, UpstreamModelCapability>
   embeddingCapabilities?: Record<string, EmbeddingCapability>
   defaultCapability?: UpstreamModelCapability
@@ -284,7 +283,6 @@ export interface SubagentRoutingChannel {
 }
 
 export interface SubagentRoutingPolicy {
-  model: string
   channels: SubagentRoutingChannel[]
 }
 
@@ -296,10 +294,6 @@ export interface SubagentRoutingChannelView {
   status: ChannelStatus
   effectiveState: string
   enabled: boolean
-  requestModel: string
-  resolvedModel: string
-  modelSupported: boolean
-  modelMapping?: Record<string, string>
   siteGroup?: string
   groupMultiplier?: number | null
   rechargeRate?: number | null
@@ -311,8 +305,6 @@ export interface SubagentRoutingView {
   revision: string
   policy: SubagentRoutingPolicy
   channels: SubagentRoutingChannelView[]
-  legacyModels?: Array<{ channelUid: string; channelName: string; model: string }>
-  legacyMixed: boolean
 }
 
 export interface UsageReportChannel {
@@ -654,7 +646,6 @@ export interface ChannelLogEntry {
   parentThreadId?: string    // Codex parent thread id
   agentConfidence?: string   // exact | heuristic
   subagentPolicyApplied?: boolean
-  subagentPolicyModel?: string
   sessionId?: string         // 扁平化会话标识（用于请求关联）
 }
 

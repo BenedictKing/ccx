@@ -26,7 +26,6 @@ func BuildChannelView(up config.UpstreamConfig, index int) gin.H {
 		"website":                       up.Website,
 		"insecureSkipVerify":            up.InsecureSkipVerify,
 		"modelMapping":                  up.ModelMapping,
-		"subagentModel":                 up.SubagentModel,
 		"modelCapabilities":             up.ModelCapabilities,
 		"embeddingCapabilities":         up.EmbeddingCapabilities,
 		"defaultCapability":             up.DefaultCapability,

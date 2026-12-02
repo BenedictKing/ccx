@@ -157,9 +157,6 @@ func TryUpstreamWithAllKeys(
 	if len(urlResults) == 0 {
 		return false, "", 0, nil, nil, nil
 	}
-	if agentCtx := AgentContextFromGin(c); agentCtx != nil {
-		upstream = config.WithAgentModel(model, upstream, agentCtx.RoutingRole())
-	}
 
 	tryOpts := tryUpstreamOptions{}
 	if contextRequirement != nil {
@@ -170,7 +167,7 @@ func TryUpstreamWithAllKeys(
 			opt(&tryOpts)
 		}
 	}
-	tryOpts.channelLogOptions = append(tryOpts.channelLogOptions, WithSubagentRoutingPolicy(c.GetBool("ccxSubagentRoutingApplied"), c.GetString("ccxSubagentRoutingModel")))
+	tryOpts.channelLogOptions = append(tryOpts.channelLogOptions, WithSubagentRoutingPolicy(c.GetBool("ccxSubagentRoutingApplied")))
 	tryOpts.channelLogOptions = append(tryOpts.channelLogOptions, WithGatewayRequestID(routingRequestID(c)))
 
 	sessionID, _, agentRole, _ := RequestConversationContextFromGin(c)

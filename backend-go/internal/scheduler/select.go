@@ -78,14 +78,12 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	channelName := opts.ChannelName
 	trace := newSelectionTrace(opts)
 	upstreamFor := func(index int) *config.UpstreamConfig {
-		return config.WithSubagentRouting(upstreamByIndex(cfg, index, kind), opts.SubagentRouting, opts.ApplySubagentRouting)
+		return upstreamByIndex(cfg, index, kind)
 	}
 	traceErr := func(err error) error {
 		return newSelectionTraceError(err, trace)
 	}
 	finish := func(upstream *config.UpstreamConfig, channelIndex int, reason string) *SelectionResult {
-		upstream = config.WithSubagentRouting(upstream, opts.SubagentRouting, opts.ApplySubagentRouting)
-		upstream = config.WithAgentModel(model, upstream, opts.AgentRole)
 		result := s.selectionResultWithRecord(kind, upstream, channelIndex, reason, !opts.DryRun)
 		channelName := ""
 		if upstream != nil {
@@ -97,7 +95,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	}
 
 	// 获取活跃渠道列表（含模型过滤）
-	activeChannels := s.getActiveChannelsWithTrace(cfg, kind, model, opts.AgentRole, opts.SubagentRouting, opts.ApplySubagentRouting, trace)
+	activeChannels := s.getActiveChannelsWithTrace(cfg, kind, model, opts.SubagentRouting, opts.ApplySubagentRouting, trace)
 	trace.setStage("active_model_filter", len(activeChannels))
 	if len(activeChannels) == 0 {
 		// 区分"无活跃渠道"和"无渠道支持该模型"
@@ -178,7 +176,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		trace.setStage("default_route_filter", len(activeChannels))
 	}
 
-	activeChannels, err := s.filterChannelsByContext(cfg, activeChannels, kind, model, opts.AgentRole, opts.SubagentRouting, opts.ApplySubagentRouting, opts.ContextRequirement, trace)
+	activeChannels, err := s.filterChannelsByContext(cfg, activeChannels, kind, model, opts.ContextRequirement, trace)
 	if err != nil {
 		trace.setStage("context_filter", 0)
 		return nil, traceErr(err)
@@ -258,7 +256,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	// 1. 检查 Trace 亲和性（促销渠道失败时或无促销渠道时）
 	if userID != "" {
 		if preferredIdx, ok := s.preferredTraceChannel(opts, activeChannels); ok {
-			bestPriority := s.findBestAvailableChannelPriority(cfg, activeChannels, failedChannels, kind, model, opts.AgentRole, opts.SubagentRouting, opts.ApplySubagentRouting)
+			bestPriority := s.findBestAvailableChannelPriority(cfg, activeChannels, failedChannels, kind, model)
 			for _, ch := range activeChannels {
 				if ch.Index == preferredIdx && !failedChannels[preferredIdx] {
 					// 检查渠道状态：只有 active 状态才使用亲和性
@@ -338,8 +336,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 			continue
 		}
 
-		requestModel := config.RequestModelForAgent(model, upstream, opts.AgentRole)
-		if deferred, ratio, scope, cooldown := s.channelRateLimitSoftDeferred(upstream, kind, requestModel, time.Now()); deferred {
+		if deferred, ratio, scope, cooldown := s.channelRateLimitSoftDeferred(upstream, kind, model, time.Now()); deferred {
 			prefix := kindSchedulerLogPrefix(kind)
 			if cooldown {
 				log.Printf("[%s-RateLimit] 软跳过高水位渠道: [%d] %s scope=%s usage=%.0f%% cooldown (high=%.0f%%, recover<%.0f%%/%s)",
@@ -388,8 +385,6 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	// 3. 所有健康渠道都失败，选择失败率最低的作为降级
 	result, err := s.selectFallbackChannelWithRecord(cfg, activeChannels, failedChannels, kind, !opts.DryRun)
 	if result != nil {
-		result.Upstream = config.WithSubagentRouting(result.Upstream, opts.SubagentRouting, opts.ApplySubagentRouting)
-		result.Upstream = config.WithAgentModel(model, result.Upstream, opts.AgentRole)
 		channelName := ""
 		if result.Upstream != nil {
 			channelName = result.Upstream.Name
@@ -700,7 +695,7 @@ func (s *ChannelScheduler) channelIsRuntimeAvailable(upstream *config.UpstreamCo
 	return !s.channelInRuntimeCooldown(kind, upstream.ChannelUID)
 }
 
-func (s *ChannelScheduler) filterChannelsByContext(cfg config.Config, activeChannels []ChannelInfo, kind ChannelKind, model, agentRole string, subagentRouting *config.SubagentRoutingPolicy, applySubagentRouting bool, requirement *ContextRequirement, trace *SelectionTrace) ([]ChannelInfo, error) {
+func (s *ChannelScheduler) filterChannelsByContext(cfg config.Config, activeChannels []ChannelInfo, kind ChannelKind, model string, requirement *ContextRequirement, trace *SelectionTrace) ([]ChannelInfo, error) {
 	if requirement == nil {
 		return activeChannels, nil
 	}
@@ -733,9 +728,7 @@ func (s *ChannelScheduler) filterChannelsByContext(cfg config.Config, activeChan
 			continue
 		}
 
-		effectiveUpstream := config.WithSubagentRouting(upstream, subagentRouting, applySubagentRouting)
-		effectiveUpstream = config.WithAgentModel(model, effectiveUpstream, agentRole)
-		resolved := config.ResolveUpstreamCapability(model, effectiveUpstream, cfg.UpstreamModelCapabilities)
+		resolved := config.ResolveUpstreamCapability(model, upstream, cfg.UpstreamModelCapabilities)
 		capability := resolved.Capability
 		if capability.ContextWindowTokens > maxKnownWindow {
 			maxKnownWindow = capability.ContextWindowTokens
@@ -1000,10 +993,10 @@ type ChannelInfo struct {
 
 // getActiveChannels 获取活跃渠道列表（按优先级排序）
 func (s *ChannelScheduler) getActiveChannels(kind ChannelKind, model string) []ChannelInfo {
-	return s.getActiveChannelsWithTrace(s.ConfigSnapshot(), kind, model, "", nil, false, nil)
+	return s.getActiveChannelsWithTrace(s.ConfigSnapshot(), kind, model, nil, false, nil)
 }
 
-func (s *ChannelScheduler) getActiveChannelsWithTrace(cfg config.Config, kind ChannelKind, model, agentRole string, subagentRouting *config.SubagentRoutingPolicy, applySubagentRouting bool, trace *SelectionTrace) []ChannelInfo {
+func (s *ChannelScheduler) getActiveChannelsWithTrace(cfg config.Config, kind ChannelKind, model string, subagentRouting *config.SubagentRoutingPolicy, applySubagentRouting bool, trace *SelectionTrace) []ChannelInfo {
 	upstreams := config.UpstreamsForProtocol(cfg, string(kind))
 	policyByUID := map[string]config.SubagentRoutingChannel{}
 	policyOrder := map[string]int{}
@@ -1037,13 +1030,11 @@ func (s *ChannelScheduler) getActiveChannelsWithTrace(cfg config.Config, kind Ch
 			trace.skipChannel(ch, "active_model_filter", "disabled_status", status)
 			continue
 		}
-		effectiveUpstream := config.WithSubagentRouting(&upstream, subagentRouting, applySubagentRouting)
-		requestModel := config.RequestModelForAgent(model, effectiveUpstream, agentRole)
-		if requestModel != "" {
-			supported, reason := effectiveUpstream.ExplainModelSupport(requestModel)
+		if model != "" {
+			supported, reason := upstream.ExplainModelSupport(model)
 			if !supported {
 				prefix := kindSchedulerLogPrefix(kind)
-				log.Printf("[%s-ModelFilter] 跳过渠道 [%d] %s: 模型 %q 不被 supportedModels 支持 (%s)", prefix, i, upstream.Name, requestModel, reason)
+				log.Printf("[%s-ModelFilter] 跳过渠道 [%d] %s: 模型 %q 不被 supportedModels 支持 (%s)", prefix, i, upstream.Name, model, reason)
 				trace.skipChannel(ch, "active_model_filter", "unsupported_model", reason)
 				continue
 			}
@@ -1065,9 +1056,6 @@ func (s *ChannelScheduler) findBestAvailableChannelPriority(
 	failedChannels map[int]bool,
 	kind ChannelKind,
 	model string,
-	agentRole string,
-	subagentRouting *config.SubagentRoutingPolicy,
-	applySubagentRouting bool,
 ) int {
 	bestPriority := -1
 
@@ -1083,9 +1071,7 @@ func (s *ChannelScheduler) findBestAvailableChannelPriority(
 		if !s.channelIsRuntimeAvailable(upstream, kind) {
 			continue
 		}
-		effectiveUpstream := config.WithSubagentRouting(upstream, subagentRouting, applySubagentRouting)
-		requestModel := config.RequestModelForAgent(model, effectiveUpstream, agentRole)
-		if deferred, _, _, _ := s.channelRateLimitSoftDeferred(upstream, kind, requestModel, time.Now()); deferred {
+		if deferred, _, _, _ := s.channelRateLimitSoftDeferred(upstream, kind, model, time.Now()); deferred {
 			continue
 		}
 

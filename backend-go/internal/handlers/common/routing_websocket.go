@@ -228,11 +228,8 @@ func (o *SocketRoutingObserver) Close(status string) {
 }
 
 // PinSocketModelMapping 固定本轮实际执行的模型规则，不修改持久化渠道配置。
-func PinSocketModelMapping(upstream *config.UpstreamConfig, payload []byte, agentRoles ...string) (*config.UpstreamConfig, RoutingMappingDecision) {
+func PinSocketModelMapping(upstream *config.UpstreamConfig, payload []byte) (*config.UpstreamConfig, RoutingMappingDecision) {
 	model := gjson.GetBytes(payload, "model").String()
-	if len(agentRoles) > 0 {
-		upstream = config.WithAgentModel(model, upstream, agentRoles[0])
-	}
 	mapped, source, match := config.RedirectModelWithRule(model, upstream)
 	clone := upstream.Clone()
 	if match != "" {

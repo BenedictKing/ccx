@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
                           <div v-if="log.operation" class="log-detail-row"><dt>{{ t('channelLogs.operation') }}</dt><dd>{{ log.operation }}</dd></div>
                           <div v-if="log.keyMask" class="log-detail-row"><dt>{{ t('channelLogs.key') }}</dt><dd class="font-mono">{{ log.keyMask }}</dd></div>
                           <div v-if="log.baseUrl" class="log-detail-row"><dt>{{ t('channelLogs.baseUrl') }}</dt><dd class="font-mono">{{ log.baseUrl }}</dd></div>
-                          <div v-if="log.subagentPolicyApplied" class="log-detail-row"><dt>{{ t('channelLogs.subagentPolicy') }}</dt><dd>{{ log.subagentPolicyModel || t('subagentRouting.keepRequestModel') }}</dd></div>
+                          <div v-if="log.subagentPolicyApplied" class="log-detail-row"><dt>{{ t('channelLogs.subagentPolicy') }}</dt><dd>{{ t('channelLogs.subagentPoolApplied') }}</dd></div>
                           <div v-if="log.selectionReason" class="log-detail-row"><dt>{{ t('channelLogs.selectionReason') }}</dt><dd>{{ log.selectionReason }}</dd></div>
                         </dl>
                       </section>

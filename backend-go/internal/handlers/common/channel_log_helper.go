@@ -44,11 +44,10 @@ func WithStreamMode(isStream bool) ChannelLogOption {
 	}
 }
 
-// WithSubagentRoutingPolicy 记录子代理策略是否生效及策略模型。
-func WithSubagentRoutingPolicy(applied bool, model string) ChannelLogOption {
+// WithSubagentRoutingPolicy 记录子代理策略是否生效。
+func WithSubagentRoutingPolicy(applied bool) ChannelLogOption {
 	return func(log *metrics.ChannelLog) {
 		log.SubagentPolicyApplied = applied
-		log.SubagentPolicyModel = model
 	}
 }
 

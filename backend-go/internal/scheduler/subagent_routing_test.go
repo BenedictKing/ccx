@@ -12,13 +12,13 @@ import (
 
 func TestSubagentRoutingUsesIndependentUIDOrderAndExcludesStandby(t *testing.T) {
 	cfg := config.Config{ChatUpstream: []config.UpstreamConfig{
-		{Name: "ordinary-disabled", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"a"}, Status: "disabled", Priority: 0, ModelMapping: map[string]string{"sol": "actual-a"}},
-		{Name: "subagent-first", ChannelUID: "uid-b", BaseURL: "https://b.example", APIKeys: []string{"b"}, Status: "active", Priority: 2, ModelMapping: map[string]string{"sol": "actual-b"}},
+		{Name: "ordinary-disabled", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"a"}, Status: "disabled", Priority: 0, ModelMapping: map[string]string{"astra": "actual-a"}},
+		{Name: "subagent-first", ChannelUID: "uid-b", BaseURL: "https://b.example", APIKeys: []string{"b"}, Status: "active", Priority: 2, ModelMapping: map[string]string{"astra": "actual-b"}},
 		{Name: "main-first", ChannelUID: "uid-c", BaseURL: "https://c.example", APIKeys: []string{"c"}, Status: "active", Priority: 1},
 	}}
 	s, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
-	policy := &config.SubagentRoutingPolicy{Model: "sol", Channels: []config.SubagentRoutingChannel{
+	policy := &config.SubagentRoutingPolicy{Channels: []config.SubagentRoutingChannel{
 		{ChannelUID: "uid-b", Enabled: true}, {ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-c", Enabled: false},
 	}}
 	result, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
@@ -51,14 +51,14 @@ func TestSubagentRoutingUsesIndependentUIDOrderAndExcludesStandby(t *testing.T) 
 
 func TestSubagentRoutingRequiresExactRole(t *testing.T) {
 	cfg := config.Config{
-		ChatUpstream:    []config.UpstreamConfig{{Name: "main", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"a"}, Status: "active", SubagentModel: "legacy"}},
-		SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}}},
+		ChatUpstream:    []config.UpstreamConfig{{Name: "main", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"a"}, Status: "active"}},
+		SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}}},
 	}
 	s, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
 	policy, apply := s.ResolveSubagentRouting(ChannelKindChat, "subagent", "heuristic")
 	if policy == nil || apply {
-		t.Fatal("启发式角色不得应用独立模型策略")
+		t.Fatal("启发式角色不得应用子代理策略")
 	}
 	result, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 		Kind: ChannelKindChat, Model: "astra", AgentRole: "subagent", AgentConfidence: "heuristic", SubagentRouting: policy, ApplySubagentRouting: apply,
@@ -66,8 +66,8 @@ func TestSubagentRoutingRequiresExactRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Upstream.SubagentModel != "" || config.RedirectModel("astra", result.Upstream) != "astra" {
-		t.Fatalf("激活策略后启发式请求不应再读取旧模型覆盖: %+v", result.Upstream)
+	if config.RedirectModel("astra", result.Upstream) != "astra" {
+		t.Fatalf("启发式请求应保持原请求模型: %+v", result.Upstream)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestSubagentRoutingRejectsEmptyPool(t *testing.T) {
 	defer cleanup()
 	_, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 		Kind: ChannelKindChat, Model: "astra", AgentRole: "subagent", AgentConfidence: "exact",
-		SubagentRouting: &config.SubagentRoutingPolicy{Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: false}}}, ApplySubagentRouting: true,
+		SubagentRouting: &config.SubagentRoutingPolicy{Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: false}}}, ApplySubagentRouting: true,
 	})
 	if err == nil {
 		t.Fatal("全部子代理渠道关闭时应明确失败")
@@ -96,7 +96,7 @@ func TestEncryptedContinuationKeepsRequestModelOnSuccessfulChannel(t *testing.T)
 	tracker.Track("responses", "user", "astra", 1, "source", "", "child", 1, "subagent")
 	s.SetConversationTracker(tracker)
 	s.RecordSuccessfulResponse("user", "astra", "subagent", 1, s.configManager.GetConfig().ResponsesUpstream[1].Clone(), "original-actual", "https://b.example", false)
-	policy := &config.SubagentRoutingPolicy{Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-b", Enabled: true}}}
+	policy := &config.SubagentRoutingPolicy{Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-b", Enabled: true}}}
 	result, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 		UserID: "user", Kind: ChannelKindResponses, Model: "astra", AgentRole: "subagent", AgentConfidence: "exact",
 		SubagentRouting: policy, ApplySubagentRouting: true, PreserveTraceAffinity: true,
@@ -106,6 +106,17 @@ func TestEncryptedContinuationKeepsRequestModelOnSuccessfulChannel(t *testing.T)
 	}
 	if result.ChannelIndex != 1 || config.RedirectModel("astra", result.Upstream) != "original-actual" {
 		t.Fatalf("加密续聊应保持成功来源和原模型，实际 channel=%d model=%s", result.ChannelIndex, config.RedirectModel("astra", result.Upstream))
+	}
+	// 客户端续轮换了请求模型，密文仍须发往成功来源的实际模型。
+	switched, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
+		UserID: "user", Kind: ChannelKindResponses, Model: "sol", AgentRole: "subagent", AgentConfidence: "exact",
+		SubagentRouting: policy, ApplySubagentRouting: true, PreserveTraceAffinity: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if switched.ChannelIndex != 1 || config.RedirectModel("sol", switched.Upstream) != "original-actual" {
+		t.Fatalf("加密续聊换请求模型后不应改发其他模型，实际 channel=%d model=%s", switched.ChannelIndex, config.RedirectModel("sol", switched.Upstream))
 	}
 }
 

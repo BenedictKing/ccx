@@ -49,7 +49,7 @@ func TestChannelAddPublishesAfterSave(t *testing.T) {
 				activePolicy := mode == "retry" && tc.textProtocol
 				if activePolicy {
 					initial["subagentRouting"] = map[string]config.SubagentRoutingPolicy{tc.protocol: {
-						Model: "sub-model", Channels: []config.SubagentRoutingChannel{
+						Channels: []config.SubagentRoutingChannel{
 							{ChannelUID: "uid-b", Enabled: true}, {ChannelUID: "uid-a", Enabled: false},
 						},
 					}}

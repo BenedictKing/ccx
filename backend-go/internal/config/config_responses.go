@@ -121,9 +121,6 @@ func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpda
 	if index < 0 || index >= len(cm.config.ResponsesUpstream) {
 		return false, fmt.Errorf("无效的 Responses 上游索引: %d", index)
 	}
-	if err := rejectLegacySubagentModelUpdate(cm.config, "responses", updates); err != nil {
-		return false, err
-	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
 		return false, err
@@ -174,7 +171,6 @@ func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpda
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
 	}
-	applySubagentModelUpdate(upstream, updates)
 	applyModelCapabilityUpdates(upstream, updates)
 	if updates.ReasoningMapping != nil {
 		upstream.ReasoningMapping = updates.ReasoningMapping

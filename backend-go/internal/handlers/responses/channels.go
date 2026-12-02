@@ -82,11 +82,7 @@ func UpdateUpstream(cfgManager *config.ConfigManager, sch *scheduler.ChannelSche
 
 		shouldResetMetrics, err := cfgManager.UpdateResponsesUpstream(id, updates)
 		if err != nil {
-			status := 500
-			if err == config.ErrSubagentLegacyModelConflict {
-				status = 409
-			}
-			c.JSON(status, gin.H{"error": err.Error()})
+			c.JSON(500, gin.H{"error": err.Error()})
 			return
 		}
 

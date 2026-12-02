@@ -22,16 +22,15 @@ vi.mock('@/components/ui/button', () => ({
 const draft = {
   activated: false,
   revision: 'r1',
-  legacyMixed: false,
-  policy: { model: 'sol', channels: [] },
+  policy: { channels: [] },
   channels: []
 }
 function channelView() {
   const channels = ['Match A', 'Hidden', 'Match B'].map((channelName, index) => ({
     channelUid: String(index), channelName, serviceType: 'responses', enabled: true,
-    status: index === 0 ? 'suspended' : 'active', modelMapping: { sun: 'sun-target', sol: 'sol-target' }
+    status: index === 0 ? 'suspended' : 'active'
   }))
-  return { ...draft, channels, policy: { model: 'sol-sun', channels: channels.map(channel => ({ channelUid: channel.channelUid, enabled: true })) } }
+  return { ...draft, channels, policy: { channels: channels.map(channel => ({ channelUid: channel.channelUid, enabled: true })) } }
 }
 
 async function setInput(input: HTMLInputElement, value: string) {
@@ -65,6 +64,7 @@ describe('SubagentRoutingPanel', () => {
   const button = (container: HTMLElement, text: string) =>
     [...container.querySelectorAll('button')].find(item => item.textContent?.includes(text))
   const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[draggable]')]
+  const switches = (container: HTMLElement) => [...container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')]
 
   it('未激活草稿可直接启用，启用后按钮消失', async () => {
     get.mockResolvedValue(draft)
@@ -105,7 +105,7 @@ describe('SubagentRoutingPanel', () => {
     button(container, 'subagentRouting.activate')!.click()
     await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1', policy: { model: 'sol-sun', channels: [
+      revision: 'r1', policy: { channels: [
         { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
       ] }
     })
@@ -122,7 +122,7 @@ describe('SubagentRoutingPanel', () => {
     row('Hidden').dispatchEvent(new Event('drop'))
     await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1', policy: { model: 'sol-sun', channels: [
+      revision: 'r1', policy: { channels: [
         { channelUid: '1', enabled: true }, { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
       ] }
     })
@@ -131,47 +131,37 @@ describe('SubagentRoutingPanel', () => {
     ])
   })
 
-  it('模型输入提交时自动保存，未变化时不重复保存', async () => {
+  it('切换参与开关后立即自动保存', async () => {
     const view = { ...channelView(), activated: true }
     get.mockResolvedValue(view)
-    put.mockResolvedValue({ ...view, policy: { ...view.policy, model: 'luna' } })
+    put.mockImplementation((_url, body) => Promise.resolve({ ...view, revision: 'r2', policy: body.policy }))
     const container = await renderPanel()
-    const input = container.querySelector<HTMLInputElement>('#subagent-model-responses')!
-    await setInput(input, 'luna')
-    expect(put).not.toHaveBeenCalled()
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    switches(container)[0].click()
     await flush()
     expect(put).toHaveBeenCalledTimes(1)
-    expect(put.mock.calls[0][1].policy.model).toBe('luna')
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    await flush()
-    expect(put).toHaveBeenCalledTimes(1)
+    expect(put.mock.calls[0][1].policy.channels[0]).toEqual({ channelUid: '0', enabled: false })
   })
 
-  it('保存期间锁定模型、拖动和重新加载，失败后回滚并提示', async () => {
+  it('保存期间锁定开关、拖动和重新加载，失败后回滚并提示', async () => {
     get.mockResolvedValue({ ...channelView(), activated: true })
     let rejectSave!: (error: Error) => void
     put.mockImplementation(() => new Promise((_, reject) => { rejectSave = reject }))
     const container = await renderPanel()
-    const input = container.querySelector<HTMLInputElement>('#subagent-model-responses')!
-    await setInput(input, 'luna')
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    switches(container)[0].click()
     await nextTick()
-    expect(input.disabled).toBe(true)
     expect([...container.querySelectorAll('button')].every(item => item.disabled)).toBe(true)
     expect(rows(container).every(row => row.getAttribute('draggable') === 'false')).toBe(true)
     rejectSave(new Error('offline'))
     await flush()
-    expect(input.disabled).toBe(false)
-    expect(input.value).toBe('sol-sun')
+    expect(switches(container)[0].disabled).toBe(false)
+    expect(switches(container)[0].getAttribute('aria-checked')).toBe('true')
     expect(container.textContent).toContain('offline')
   })
 
-  it('暂停状态复用现有翻译，模糊映射预览不依赖键顺序', async () => {
+  it('暂停状态复用现有翻译', async () => {
     get.mockResolvedValue(channelView())
     const container = await renderPanel()
     expect(container.textContent).toContain('status.paused')
     expect(container.textContent).not.toContain('status.suspended')
-    expect(container.querySelector('[draggable]')!.textContent).toContain('sol-target')
   })
 })

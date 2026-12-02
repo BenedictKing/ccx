@@ -26,18 +26,18 @@ func newSubagentRoutingTestManager(t *testing.T, cfg Config) *ConfigManager {
 	return cm
 }
 
-func TestSubagentRoutingLegacyDraftAndAtomicSave(t *testing.T) {
+func TestSubagentRoutingDraftAndAtomicSave(t *testing.T) {
 	cm := newSubagentRoutingTestManager(t, Config{ResponsesUpstream: []UpstreamConfig{
-		{Name: "a", ChannelUID: "uid-a", Status: "active", SubagentModel: " sol ", ModelMapping: map[string]string{"sol": "actual-a"}},
-		{Name: "b", ChannelUID: "uid-b", Status: "suspended", SubagentModel: "luna"},
-		{Name: "standby", ChannelUID: "uid-c", Status: "disabled", SubagentModel: "standby-model"},
+		{Name: "a", ChannelUID: "uid-a", Status: "active"},
+		{Name: "b", ChannelUID: "uid-b", Status: "suspended"},
+		{Name: "standby", ChannelUID: "uid-c", Status: "disabled"},
 	}})
 	view, err := cm.GetSubagentRouting("responses")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Activated || view.Policy.Model != "" || !view.LegacyMixed || len(view.Policy.Channels) != 2 || len(view.Channels) != 2 {
-		t.Fatalf("unexpected legacy draft: %+v", view)
+	if view.Activated || len(view.Policy.Channels) != 2 || len(view.Channels) != 2 {
+		t.Fatalf("unexpected draft: %+v", view)
 	}
 	for _, channel := range view.Channels {
 		if channel.ChannelUID == "uid-c" || channel.Status == "disabled" {
@@ -46,24 +46,77 @@ func TestSubagentRoutingLegacyDraftAndAtomicSave(t *testing.T) {
 	}
 
 	saved, err := cm.UpdateSubagentRouting("responses", view.Revision, SubagentRoutingPolicy{
-		Model:    " sol ",
 		Channels: []SubagentRoutingChannel{{ChannelUID: "uid-b", Enabled: true}, {ChannelUID: "uid-a", Enabled: false}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !saved.Activated || saved.Policy.Model != "sol" || saved.Policy.Channels[0].ChannelUID != "uid-b" {
+	if !saved.Activated || saved.Policy.Channels[0].ChannelUID != "uid-b" || saved.Channels[1].Enabled {
 		t.Fatalf("unexpected saved policy: %+v", saved)
-	}
-	if saved.Channels[0].ResolvedModel != "sol" || saved.Channels[1].ResolvedModel != "actual-a" {
-		t.Fatalf("模型预览未复用渠道映射: %+v", saved.Channels)
 	}
 	if _, err := cm.UpdateSubagentRouting("responses", view.Revision, saved.Policy); !errors.Is(err, ErrSubagentRoutingRevisionConflict) {
 		t.Fatalf("过期 revision 应返回冲突，实际 %v", err)
 	}
-	model := "legacy"
-	if _, err := cm.UpdateResponsesUpstream(0, UpstreamUpdate{SubagentModel: &model}); !errors.Is(err, ErrSubagentLegacyModelConflict) {
-		t.Fatalf("激活后旧字段写入应冲突，实际 %v", err)
+}
+
+func TestRetiredSubagentModelFieldsDroppedOnLoad(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	legacy := `{
+		"upstream": [{"name": "a", "channelUid": "uid-a", "status": "active", "subagentModel": "sol"}],
+		"responsesUpstream": [],
+		"subagentRouting": {"messages": {"model": "luna", "channels": [{"channelUid": "uid-a", "enabled": true}]}}
+	}`
+	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cm, err := NewConfigManager(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cm.Close() })
+	if channels := cm.GetConfig().SubagentRouting["messages"].Channels; len(channels) != 1 || channels[0].ChannelUID != "uid-a" {
+		t.Fatalf("退役字段不应影响渠道池: %+v", channels)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw struct {
+		Upstream        []map[string]any          `json:"upstream"`
+		SubagentRouting map[string]map[string]any `json:"subagentRouting"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := raw.Upstream[0]["subagentModel"]; ok {
+		t.Fatal("加载后应重写配置并移除渠道级 subagentModel")
+	}
+	if _, ok := raw.SubagentRouting["messages"]["model"]; ok {
+		t.Fatal("加载后应重写配置并移除策略 model")
+	}
+}
+
+func TestRetiredSubagentModelWarningOnlyForNonEmptyValues(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{"absent", `{"upstream":[{"name":"a"}]}`, false},
+		{"empty", `{"upstream":[{"name":"a","subagentModel":" "}],"subagentRouting":{"chat":{"model":""}}}`, false},
+		{"channel", `{"geminiUpstream":[{"name":"a","subagentModel":"sol"}]}`, true},
+		{"policy", `{"subagentRouting":{"responses":{"model":"sol"}}}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var raw map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(tt.raw), &raw); err != nil {
+				t.Fatal(err)
+			}
+			if got := warnRetiredSubagentModels(raw); got != tt.want {
+				t.Fatalf("warnRetiredSubagentModels = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -126,7 +179,7 @@ func TestSubagentRoutingRejectsInvalidUIDAndCopiesSlices(t *testing.T) {
 func TestSubagentRoutingReloadAndDiskFailure(t *testing.T) {
 	cm := newSubagentRoutingTestManager(t, Config{Upstream: []UpstreamConfig{{Name: "a", ChannelUID: "uid-a", Status: "active"}}})
 	view, _ := cm.GetSubagentRouting("messages")
-	_, err := cm.UpdateSubagentRouting("messages", view.Revision, SubagentRoutingPolicy{Model: "sol", Channels: view.Policy.Channels})
+	_, err := cm.UpdateSubagentRouting("messages", view.Revision, view.Policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +192,7 @@ func TestSubagentRoutingReloadAndDiskFailure(t *testing.T) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		t.Fatal(err)
 	}
-	raw["subagentRouting"].(map[string]any)["messages"].(map[string]any)["model"] = "luna"
+	raw["subagentRouting"].(map[string]any)["messages"].(map[string]any)["channels"].([]any)[0].(map[string]any)["enabled"] = false
 	data, _ = json.Marshal(raw)
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
@@ -148,17 +201,17 @@ func TestSubagentRoutingReloadAndDiskFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	reloaded, _ := cm.GetSubagentRouting("messages")
-	if reloaded.Policy.Model != "luna" {
-		t.Fatalf("热重载后模型=%q", reloaded.Policy.Model)
+	if reloaded.Policy.Channels[0].Enabled {
+		t.Fatalf("热重载后参与开关未生效: %+v", reloaded.Policy.Channels)
 	}
 
 	cm.configFile = t.TempDir()
-	_, err = cm.UpdateSubagentRouting("messages", reloaded.Revision, SubagentRoutingPolicy{Model: "opus", Channels: reloaded.Policy.Channels})
+	_, err = cm.UpdateSubagentRouting("messages", reloaded.Revision, SubagentRoutingPolicy{Channels: []SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}})
 	if err == nil {
 		t.Fatal("写盘失败应返回错误")
 	}
 	current, _ := cm.GetSubagentRouting("messages")
-	if current.Policy.Model != "luna" || current.Revision != reloaded.Revision {
+	if current.Policy.Channels[0].Enabled || current.Revision != reloaded.Revision {
 		t.Fatalf("写盘失败不应发布半更新: %+v", current)
 	}
 }
@@ -228,27 +281,24 @@ func TestSubagentRoutingDefaultsNewChannelsEnabledAndHidesStandby(t *testing.T) 
 	}
 }
 
-func TestResolveSubagentRoutingAuxiliaryRolesKeepModel(t *testing.T) {
+func TestResolveSubagentRoutingAppliesOnlyToExactPoolRoles(t *testing.T) {
 	cfg := Config{
 		Upstream:        []UpstreamConfig{{Name: "a", ChannelUID: "uid-a", BaseURL: "https://a.example", APIKeys: []string{"k"}, Status: "active"}},
-		SubagentRouting: map[string]SubagentRoutingPolicy{"messages": {Model: "cheap-model", Channels: []SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}}},
+		SubagentRouting: map[string]SubagentRoutingPolicy{"messages": {Channels: []SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}}}},
 	}
 	for _, tc := range []struct {
-		role, confidence, wantModel string
-		wantApply                   bool
+		role, confidence string
+		wantApply        bool
 	}{
-		{"subagent", "exact", "cheap-model", true},
-		{"security_monitor", "exact", "", true},
-		{"session_naming", "exact", "", true},
-		{"subagent", "heuristic", "cheap-model", false},
-		{"main", "exact", "cheap-model", false},
+		{"subagent", "exact", true},
+		{"security_monitor", "exact", true},
+		{"session_naming", "exact", true},
+		{"subagent", "heuristic", false},
+		{"main", "exact", false},
 	} {
 		policy, apply := ResolveSubagentRouting(cfg, "messages", tc.role, tc.confidence)
-		if apply != tc.wantApply || policy == nil || policy.Model != tc.wantModel {
+		if apply != tc.wantApply || policy == nil || len(policy.Channels) != 1 {
 			t.Fatalf("role=%s/%s apply=%v policy=%+v", tc.role, tc.confidence, apply, policy)
 		}
-	}
-	if cfg.SubagentRouting["messages"].Model != "cheap-model" {
-		t.Fatal("旁路角色不得改写配置中的策略模型")
 	}
 }

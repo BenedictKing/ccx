@@ -21,19 +21,19 @@ import (
 
 const subagentMetadata = `"client_metadata":{"x-openai-subagent":"review","x-codex-parent-thread-id":"parent"}`
 
-func saveContinuationPolicy(t *testing.T, cm *config.ConfigManager, model string, closeSource bool) {
+// saveContinuationPolicy 保存子代理池顺序：sourceFirst 时成功来源排首位，否则备用渠道优先。
+func saveContinuationPolicy(t *testing.T, cm *config.ConfigManager, sourceFirst, closeSource bool) {
 	t.Helper()
 	view, err := cm.GetSubagentRouting("responses")
 	if err != nil {
 		t.Fatal(err)
 	}
 	upstreams := cm.GetConfig().ResponsesUpstream
-	view.Policy.Model = model
 	view.Policy.Channels = []config.SubagentRoutingChannel{
 		{ChannelUID: upstreams[1].ChannelUID, Enabled: true},
 		{ChannelUID: upstreams[0].ChannelUID, Enabled: !closeSource},
 	}
-	if model == "sol" {
+	if sourceFirst {
 		view.Policy.Channels[0], view.Policy.Channels[1] = view.Policy.Channels[1], view.Policy.Channels[0]
 	}
 	if _, err := cm.UpdateSubagentRouting("responses", view.Revision, view.Policy); err != nil {
@@ -63,13 +63,13 @@ func TestSubagentResponsesHTTPContinuationRestoresActualModelAndRejectsClosedSou
 	}))
 	defer alternate.Close()
 	cm, sch := newEncryptedAffinityTestScheduler(t, []config.UpstreamConfig{
-		{Name: "source", BaseURL: source.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"sol": "cheap-original", "astra": "strong"}},
+		{Name: "source", BaseURL: source.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"astra": "cheap-original"}},
 		{Name: "alternate", BaseURL: alternate.URL, APIKeys: []string{"b"}, ServiceType: "responses", Status: "active"},
 	})
 	tracker := conversation.NewConversationTracker(time.Hour, 24*time.Hour)
 	defer tracker.Stop()
 	sch.SetConversationTracker(tracker)
-	saveContinuationPolicy(t, cm, "sol", false)
+	saveContinuationPolicy(t, cm, true, false)
 	router := gin.New()
 	router.POST("/v1/responses", Handler(&config.EnvConfig{ProxyAccessKey: "secret", MaxRequestBodySize: 1 << 20}, cm, session.NewSessionManager(time.Hour, 100, 100000), sch))
 	request := func(encrypted bool, want int) {
@@ -91,19 +91,19 @@ func TestSubagentResponsesHTTPContinuationRestoresActualModelAndRejectsClosedSou
 	if model := <-models; model != "cheap-original" {
 		t.Fatal(model)
 	}
-	if saved, ok := tracker.GetSuccessfulChannel("responses", "http-child", "subagent"); !ok || saved.Model != "cheap-original" || saved.RequestModel != "sol" {
+	if saved, ok := tracker.GetSuccessfulChannel("responses", "http-child", "subagent"); !ok || saved.Model != "cheap-original" || saved.RequestModel != "astra" {
 		t.Fatalf("HTTP 成功模型未正确记录: %+v, conversations=%+v", saved, tracker.GetActiveConversations("responses"))
 	}
-	mapping := map[string]string{"sol": "cheap-new", "luna": "new-model", "astra": "strong"}
+	mapping := map[string]string{"astra": "cheap-new"}
 	if _, err := cm.UpdateResponsesUpstream(0, config.UpstreamUpdate{ModelMapping: mapping}); err != nil {
 		t.Fatal(err)
 	}
-	saveContinuationPolicy(t, cm, "luna", false)
+	saveContinuationPolicy(t, cm, false, false)
 	request(true, 200)
 	if model := <-models; model != "cheap-original" {
 		t.Fatalf("续轮改模: %s", model)
 	}
-	saveContinuationPolicy(t, cm, "luna", true)
+	saveContinuationPolicy(t, cm, false, true)
 	request(true, 503)
 	if alternateCalls.Load() != 0 {
 		t.Fatal("密文被发到备用渠道")
@@ -137,13 +137,13 @@ func TestSubagentResponsesNativeWebSocketReconnectRestoresSuccessfulSource(t *te
 	}))
 	defer upstream.Close()
 	cm, sch := newEncryptedAffinityTestScheduler(t, []config.UpstreamConfig{
-		{Name: "source", BaseURL: upstream.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"sol": "cheap-ws", "astra": "strong"}},
+		{Name: "source", BaseURL: upstream.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"astra": "cheap-ws"}},
 		{Name: "alternate", BaseURL: "http://127.0.0.1:1", APIKeys: []string{"b"}, ServiceType: "responses", Status: "active"},
 	})
 	tracker := conversation.NewConversationTracker(time.Hour, 24*time.Hour)
 	defer tracker.Stop()
 	sch.SetConversationTracker(tracker)
-	saveContinuationPolicy(t, cm, "sol", false)
+	saveContinuationPolicy(t, cm, true, false)
 	router := gin.New()
 	router.GET("/v1/responses", WebSocketHandler(&config.EnvConfig{ProxyAccessKey: "secret", MaxRequestBodySize: 1 << 20}, cm, session.NewSessionManager(time.Hour, 100, 100000), sch))
 	server := httptest.NewServer(router)
@@ -178,14 +178,14 @@ func TestSubagentResponsesNativeWebSocketReconnectRestoresSuccessfulSource(t *te
 		}
 		time.Sleep(time.Millisecond)
 	}
-	saveContinuationPolicy(t, cm, "luna", false)
+	saveContinuationPolicy(t, cm, false, false)
 	request("resp_ws", "response.completed")
 	for i := 0; i < 2; i++ {
 		if got := <-models; got != "cheap-ws" {
 			t.Fatalf("WS 改模: %s", got)
 		}
 	}
-	saveContinuationPolicy(t, cm, "luna", true)
+	saveContinuationPolicy(t, cm, false, true)
 	request("resp_ws", "error")
 }
 
@@ -210,7 +210,7 @@ func TestSubagentResponsesFallbackContinuationFollowsRegularSource(t *testing.T)
 	defer pool.Close()
 	cm, sch := newEncryptedAffinityTestScheduler(t, []config.UpstreamConfig{
 		{Name: "regular", BaseURL: regular.URL, APIKeys: []string{"a"}, ServiceType: "responses", Status: "active", ModelMapping: map[string]string{"astra": "regular-strong"}},
-		{Name: "pool", BaseURL: pool.URL, APIKeys: []string{"b"}, ServiceType: "responses", Status: "suspended", ModelMapping: map[string]string{"sol": "pool-cheap"}},
+		{Name: "pool", BaseURL: pool.URL, APIKeys: []string{"b"}, ServiceType: "responses", Status: "suspended", ModelMapping: map[string]string{"astra": "pool-cheap"}},
 	})
 	tracker := conversation.NewConversationTracker(time.Hour, 24*time.Hour)
 	defer tracker.Stop()
@@ -220,7 +220,6 @@ func TestSubagentResponsesFallbackContinuationFollowsRegularSource(t *testing.T)
 		t.Fatal(err)
 	}
 	upstreams := cm.GetConfig().ResponsesUpstream
-	view.Policy.Model = "sol"
 	view.Policy.Channels = []config.SubagentRoutingChannel{{ChannelUID: upstreams[1].ChannelUID, Enabled: true}, {ChannelUID: upstreams[0].ChannelUID, Enabled: false}}
 	if _, err := cm.UpdateSubagentRouting("responses", view.Revision, view.Policy); err != nil {
 		t.Fatal(err)

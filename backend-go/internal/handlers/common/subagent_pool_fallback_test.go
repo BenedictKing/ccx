@@ -20,7 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 子代理池耗尽后按普通请求退回普通池：原请求模型、跳过已失败渠道；显式 X-Channel 不退回。
+// 子代理池耗尽后按普通请求退回普通池：跳过已失败渠道；显式 X-Channel 不退回。
 func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -31,9 +31,9 @@ func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 		wantSent     []string
 		wantFallback bool
 	}{
-		{name: "子代理渠道暂停时按原模型改用普通渠道", poolStatus: "suspended", wantCode: 200, wantSent: []string{"regular:regular-client"}, wantFallback: true},
-		{name: "子代理渠道失败后改用普通渠道且不重试失败渠道", poolStatus: "active", poolFails: true, wantCode: 200, wantSent: []string{"pool:pool-cheap", "regular:regular-client"}, wantFallback: true},
-		{name: "子代理渠道可用时不退回", poolStatus: "active", wantCode: 200, wantSent: []string{"pool:pool-cheap"}},
+		{name: "子代理渠道暂停时改用普通渠道", poolStatus: "suspended", wantCode: 200, wantSent: []string{"regular:regular-client"}, wantFallback: true},
+		{name: "子代理渠道失败后改用普通渠道且不重试失败渠道", poolStatus: "active", poolFails: true, wantCode: 200, wantSent: []string{"pool:pool-client", "regular:regular-client"}, wantFallback: true},
+		{name: "子代理渠道可用时不退回", poolStatus: "active", wantCode: 200, wantSent: []string{"pool:pool-client"}},
 		{name: "显式指定渠道不退回普通池", poolStatus: "suspended", pinChannel: "pool", wantCode: 503},
 	}
 	for _, tc := range cases {
@@ -61,10 +61,10 @@ func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 
 			cfg := config.Config{
 				ChatUpstream: []config.UpstreamConfig{
-					{Name: "pool", ChannelUID: "uid-pool", ServiceType: "openai", BaseURL: pool.URL, APIKeys: []string{"p"}, Status: tc.poolStatus, Priority: 1, ModelMapping: map[string]string{"sol": "pool-cheap", "client": "pool-client"}},
-					{Name: "regular", ChannelUID: "uid-regular", ServiceType: "openai", BaseURL: regular.URL, APIKeys: []string{"r"}, Status: "active", Priority: 2, ModelMapping: map[string]string{"sol": "regular-cheap", "client": "regular-client"}},
+					{Name: "pool", ChannelUID: "uid-pool", ServiceType: "openai", BaseURL: pool.URL, APIKeys: []string{"p"}, Status: tc.poolStatus, Priority: 1, ModelMapping: map[string]string{"client": "pool-client"}},
+					{Name: "regular", ChannelUID: "uid-regular", ServiceType: "openai", BaseURL: regular.URL, APIKeys: []string{"r"}, Status: "active", Priority: 2, ModelMapping: map[string]string{"client": "regular-client"}},
 				},
-				SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Model: "sol", Channels: []config.SubagentRoutingChannel{
+				SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Channels: []config.SubagentRoutingChannel{
 					{ChannelUID: "uid-pool", Enabled: true},
 					{ChannelUID: "uid-regular", Enabled: false},
 				}}},

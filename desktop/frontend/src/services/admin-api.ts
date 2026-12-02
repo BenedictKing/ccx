@@ -247,7 +247,6 @@ export interface SubagentRoutingChannel {
 }
 
 export interface SubagentRoutingPolicy {
-  model: string
   channels: SubagentRoutingChannel[]
 }
 
@@ -259,10 +258,6 @@ export interface SubagentRoutingChannelView {
   status: ChannelStatus
   effectiveState: string
   enabled: boolean
-  requestModel: string
-  resolvedModel: string
-  modelSupported: boolean
-  modelMapping?: Record<string, string>
   siteGroup?: string
   groupMultiplier?: number | null
   rechargeRate?: number | null
@@ -274,8 +269,6 @@ export interface SubagentRoutingView {
   revision: string
   policy: SubagentRoutingPolicy
   channels: SubagentRoutingChannelView[]
-  legacyModels?: Array<{ channelUid: string; channelName: string; model: string }>
-  legacyMixed: boolean
 }
 
 export interface ChannelsResponse {
@@ -724,7 +717,6 @@ export interface ChannelLogEntry {
   parentThreadId?: string    // Codex parent thread id
   agentConfidence?: string   // exact | heuristic
   subagentPolicyApplied?: boolean
-  subagentPolicyModel?: string
   sessionId?: string         // 扁平化会话标识
 }
 

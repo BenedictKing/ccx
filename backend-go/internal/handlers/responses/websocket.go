@@ -240,7 +240,6 @@ func selectResponsesWebSocketChannel(
 			requirement := *baseRequirement
 			contextRequirement = &requirement
 		}
-		channelScheduler.ApplySubagentRoutingProfile(contextRequirement, subagentRouting, apply, cfg)
 		return channelScheduler.SelectChannelWithOptions(c.Request.Context(), scheduler.SelectionOptions{
 			UserID:                userID,
 			Kind:                  scheduler.ChannelKindResponses,
@@ -368,7 +367,7 @@ func serveNativeResponsesWebSocket(
 		return err
 	}
 
-	firstUpstream, firstDecision := common.PinSocketModelMapping(upstreamCopy, firstPayload, agentRole)
+	firstUpstream, firstDecision := common.PinSocketModelMapping(upstreamCopy, firstPayload)
 	firstRequest, err := buildNativeResponsesWebSocketRequest(c, firstUpstream, apiKey, firstPayload, sessionManager)
 	if err != nil {
 		return err
@@ -541,7 +540,7 @@ func copyNativeResponsesClientToUpstream(
 			return errors.New("only text messages are supported")
 		}
 		turn := observer.Begin(payload)
-		pinned, decision := common.PinSocketModelMapping(upstream, payload, agentRole)
+		pinned, decision := common.PinSocketModelMapping(upstream, payload)
 		body, err := buildNativeResponsesWebSocketBody(c, pinned, apiKey, payload, sessionManager)
 		if err != nil {
 			observer.Close(metrics.RoutingStatusFailed)

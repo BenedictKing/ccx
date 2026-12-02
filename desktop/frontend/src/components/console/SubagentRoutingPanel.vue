@@ -10,7 +10,6 @@ import { Bot, GripVertical, Loader2, RefreshCw } from 'lucide-vue-next'
 import { AdminApiError, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import type { SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
-import { resolveMappedModel } from '../../../../../shared/model-mapping'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = defineProps<{ type: TextChannelKind }>()
@@ -21,16 +20,12 @@ const saving = ref(false)
 const activated = ref(false)
 const revision = ref('')
 const channels = ref<SubagentRoutingChannelView[]>([])
-const draftModel = ref('')
-const legacyModels = ref<NonNullable<SubagentRoutingView['legacyModels']>>([])
-const legacyMixed = ref(false)
 const searchQuery = ref('')
 const errorMessage = ref('')
 const draggedUID = ref<string | null>(null)
 let requestSequence = 0
 let latestView: SubagentRoutingView | undefined
 
-const normalizedModel = computed(() => draftModel.value.trim())
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
 const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
@@ -38,14 +33,10 @@ const visibleChannels = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return channels.value.filter(channel => !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query))
 })
-const currentPolicy = () => ({ model: normalizedModel.value, channels: channels.value.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) })
+const policyChannels = (list: SubagentRoutingChannelView[]) => list.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
+const currentPolicy = () => ({ channels: policyChannels(channels.value) })
 // 加载失败时没有服务端视图，禁止把空策略写回。
 const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
-const modelOptions = computed(() => props.type === 'messages'
-  ? ['haiku', 'sonnet', 'opus', 'fable']
-  : props.type === 'gemini'
-    ? ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-pro']
-    : ['sol', 'luna', 'terra', 'astra'])
 
 function viewChannels(view: SubagentRoutingView) {
   return (view.channels || []).filter(channel => channel.status !== 'disabled').map(channel => ({ ...channel, enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled }))
@@ -56,10 +47,6 @@ function applyView(view: SubagentRoutingView) {
   activated.value = view.activated
   revision.value = view.revision
   channels.value = viewChannels(view)
-  const visibleUIDs = new Set(channels.value.map(channel => channel.channelUid))
-  legacyModels.value = (view.legacyModels || []).filter(item => visibleUIDs.has(item.channelUid))
-  legacyMixed.value = view.legacyMixed
-  draftModel.value = view.policy.model
   errorMessage.value = ''
 }
 
@@ -75,11 +62,6 @@ async function load() {
   } finally {
     if (sequence === requestSequence) loading.value = false
   }
-}
-
-function previewModel(channel: SubagentRoutingChannelView) {
-  if (!normalizedModel.value) return t('subagentRouting.keepRequestModel')
-  return resolveMappedModel(normalizedModel.value, channel.modelMapping)
 }
 
 function groupMultiplierTitle(channel: SubagentRoutingChannelView) {
@@ -102,11 +84,11 @@ function drop(targetUID: string) {
 
 function policyChanged() {
   if (!latestView) return true
-  const saved = { model: latestView.policy.model.trim(), channels: viewChannels(latestView).map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled })) }
+  const saved = { channels: policyChannels(viewChannels(latestView)) }
   return JSON.stringify(currentPolicy()) !== JSON.stringify(saved)
 }
 
-// 与普通请求排序一致：拖拽、开关和模型提交后立即写回完整可见策略。
+// 与普通请求排序一致：拖拽和开关变更后立即写回完整可见策略。
 async function persist() {
   if (!canPersist.value || (activated.value && !policyChanged())) return
   const sequence = ++requestSequence
@@ -157,46 +139,25 @@ watch(() => props.type, () => {
 <template>
   <section class="border border-border bg-card/60">
     <div class="space-y-4 p-4">
-      <Alert v-if="!activated && legacyModels.length">
-        <p class="text-xs">{{ t('subagentRouting.legacyHint') }}</p>
-        <div v-if="legacyMixed" class="mt-2 flex flex-wrap gap-2">
-          <span v-for="item in legacyModels" :key="item.channelUid" class="border border-border px-2 py-1 font-mono text-[10px]">
-            {{ item.channelName }}: {{ item.model }}
-          </span>
-        </div>
-      </Alert>
       <Alert v-if="errorMessage" variant="destructive"><p class="text-xs">{{ errorMessage }}</p></Alert>
 
       <Skeleton v-if="loading && !channels.length" class="h-40 w-full rounded-none" />
       <template v-else>
-        <div>
-          <div class="mb-1.5 flex items-center gap-2">
-            <Bot class="h-4 w-4 shrink-0 text-primary" />
-            <label class="text-xs font-semibold" :for="`subagent-model-${type}`" :title="t('subagentRouting.description')">{{ t('subagentRouting.modelLabel') }}</label>
-            <span class="border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
-              {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
-            </span>
-            <div class="flex-1" />
-            <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{ t('subagentRouting.activate') }}</Button>
-            <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load">
-              <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
-            </Button>
-          </div>
-          <Input :id="`subagent-model-${type}`" v-model="draftModel" :disabled="saving || loading" @change="persist" @keydown.enter="persist" :list="`subagent-models-${type}`" :placeholder="t('subagentRouting.keepRequestModel')" />
-          <datalist :id="`subagent-models-${type}`">
-            <option value="">{{ t('subagentRouting.keepRequestModel') }}</option>
-            <option v-for="model in modelOptions" :key="model" :value="model" />
-          </datalist>
-          <p class="mt-1.5 text-[11px] text-muted-foreground">{{ t('subagentRouting.modelHint') }}</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3 border-t border-border pt-3">
-          <span class="text-xs font-bold">{{ t('subagentRouting.channelSequence') }}</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <Bot class="h-4 w-4 shrink-0 text-primary" />
+          <span class="text-xs font-bold" :title="t('subagentRouting.description')">{{ t('subagentRouting.channelSequence') }}</span>
           <span class="font-mono text-xs text-muted-foreground">{{ enabledCount }}/{{ channels.length }}</span>
+          <span class="border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
+            {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
+          </span>
           <span class="text-[11px] text-muted-foreground">{{ t('subagentRouting.dragHint') }}</span>
           <Loader2 v-if="saving" class="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           <div class="flex-1" />
           <Input v-model="searchQuery" class="w-full sm:w-56" :placeholder="t('orchestration.searchPlaceholder')" />
+          <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{ t('subagentRouting.activate') }}</Button>
+          <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load">
+            <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
+          </Button>
         </div>
         <p v-if="!usableCount" class="text-xs text-amber-600 dark:text-amber-400">{{ t('subagentRouting.noEnabled') }}</p>
 
@@ -227,9 +188,6 @@ watch(() => props.type, () => {
                 </Badge>
                 <span class="text-[10px] uppercase text-muted-foreground">{{ channel.serviceType }}</span>
                 <span v-if="channel.status !== 'active'" class="text-[10px] text-amber-600">{{ t(`status.${channel.status === 'suspended' ? 'paused' : channel.status}`) }}</span>
-              </div>
-              <div class="mt-1 break-all font-mono text-[10px] text-muted-foreground">
-                {{ normalizedModel ? `${normalizedModel} → ${previewModel(channel)}` : t('subagentRouting.keepRequestModel') }}
               </div>
             </div>
             <Switch :model-value="channel.enabled" :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="setChannelEnabled(channel, $event)" />

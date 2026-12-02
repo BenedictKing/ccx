@@ -20,7 +20,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func TestSubagentRoutingFailoverKeepsPolicyModel(t *testing.T) {
+// 子代理池内故障转移按策略顺序执行，并沿用请求入口的配置快照。
+func TestSubagentRoutingFailoverKeepsPoolOrderAndSnapshot(t *testing.T) {
 	var cm *config.ConfigManager
 	sentModels := make(chan string, 2)
 	newUpstream := func(name string, fail bool) *httptest.Server {
@@ -31,7 +32,7 @@ func TestSubagentRoutingFailoverKeepsPolicyModel(t *testing.T) {
 			sentModels <- model
 			w.Header().Set("Content-Type", "application/json")
 			if fail {
-				mapping := map[string]string{"sol": "changed-during-retry"}
+				mapping := map[string]string{"client": "changed-during-retry"}
 				if _, err := cm.UpdateChatUpstream(1, config.UpstreamUpdate{ModelMapping: mapping}); err != nil {
 					t.Error(err)
 				}
@@ -49,11 +50,10 @@ func TestSubagentRoutingFailoverKeepsPolicyModel(t *testing.T) {
 
 	cfg := config.Config{
 		ChatUpstream: []config.UpstreamConfig{
-			{Name: "first", ChannelUID: "uid-a", ServiceType: "openai", BaseURL: first.URL, APIKeys: []string{"a"}, Status: "active", Priority: 1, SupportedModels: []string{"sol"}, ModelMapping: map[string]string{"sol": "actual-a"}},
-			{Name: "second", ChannelUID: "uid-b", ServiceType: "openai", BaseURL: second.URL, APIKeys: []string{"b"}, Status: "active", Priority: 0, SupportedModels: []string{"sol"}, ModelMapping: map[string]string{"sol": "actual-b"}},
+			{Name: "first", ChannelUID: "uid-a", ServiceType: "openai", BaseURL: first.URL, APIKeys: []string{"a"}, Status: "active", Priority: 1, SupportedModels: []string{"client"}, ModelMapping: map[string]string{"client": "actual-a"}},
+			{Name: "second", ChannelUID: "uid-b", ServiceType: "openai", BaseURL: second.URL, APIKeys: []string{"b"}, Status: "active", Priority: 0, SupportedModels: []string{"client"}, ModelMapping: map[string]string{"client": "actual-b"}},
 		},
-		SubagentRouting:       map[string]config.SubagentRoutingPolicy{"chat": {Model: "sol", Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-b", Enabled: true}}}},
-		ModelFallbackPolicies: map[string]config.ModelFallbackPolicy{"chat:client": {Protocol: "chat", RequestModel: "client", Models: []string{"client", "strong"}, MaxAttempts: 4, MaxWaitSeconds: 10}},
+		SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-b", Enabled: true}}}},
 	}
 	data, _ := json.Marshal(cfg)
 	path := filepath.Join(t.TempDir(), "config.json")
@@ -105,6 +105,6 @@ func TestSubagentRoutingFailoverKeepsPolicyModel(t *testing.T) {
 		t.Fatalf("首渠道模型=%q", got)
 	}
 	if got := <-sentModels; got != "actual-b" {
-		t.Fatalf("重试改回主模型或顺序错误，模型=%q", got)
+		t.Fatalf("重试顺序错误或未沿用配置快照，模型=%q", got)
 	}
 }

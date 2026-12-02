@@ -122,7 +122,8 @@ func TestModelFallbackWithRealUpstreamAttempts(t *testing.T) {
 	}
 }
 
-func TestSubagentModelOverridesFallbackAndReachesUpstream(t *testing.T) {
+// 子代理非加密续轮沿用普通模型候选链，只是渠道限于子代理池。
+func TestSubagentPoolUsesModelFallbackChain(t *testing.T) {
 	var attempts atomic.Int32
 	var sentModel atomic.Value
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -137,16 +138,16 @@ func TestSubagentModelOverridesFallbackAndReachesUpstream(t *testing.T) {
 
 	channel := config.UpstreamConfig{
 		Name:            "subagent-relay",
+		ChannelUID:      "uid-relay",
 		ServiceType:     "openai",
 		BaseURL:         srv.URL,
 		APIKeys:         []string{"key"},
 		Status:          "active",
-		SupportedModels: []string{"sol"},
-		SubagentModel:   "sol",
-		ModelMapping:    map[string]string{"sol": "subagent-actual"},
+		SupportedModels: []string{"primary"},
 	}
 	cfg := config.Config{
-		ChatUpstream: []config.UpstreamConfig{channel},
+		ChatUpstream:    []config.UpstreamConfig{channel},
+		SubagentRouting: map[string]config.SubagentRoutingPolicy{"chat": {Channels: []config.SubagentRoutingChannel{{ChannelUID: "uid-relay", Enabled: true}}}},
 		ModelFallbackPolicies: map[string]config.ModelFallbackPolicy{
 			"chat:client": {Protocol: "chat", RequestModel: "client", Models: []string{"primary", "backup"}, MaxAttempts: 3, MaxWaitSeconds: 10},
 		},
@@ -191,7 +192,7 @@ func TestSubagentModelOverridesFallbackAndReachesUpstream(t *testing.T) {
 		return MultiChannelAttemptResult{Handled: handled, Attempted: true, SuccessKey: key, SuccessBaseURLIdx: index, FailoverError: failover, Usage: usage, LastError: lastErr}
 	}, nil, nil)
 
-	if recorder.Code != 200 || attempts.Load() != 1 || sentModel.Load() != "subagent-actual" {
+	if recorder.Code != 200 || attempts.Load() != 1 || sentModel.Load() != "primary" {
 		t.Fatalf("status=%d attempts=%d sentModel=%v body=%s", recorder.Code, attempts.Load(), sentModel.Load(), recorder.Body.String())
 	}
 }
