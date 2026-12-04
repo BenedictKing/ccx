@@ -155,12 +155,12 @@ describe('ModelMappingSection', () => {
     const wrapper = mountSection([], true)
     const comboboxes = wrapper.findAllComponents(vuetifyComponents.VCombobox)
 
-    await comboboxes[0].find('input').setValue('custom-codex-model')
-    await comboboxes[1].find('input').setValue('custom-upstream-model')
+    await comboboxes[0].get('input:not([type="hidden"])').setValue('custom-codex-model')
+    await comboboxes[1].get('input:not([type="hidden"])').setValue('custom-upstream-model')
     await nextTick()
 
     const addButton = wrapper.findAll('button').find(button => button.text().includes('app.actions.add'))
-    expect(addButton?.attributes('disabled')).toBeUndefined()
+    expect(addButton?.element.disabled).toBe(false)
     await addButton?.trigger('click')
 
     const events = wrapper.emitted('update:mappingRows')

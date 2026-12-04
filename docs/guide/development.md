@@ -109,7 +109,7 @@ bun run type-check
 bun run lint
 ```
 
-如果需要验证 pnpm 兼容性，可运行 `pnpm install`；日常开发、构建和依赖变更仍以 Bun 为准。
+Web 日常开发和构建使用 Bun。修改 `frontend/package.json` 的依赖后，一并更新 `bun.lock` 与 `pnpm-lock.yaml`。在 `frontend/` 运行 `pnpm install --lockfile-only --no-frozen-lockfile` 更新 pnpm 锁文件，再用 `pnpm install --frozen-lockfile` 验证。
 
 ## Windows 环境建议
 
