@@ -30,8 +30,10 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
-      "sol": "max"
+      "codex-auto-review": "high",
+      "luna": "high",
+      "sol": "high",
+      "terra": "high"
     },
     "reasoningParamStyle": "reasoning",
     "codexNativeToolPassthrough": true,
@@ -46,17 +48,17 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "mimo": {
     "modelMapping": {
       "astra": "mimo-v2.5-pro",
-      "codex-auto-review": "mimo-v2.5-pro",
-      "luna": "mimo-v2.5-pro",
+      "codex-auto-review": "mimo-v2.5",
+      "luna": "mimo-v2.5",
       "sol": "mimo-v2.5-pro",
-      "terra": "mimo-v2.5-pro"
+      "terra": "mimo-v2.5"
     },
     "reasoningMapping": {
-      "astra": "high",
+      "astra": "max",
       "codex-auto-review": "high",
-      "luna": "high",
+      "luna": "medium",
       "mimo-v2.5": "high",
-      "sol": "max",
+      "sol": "high",
       "terra": "high"
     },
     "reasoningParamStyle": "reasoning",
@@ -86,7 +88,7 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "codex-auto-review": "high",
       "luna": "medium",
       "sol": "xhigh",
-      "terra": "medium"
+      "terra": "high"
     },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": true,
@@ -101,14 +103,17 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "dashscope": {
     "modelMapping": {
       "astra": "deepseek-v4-pro",
-      "codex-auto-review": "deepseek-v4-pro",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "deepseek-v4-pro",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max"
+      "codex-auto-review": "high",
+      "luna": "high",
+      "sol": "high",
+      "terra": "high"
     },
     "reasoningParamStyle": "",
     "codexNativeToolPassthrough": false,
@@ -123,14 +128,14 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "opencode-zen": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
+      "codex-auto-review": "high",
       "luna": "high",
       "sol": "high",
       "terra": "high"
@@ -151,14 +156,14 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "opencode-go": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
+      "codex-auto-review": "high",
       "luna": "high",
       "sol": "high",
       "terra": "high"
@@ -185,7 +190,11 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "terra": "kimi-k3.1-pro"
     },
     "reasoningMapping": {
-      "sol": "max"
+      "astra": "max",
+      "codex-auto-review": "high",
+      "luna": "low",
+      "sol": "high",
+      "terra": "high"
     },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": false,
@@ -200,13 +209,17 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "glm": {
     "modelMapping": {
       "astra": "glm-5.4",
-      "codex-auto-review": "glm-5.4",
-      "luna": "glm-5.4",
+      "codex-auto-review": "glm-5.3-flash",
+      "luna": "glm-5.3-flash",
       "sol": "glm-5.4",
-      "terra": "glm-5.4"
+      "terra": "glm-5.3-flash"
     },
     "reasoningMapping": {
-      "sol": "max"
+      "astra": "max",
+      "codex-auto-review": "high",
+      "luna": "low",
+      "sol": "high",
+      "terra": "high"
     },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": false,
@@ -221,9 +234,9 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "sensenova": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {},
@@ -256,9 +269,9 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "modelscope": {
     "modelMapping": {
       "astra": "ZhipuAI/GLM-5.2",
-      "codex-auto-review": "ZhipuAI/GLM-5.2",
+      "codex-auto-review": "deepseek-ai/DeepSeek-V4-Flash",
       "luna": "deepseek-ai/DeepSeek-V4-Flash",
-      "sol": "deepseek-ai/DeepSeek-V4-Flash",
+      "sol": "ZhipuAI/GLM-5.2",
       "terra": "deepseek-ai/DeepSeek-V4-Flash"
     },
     "reasoningMapping": {},
@@ -275,14 +288,14 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   "volc-ark": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
+      "codex-auto-review": "high",
       "luna": "high",
       "minimax-m3": "xhigh",
       "sol": "high",

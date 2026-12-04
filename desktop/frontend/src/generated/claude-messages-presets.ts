@@ -34,8 +34,8 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
-      "opus": "max",
-      "sonnet": "max"
+      "opus": "high",
+      "sonnet": "high"
     },
     "reasoningParamStyle": "reasoning",
     "authHeader": "",
@@ -54,16 +54,16 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
   "mimo": {
     "modelMapping": {
       "fable": "mimo-v2.5-pro",
-      "haiku": "mimo-v2.5-pro",
+      "haiku": "mimo-v2.5",
       "opus": "mimo-v2.5-pro",
-      "sonnet": "mimo-v2.5-pro"
+      "sonnet": "mimo-v2.5"
     },
     "reasoningMapping": {
       "fable": "max",
-      "haiku": "high",
+      "haiku": "medium",
       "mimo-v2.5": "max",
-      "opus": "max",
-      "sonnet": "max"
+      "opus": "high",
+      "sonnet": "high"
     },
     "reasoningParamStyle": "thinking",
     "authHeader": "",
@@ -90,7 +90,7 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
-      "opus": "max",
+      "opus": "high",
       "sonnet": "high"
     },
     "reasoningParamStyle": "reasoning_effort",
@@ -114,9 +114,9 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     },
     "reasoningMapping": {
       "fable": "max",
-      "haiku": "high",
-      "opus": "max",
-      "sonnet": "max"
+      "haiku": "low",
+      "opus": "high",
+      "sonnet": "high"
     },
     "reasoningParamStyle": "reasoning_effort",
     "authHeader": "",
@@ -135,7 +135,7 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "glm-5.2",
       "haiku": "deepseek-v4-flash",
       "opus": "glm-5.2",
-      "sonnet": "glm-5.2"
+      "sonnet": "deepseek-v4-flash"
     },
     "reasoningMapping": {},
     "reasoningParamStyle": "",
@@ -203,14 +203,14 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "glm-5.2",
       "haiku": "deepseek-v4-flash",
       "opus": "glm-5.2",
-      "sonnet": "minimax-m3"
+      "sonnet": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
       "minimax-m3": "max",
-      "opus": "max",
-      "sonnet": "max"
+      "opus": "high",
+      "sonnet": "high"
     },
     "reasoningParamStyle": "reasoning",
     "authHeader": "bearer",
@@ -233,14 +233,14 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "glm-5.2",
       "haiku": "deepseek-v4-flash",
       "opus": "glm-5.2",
-      "sonnet": "minimax-m3"
+      "sonnet": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
       "minimax-m3": "max",
-      "opus": "max",
-      "sonnet": "max"
+      "opus": "high",
+      "sonnet": "high"
     },
     "reasoningParamStyle": "reasoning",
     "authHeader": "bearer",
@@ -263,7 +263,7 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "ZhipuAI/GLM-5.2",
       "haiku": "deepseek-ai/DeepSeek-V4-Flash",
       "opus": "ZhipuAI/GLM-5.2",
-      "sonnet": "ZhipuAI/GLM-5.2"
+      "sonnet": "deepseek-ai/DeepSeek-V4-Flash"
     },
     "reasoningMapping": {},
     "reasoningParamStyle": "",
@@ -285,13 +285,13 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "glm-5.2",
       "haiku": "deepseek-v4-flash",
       "opus": "glm-5.2",
-      "sonnet": "glm-5.2"
+      "sonnet": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
-      "opus": "max",
-      "sonnet": "max",
+      "opus": "high",
+      "sonnet": "high",
       "minimax-m3": "xhigh"
     },
     "reasoningParamStyle": "reasoning",

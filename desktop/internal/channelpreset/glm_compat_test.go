@@ -26,7 +26,7 @@ func TestGLMDefaultsUseChatCompletion(t *testing.T) {
 				if payload.ModelMapping["haiku"] != "glm-5.3-flash" || payload.ModelMapping["sonnet"] != "glm-5.3-flash" {
 					t.Fatalf("wrong flash source categories: %+v", payload.ModelMapping)
 				}
-				if payload.ReasoningMapping["haiku"] != "high" || payload.ReasoningMapping["sonnet"] != "max" {
+				if payload.ReasoningMapping["haiku"] != "low" || payload.ReasoningMapping["sonnet"] != "high" {
 					t.Fatalf("wrong reasoning mapping: %+v", payload.ReasoningMapping)
 				}
 			}
@@ -50,7 +50,7 @@ func TestGLMCodingPlanMessagesUsesChatCompletion(t *testing.T) {
 	if payload.ServiceType != "openai" || payload.BaseURL != "https://open.bigmodel.cn/api/coding/paas/v4#" {
 		t.Fatalf("wrong coding endpoint: %+v", payload)
 	}
-	if payload.ModelMapping["sonnet"] != "glm-5.3-flash" || payload.ReasoningMapping["sonnet"] != "max" || payload.NoVision {
+	if payload.ModelMapping["sonnet"] != "glm-5.3-flash" || payload.ReasoningMapping["sonnet"] != "high" || payload.NoVision {
 		t.Fatalf("wrong coding model config: %+v", payload)
 	}
 }

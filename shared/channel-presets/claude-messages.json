@@ -11,8 +11,8 @@
       "reasoningMapping": {
         "fable": "max",
         "haiku": "high",
-        "opus": "max",
-        "sonnet": "max"
+        "opus": "high",
+        "sonnet": "high"
       },
       "reasoningParamStyle": "reasoning",
       "passbackReasoningContent": false,
@@ -26,16 +26,16 @@
     "mimo": {
       "modelMapping": {
         "fable": "mimo-v2.5-pro",
-        "haiku": "mimo-v2.5-pro",
+        "haiku": "mimo-v2.5",
         "opus": "mimo-v2.5-pro",
-        "sonnet": "mimo-v2.5-pro"
+        "sonnet": "mimo-v2.5"
       },
       "reasoningMapping": {
         "fable": "max",
-        "haiku": "high",
+        "haiku": "medium",
         "mimo-v2.5": "max",
-        "opus": "max",
-        "sonnet": "max"
+        "opus": "high",
+        "sonnet": "high"
       },
       "reasoningParamStyle": "thinking",
       "passbackReasoningContent": true,
@@ -54,7 +54,7 @@
       "reasoningMapping": {
         "fable": "max",
         "haiku": "high",
-        "opus": "max",
+        "opus": "high",
         "sonnet": "high"
       },
       "reasoningParamStyle": "reasoning_effort",
@@ -69,9 +69,9 @@
       },
       "reasoningMapping": {
         "fable": "max",
-        "haiku": "high",
-        "opus": "max",
-        "sonnet": "max"
+        "haiku": "low",
+        "opus": "high",
+        "sonnet": "high"
       },
       "reasoningParamStyle": "reasoning_effort",
       "normalizeSystemRoleToTopLevel": true
@@ -81,7 +81,7 @@
         "fable": "glm-5.2",
         "haiku": "deepseek-v4-flash",
         "opus": "glm-5.2",
-        "sonnet": "glm-5.2"
+        "sonnet": "deepseek-v4-flash"
       },
       "normalizeSystemRoleToTopLevel": true,
       "noVisionModels": ["glm-5.2", "deepseek-v4-flash"],
@@ -118,7 +118,7 @@
         "fable": "glm-5.2",
         "haiku": "deepseek-v4-flash",
         "opus": "glm-5.2",
-        "sonnet": "minimax-m3"
+        "sonnet": "deepseek-v4-flash"
       },
       "serviceType": "openai",
       "authHeader": "bearer",
@@ -126,8 +126,8 @@
         "fable": "max",
         "haiku": "high",
         "minimax-m3": "max",
-        "opus": "max",
-        "sonnet": "max"
+        "opus": "high",
+        "sonnet": "high"
       },
       "reasoningParamStyle": "reasoning",
       "normalizeSystemRoleToTopLevel": true,
@@ -139,7 +139,7 @@
         "fable": "glm-5.2",
         "haiku": "deepseek-v4-flash",
         "opus": "glm-5.2",
-        "sonnet": "minimax-m3"
+        "sonnet": "deepseek-v4-flash"
       },
       "serviceType": "openai",
       "authHeader": "bearer",
@@ -147,8 +147,8 @@
         "fable": "max",
         "haiku": "high",
         "minimax-m3": "max",
-        "opus": "max",
-        "sonnet": "max"
+        "opus": "high",
+        "sonnet": "high"
       },
       "reasoningParamStyle": "reasoning",
       "normalizeSystemRoleToTopLevel": true,
@@ -160,7 +160,7 @@
         "fable": "ZhipuAI/GLM-5.2",
         "haiku": "deepseek-ai/DeepSeek-V4-Flash",
         "opus": "ZhipuAI/GLM-5.2",
-        "sonnet": "ZhipuAI/GLM-5.2"
+        "sonnet": "deepseek-ai/DeepSeek-V4-Flash"
       },
       "normalizeSystemRoleToTopLevel": true,
       "noVisionModels": ["deepseek-ai/DeepSeek-V4-Flash"],
@@ -171,13 +171,13 @@
         "fable": "glm-5.2",
         "haiku": "deepseek-v4-flash",
         "opus": "glm-5.2",
-        "sonnet": "glm-5.2"
+        "sonnet": "deepseek-v4-flash"
       },
       "reasoningMapping": {
         "fable": "max",
         "haiku": "high",
-        "opus": "max",
-        "sonnet": "max",
+        "opus": "high",
+        "sonnet": "high",
         "minimax-m3": "xhigh"
       },
       "reasoningParamStyle": "reasoning",

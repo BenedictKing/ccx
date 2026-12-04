@@ -166,14 +166,14 @@ export const openaiChatPresets: Record<string, OpenAIChatPreset> = {
   "opencode-zen": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
+      "codex-auto-review": "high",
       "luna": "high",
       "sol": "high",
       "terra": "high"
@@ -196,14 +196,14 @@ export const openaiChatPresets: Record<string, OpenAIChatPreset> = {
   "opencode-go": {
     "modelMapping": {
       "astra": "glm-5.2",
-      "codex-auto-review": "glm-5.2",
+      "codex-auto-review": "deepseek-v4-flash",
       "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-flash",
+      "sol": "glm-5.2",
       "terra": "deepseek-v4-flash"
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max",
+      "codex-auto-review": "high",
       "luna": "high",
       "sol": "high",
       "terra": "high"
