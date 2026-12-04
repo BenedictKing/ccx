@@ -46,7 +46,7 @@ describe('网关一键预设', () => {
           })
         } else if (provider === 'minimax') {
           expect(form.modelMapping).toEqual(channelType === 'responses' ? {
-            astra: 'MiniMax-M4', 'codex-auto-review': 'MiniMax-M4', luna: 'MiniMax-M3.1-Flash',
+            astra: 'MiniMax-M4', 'codex-auto-review': 'MiniMax-M3.1-Flash', luna: 'MiniMax-M3.1-Flash',
             sol: 'MiniMax-M3.1-Flash', terra: 'MiniMax-M3.1-Flash',
           } : {
             fable: 'MiniMax-M4', haiku: 'MiniMax-M3.1-Flash', opus: 'MiniMax-M4', sonnet: 'MiniMax-M3.1-Flash',
@@ -56,9 +56,9 @@ describe('网关一键预设', () => {
         }
         if (provider === 'minimax') {
           expect(form.reasoningMapping).toEqual(channelType === 'responses' ? {
-            astra: 'max', 'codex-auto-review': 'max', luna: 'low', sol: 'medium', terra: 'medium',
+            astra: 'max', 'codex-auto-review': 'high', luna: 'medium', sol: 'medium', terra: 'medium',
           } : {
-            fable: 'max', haiku: 'low', opus: 'max', sonnet: 'medium',
+            fable: 'max', haiku: 'medium', opus: 'xhigh', sonnet: 'high',
           })
         } else if (channelType === 'messages') {
           expect(form.reasoningMapping).toEqual({
