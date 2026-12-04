@@ -9,10 +9,11 @@ import { Switch } from '@/components/ui/switch'
 import { Bot, GripVertical, Loader2, RefreshCw } from 'lucide-vue-next'
 import { AdminApiError, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
-import type { SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
+import ActivityChart from '@/components/console/ActivityChart.vue'
+import type { ChannelRecentActivity, SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
-const props = defineProps<{ type: TextChannelKind }>()
+const props = defineProps<{ type: TextChannelKind; activity?: ChannelRecentActivity[] }>()
 const { t } = useLanguage()
 const api = useAdminApi()
 const loading = ref(false)
@@ -32,6 +33,11 @@ const usableCount = computed(() => channels.value.filter(channel => channel.enab
 const visibleChannels = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return channels.value.filter(channel => !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query))
+})
+const activityMap = computed(() => {
+  const map = new Map<number, ChannelRecentActivity>()
+  for (const activity of props.activity ?? []) map.set(activity.channelIndex, activity)
+  return map
 })
 const policyChannels = (list: SubagentRoutingChannelView[]) => list.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
 const currentPolicy = () => ({ channels: policyChannels(channels.value) })
@@ -166,16 +172,17 @@ watch(() => props.type, () => {
             v-for="(channel, index) in visibleChannels"
             :key="channel.channelUid"
             :draggable="!searchQuery.trim() && !saving && !loading"
-            class="grid grid-cols-[20px_28px_minmax(0,1fr)_auto] items-center gap-2 bg-background/50 px-3 py-2.5 transition-opacity"
+            class="relative grid grid-cols-[20px_28px_minmax(0,1fr)_auto] items-center gap-2 overflow-hidden bg-background/50 px-3 py-2.5 transition-opacity"
             :class="{ 'opacity-50': !channel.enabled || draggedUID === channel.channelUid }"
             @dragstart="draggedUID = channel.channelUid"
             @dragover.prevent
             @drop="drop(channel.channelUid)"
             @dragend="draggedUID = null"
           >
-            <GripVertical class="h-4 w-4 cursor-grab text-muted-foreground" />
-            <span class="font-mono text-xs text-muted-foreground">{{ index + 1 }}</span>
-            <div class="min-w-0">
+            <ActivityChart :activity="activityMap.get(channel.channelIndex)" class="opacity-60 dark:opacity-70" />
+            <GripVertical class="relative z-10 h-4 w-4 cursor-grab text-muted-foreground" />
+            <span class="relative z-10 font-mono text-xs text-muted-foreground">{{ index + 1 }}</span>
+            <div class="relative z-10 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="truncate text-xs font-semibold">{{ channel.channelName }}</span>
                 <Badge
@@ -190,7 +197,7 @@ watch(() => props.type, () => {
                 <span v-if="channel.status !== 'active'" class="text-[10px] text-amber-600">{{ t(`status.${channel.status === 'suspended' ? 'paused' : channel.status}`) }}</span>
               </div>
             </div>
-            <Switch :model-value="channel.enabled" :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="setChannelEnabled(channel, $event)" />
+            <Switch class="relative z-10" :model-value="channel.enabled" :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="setChannelEnabled(channel, $event)" />
           </div>
           <div v-if="!channels.length" class="py-8 text-center text-xs text-muted-foreground">{{ t('subagentRouting.noChannels') }}</div>
         </div>

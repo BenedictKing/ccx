@@ -1,42 +1,6 @@
 <template>
   <v-card elevation="0" rounded="lg" class="channel-orchestration" variant="flat">
-    <!--
-      全局共享 gradient 定义（7 档成功率色带）
-      所有渠道的 activity bar 通过 url(#ccx-act-g{0..6}) 引用，
-      避免每个 bar 独立定义 gradient 导致 SVG 节点爆炸（30+ 渠道 × 150 bar = 4500+ 节点）
-    -->
-    <svg class="activity-gradient-defs" aria-hidden="true" width="0" height="0" style="position:absolute;">
-      <defs>
-        <linearGradient id="ccx-act-g0" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(34, 197, 94)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(34, 197, 94)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g1" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(132, 204, 22)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(132, 204, 22)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g2" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(250, 204, 21)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(250, 204, 21)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g3" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(251, 146, 60)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(251, 146, 60)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g4" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(249, 115, 22)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(249, 115, 22)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g5" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(239, 68, 68)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(239, 68, 68)" stop-opacity="0.3" />
-        </linearGradient>
-        <linearGradient id="ccx-act-g6" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="rgb(220, 38, 38)" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="rgb(220, 38, 38)" stop-opacity="0.3" />
-        </linearGradient>
-      </defs>
-    </svg>
+    <ChannelActivityGradientDefs />
 
     <!-- 工具栏：左侧由父级注入的模式切换，右侧搜索 -->
     <div class="orchestration-toolbar">
@@ -93,23 +57,7 @@
               ]"
               @click="toggleChannelChart(element.index)"
             >
-              <!-- SVG activity waveform bar chart background -->
-              <!-- Gradient 定义在组件顶部一次性渲染（见 .activity-gradient-defs），这里只绘制 rect 并引用共享 gradient -->
-              <svg class="activity-chart-bg" preserveAspectRatio="none" viewBox="0 0 150 100">
-                <template v-for="(bar, i) in getActivityBars(element.index)" :key="i">
-                  <rect
-                    v-if="bar.v"
-                    :x="bar.x"
-                    :y="bar.y"
-                    :width="bar.width"
-                    :height="bar.height"
-                    :fill="`url(#ccx-act-g${bar.g})`"
-                    :rx="bar.radius"
-                    :ry="bar.radius"
-                    class="activity-bar"
-                  />
-                </template>
-              </svg>
+              <ChannelActivityBars :bars="getActivityBars(element.index)" />
 
               <!-- Grid content container -->
               <div class="channel-row-content">
@@ -678,6 +626,8 @@ import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import ChannelProbeLatency from './channel-orchestration/ChannelProbeLatency.vue'
 import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMultiplierChip.vue'
+import ChannelActivityGradientDefs from './channel-orchestration/ChannelActivityGradientDefs.vue'
+import ChannelActivityBars from './channel-orchestration/ChannelActivityBars.vue'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useChannelActivity } from '../composables/useChannelActivity'
 import ChannelStatusBadge from './ChannelStatusBadge.vue'

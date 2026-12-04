@@ -2,6 +2,8 @@ import { computed, ref, watch, markRaw, type Ref } from 'vue'
 import type { ChannelRecentActivity, ActivitySegment } from '../services/api'
 import { expandSparseSegments } from '../services/api-helpers'
 
+export type ActivityBar = { x: number; y: number; width: number; height: number; radius: number; g: number; v: 0 | 1 }
+
 /**
  * Activity 可视化相关的状态和计算逻辑。
  * 从 ChannelOrchestration.vue 抽出，降低单文件行数。
@@ -59,8 +61,6 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
   const getChannelActivity = (channelIndex: number): ChannelRecentActivity | undefined => {
     return activityMap.value.get(channelIndex)
   }
-
-  type ActivityBar = { x: number; y: number; width: number; height: number; radius: number; g: number; v: 0 | 1 }
 
   const activityBarsPersistentCache = new Map<number, { segments: ActivitySegment[], bars: ActivityBar[] }>()
 
@@ -136,7 +136,8 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
       }
 
       activityBarsPersistentCache.set(channelIndex, { segments, bars: markRaw(bars) })
-      cache.set(channelIndex, bars)
+      // 复用柱形对象，但以新数组触发纯展示组件在 dashboard 更新后重渲染。
+      cache.set(channelIndex, [...bars])
     }
 
     for (const key of activityBarsPersistentCache.keys()) {

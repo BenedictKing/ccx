@@ -2,6 +2,7 @@
 import { createApp, defineComponent, h, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
+import type { ChannelRecentActivity } from '@/services/admin-api'
 
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
 vi.mock('@/composables/useLanguage', () => ({ useLanguage: () => ({ t: (key: string) => key }) }))
@@ -27,7 +28,7 @@ const draft = {
 }
 function channelView() {
   const channels = ['Match A', 'Hidden', 'Match B'].map((channelName, index) => ({
-    channelUid: String(index), channelName, serviceType: 'responses', enabled: true,
+    channelUid: String(index), channelIndex: index, channelName, serviceType: 'responses', enabled: true,
     status: index === 0 ? 'suspended' : 'active'
   }))
   return { ...draft, channels, policy: { channels: channels.map(channel => ({ channelUid: channel.channelUid, enabled: true })) } }
@@ -48,10 +49,10 @@ afterEach(() => {
   cleanups.splice(0).forEach(cleanup => cleanup())
   vi.clearAllMocks()
 })
-async function renderPanel() {
+async function renderPanel(activity: ChannelRecentActivity[] = []) {
   const container = document.createElement('div')
   document.body.append(container)
-  const app = createApp({ render: () => h(SubagentRoutingPanel, { type: 'responses' }) })
+  const app = createApp({ render: () => h(SubagentRoutingPanel, { type: 'responses', activity }) })
   app.mount(container)
   cleanups.push(() => {
     app.unmount()
@@ -163,5 +164,30 @@ describe('SubagentRoutingPanel', () => {
     const container = await renderPanel()
     expect(container.textContent).toContain('status.paused')
     expect(container.textContent).not.toContain('status.suspended')
+  })
+
+  it('按 channelIndex 显示各渠道的实时请求柱状图', async () => {
+    const makeActivity = (channelIndex: number, failureCount = 0): ChannelRecentActivity => ({
+      channelIndex,
+      segments: {
+        149: {
+          requestCount: 2,
+          successCount: 2 - failureCount,
+          failureCount,
+          inputTokens: 0,
+          outputTokens: 0,
+        },
+      },
+      totalSegs: 150,
+      rpm: 2,
+      tpm: 0,
+    })
+    get.mockResolvedValue(channelView())
+    const container = await renderPanel([makeActivity(0), makeActivity(2, 2)])
+    const channelRows = rows(container)
+
+    expect(channelRows.map(row => row.querySelectorAll('.activity-bar').length)).toEqual([1, 0, 1])
+    expect(channelRows[0].querySelector('.activity-bar')?.getAttribute('fill')).toBe('url(#ccx-act-g0)')
+    expect(channelRows[2].querySelector('.activity-bar')?.getAttribute('fill')).toBe('url(#ccx-act-g6)')
   })
 })

@@ -651,7 +651,11 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <SubagentRoutingPanel v-if="supportsSubagentRouting && channelMode === 'subagent'" :type="type as TextChannelKind" />
+    <SubagentRoutingPanel
+      v-if="supportsSubagentRouting && channelMode === 'subagent'"
+      :type="type as TextChannelKind"
+      :activity="activity"
+    />
 
     <div v-if="channelMode === 'regular' && isInitialLoading" class="space-y-2">
       <Skeleton v-for="i in 5" :key="i" class="h-16 w-full rounded-none" />

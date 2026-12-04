@@ -2,7 +2,7 @@
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, type Channel, type SubagentRoutingView } from '../services/api'
+import { ApiError, type Channel, type ChannelRecentActivity, type SubagentRoutingView } from '../services/api'
 import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
 
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -46,9 +46,9 @@ const view: SubagentRoutingView = {
 }
 
 const wrappers: ReturnType<typeof mount>[] = []
-function mountPanel(availableChannels: Channel[] = []) {
+function mountPanel(availableChannels: Channel[] = [], dashboardRecentActivity: ChannelRecentActivity[] = []) {
   const wrapper = mount(SubagentRoutingPanel, {
-    props: { channelType: 'responses', availableChannels },
+    props: { channelType: 'responses', availableChannels, dashboardRecentActivity },
     attachTo: document.body,
     global: {
       stubs: {
@@ -259,6 +259,37 @@ describe('SubagentRoutingPanel', () => {
     resolveLoad(cloneView())
     await flushPromises()
     expect(wrapper.text()).toContain('A saved')
+  })
+
+  it('按渠道显示实时请求柱状图并跟随 dashboard 更新', async () => {
+    const makeActivity = (channelIndex: number, requestCount: number, failureCount = 0): ChannelRecentActivity => ({
+      channelIndex,
+      segments: {
+        149: {
+          requestCount,
+          successCount: requestCount - failureCount,
+          failureCount,
+          inputTokens: 0,
+          outputTokens: 0,
+        },
+      },
+      totalSegs: 150,
+      rpm: requestCount,
+      tpm: 0,
+    })
+    const wrapper = mountPanel([], [makeActivity(0, 4), makeActivity(1, 2, 2)])
+    await flushPromises()
+
+    let rows = wrapper.findAll('.sa-row')
+    expect(rows[0].findAll('.activity-bar')).toHaveLength(1)
+    expect(rows[0].get('.activity-bar').attributes('fill')).toBe('url(#ccx-act-g0)')
+    expect(rows[1].get('.activity-bar').attributes('fill')).toBe('url(#ccx-act-g6)')
+
+    await wrapper.setProps({ dashboardRecentActivity: [makeActivity(0, 8, 4)] })
+    await flushPromises()
+    rows = wrapper.findAll('.sa-row')
+    expect(rows[0].get('.activity-bar').attributes('fill')).toBe('url(#ccx-act-g3)')
+    expect(rows[1].findAll('.activity-bar')).toHaveLength(0)
   })
 
 })

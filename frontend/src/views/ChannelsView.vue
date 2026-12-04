@@ -3,6 +3,7 @@
     v-if="isSubagentTab"
     :channel-type="channelType as TextChannelKind"
     :available-channels="channelStore.currentChannelsData.channels"
+    :dashboard-recent-activity="channelStore.currentDashboardRecentActivity"
     v-bind="$attrs"
   >
     <template #leading>

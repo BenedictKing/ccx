@@ -19,6 +19,7 @@
 文本协议渠道列表不再单独占用一行 Tab：“普通请求｜子代理”分段切换嵌在各自工具栏最左侧（普通请求页与子代理页均与搜索同行），切换状态写入 `?tab=subagent`；渠道列表不显示“渠道编排”标题和单/多渠道模式标签。Images、Vectors 不显示该切换。Desktop 渠道管理把同一切换放在顶部工具栏“添加渠道”之后，不单独占行，统计格不再显示单/多渠道模式；Desktop 子代理页不单设标题区，启用状态、重新加载（图标按钮）与策略说明（悬停提示）并入工具栏。窄屏下切换按钮隐藏图标、只保留文字。子代理页包含：
 
 - 渠道搜索、顺序、参与开关、共享暂停状态及与普通请求列表一致的分组倍率徽标（视图透出 `siteGroup` / `groupMultiplier`，未设置倍率不显示）；备用池渠道不进入列表，Web 子代理渠道行高、拖拽手柄与序号的间距对齐普通请求列表。
+- 每个子代理渠道行复用普通请求列表的实时请求活动柱状图作为背景，按 `channelIndex` 关联当前协议 dashboard 的 `recentActivity`，拖拽、搜索和重排不得串渠道；柱高表示时间片请求量、颜色表示成功率，无活动数据时保持空白。Web/Desktop 沿用现有 dashboard 轮询，页面不可见或 Desktop 后端停止时随之暂停，不为子代理页新增统计接口或独立轮询。
 - 与普通请求列表一致采用自动保存：拖拽调整顺序结束、切换参与开关后立即以当前 revision 写回完整可见策略，不提供保存/取消按钮与离开确认；Web 序列标题旁提示“拖拽调整优先级，自动保存”，保存中显示进度。
 - 策略未激活时额外显示“启用”按钮，可不做任何调整直接激活当前草稿；任一自动保存也会激活策略。
 - 未启用任何渠道时显示警示但允许保存；无渠道时展示空态。
@@ -109,7 +110,7 @@
 | 旧配置迁移                | 旧子代理模型字段被忽略并告警；旧 override 和驾驶舱不再影响请求。                      |
 | Responses 加密续聊        | HTTP/WS 两轮均恢复成功来源和实际模型；来源不兼容时不跨渠道发送密文。                  |
 | 会话与缓存重启            | conversation 成功来源按保留期恢复；内存 Session 不冒充持久；thinking TTL 和降级正确。 |
-| Web/Desktop 展示          | 加载、空态、无启用、长名称、搜索、窄屏、键盘和保存锁定均可用；备用池条目不展示，Web 子代理行尺寸对齐普通请求。 |
+| Web/Desktop 展示          | 加载、空态、无启用、长名称、搜索、窄屏、键盘和保存锁定均可用；备用池条目不展示，Web 子代理行尺寸对齐普通请求；活动柱按 `channelIndex` 关联并随后台 dashboard 刷新。 |
 
 真实 Codex/Claude Code 子任务与生产上游验收必须单独记录；mock 上游通过只证明网关规则，不代表客户端识别或供应商兼容性已全部验证。
 
@@ -122,9 +123,11 @@
 - 网关拥有清理任务的代码见 `backend-go/main.go`。清理启停、历史隔离和 `store:false` 回写边界分别由 `session/manager_lifecycle_test.go`、`providers/responses_session_test.go` 和 `handlers/responses/handler_session_test.go` 覆盖。
 - 成功来源：`conversation/tracker.go`、`persistence.go`及测试。渠道内 Key 亲和见 `session/trace_affinity.go` 与 `common/upstream_failover_test.go`。
 - Thinking：`thinkingcache/thinking_cache.go`及收集器测试。
-- Web 面板：`SubagentRoutingPanel.vue`及组件测试，模式切换为 `RoutingModeToggle.vue`，由 `ChannelsView.vue` 注入两侧面板的 `leading` 插槽；Desktop 对应面板位于 `desktop/frontend/src/components/`。
+- Web 面板：`SubagentRoutingPanel.vue`及组件测试，模式切换为 `RoutingModeToggle.vue`，由 `ChannelsView.vue` 注入两侧面板的 `leading` 插槽；普通与子代理列表共用 `channel-orchestration/ChannelActivityGradientDefs.vue`、`ChannelActivityBars.vue` 和 `useChannelActivity.ts`。Desktop 对应面板位于 `desktop/frontend/src/components/`，子代理行复用 `console/ActivityChart.vue`，由 `console/ChannelManager.vue` 传入当前协议活动数据。
 - 2026-11-25 实现差异：备用池在配置视图、Web/Desktop 列表、普通候选和加密续聊中统一排除；新增及策略中缺失的非备用渠道默认开启；Web 子代理行高改为 60px，手柄/序号列宽与间距复用普通请求尺寸。
 - 本次验证：`go test ./...`、Web/Desktop 全量组件测试、Web 生产构建、Desktop 类型检查及本次 Web 文件 ESLint 通过；隔离浏览器模拟视图实测两种列表行高均为 60px、手柄至序号间距均为 2px。
 - 未验证项：未调用真实客户端或生产上游；全量 Web ESLint 仍有本任务未修改图表文件中的既有 `ApexCharts` 未定义错误。
 - 2026-12-02 实现差异：移除子代理默认模型（策略 `model`）与渠道级 `subagentModel`，网关不再改写子代理请求模型；子代理阶段非加密续轮沿用普通模型候选链；Web/Desktop 面板移除模型选择、映射预览与旧模型迁移提示，渠道日志移除 `subagentPolicyModel`。
 - 2026-12-02 验证：`go vet ./...`、`go test ./...`、Web/Desktop 全量 vitest、Web/Desktop `vue-tsc`、Web 生产构建及改动文件 ESLint 通过；未调用真实客户端或生产上游。
+- 2026-12-04 实现差异：Web 普通请求页与子代理页共用活动柱展示组件和渐变定义，子代理面板按 `channelIndex` 消费现有 dashboard `recentActivity`；Desktop 子代理行复用 `ActivityChart`，父级传入同一轮询缓存。未新增后端接口或子代理独立轮询，空活动保持空白。
+- 2026-12-04 验证：两端 `vue-tsc`、生产构建和定向组件测试通过，Desktop 全量 vitest 178 项通过；Web 全量 vitest 452/453 项通过，唯一失败为本任务未修改的 `edit-channel/ModelMappingSection.test.ts` 按钮 `disabled` 属性断言。改动文件 ESLint 0 error，保留 `ChannelOrchestration.vue` 既有 3 个未使用变量 warning。真实浏览器核对 Claude 子代理页桌面与 390px 窄屏的活动柱、实时刷新和无横向溢出，并核对普通请求页共享组件未回归；未验证原生 Wails 窗口或真实上游请求。

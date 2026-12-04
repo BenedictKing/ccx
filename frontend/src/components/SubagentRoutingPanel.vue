@@ -1,14 +1,15 @@
 <template>
   <div class="subagent-panel">
+    <ChannelActivityGradientDefs />
     <template v-if="loading && !channels.length">
       <section class="sa-toolbar">
-        <slot name="leading"></slot>
+        <slot name="leading" />
       </section>
       <v-skeleton-loader type="list-item-three-line" class="sa-skeleton" />
     </template>
     <template v-else>
       <section class="sa-toolbar">
-        <slot name="leading"></slot>
+        <slot name="leading" />
         <v-text-field
           v-model="searchQuery"
           density="compact"
@@ -59,6 +60,7 @@
         >
           <template #item="{ element, index }">
             <div v-show="matchesSearch(element)" class="sa-row" :class="{ 'sa-row--off': !element.enabled, 'sa-row--paused': element.status === 'suspended' }">
+              <ChannelActivityBars :bars="getActivityBars(element.channelIndex)" />
               <span class="sa-drag drag-handle" :title="t('subagentRouting.priorityHint')" :aria-label="t('subagentRouting.priorityHint')">
                 <v-icon size="small">mdi-drag-vertical</v-icon>
               </span>
@@ -92,11 +94,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import draggable from 'vuedraggable'
-import { api, ApiError, type Channel, type SubagentRoutingChannelView, type SubagentRoutingView, type TextChannelKind } from '../services/api'
+import { api, ApiError, type Channel, type ChannelRecentActivity, type SubagentRoutingChannelView, type SubagentRoutingView, type TextChannelKind } from '../services/api'
 import { useI18n } from '../i18n'
+import { useGlobalTick } from '../composables/useGlobalTick'
+import { useChannelActivity } from '../composables/useChannelActivity'
 import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMultiplierChip.vue'
+import ChannelActivityGradientDefs from './channel-orchestration/ChannelActivityGradientDefs.vue'
+import ChannelActivityBars from './channel-orchestration/ChannelActivityBars.vue'
 
-const props = defineProps<{ channelType: TextChannelKind; availableChannels?: Channel[] }>()
+const props = defineProps<{ channelType: TextChannelKind; availableChannels?: Channel[]; dashboardRecentActivity?: ChannelRecentActivity[] }>()
 const emit = defineEmits<{ success: [message: string]; error: [message: string] }>()
 const { t } = useI18n()
 const loading = ref(false)
@@ -109,6 +115,13 @@ const errorMessage = ref('')
 let requestSequence = 0
 let pendingLoad = 0
 let latestView: SubagentRoutingView | undefined
+
+const recentActivity = ref<ChannelRecentActivity[]>([])
+const activityUpdateTick = ref(0)
+watch(() => props.dashboardRecentActivity, activity => { recentActivity.value = activity ?? [] }, { immediate: true })
+const { getActivityBars } = useChannelActivity(recentActivity, activityUpdateTick)
+const activityTick = useGlobalTick(2000, 'SubagentRouting-activity')
+activityTick.onTick(() => { activityUpdateTick.value++ })
 
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
@@ -293,6 +306,7 @@ watch(() => props.availableChannels, () => { void load(true) })
 .sa-list-wrap { padding: 12px 0 8px; }
 .sa-list { display: flex; flex-direction: column; gap: 8px; }
 .sa-row {
+  position: relative;
   display: grid;
   grid-template-columns: 28px 28px minmax(0, 1fr) auto;
   align-items: center;
@@ -344,6 +358,13 @@ watch(() => props.availableChannels, () => { void load(true) })
   font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+.sa-drag,
+.sa-rank,
+.sa-row__body,
+.sa-row__tools {
+  position: relative;
+  z-index: 1;
 }
 .sa-row__body { min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
 .sa-row__title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
