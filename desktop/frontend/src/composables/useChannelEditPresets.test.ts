@@ -74,4 +74,25 @@ describe('网关一键预设', () => {
       })
     }
   }
+
+  for (const serviceType of ['openai', 'claude'] as const) {
+    it.each(['deepseek', 'mimo', 'glm', 'kimi'])(`${serviceType} %s 的 Sol 对齐 Opus 推理档位`, provider => {
+      let channelType: 'messages' | 'responses' = 'messages'
+      const form = makeForm(serviceType)
+      const rows = ref<ModelMappingRow[]>([])
+      let id = 0
+      const presets = useChannelEditPresets({ form, channelType: () => channelType, modelMappingRows: rows,
+        nextRowId: () => ++id, supportsOpenAIAdvanced: computed(() => serviceType === 'openai'),
+      })
+      const reasoningOf = (source: string) => rows.value.find(row => row.source === source)?.reasoning
+
+      presets.applyPreset(provider)
+      const opusEffort = reasoningOf('opus')
+      channelType = 'responses'
+      presets.applyPreset(provider)
+
+      expect(reasoningOf('sol')).toBe(opusEffort)
+      expect(reasoningOf('sol')).toBe('max')
+    })
+  }
 })

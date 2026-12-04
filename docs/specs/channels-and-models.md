@@ -46,7 +46,8 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 - 编辑渠道的 GLM 一键模型重定向模板按入口分层：Messages 入口将 `fable`/`opus` 映射到 `glm-5.4`，将 `haiku`/`sonnet` 映射到 `glm-5.3-flash`，推理档位分别为 `max`/`max`/`high`/`max`；Responses 入口将 `astra`/`codex-auto-review`/`luna`/`sol`/`terra` 映射到 `glm-5.4`。GLM 的 Messages、Responses、Chat 模板均不得设置 `noVision`，图片输入直接透传至当前模型。应用模板只更新当前表单草稿，不改写已保存渠道，其他厂商模板保持原映射。
 - 单条模型映射更新在同一次保存中提交目标模型和推理档位；清空推理档位会移除该项覆盖。写盘失败后继续使用原映射，并可用原请求重试。
 - MiniMax 一键模板遵循官方[模型搭配指南](https://platform.minimax.cn/docs/m-plan/model-pairing-guide)的“M4 想和审、M3.1 Flash 查和做”分工，并避免默认堆叠过高推理档位。Messages 将 `fable` 映射到 `MiniMax-M4`（`max`）、`opus` 映射到 `MiniMax-M4`（`xhigh`），`sonnet` 映射到 `MiniMax-M3.1-Flash`（`high`），`haiku` 映射到 `MiniMax-M3.1-Flash`（`medium`）；Responses 将 `astra` 映射到 `MiniMax-M4`（`max`），`sol` 与 Opus 对齐并映射到 `MiniMax-M4`（`xhigh`），`codex-auto-review` 映射到 `MiniMax-M3.1-Flash`（`high`），`terra`/`luna` 映射到 `MiniMax-M3.1-Flash`（`medium`）。OpenAI 兼容入口使用 `reasoning_effort`；两个目标模型均支持视觉，模板不得设置 `noVision`、`noVisionModels` 或视觉回退。Web/Desktop 的 Messages、Claude 上游和 Responses 一键按钮均包含 MiniMax，应用时仍只更新草稿。
-- Messages 的 DeepSeek 模板将四个源模型映射到 `deepseek-flash`，并将 `haiku` 推理档位设为 `high`、其余源模型设为 `max`；Kimi 模板将 `haiku` 映射到 `kimi-for-coding`，其余源模型映射到 `k3.1-pro`，其中 `haiku`/`sonnet` 推理档位为 `high`，`fable`/`opus` 为 `max`。Responses 模板保持原映射与推理配置。
+- Messages 的 DeepSeek 模板将四个源模型映射到 `deepseek-flash`，并将 `haiku` 推理档位设为 `high`、其余源模型设为 `max`；Kimi 模板将 `haiku` 映射到 `kimi-for-coding`，其余源模型映射到 `k3.1-pro`，其中 `haiku`/`sonnet` 推理档位为 `high`，`fable`/`opus` 为 `max`。Responses 模板保持原模型映射。
+- DeepSeek、MiMo、GLM、Kimi 的 Responses `sol` 与 Messages `opus` 对齐为 `max`，只补充或调整推理映射，不改变既有模型映射。MiMo 在 `serviceType=responses` 且 Base URL 为 `xiaomimimo.com` 时，出站仍按既有规则将 `max`/`xhigh` 规范化为 `high`，配置档位与最终出站档位需在观测中区分。
 
 ## 3. 模型解析与能力判定
 

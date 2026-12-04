@@ -1,4 +1,4 @@
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useEditChannelPresets } from './useEditChannelPresets'
 
@@ -75,5 +75,24 @@ describe('网关一键预设', () => {
         expect(sync).toHaveBeenCalledOnce()
       })
     }
+  }
+
+  for (const serviceType of ['openai', 'claude'] as const) {
+    it.each(['deepseek', 'mimo', 'glm', 'kimi'])(`${serviceType} %s 的 Sol 对齐 Opus 推理档位`, provider => {
+      const channelType = ref<'messages' | 'responses'>('messages')
+      const form = makeForm(serviceType)
+      const presets = useEditChannelPresets({ form, channelType: computed(() => channelType.value),
+        supportsOpenAIAdvancedOptions: computed(() => serviceType === 'openai'),
+        syncModelMappingRowsFromForm: vi.fn(),
+      })
+
+      presets.applyPreset(provider)
+      const opusEffort = form.reasoningMapping.opus
+      channelType.value = 'responses'
+      presets.applyPreset(provider)
+
+      expect(form.reasoningMapping.sol).toBe(opusEffort)
+      expect(form.reasoningMapping.sol).toBe('max')
+    })
   }
 })

@@ -11,7 +11,8 @@
       },
       "reasoningMapping": {
         "astra": "max",
-        "codex-auto-review": "max"
+        "codex-auto-review": "max",
+        "sol": "max"
       },
       "reasoningParamStyle": "reasoning",
       "codexToolCompat": false,
@@ -32,7 +33,7 @@
         "codex-auto-review": "high",
         "luna": "high",
         "mimo-v2.5": "high",
-        "sol": "high",
+        "sol": "max",
         "terra": "high"
       },
       "reasoningParamStyle": "reasoning",
@@ -123,6 +124,9 @@
         "sol": "kimi-k3.1-pro",
         "terra": "kimi-k3.1-pro"
       },
+      "reasoningMapping": {
+        "sol": "max"
+      },
       "reasoningParamStyle": "reasoning_effort"
     },
     "glm": {
@@ -132,6 +136,9 @@
         "luna": "glm-5.4",
         "sol": "glm-5.4",
         "terra": "glm-5.4"
+      },
+      "reasoningMapping": {
+        "sol": "max"
       },
       "reasoningParamStyle": "reasoning_effort"
     },

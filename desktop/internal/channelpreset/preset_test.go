@@ -72,6 +72,7 @@ func TestBuildPayload(t *testing.T) {
 				"astra": "deepseek-flash",
 				"luna":  "deepseek-flash",
 			},
+			wantReasoning: map[string]string{"sol": "max"},
 		},
 		{
 			name:                "mimo messages (token plan)",
@@ -137,7 +138,7 @@ func TestBuildPayload(t *testing.T) {
 				"luna":  "mimo-v2.5-pro",
 			},
 			wantReasoning: map[string]string{
-				"sol":       "high",
+				"sol":       "max",
 				"astra":     "high",
 				"mimo-v2.5": "high",
 				"luna":      "high",
@@ -186,6 +187,7 @@ func TestBuildPayload(t *testing.T) {
 				"sol":               "kimi-k3.1-pro",
 				"terra":             "kimi-k3.1-pro",
 			},
+			wantReasoning: map[string]string{"sol": "max"},
 		},
 		{
 			name:           "kimi coding plan responses",
@@ -225,6 +227,7 @@ func TestBuildPayload(t *testing.T) {
 			wantCodex:      true,
 			wantStripCodex: true,
 			wantVision:     false,
+			wantReasoning:  map[string]string{"sol": "max"},
 		},
 		{
 			name:          "minimax chat",

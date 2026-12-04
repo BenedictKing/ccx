@@ -30,7 +30,8 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "max"
+      "codex-auto-review": "max",
+      "sol": "max"
     },
     "reasoningParamStyle": "reasoning",
     "codexNativeToolPassthrough": true,
@@ -55,7 +56,7 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "codex-auto-review": "high",
       "luna": "high",
       "mimo-v2.5": "high",
-      "sol": "high",
+      "sol": "max",
       "terra": "high"
     },
     "reasoningParamStyle": "reasoning",
@@ -183,7 +184,9 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "sol": "kimi-k3.1-pro",
       "terra": "kimi-k3.1-pro"
     },
-    "reasoningMapping": {},
+    "reasoningMapping": {
+      "sol": "max"
+    },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": false,
     "codexToolCompat": true,
@@ -202,7 +205,9 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "sol": "glm-5.4",
       "terra": "glm-5.4"
     },
-    "reasoningMapping": {},
+    "reasoningMapping": {
+      "sol": "max"
+    },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": false,
     "codexToolCompat": true,
