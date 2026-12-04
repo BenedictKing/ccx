@@ -189,12 +189,28 @@ func TestSubagentResponsesNativeWebSocketReconnectRestoresSuccessfulSource(t *te
 	request("resp_ws", "error")
 }
 
-// 子代理池暂停时退回普通池成功，下一轮加密续轮应跟随该来源按普通请求处理，而不是因来源不在子代理池而失败。
+// 子代理池暂停时退回普通池成功，加密续轮仍固定到实际成功来源。
 func TestSubagentResponsesFallbackContinuationFollowsRegularSource(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	models := make(chan string, 4)
 	const response = `{"id":"resp_ok","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],"usage":{"input_tokens":1,"output_tokens":1}}`
 	regular := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isWebSocketUpgrade(r) {
+			conn, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer conn.Close()
+			_, body, err := conn.ReadMessage()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			models <- gjson.GetBytes(body, "model").String()
+			_ = conn.WriteJSON(map[string]any{"type": "response.completed", "response": json.RawMessage(response)})
+			return
+		}
 		body, _ := io.ReadAll(r.Body)
 		models <- gjson.GetBytes(body, "model").String()
 		w.Header().Set("Content-Type", "application/json")
@@ -225,27 +241,63 @@ func TestSubagentResponsesFallbackContinuationFollowsRegularSource(t *testing.T)
 		t.Fatal(err)
 	}
 	router := gin.New()
-	router.POST("/v1/responses", Handler(&config.EnvConfig{ProxyAccessKey: "secret", MaxRequestBodySize: 1 << 20}, cm, session.NewSessionManager(time.Hour, 100, 100000), sch))
-	request := func(input string) {
+	env := &config.EnvConfig{ProxyAccessKey: "secret", MaxRequestBodySize: 1 << 20}
+	sessions := session.NewSessionManager(time.Hour, 100, 100000)
+	router.POST("/v1/responses", Handler(env, cm, sessions, sch))
+	router.GET("/v1/responses", WebSocketHandler(env, cm, sessions, sch))
+	server := httptest.NewServer(router)
+	defer server.Close()
+	request := func(input string, wantStatus int) {
 		t.Helper()
 		r := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"astra","input":`+input+`,`+subagentMetadata+`}`))
 		r.Header.Set("x-api-key", "secret")
 		r.Header.Set("Session_id", "fallback-child")
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, r)
-		if w.Code != 200 {
+		if w.Code != wantStatus {
 			t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 		}
-		if model := <-models; model != "regular-strong" {
-			t.Fatalf("退回普通池应使用原请求模型映射，实际=%s", model)
+		if wantStatus == 200 {
+			if model := <-models; model != "regular-strong" {
+				t.Fatalf("续轮应使用原成功模型，实际=%s", model)
+			}
 		}
 	}
-	request(`[{"role":"user","content":"hello"}]`)
+	request(`[{"role":"user","content":"hello"}]`, 200)
 	if saved, ok := tracker.GetSuccessfulChannel("responses", "fallback-child", "subagent"); !ok || !saved.RegularPoolFallback {
 		t.Fatalf("成功来源未标记普通池退回: %+v", saved)
 	}
-	request(`[{"type":"reasoning","encrypted_content":"sealed+/=="},{"role":"user","content":"continue"}]`)
+	if _, err := cm.UpdateResponsesUpstream(0, config.UpstreamUpdate{
+		ModelMapping: map[string]string{"astra": "regular-remapped"}, BaseURLs: []string{pool.URL, regular.URL},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const continuation = `[{"type":"reasoning","encrypted_content":"sealed+/=="},{"role":"user","content":"continue"}]`
+	request(continuation, 200)
+
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", http.Header{"x-api-key": []string{"secret"}, "Session_id": []string{"fallback-child"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	payload := `{"type":"response.create","model":"astra","previous_response_id":"resp_ok","input":"continue",` + subagentMetadata + `}`
+	if err := conn.WriteMessage(websocket.TextMessage, []byte(payload)); err != nil {
+		t.Fatal(err)
+	}
+	_ = readWebSocketJSONUntilType(t, conn, "response.completed")
+	if model := <-models; model != "regular-strong" {
+		t.Fatalf("WS 重连应使用原成功模型，实际=%s", model)
+	}
+
+	suspended, active := "suspended", "active"
+	if _, err := cm.UpdateResponsesUpstream(0, config.UpstreamUpdate{Status: &suspended}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cm.UpdateResponsesUpstream(1, config.UpstreamUpdate{Status: &active}); err != nil {
+		t.Fatal(err)
+	}
+	request(continuation, 503)
 	if poolCalls.Load() != 0 {
-		t.Fatal("暂停的子代理渠道收到了请求")
+		t.Fatal("续轮请求发到了非来源地址")
 	}
 }

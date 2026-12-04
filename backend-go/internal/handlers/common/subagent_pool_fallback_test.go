@@ -27,6 +27,7 @@ func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 		poolStatus   string
 		poolFails    bool
 		pinChannel   string
+		maxAttempts  int
 		wantCode     int
 		wantSent     []string
 		wantFallback bool
@@ -35,6 +36,7 @@ func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 		{name: "子代理渠道失败后改用普通渠道且不重试失败渠道", poolStatus: "active", poolFails: true, wantCode: 200, wantSent: []string{"pool:pool-client", "regular:regular-client"}, wantFallback: true},
 		{name: "子代理渠道可用时不退回", poolStatus: "active", wantCode: 200, wantSent: []string{"pool:pool-client"}},
 		{name: "显式指定渠道不退回普通池", poolStatus: "suspended", pinChannel: "pool", wantCode: 503},
+		{name: "双池共用一次出站预算", poolStatus: "active", poolFails: true, maxAttempts: 1, wantCode: 500, wantSent: []string{"pool:client"}, wantFallback: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -68,6 +70,14 @@ func TestSubagentPoolFallsBackToRegularPool(t *testing.T) {
 					{ChannelUID: "uid-pool", Enabled: true},
 					{ChannelUID: "uid-regular", Enabled: false},
 				}}},
+			}
+			if tc.maxAttempts > 0 {
+				cfg.ModelFallbackPolicies = map[string]config.ModelFallbackPolicy{"chat:client": {
+					Protocol: "chat", RequestModel: "client", Models: []string{"client"}, MaxAttempts: tc.maxAttempts, MaxWaitSeconds: 10,
+				}}
+				for i := range cfg.ChatUpstream {
+					cfg.ChatUpstream[i].ModelMapping = nil
+				}
 			}
 			data, _ := json.Marshal(cfg)
 			path := filepath.Join(t.TempDir(), "config.json")

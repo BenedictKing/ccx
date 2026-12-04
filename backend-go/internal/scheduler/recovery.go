@@ -18,10 +18,11 @@ type ScheduledRecoveryResult struct {
 
 // SelectionResult 渠道选择结果
 type SelectionResult struct {
-	Upstream     *config.UpstreamConfig
-	ChannelIndex int
-	Reason       string // 选择原因（用于日志）
-	Trace        *SelectionTrace
+	Upstream                     *config.UpstreamConfig
+	ChannelIndex                 int
+	Reason                       string // 选择原因（用于日志）
+	Trace                        *SelectionTrace
+	ContinuesRegularPoolFallback bool // 固定到上一轮从子代理池退回普通池的成功来源
 }
 
 // ContextRequirement 描述当前请求的输入上下文与输出预算。

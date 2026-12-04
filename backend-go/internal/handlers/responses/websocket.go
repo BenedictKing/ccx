@@ -234,7 +234,7 @@ func selectResponsesWebSocketChannel(
 	common.ApplyAgentModelProfile(baseRequirement, model, cfg)
 
 	selectWith := func(apply bool) (*scheduler.SelectionResult, error) {
-		common.SetSubagentRoutingContext(c, subagentRouting, apply, applySubagentRouting && !apply)
+		common.SetSubagentRoutingContext(c, apply, applySubagentRouting && !apply)
 		var contextRequirement *scheduler.ContextRequirement
 		if baseRequirement != nil {
 			requirement := *baseRequirement
@@ -256,11 +256,10 @@ func selectResponsesWebSocketChannel(
 		})
 	}
 
-	// 上一轮已退回普通池成功的加密续轮，跟随来源按普通请求处理
-	if applySubagentRouting && preserveTraceAffinity && channelScheduler.SubagentContinuationFellBack(userID, agentRole) {
-		return selectWith(false)
-	}
 	selection, err := selectWith(applySubagentRouting)
+	if err == nil && selection.ContinuesRegularPoolFallback {
+		common.SetSubagentRoutingContext(c, false, true)
+	}
 	// 原生 WebSocket 只选一次渠道：子代理池选不出时按普通请求退回普通池
 	if err != nil && common.SubagentPoolFallbackAllowed(c, subagentRouting, applySubagentRouting, preserveTraceAffinity) {
 		common.RequestLogf(c, "[Responses-WS-SubagentFallback] 子代理渠道池无可用渠道，按普通请求改用普通渠道池: %v", err)

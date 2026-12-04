@@ -137,9 +137,23 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 	phases := []bool{applySubagentRouting}
 	if SubagentPoolFallbackAllowed(c, subagentRouting, applySubagentRouting, preserveTraceAffinity) {
 		phases = append(phases, false)
-	} else if applySubagentRouting && preserveTraceAffinity && kind == scheduler.ChannelKindResponses && channelScheduler.SubagentContinuationFellBack(userID, agentRole) {
-		// 上一轮已退回普通池成功，加密续轮跟随该来源按普通请求处理
-		phases = []bool{false}
+	}
+	targets := []string{model}
+	policy := channelScheduler.ModelFallbackPolicy(kind, model, c.Param("routePrefix"), cfg)
+	// 加密续轮必须固定成功来源的实际模型，不走普通模型候选链。
+	if (subagentPolicyActive && preserveTraceAffinity) || c.GetHeader("X-Channel") != "" {
+		policy = nil
+	}
+	if policy != nil {
+		targets = policy.Models
+		attempts, seconds := policy.MaxAttempts, policy.MaxWaitSeconds
+		if attempts <= 0 || attempts > 30 {
+			attempts = 6
+		}
+		if seconds <= 0 || seconds > 300 {
+			seconds = 90
+		}
+		c.Set(retryBudgetContextKey, &retryBudget{remaining: attempts, deadline: time.Now().Add(time.Duration(seconds) * time.Second)})
 	}
 	var baseRequirement scheduler.ContextRequirement
 	if contextRequirement != nil {
@@ -153,33 +167,13 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 			}
 			RequestLogf(c, "[%s-SubagentFallback] 子代理渠道池无可用渠道或均已失败，按普通请求改用普通渠道池", apiType)
 		}
-		SetSubagentRoutingContext(c, subagentRouting, applySubagentRouting, subagentPolicyActive && !applySubagentRouting)
+		SetSubagentRoutingContext(c, applySubagentRouting, subagentPolicyActive && !applySubagentRouting)
 		maxChannelAttempts := channelScheduler.GetActiveChannelCount(kind, cfg)
 		if applySubagentRouting && subagentRouting != nil {
 			maxChannelAttempts = len(subagentRouting.Channels)
 			if maxChannelAttempts < 1 {
 				maxChannelAttempts = 1
 			}
-		}
-		targets := []string{model}
-		policy := channelScheduler.ModelFallbackPolicy(kind, model, c.Param("routePrefix"), cfg)
-		// 加密续轮必须固定成功来源的实际模型，不走普通模型候选链。
-		if applySubagentRouting && subagentRouting != nil && preserveTraceAffinity {
-			policy = nil
-		}
-		if c.GetHeader("X-Channel") != "" {
-			policy = nil
-		}
-		if policy != nil {
-			targets = policy.Models
-			attempts, seconds := policy.MaxAttempts, policy.MaxWaitSeconds
-			if attempts <= 0 || attempts > 30 {
-				attempts = 6
-			}
-			if seconds <= 0 || seconds > 300 {
-				seconds = 90
-			}
-			c.Set(retryBudgetContextKey, &retryBudget{remaining: attempts, deadline: time.Now().Add(time.Duration(seconds) * time.Second)})
 		}
 		for _, target := range targets {
 			c.Set("ccxRoutingEffectiveModel", target)
@@ -227,6 +221,9 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 				if err != nil {
 					lastError = err
 					break
+				}
+				if selection.ContinuesRegularPoolFallback {
+					SetSubagentRoutingContext(c, false, true)
 				}
 
 				if policy != nil && selection.Upstream != nil {
@@ -323,7 +320,7 @@ func SubagentPoolFallbackAllowed(c *gin.Context, policy *config.SubagentRoutingP
 const SubagentPoolFallbackKey = "ccxSubagentPoolFallback"
 
 // SetSubagentRoutingContext 记录本次尝试是否应用子代理策略及是否为普通池退回，供渠道日志与成功来源使用。
-func SetSubagentRoutingContext(c *gin.Context, policy *config.SubagentRoutingPolicy, apply, regularPoolFallback bool) {
+func SetSubagentRoutingContext(c *gin.Context, apply, regularPoolFallback bool) {
 	c.Set("ccxSubagentRoutingApplied", apply)
 	c.Set(SubagentPoolFallbackKey, regularPoolFallback)
 }

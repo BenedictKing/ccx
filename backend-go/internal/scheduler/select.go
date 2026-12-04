@@ -62,7 +62,8 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 	} else {
 		cfg = s.ConfigSnapshot()
 	}
-	if err := s.restoreSubagentContinuation(&cfg, &opts); err != nil {
+	continuesRegularPoolFallback, err := s.restoreSubagentContinuation(&cfg, &opts)
+	if err != nil {
 		return nil, err
 	}
 	userID := opts.UserID
@@ -91,6 +92,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		}
 		trace.selectChannel(channelIndex, channelName, reason)
 		result.Trace = trace
+		result.ContinuesRegularPoolFallback = continuesRegularPoolFallback
 		return result
 	}
 
@@ -176,7 +178,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		trace.setStage("default_route_filter", len(activeChannels))
 	}
 
-	activeChannels, err := s.filterChannelsByContext(cfg, activeChannels, kind, model, opts.ContextRequirement, trace)
+	activeChannels, err = s.filterChannelsByContext(cfg, activeChannels, kind, model, opts.ContextRequirement, trace)
 	if err != nil {
 		trace.setStage("context_filter", 0)
 		return nil, traceErr(err)
@@ -391,6 +393,7 @@ func (s *ChannelScheduler) SelectChannelWithOptions(ctx context.Context, opts Se
 		}
 		trace.selectChannel(result.ChannelIndex, channelName, result.Reason)
 		result.Trace = trace
+		result.ContinuesRegularPoolFallback = continuesRegularPoolFallback
 	}
 	if err != nil {
 		err = traceErr(err)

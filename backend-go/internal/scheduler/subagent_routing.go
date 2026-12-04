@@ -9,12 +9,12 @@ import (
 )
 
 // restoreSubagentContinuation 固定成功来源；密文不能通过普通故障转移换上游。
-func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts *SelectionOptions) error {
+func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts *SelectionOptions) (bool, error) {
 	if opts.Kind != ChannelKindResponses || !opts.ApplySubagentRouting || !opts.PreserveTraceAffinity {
-		return nil
+		return false, nil
 	}
-	failure := func(reason string) error {
-		return fmt.Errorf("子代理加密续聊无法恢复成功来源（%s），请恢复原渠道配置或新建任务", reason)
+	failure := func(reason string) (bool, error) {
+		return false, fmt.Errorf("子代理加密续聊无法恢复成功来源（%s），请恢复原渠道配置或新建任务", reason)
 	}
 	if s.conversationTracker == nil {
 		return failure("缺少成功记录")
@@ -23,16 +23,11 @@ func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts 
 	if !ok || source.ChannelUID == "" || source.Model == "" || source.RequestModel == "" {
 		return failure("缺少实际成功模型或渠道 UID")
 	}
-	enabled := false
-	if opts.SubagentRouting != nil {
-		for _, entry := range opts.SubagentRouting.Channels {
-			if entry.ChannelUID == source.ChannelUID {
-				enabled = entry.Enabled
-				break
-			}
-		}
-	}
-	if !enabled {
+	// 普通池退回的成功来源不受子代理参与开关限制，但同样必须固定到该来源。
+	if !source.RegularPoolFallback && (opts.SubagentRouting == nil ||
+		!slices.ContainsFunc(opts.SubagentRouting.Channels, func(entry config.SubagentRoutingChannel) bool {
+			return entry.ChannelUID == source.ChannelUID && entry.Enabled
+		})) {
 		return failure("来源已关闭")
 	}
 	for index := range cfg.ResponsesUpstream {
@@ -40,7 +35,7 @@ func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts 
 		if upstream.ChannelUID != source.ChannelUID {
 			continue
 		}
-		if opts.FailedChannels[index] || config.GetChannelStatus(upstream) != "active" || !s.channelIsRuntimeAvailable(upstream, opts.Kind) {
+		if opts.FailedChannels[index] || config.GetChannelStatus(upstream) != "active" || len(upstream.APIKeys) == 0 {
 			return failure("来源不可用")
 		}
 		if opts.ChannelName != "" && opts.ChannelName != upstream.Name {
@@ -65,12 +60,15 @@ func (s *ChannelScheduler) restoreSubagentContinuation(cfg *config.Config, opts 
 		if source.BaseURL != "" {
 			pinned.BaseURL, pinned.BaseURLs = source.BaseURL, nil
 		}
+		if !s.channelIsRuntimeAvailable(pinned, opts.Kind) {
+			return failure("来源不可用")
+		}
 		cfg.ResponsesUpstream = append([]config.UpstreamConfig(nil), cfg.ResponsesUpstream...)
 		cfg.ResponsesUpstream[index] = *pinned
 		opts.SubagentRouting = &config.SubagentRoutingPolicy{
 			Channels: []config.SubagentRoutingChannel{{ChannelUID: source.ChannelUID, Enabled: true}},
 		}
-		return nil
+		return source.RegularPoolFallback, nil
 	}
 	return failure("来源已删除")
 }
@@ -89,15 +87,6 @@ func (s *ChannelScheduler) RecordSuccessfulResponse(userID, model, agentRole str
 		Model: actualModel, BaseURL: baseURL, ServiceType: upstream.ServiceType,
 		RegularPoolFallback: regularPoolFallback,
 	})
-}
-
-// SubagentContinuationFellBack 判断子代理 Responses 续轮的成功来源是否来自普通池退回。
-func (s *ChannelScheduler) SubagentContinuationFellBack(userID, agentRole string) bool {
-	if s.conversationTracker == nil {
-		return false
-	}
-	source, ok := s.conversationTracker.GetSuccessfulChannel("responses", userID, agentRole)
-	return ok && source.RegularPoolFallback
 }
 
 func (s *ChannelScheduler) ResolveSubagentRouting(kind ChannelKind, agentRole, confidence string) (*config.SubagentRoutingPolicy, bool) {

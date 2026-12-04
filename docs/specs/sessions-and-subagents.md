@@ -78,7 +78,7 @@
 - 成功来源记录渠道 UID、调用时 index/name、请求模型、实际模型、BaseURL 和 serviceType；旧记录允许缺新增字段。
 - `conversation_state.json` 持久保存会话标识、标题/最近用户消息、recap、状态和成功来源；默认闲置 1 小时标记 idle、24 小时过期，停止时 flush。
 - 普通 Trace 亲和保存在内存，默认 30 分钟无活动过期；按路由角色隔离（主对话 / subagent / security_monitor / session_naming，`main` 与空角色共用主对话亲和），上下文桶也隔离，避免大上下文来源污染小请求。
-- 加密续轮优先恢复原成功渠道和实际模型（本轮请求模型同样固定映射到该实际模型）。来源被关闭、策略不再允许或兼容性无法证明时明确失败，不跨渠道发送密文、不降为普通文本、不静默改发其他模型。
+- 子代理加密续轮按成功记录固定渠道 UID、实际模型和记录的 BaseURL，HTTP 与 WebSocket 重连共用此规则。首轮若退回普通池，续轮仍固定到该普通池来源，无需该渠道参与子代理池。来源被关闭、当前适用的池策略不再允许或兼容性无法证明时明确失败，不跨渠道发送密文、不降为普通文本、不静默改发其他模型。
 - 常规 HTTP 代理在渠道内记录会话最近一次成功的 Key。该内存亲和按协议、渠道 UID、会话和路由角色（主对话、subagent 及旁路工具角色）隔离，成功续期，30 分钟未使用过期。新会话按 Key 水位选择；已绑定的会话仅在该 Key 无法使用时切换，切换成功才更新亲和。没有可识别会话的请求按当前水位独立选择。这一规则不改变渠道亲和、显式路由或 Responses 加密续轮的来源选择。
 
 ### Thinking 缓存
@@ -122,6 +122,7 @@
 - Responses 会话：`session/manager.go`、`responses/stream_session.go`、`subagent_continuation_test.go`、`encrypted_affinity_test.go`。
 - 网关拥有清理任务的代码见 `backend-go/main.go`。清理启停、历史隔离和 `store:false` 回写边界分别由 `session/manager_lifecycle_test.go`、`providers/responses_session_test.go` 和 `handlers/responses/handler_session_test.go` 覆盖。
 - 成功来源：`conversation/tracker.go`、`persistence.go`及测试。渠道内 Key 亲和见 `session/trace_affinity.go` 与 `common/upstream_failover_test.go`。
+- 普通池来源的加密续轮由 `scheduler/subagent_routing.go` 固定。`responses/subagent_continuation_test.go` 覆盖 HTTP 与 WS 重连在模型映射和候选地址修改后仍使用原来源，以及来源暂停后的拒绝。
 - Thinking：`thinkingcache/thinking_cache.go`及收集器测试。
 - Web 面板：`SubagentRoutingPanel.vue`及组件测试，模式切换为 `RoutingModeToggle.vue`，由 `ChannelsView.vue` 注入两侧面板的 `leading` 插槽；普通与子代理列表共用 `channel-orchestration/ChannelActivityGradientDefs.vue`、`ChannelActivityBars.vue` 和 `useChannelActivity.ts`。Desktop 对应面板位于 `desktop/frontend/src/components/`，子代理行复用 `console/ActivityChart.vue`，由 `console/ChannelManager.vue` 传入当前协议活动数据。
 - 2026-11-25 实现差异：备用池在配置视图、Web/Desktop 列表、普通候选和加密续聊中统一排除；新增及策略中缺失的非备用渠道默认开启；Web 子代理行高改为 60px，手柄/序号列宽与间距复用普通请求尺寸。
