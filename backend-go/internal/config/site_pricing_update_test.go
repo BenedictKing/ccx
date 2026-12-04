@@ -13,7 +13,7 @@ func TestChannelUpdateFromAPIKeepsSitePricing(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = cm.Close() })
 	snapshot := map[string]SiteModelPrice{"gpt-4o": {Input: 2.5, Output: 10, CacheRead: 1.25, CacheWrite: 3.125}}
-	if err := cm.AddChatUpstream(UpstreamConfig{Name: "site", BaseURL: "https://relay.invalid", APIKeys: []string{"sk-a"}, ServiceType: "openai", SitePricing: snapshot}); err != nil {
+	if err := cm.AddChatUpstream(UpstreamConfig{Name: "site", BaseURL: "https://relay.invalid", APIKeys: []string{"sk-a"}, ServiceType: "openai", SiteAccountUID: "account", SiteGroup: "default", SitePricing: snapshot}); err != nil {
 		t.Fatalf("AddChatUpstream: %v", err)
 	}
 
@@ -35,6 +35,16 @@ func TestChannelUpdateFromAPIKeepsSitePricing(t *testing.T) {
 	}
 	if len(cm.GetConfig().ChatUpstream[0].SitePricing) != 0 {
 		t.Fatalf("internal sync should replace snapshot")
+	}
+	if _, err := cm.UpdateChatUpstream(0, UpstreamUpdate{SitePricing: &snapshot}); err != nil {
+		t.Fatalf("refresh snapshot: %v", err)
+	}
+	group := "vip"
+	if _, err := cm.UpdateChatUpstream(0, UpstreamUpdate{SiteGroup: &group}); err != nil {
+		t.Fatalf("change group: %v", err)
+	}
+	if got := cm.GetConfig().ChatUpstream[0]; got.SiteGroup != group || len(got.SitePricing) != 0 {
+		t.Fatalf("changed group retained old pricing: %+v", got.SitePricing)
 	}
 }
 

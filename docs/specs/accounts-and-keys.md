@@ -27,6 +27,8 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 
 渠道编辑中的账号绑定区允许选择账号、远端分组和匹配的已有 Key：绑定只更新归属与渠道的可信倍率，不隐式创建/删除 Key；解绑保留渠道倍率及推理配置。不同分组应建立独立渠道：Key 行只提供“绑定站点账号”，按其他分组创建渠道副本的入口位于渠道的“分组与倍率”区块，以首个现用 Key 的附加配置为模板。所有创建、验证和对账按钮具有加载、防重复、错误和部分成功状态，窄屏步骤标题可读。
 
+渠道解绑、切换站点账号或分组时清除原 `sitePricing`。复制到其他分组的渠道从空快照开始，等新归属的下次对账填充。历史配置中无绑定账号的残留快照不参与费用估算。
+
 ## 3. 账号、分组与倍率运行逻辑
 
 ### 接入与幂等
@@ -98,6 +100,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 账号与凭证：`siteaccess/store.go`、`credentials.go`及 `store_test.go`。
 - 接入：`provision.go`、`import.go`、`binding.go`及测试。
 - 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`。
+- 站点价格快照的归属失效由 `config/config_utils.go` 和分组复制入口 `siteaccess/binding.go` 处理。对账、解绑与分组复制的回归使用本地测试站点。
 - 站点价格快照：`siteaccess/site_pricing.go`（`/api/pricing` 拉取、筛选与换算）及 `site_pricing_test.go`；假站点契约见 `provision_test.go`。站点公示充值价格由同文件的 `FetchSiteRechargePrice` 读取，在 `reconcile.go` 中与同步时间一并写入，`site_pricing_test.go` 覆盖“不写入渠道”。尚未用真实 new-api 站点验证，fork 的价格字段差异按 `pricing_unavailable` 或跳过处理。
 - 证据与真实验证：`evidence.go`、`verify_request.go`及测试。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。

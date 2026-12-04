@@ -660,11 +660,15 @@ func applyModelCapabilityUpdates(upstream *UpstreamConfig, updates UpstreamUpdat
 //
 // 六类渠道 Update 函数共用，避免新增字段时遗漏其中某一处。
 func applyAPIKeyConfigUpdate(upstream *UpstreamConfig, updates UpstreamUpdate) {
+	previousAccount, previousGroup := upstream.SiteAccountUID, upstream.SiteGroup
 	if updates.SiteAccountUID != nil {
 		upstream.SiteAccountUID = *updates.SiteAccountUID
 	}
 	if updates.SiteGroup != nil {
 		upstream.SiteGroup = *updates.SiteGroup
+	}
+	if upstream.SiteAccountUID != previousAccount || upstream.SiteGroup != previousGroup {
+		upstream.SitePricing = nil
 	}
 	if updates.GroupMultiplier.Present {
 		upstream.GroupMultiplier = cloneGroupMultiplier(updates.GroupMultiplier.Value)

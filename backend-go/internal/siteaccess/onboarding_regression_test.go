@@ -340,7 +340,13 @@ func TestGroupCopyKeepsOriginalAndUsesIndependentKey(t *testing.T) {
 	if _, err := ProvisionProtocol(context.Background(), store, cm, adapter, ProvisionRequest{AccountUID: uid, Protocol: "chat", Groups: []string{"default"}, Models: []string{"gpt-4o"}}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := ReconcileAccount(context.Background(), store, cm, adapter, uid); err != nil {
+		t.Fatal(err)
+	}
 	original := cm.GetConfig().ChatUpstream[0]
+	if len(original.SitePricing) == 0 {
+		t.Fatal("原渠道未同步价格快照")
+	}
 	emptyCopy := ChannelGroupCopyRequest{KeyBindingRequest: KeyBindingRequest{AccountUID: uid, Protocol: "chat", ChannelIndex: 0, APIKey: original.APIKeys[0], Group: "empty"}}
 	if _, err := CopyChannelToGroup(context.Background(), store, cm, adapter, emptyCopy); err == nil || len(cm.GetConfig().ChatUpstream) != 1 {
 		t.Fatal("空模型分组不应创建渠道副本")
@@ -363,6 +369,9 @@ func TestGroupCopyKeepsOriginalAndUsesIndependentKey(t *testing.T) {
 	copy := channels[0]
 	if copy.SiteAccountUID != uid || copy.SiteGroup != "vip" || len(copy.APIKeys) != 1 || copy.APIKeys[0] == original.APIKeys[0] || copy.BillingMultiplier() != 2 {
 		t.Fatalf("副本分组或 Key 不符: %+v", copy)
+	}
+	if len(copy.SitePricing) != 0 || len(channels[1].SitePricing) != len(original.SitePricing) {
+		t.Fatal("价格快照应保留在原分组渠道")
 	}
 	req.ChannelIndex = 1
 	again, err := CopyChannelToGroup(context.Background(), store, cm, adapter, req)

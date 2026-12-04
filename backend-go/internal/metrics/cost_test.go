@@ -120,13 +120,13 @@ func TestCalculateTokenCostUSDWithConfigSitePricingPriority(t *testing.T) {
 		{
 			name:     "site snapshot beats global and uses separate cache write price",
 			model:    "site-model",
-			upstream: &config.UpstreamConfig{SitePricing: site},
+			upstream: &config.UpstreamConfig{SiteAccountUID: "account", SitePricing: site},
 			want:     1 + 2 + 0.5 + 1.25,
 		},
 		{
 			name:  "channel manual price beats site snapshot",
 			model: "site-model",
-			upstream: &config.UpstreamConfig{SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
+			upstream: &config.UpstreamConfig{SiteAccountUID: "account", SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
 				"site-model": {Pricing: &config.ModelPricing{Currency: "USD", InputCacheMissPrice: floatPtr(3), OutputPrice: floatPtr(3)}},
 			}},
 			want: 3 + 3 + 3 + 3,
@@ -134,7 +134,7 @@ func TestCalculateTokenCostUSDWithConfigSitePricingPriority(t *testing.T) {
 		{
 			name:  "channel capability without price falls through to site snapshot",
 			model: "site-model",
-			upstream: &config.UpstreamConfig{SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
+			upstream: &config.UpstreamConfig{SiteAccountUID: "account", SitePricing: site, ModelCapabilities: map[string]config.UpstreamModelCapability{
 				"site-model": {ContextWindowTokens: 1000},
 			}},
 			want: 1 + 2 + 0.5 + 1.25,
@@ -142,13 +142,19 @@ func TestCalculateTokenCostUSDWithConfigSitePricingPriority(t *testing.T) {
 		{
 			name:     "redirected actual model matches site snapshot",
 			model:    "alias",
-			upstream: &config.UpstreamConfig{SitePricing: site, ModelMapping: map[string]string{"alias": "site-model"}},
+			upstream: &config.UpstreamConfig{SiteAccountUID: "account", SitePricing: site, ModelMapping: map[string]string{"alias": "site-model"}},
 			want:     1 + 2 + 0.5 + 1.25,
 		},
 		{
 			name:     "missing site entry falls back to global",
 			model:    "site-model",
-			upstream: &config.UpstreamConfig{SitePricing: map[string]config.SiteModelPrice{"other": {Input: 1}}},
+			upstream: &config.UpstreamConfig{SiteAccountUID: "account", SitePricing: map[string]config.SiteModelPrice{"other": {Input: 1}}},
+			want:     9 + 9 + 9 + 9,
+		},
+		{
+			name:     "old snapshot without binding is ignored",
+			model:    "site-model",
+			upstream: &config.UpstreamConfig{SitePricing: site},
 			want:     9 + 9 + 9 + 9,
 		},
 	}

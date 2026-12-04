@@ -402,6 +402,7 @@ func CopyChannelToGroup(ctx context.Context, store *AccountStore, cfgManager *co
 	clone.Name = uniqueChannelCopyName(protocolChannels(cfgManager, apiType), channel.Name, req.Group)
 	clone.SiteAccountUID = account.UID
 	clone.SiteGroup = req.Group
+	clone.SitePricing = nil
 	clone.GroupMultiplier = &ratio
 	clone.APIKeys = []string{plain}
 	clone.HistoricalAPIKeys = nil

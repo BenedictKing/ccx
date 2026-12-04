@@ -132,4 +132,10 @@ func TestReconcileAccount_SyncsSitePricingAndKeepsSnapshotOnFailure(t *testing.T
 	if rate := cfgManager.GetConfig().ChatUpstream[0].RechargeRate; rate != nil {
 		t.Fatalf("site recharge price must not be written into channel rechargeRate, got %v", *rate)
 	}
+	if err := UnbindExistingChannel(cfgManager, ChannelBindingRequest{Protocol: "chat", ChannelIndex: 0}); err != nil {
+		t.Fatalf("UnbindExistingChannel: %v", err)
+	}
+	if channel := cfgManager.GetConfig().ChatUpstream[0]; channel.SiteAccountUID != "" || len(channel.SitePricing) != 0 {
+		t.Fatalf("unbind left account=%q and prices=%+v", channel.SiteAccountUID, channel.SitePricing)
+	}
 }

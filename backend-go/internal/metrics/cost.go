@@ -49,7 +49,7 @@ func CalculateTokenCostUSDForChannel(model string, upstream *config.UpstreamConf
 
 // lookupSitePrice 先按重定向后的实际模型、再按请求模型精确匹配站点价格快照。
 func lookupSitePrice(upstream *config.UpstreamConfig, actualModel, requestModel string) (config.SiteModelPrice, bool) {
-	if upstream == nil || len(upstream.SitePricing) == 0 {
+	if upstream == nil || upstream.SiteAccountUID == "" {
 		return config.SiteModelPrice{}, false
 	}
 	if price, ok := upstream.SitePricing[actualModel]; ok {
