@@ -47,6 +47,8 @@ func TestResolveAgentModelProfile_LatestBuiltins(t *testing.T) {
 		{"claude-sonnet-5-5", "Claude Sonnet 5.5", 1000000},
 		{"claude-haiku-5-5", "Claude Haiku 5.5", 1000000},
 		{"glm-5.4[1m]", "GLM-5.4", 1048576},
+		{"MiniMax-M4", "MiniMax M4", 1000000},
+		{"MiniMax-M3.1-Flash", "MiniMax M3.1 Flash", 1000000},
 	} {
 		t.Run(tt.model, func(t *testing.T) {
 			profile := ResolveAgentModelProfile(tt.model, nil)
@@ -387,6 +389,66 @@ func TestResolveUpstreamCapability_GLM54Builtin(t *testing.T) {
 	}
 	if resolved.Capability.Pricing != nil {
 		t.Fatalf("Pricing = %+v, want unpublished", resolved.Capability.Pricing)
+	}
+}
+
+func TestResolveUpstreamCapability_MiniMaxM4AndM31FlashBuiltin(t *testing.T) {
+	for _, tt := range []struct {
+		model, display         string
+		maxOutput, recommended int
+		hit, miss, out         float64
+	}{
+		{"MiniMax-M4", "MiniMax M4", 262144, 131072, 0.05, 0.8, 3.1},
+		{"minimax/minimax-m4-20261203", "MiniMax M4", 262144, 131072, 0.05, 0.8, 3.1},
+		{"MiniMax-M3.1-Flash", "MiniMax M3.1 Flash", 524288, 131072, 0.015, 0.15, 0.6},
+		{"minimax-m3.1-flash-preview", "MiniMax M3.1 Flash", 524288, 131072, 0.015, 0.15, 0.6},
+		{"MiniMaxAI/MiniMax-M3.1-Flash@abc", "MiniMax M3.1 Flash", 524288, 131072, 0.015, 0.15, 0.6},
+	} {
+		t.Run(tt.model, func(t *testing.T) {
+			resolved := ResolveUpstreamCapability(tt.model, nil, nil)
+			if !resolved.Known || resolved.Source != "builtin" {
+				t.Fatalf("source = %q known=%v, want builtin known", resolved.Source, resolved.Known)
+			}
+			capability := resolved.Capability
+			if capability.DisplayName != tt.display {
+				t.Fatalf("DisplayName = %q, want %q", capability.DisplayName, tt.display)
+			}
+			// 上下文窗口为官方标注的输入+输出合计窗口。
+			if capability.ContextWindowTokens != 1000000 || capability.MaxOutputTokens != tt.maxOutput || capability.RecommendedOutputTokens != tt.recommended {
+				t.Fatalf("limits = %d/%d/%d, want 1000000/%d/%d", capability.ContextWindowTokens, capability.MaxOutputTokens, capability.RecommendedOutputTokens, tt.maxOutput, tt.recommended)
+			}
+			// 思考始终开启且不可关闭：不得出现 none 档位。
+			if capability.ThinkingMode != "adaptive_always_on" || len(capability.ReasoningEfforts) != 5 {
+				t.Fatalf("thinking = %q %v, want always-on adaptive with five efforts", capability.ThinkingMode, capability.ReasoningEfforts)
+			}
+			for _, effort := range []string{"low", "medium", "high", "xhigh", "max"} {
+				if !containsString(capability.ReasoningEfforts, effort) {
+					t.Errorf("ReasoningEfforts = %v, want %s", capability.ReasoningEfforts, effort)
+				}
+			}
+			for _, name := range []string{"vision", "videoInput", "toolCalls", "reasoning", "contextCaching"} {
+				if !capability.Capabilities[name] {
+					t.Errorf("missing %s capability: %v", name, capability.Capabilities)
+				}
+			}
+			if capability.Pricing == nil {
+				t.Fatal("missing pricing")
+			}
+			assertFloatPointerValue(t, capability.Pricing.InputCacheHitPrice, tt.hit, "cache hit price")
+			assertFloatPointerValue(t, capability.Pricing.InputCacheMissPrice, tt.miss, "cache miss price")
+			assertFloatPointerValue(t, capability.Pricing.OutputPrice, tt.out, "output price")
+		})
+	}
+	for _, model := range []string{"minimax-m40", "minimax-m4-mini", "notminimax-m4", "MiniMax-M3.1", "minimax-m3.1-flashx"} {
+		if resolved := ResolveUpstreamCapability(model, nil, nil); resolved.Known {
+			t.Errorf("unexpected partial match for %q: %s", model, resolved.MatchedPattern)
+		}
+	}
+	// M3.1 条目不得抢占 M3 及其 highspeed 变体。
+	for model, display := range map[string]string{"MiniMax-M3": "MiniMax M3", "minimax-m3-highspeed": "MiniMax M3"} {
+		if resolved := ResolveUpstreamCapability(model, nil, nil); !resolved.Known || resolved.Capability.DisplayName != display {
+			t.Errorf("%s resolved to %q, want %s", model, resolved.Capability.DisplayName, display)
+		}
 	}
 }
 

@@ -2282,6 +2282,71 @@
       }
     },
     {
+      "patterns": ["(?:^|[-/])minimax-m4(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)"],
+      "provider": "minimax",
+      "displayName": "MiniMax M4",
+      "description": "2.74T-parameter (66B active) natively multimodal flagship for long-horizon coding and agentic work. Text, image and video input; thinking is always on and cannot be disabled, with effort from low to max (default max). Output is capped at 131072 recommended / 262144 maximum per the official API reference (OpenRouter lists 524288). temperature is fixed at 1 and top_p at 0.95. Prompt caching is automatic; cache_control markers and the Priority tier are not supported. Open weights had not been released at launch (Dec 3, 2026).",
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 262144,
+      "recommendedOutputTokens": 131072,
+      "thinkingMode": "adaptive_always_on",
+      "reasoningEfforts": ["low", "medium", "high", "xhigh", "max"],
+      "capabilities": {
+        "vision": true,
+        "videoInput": true,
+        "toolCalls": true,
+        "reasoning": true,
+        "contextCaching": true
+      },
+      "pricing": {
+        "unit": "per_1m_tokens_usd",
+        "currency": "USD",
+        "inputCacheMissPrice": 0.8,
+        "outputPrice": 3.1,
+        "inputCacheHitPrice": 0.05
+      },
+      "sources": [
+        "https://www.minimax.io/blog/m4",
+        "https://platform.minimax.io/docs/guides/text-generation",
+        "https://platform.minimax.io/docs/api-reference/text-chat-anthropic",
+        "https://platform.minimax.io/docs/pricing/overview",
+        "https://openrouter.ai/minimax/minimax-m4"
+      ]
+    },
+    {
+      "patterns": ["(?:^|[-/])minimax-m3\\.1-flash(?:-preview)?(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)"],
+      "provider": "minimax",
+      "displayName": "MiniMax M3.1 Flash",
+      "description": "428B-parameter (23B active) natively multimodal everyday model for agentic, coding and long-context tasks, successor to MiniMax M3. Text, image and video input; thinking is always on and cannot be disabled, with effort from low to max (default max). Output is capped at 131072 recommended / 524288 maximum. temperature is fixed at 1 and top_p at 0.95. Prompt caching is automatic; cache_control markers and the Priority tier are not supported. Open weights are on Hugging Face; the retired MiniMax-M3.1-Flash-Preview ID is served by this model.",
+      "contextWindowTokens": 1000000,
+      "maxOutputTokens": 524288,
+      "recommendedOutputTokens": 131072,
+      "thinkingMode": "adaptive_always_on",
+      "reasoningEfforts": ["low", "medium", "high", "xhigh", "max"],
+      "capabilities": {
+        "vision": true,
+        "videoInput": true,
+        "toolCalls": true,
+        "reasoning": true,
+        "contextCaching": true
+      },
+      "pricing": {
+        "unit": "per_1m_tokens_usd",
+        "currency": "USD",
+        "inputCacheMissPrice": 0.15,
+        "outputPrice": 0.6,
+        "inputCacheHitPrice": 0.015
+      },
+      "sources": [
+        "https://www.minimax.io/blog/minimax-m31f",
+        "https://platform.minimax.io/docs/guides/text-generation",
+        "https://platform.minimax.io/docs/api-reference/text-chat-anthropic",
+        "https://platform.minimax.io/docs/pricing/overview",
+        "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash",
+        "https://openrouter.ai/minimax/minimax-m3.1-flash"
+      ]
+    },
+    {
       "patterns": ["(?:^|[-/])minimax-m3(?:-highspeed)?(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)"],
       "provider": "minimax",
       "displayName": "MiniMax M3",

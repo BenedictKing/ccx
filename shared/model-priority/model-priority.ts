@@ -116,6 +116,8 @@ const modelPriorityPatterns: RegExp[] = [
   /kimi-?k2\.6/i,
   /kimi-?k2\.5/i,
   /kimi-?k2-thinking/i,
+  /minimax-?m4/i,
+  /minimax-?m3\.1/i,
   /minimax-?m3/i,
   /minimax-?m2\.7/i,
   /minimax-?m2\.5/i,

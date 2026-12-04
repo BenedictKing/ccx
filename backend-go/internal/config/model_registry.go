@@ -264,6 +264,18 @@ func BuiltinAgentModelProfiles() map[string]AgentModelProfile {
 			MaxOutputTokens:     131072,
 			ReasoningEfforts:    []string{"low", "high", "max"},
 		},
+		"MiniMax-M4*": {
+			DisplayName:         "MiniMax M4",
+			ContextWindowTokens: 1000000,
+			MaxOutputTokens:     262144,
+			ReasoningEfforts:    []string{"low", "medium", "high", "xhigh", "max"},
+		},
+		"MiniMax-M3.1-Flash*": {
+			DisplayName:         "MiniMax M3.1 Flash",
+			ContextWindowTokens: 1000000,
+			MaxOutputTokens:     524288,
+			ReasoningEfforts:    []string{"low", "medium", "high", "xhigh", "max"},
+		},
 		"claude-haiku-4-5*": {
 			DisplayName:         "Claude Haiku 4.5",
 			ContextWindowTokens: 200000,
