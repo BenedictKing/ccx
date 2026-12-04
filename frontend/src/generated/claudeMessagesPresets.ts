@@ -155,13 +155,18 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
   },
   "minimax": {
     "modelMapping": {
-      "fable": "MiniMax-M3",
-      "haiku": "MiniMax-M2.7",
-      "opus": "MiniMax-M3",
-      "sonnet": "MiniMax-M3"
+      "fable": "MiniMax-M4",
+      "haiku": "MiniMax-M3.1-Flash",
+      "opus": "MiniMax-M4",
+      "sonnet": "MiniMax-M3.1-Flash"
     },
-    "reasoningMapping": {},
-    "reasoningParamStyle": "",
+    "reasoningMapping": {
+      "fable": "max",
+      "haiku": "low",
+      "opus": "max",
+      "sonnet": "medium"
+    },
+    "reasoningParamStyle": "reasoning_effort",
     "authHeader": "",
     "passbackReasoningContent": true,
     "passbackThinkingBlocks": false,
@@ -169,7 +174,7 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     "normalizeSystemRoleToTopLevel": true,
     "stripImageGenerationTool": false,
     "normalizeNonstandardChatRoles": false,
-    "noVision": true,
+    "noVision": false,
     "noVisionModels": [],
     "visionFallbackModel": ""
   },

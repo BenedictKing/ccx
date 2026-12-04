@@ -89,14 +89,20 @@
     },
     "minimax": {
       "modelMapping": {
-        "fable": "MiniMax-M3",
-        "haiku": "MiniMax-M2.7",
-        "opus": "MiniMax-M3",
-        "sonnet": "MiniMax-M3"
+        "fable": "MiniMax-M4",
+        "haiku": "MiniMax-M3.1-Flash",
+        "opus": "MiniMax-M4",
+        "sonnet": "MiniMax-M3.1-Flash"
       },
+      "reasoningMapping": {
+        "fable": "max",
+        "haiku": "low",
+        "opus": "max",
+        "sonnet": "medium"
+      },
+      "reasoningParamStyle": "reasoning_effort",
       "passbackReasoningContent": true,
-      "normalizeSystemRoleToTopLevel": true,
-      "noVision": true
+      "normalizeSystemRoleToTopLevel": true
     },
     "dashscope": {
       "modelMapping": {

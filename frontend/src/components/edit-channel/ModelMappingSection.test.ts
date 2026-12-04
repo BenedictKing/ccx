@@ -175,15 +175,15 @@ describe('ModelMappingSection', () => {
   it.each([
     {
       props: { showModelMappingPresets: true, showMessagesOpenAIChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm']],
+      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
     },
     {
       props: { showClaudeChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm']],
+      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
     },
     {
       props: { showCodexResponsesChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm']],
+      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
     },
   ])('按网关约定展示并触发一键预设', async ({ props, presets }) => {
     const wrapper = mountSection([])

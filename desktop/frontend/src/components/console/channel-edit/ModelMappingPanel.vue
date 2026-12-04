@@ -152,7 +152,7 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
       </div>
       <template v-if="showMessagesOpenAIChannelPresets">
         <Button
-          v-for="tag in ['DeepSeek', 'Kimi', 'GLM']"
+          v-for="tag in ['DeepSeek', 'Kimi', 'GLM', 'MiniMax']"
           :key="'messages-openai-' + tag"
           type="button"
           variant="outline"
@@ -165,7 +165,7 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
       </template>
       <template v-if="showClaudeChannelPresets">
         <Button
-          v-for="tag in ['DeepSeek', 'Kimi', 'GLM']"
+          v-for="tag in ['DeepSeek', 'Kimi', 'GLM', 'MiniMax']"
           :key="'claude-' + tag"
           type="button"
           variant="outline"
@@ -178,7 +178,7 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
       </template>
       <template v-if="showCodexResponsesPresets">
         <Button
-          v-for="tag in ['DeepSeek', 'Kimi', 'GLM']"
+          v-for="tag in ['DeepSeek', 'Kimi', 'GLM', 'MiniMax']"
           :key="'codex-' + tag"
           type="button"
           variant="outline"

@@ -20,11 +20,15 @@ describe('网关一键预设', () => {
   for (const channelType of ['messages', 'responses'] as const) {
     for (const serviceType of ['openai', 'claude'] as const) {
       it.each([
-        ['deepseek', 'deepseek-flash'], ['kimi', 'kimi-k3.1-pro'], ['glm', 'glm-5.4'],
+        ['deepseek', 'deepseek-flash'], ['kimi', 'kimi-k3.1-pro'], ['glm', 'glm-5.4'], ['minimax', 'MiniMax-M4'],
       ])(`${channelType}/${serviceType} 按入口选择 %s 源模型类别`, (provider, target) => {
         const form = makeForm(serviceType)
         const rows = ref<ModelMappingRow[]>([])
         let id = 0
+        if (provider === 'minimax') {
+          form.noVision = true
+          form.visionFallbackModel = 'MiniMax-M2.7'
+        }
         useChannelEditPresets({ form, channelType: () => channelType, modelMappingRows: rows,
           nextRowId: () => ++id, supportsOpenAIAdvanced: computed(() => serviceType === 'openai'),
         }).applyPreset(provider)
@@ -39,16 +43,33 @@ describe('网关一键预设', () => {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.target]))).toEqual({
             fable: 'k3.1-pro', haiku: 'kimi-for-coding', opus: 'k3.1-pro', sonnet: 'k3.1-pro',
           })
+        } else if (provider === 'minimax') {
+          expect(Object.fromEntries(rows.value.map(row => [row.source, row.target]))).toEqual(channelType === 'responses' ? {
+            astra: 'MiniMax-M4', 'codex-auto-review': 'MiniMax-M4', luna: 'MiniMax-M3.1-Flash',
+            sol: 'MiniMax-M3.1-Flash', terra: 'MiniMax-M3.1-Flash',
+          } : {
+            fable: 'MiniMax-M4', haiku: 'MiniMax-M3.1-Flash', opus: 'MiniMax-M4', sonnet: 'MiniMax-M3.1-Flash',
+          })
         } else {
           expect(rows.value.every(row => row.target === target)).toBe(true)
         }
-        if (channelType === 'messages') {
+        if (provider === 'minimax') {
+          expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual(channelType === 'responses' ? {
+            astra: 'max', 'codex-auto-review': 'max', luna: 'low', sol: 'medium', terra: 'medium',
+          } : {
+            fable: 'max', haiku: 'low', opus: 'max', sonnet: 'medium',
+          })
+        } else if (channelType === 'messages') {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual({
             fable: 'max', haiku: 'high', opus: 'max', sonnet: provider === 'kimi' ? 'high' : 'max',
           })
         }
         expect(form.serviceType).toBe(serviceType)
         expect(form.noVision).toBe(false)
+        if (provider === 'minimax') {
+          expect(rows.value.every(row => !row.noVision)).toBe(true)
+          expect(form.visionFallbackModel).toBe('')
+        }
         if (provider !== 'deepseek') expect(form.reasoningParamStyle).toBe('reasoning_effort')
       })
     }

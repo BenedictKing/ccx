@@ -51,6 +51,16 @@
           >
             GLM
           </v-btn>
+          <v-btn
+            v-if="showMessagesOpenAIChannelPresets"
+            size="small"
+            variant="tonal"
+            color="secondary"
+            prepend-icon="mdi-lightning-bolt"
+            @click="$emit('apply-preset', 'minimax')"
+          >
+            MiniMax
+          </v-btn>
         </div>
 
         <div v-if="showClaudeChannelPresets" class="d-flex align-center flex-wrap ga-2 mb-4">
@@ -82,6 +92,15 @@
           >
             GLM
           </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="secondary"
+            prepend-icon="mdi-lightning-bolt"
+            @click="$emit('apply-preset', 'minimax')"
+          >
+            MiniMax
+          </v-btn>
         </div>
 
         <div v-if="showCodexResponsesChannelPresets" class="d-flex align-center flex-wrap ga-2 mb-4">
@@ -112,6 +131,15 @@
             @click="$emit('apply-preset', 'glm')"
           >
             GLM
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="secondary"
+            prepend-icon="mdi-lightning-bolt"
+            @click="$emit('apply-preset', 'minimax')"
+          >
+            MiniMax
           </v-btn>
         </div>
 

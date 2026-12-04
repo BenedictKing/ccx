@@ -74,14 +74,20 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   },
   "minimax": {
     "modelMapping": {
-      "astra": "MiniMax-M3",
-      "codex-auto-review": "MiniMax-M3",
-      "luna": "MiniMax-M2.7",
-      "sol": "MiniMax-M2.7",
-      "terra": "MiniMax-M2.7"
+      "astra": "MiniMax-M4",
+      "codex-auto-review": "MiniMax-M4",
+      "luna": "MiniMax-M3.1-Flash",
+      "sol": "MiniMax-M3.1-Flash",
+      "terra": "MiniMax-M3.1-Flash"
     },
-    "reasoningMapping": {},
-    "reasoningParamStyle": "",
+    "reasoningMapping": {
+      "astra": "max",
+      "codex-auto-review": "max",
+      "luna": "low",
+      "sol": "medium",
+      "terra": "medium"
+    },
+    "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": true,
     "codexToolCompat": false,
     "stripCodexClientTools": false,
