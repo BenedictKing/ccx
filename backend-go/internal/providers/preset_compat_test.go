@@ -42,18 +42,24 @@ func TestLatestPresetsReasoningRequests(t *testing.T) {
 			{"low", "low"}, {"high", "high"}, {"max", "max"},
 			{"medium", "high"}, {"xhigh", "max"}, {"none", "low"},
 		} {
-			for _, protocol := range []string{"responses", "messages"} {
-				t.Run(provider+"/"+protocol+"/"+entry.effort, func(t *testing.T) {
+			for _, variant := range []string{"responses-preset", "responses-unmapped", "messages"} {
+				t.Run(provider+"/"+variant+"/"+entry.effort, func(t *testing.T) {
 					presetFile, model, path := "codex-responses", "sol", "/v1/responses"
 					body := map[string]interface{}{"model": model, "input": "hello", "reasoning": map[string]string{"effort": entry.effort}}
 					var p Provider = &ResponsesProvider{}
-					if protocol == "messages" {
+					if variant == "messages" {
 						presetFile, model, path = "claude-messages", "sonnet", "/v1/messages"
 						body = map[string]interface{}{"model": model, "messages": []map[string]string{{"role": "user", "content": "hello"}}}
 						p = &OpenAIProvider{}
 					}
 					upstream := loadSharedPreset(t, presetFile, provider)
-					if protocol == "messages" {
+					want := entry.want
+					switch variant {
+					case "responses-preset":
+						want = "high" // Sol 的模板覆盖优先于客户端推理档位。
+					case "responses-unmapped":
+						delete(upstream.ReasoningMapping, model)
+					case "messages":
 						upstream.ReasoningMapping = map[string]string{model: entry.effort}
 					}
 					raw, _ := json.Marshal(body)
@@ -66,8 +72,8 @@ func TestLatestPresetsReasoningRequests(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if got := gjson.GetBytes(out, "reasoning_effort").String(); got != entry.want {
-						t.Fatalf("reasoning_effort=%q want %q; %s", got, entry.want, out)
+					if got := gjson.GetBytes(out, "reasoning_effort").String(); got != want {
+						t.Fatalf("reasoning_effort=%q want %q; %s", got, want, out)
 					}
 					if gjson.GetBytes(out, "reasoning").Exists() {
 						t.Fatalf("legacy reasoning leaked: %s", out)
