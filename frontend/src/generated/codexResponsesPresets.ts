@@ -77,14 +77,14 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "astra": "MiniMax-M4",
       "codex-auto-review": "MiniMax-M3.1-Flash",
       "luna": "MiniMax-M3.1-Flash",
-      "sol": "MiniMax-M3.1-Flash",
+      "sol": "MiniMax-M4",
       "terra": "MiniMax-M3.1-Flash"
     },
     "reasoningMapping": {
       "astra": "max",
       "codex-auto-review": "high",
       "luna": "medium",
-      "sol": "medium",
+      "sol": "xhigh",
       "terra": "medium"
     },
     "reasoningParamStyle": "reasoning_effort",
