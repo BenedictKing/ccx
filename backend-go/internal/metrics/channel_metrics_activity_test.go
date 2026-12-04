@@ -350,3 +350,46 @@ func TestGetRecentActivityMultiURL_MultipleURLsAndKeys(t *testing.T) {
 		t.Errorf("expected RPM %.4f, got %.4f", expectedRPM, result.RPM)
 	}
 }
+
+func TestGetSubagentRecentActivityMultiURL_OnlyCountsSubagentRequests(t *testing.T) {
+	m := NewMetricsManager()
+	defer m.Stop()
+
+	baseURL := "http://test.com"
+	apiKey := "test-key"
+	now := time.Now()
+
+	m.RecordRequestConnectedWithRoleAt(baseURL, apiKey, "openai", "model", false, now)
+	m.RecordRequestConnectedWithRoleAt(baseURL, apiKey, "openai", "model", false, now)
+	subagentID := m.RecordRequestConnectedWithRoleAt(baseURL, apiKey, "openai", "model", true, now)
+	m.RecordRequestFinalizeFailure(baseURL, apiKey, "openai", subagentID)
+
+	sumRequests := func(activity *ChannelRecentActivity) (requests, failures int64) {
+		for _, seg := range activity.Segments {
+			requests += seg.RequestCount
+			failures += seg.FailureCount
+		}
+		return requests, failures
+	}
+
+	tests := []struct {
+		name         string
+		activity     *ChannelRecentActivity
+		wantRequests int64
+		wantFailures int64
+	}{
+		{"all requests", m.GetRecentActivityMultiURL(0, []string{baseURL}, []string{apiKey}, "openai"), 3, 1},
+		{"subagent only", m.GetSubagentRecentActivityMultiURL(0, []string{baseURL}, []string{apiKey}, "openai"), 1, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests, failures := sumRequests(tt.activity)
+			if requests != tt.wantRequests || failures != tt.wantFailures {
+				t.Fatalf("requests=%d failures=%d, want %d/%d", requests, failures, tt.wantRequests, tt.wantFailures)
+			}
+			if tt.activity.TotalSegs != 150 {
+				t.Fatalf("TotalSegs=%d, want 150", tt.activity.TotalSegs)
+			}
+		})
+	}
+}

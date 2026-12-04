@@ -1229,6 +1229,15 @@ type ChannelRecentActivity struct {
 //   - 自动聚合所有 URL × Key 组合的请求数据
 //   - RPM/TPM 为 15 分钟平均值
 func (m *MetricsManager) GetRecentActivityMultiURL(channelIndex int, baseURLs []string, activeKeys []string, serviceType string) *ChannelRecentActivity {
+	return m.getRecentActivityMultiURL(channelIndex, baseURLs, activeKeys, serviceType, false)
+}
+
+// GetSubagentRecentActivityMultiURL 与 GetRecentActivityMultiURL 相同，但只统计经子代理渠道池路由的请求。
+func (m *MetricsManager) GetSubagentRecentActivityMultiURL(channelIndex int, baseURLs []string, activeKeys []string, serviceType string) *ChannelRecentActivity {
+	return m.getRecentActivityMultiURL(channelIndex, baseURLs, activeKeys, serviceType, true)
+}
+
+func (m *MetricsManager) getRecentActivityMultiURL(channelIndex int, baseURLs []string, activeKeys []string, serviceType string, subagentOnly bool) *ChannelRecentActivity {
 	// 150 段，每段 6 秒 = 900 秒 = 15 分钟
 	const numSegments = 150
 	const segmentDuration = 6 * time.Second
@@ -1265,6 +1274,9 @@ func (m *MetricsManager) GetRecentActivityMultiURL(channelIndex int, baseURLs []
 		for _, record := range metrics.requestHistory {
 			// 检查是否在 [startTime, endTime) 范围内
 			if record.Timestamp.Before(startTime) || !record.Timestamp.Before(endTime) {
+				continue
+			}
+			if subagentOnly && !record.Subagent {
 				continue
 			}
 

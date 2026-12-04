@@ -50,6 +50,7 @@ watch(() => props.type, () => {
 const channels = computed(() => channelsByType.value[props.type]?.channels || [])
 const metrics = computed(() => dashboardCache.value[props.type]?.metrics || [])
 const activity = computed(() => dashboardCache.value[props.type]?.recentActivity || [])
+const subagentActivity = computed(() => dashboardCache.value[props.type]?.subagentRecentActivity || [])
 const stats = computed(() => dashboardCache.value[props.type]?.stats)
 const supportsCapability = computed(() => props.type !== 'images' && props.type !== 'vectors')
 const supportsSubagentRouting = computed(() => ['messages', 'chat', 'responses', 'gemini'].includes(props.type))
@@ -654,7 +655,7 @@ onBeforeUnmount(() => {
     <SubagentRoutingPanel
       v-if="supportsSubagentRouting && channelMode === 'subagent'"
       :type="type as TextChannelKind"
-      :activity="activity"
+      :activity="subagentActivity"
     />
 
     <div v-if="channelMode === 'regular' && isInitialLoading" class="space-y-2">

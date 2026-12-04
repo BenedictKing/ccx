@@ -455,7 +455,7 @@ func TryUpstreamWithAllKeys(
 			bindRoutingAttemptKey(tracker, logRequestID, apiKey, req)
 
 			// TCP 建连开始即计数：将活跃度统计提前到发起上游请求之前
-			requestID := metricsManager.RecordRequestConnected(currentBaseURL, apiKey, metricsServiceType, redirectedModel)
+			requestID := metricsManager.RecordRequestConnectedWithRole(currentBaseURL, apiKey, metricsServiceType, redirectedModel, c.GetBool("ccxSubagentRoutingApplied"))
 			attemptStartedAt := time.Now()
 
 			lifecycleTrace := &RequestLifecycleTrace{

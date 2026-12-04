@@ -642,9 +642,20 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 		}
 
 		// 4. 构建 recentActivity 数据（最近 15 分钟分段活跃度）
+		// 子代理页只展示经子代理渠道池路由的请求，单独返回 subagentRecentActivity（仅文本协议）
+		supportsSubagent := kind == scheduler.ChannelKindMessages || kind == scheduler.ChannelKindChat || kind == scheduler.ChannelKindResponses || kind == scheduler.ChannelKindGemini
 		recentActivity := make([]*metrics.ChannelRecentActivity, len(upstreams))
+		var subagentRecentActivity []*metrics.ChannelRecentActivity
+		if supportsSubagent {
+			subagentRecentActivity = make([]*metrics.ChannelRecentActivity, len(upstreams))
+		}
 		for i, upstream := range upstreams {
-			recentActivity[i] = metricsManager.GetRecentActivityMultiURL(i, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType))
+			baseURLs, apiKeys := upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream)
+			serviceType := scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType)
+			recentActivity[i] = metricsManager.GetRecentActivityMultiURL(i, baseURLs, apiKeys, serviceType)
+			if supportsSubagent {
+				subagentRecentActivity[i] = metricsManager.GetSubagentRecentActivityMultiURL(i, baseURLs, apiKeys, serviceType)
+			}
 		}
 
 		// 5. 当前渠道索引（最近一次运行态调度选择；无请求记录时回退首个活跃渠道）
@@ -652,11 +663,12 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 
 		// 返回合并数据
 		c.JSON(200, gin.H{
-			"channels":       channels,
-			"current":        currentChannel,
-			"metrics":        metricsResult,
-			"stats":          stats,
-			"recentActivity": recentActivity,
+			"channels":               channels,
+			"current":                currentChannel,
+			"metrics":                metricsResult,
+			"stats":                  stats,
+			"recentActivity":         recentActivity,
+			"subagentRecentActivity": subagentRecentActivity,
 		})
 	}
 }

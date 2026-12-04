@@ -19,7 +19,7 @@
 文本协议渠道列表不再单独占用一行 Tab：“普通请求｜子代理”分段切换嵌在各自工具栏最左侧（普通请求页与子代理页均与搜索同行），切换状态写入 `?tab=subagent`；渠道列表不显示“渠道编排”标题和单/多渠道模式标签。Images、Vectors 不显示该切换。Desktop 渠道管理把同一切换放在顶部工具栏“添加渠道”之后，不单独占行，统计格不再显示单/多渠道模式；Desktop 子代理页不单设标题区，启用状态、重新加载（图标按钮）与策略说明（悬停提示）并入工具栏。窄屏下切换按钮隐藏图标、只保留文字。子代理页包含：
 
 - 渠道搜索、顺序、参与开关、共享暂停状态及与普通请求列表一致的分组倍率徽标（视图透出 `siteGroup` / `groupMultiplier`，未设置倍率不显示）；备用池渠道不进入列表，Web 子代理渠道行高、拖拽手柄与序号的间距对齐普通请求列表。
-- 每个子代理渠道行复用普通请求列表的实时请求活动柱状图作为背景，按 `channelIndex` 关联当前协议 dashboard 的 `recentActivity`，拖拽、搜索和重排不得串渠道；柱高表示时间片请求量、颜色表示成功率，无活动数据时保持空白。Web/Desktop 沿用现有 dashboard 轮询，页面不可见或 Desktop 后端停止时随之暂停，不为子代理页新增统计接口或独立轮询。
+- 每个子代理渠道行复用普通请求列表的实时请求活动柱状图作为背景，按 `channelIndex` 关联当前协议 dashboard 的 `subagentRecentActivity`（只统计实际经子代理渠道池路由的上游尝试；退回普通池或普通请求不计入），拖拽、搜索和重排不得串渠道；柱高表示时间片请求量、颜色表示成功率，无活动数据时保持空白。普通请求页继续使用全部请求的 `recentActivity`。Web/Desktop 沿用现有 dashboard 轮询，页面不可见或 Desktop 后端停止时随之暂停，不为子代理页新增统计接口或独立轮询。子代理标记只保存在内存请求历史中，服务重启前的子代理请求不回放到子代理活动柱。
 - 与普通请求列表一致采用自动保存：拖拽调整顺序结束、切换参与开关后立即以当前 revision 写回完整可见策略，不提供保存/取消按钮与离开确认；Web 序列标题旁提示“拖拽调整优先级，自动保存”，保存中显示进度。
 - 策略未激活时额外显示“启用”按钮，可不做任何调整直接激活当前草稿；任一自动保存也会激活策略。
 - 未启用任何渠道时显示警示但允许保存；无渠道时展示空态。
@@ -132,3 +132,5 @@
 - 2026-12-02 验证：`go vet ./...`、`go test ./...`、Web/Desktop 全量 vitest、Web/Desktop `vue-tsc`、Web 生产构建及改动文件 ESLint 通过；未调用真实客户端或生产上游。
 - 2026-12-04 实现差异：Web 普通请求页与子代理页共用活动柱展示组件和渐变定义，子代理面板按 `channelIndex` 消费现有 dashboard `recentActivity`；Desktop 子代理行复用 `ActivityChart`，父级传入同一轮询缓存。未新增后端接口或子代理独立轮询，空活动保持空白。
 - 2026-12-04 验证：两端 `vue-tsc`、生产构建和定向组件测试通过，Desktop 全量 vitest 178 项通过；Web 全量 vitest 452/453 项通过，唯一失败为本任务未修改的 `edit-channel/ModelMappingSection.test.ts` 按钮 `disabled` 属性断言。改动文件 ESLint 0 error，保留 `ChannelOrchestration.vue` 既有 3 个未使用变量 warning。真实浏览器核对 Claude 子代理页桌面与 390px 窄屏的活动柱、实时刷新和无横向溢出，并核对普通请求页共享组件未回归；未验证原生 Wails 窗口或真实上游请求。
+- 2026-12-04 实现差异（子代理活动柱过滤）：`RequestRecord` 新增内存字段 `Subagent`，`upstream_failover.go` 在建连计数时按 `ccxSubagentRoutingApplied` 标记；dashboard 对文本协议额外返回 `subagentRecentActivity`（`metrics.GetSubagentRecentActivityMultiURL`），Web `ChannelsView.vue` 与 Desktop `ChannelManager.vue` 改为向子代理面板传入该字段。
+- 2026-12-04 验证（子代理活动柱过滤）：`go vet` 与 `go test ./internal/metrics/ ./internal/handlers/...` 通过（新增 `TestGetSubagentRecentActivityMultiURL_OnlyCountsSubagentRequests`），两端 `vue-tsc` 通过，Desktop `ChannelManager.test.ts` 新增子代理面板活动来源断言并通过，Web `SubagentRoutingPanel` 与 store 测试通过；未在真实浏览器或真实上游中验证。

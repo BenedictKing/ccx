@@ -27,8 +27,11 @@ const channelsByType = ref({
   responses: { channels: [], current: 0 },
   gemini: { channels: [], current: 0 },
 })
+const regularActivity = [{ channelIndex: 0, segments: {}, totalSegs: 150, rpm: 9, tpm: 0 }]
+const subagentActivity = [{ channelIndex: 0, segments: {}, totalSegs: 150, rpm: 1, tpm: 0 }]
+const subagentPanelActivity = vi.fn()
 const dashboardCache = ref({
-  messages: { metrics: [], stats: { multiChannelMode: false }, recentActivity: [] },
+  messages: { metrics: [], stats: { multiChannelMode: false }, recentActivity: regularActivity, subagentRecentActivity: subagentActivity },
   chat: { metrics: [], stats: undefined, recentActivity: [] },
   images: { metrics: [], stats: undefined, recentActivity: [] },
   vectors: { metrics: [], stats: undefined, recentActivity: [] },
@@ -115,6 +118,21 @@ vi.mock('@/components/ui/skeleton', () => ({
   Skeleton: defineComponent({
     setup() {
       return () => h('div', { 'data-testid': 'skeleton' })
+    },
+  }),
+}))
+
+vi.mock('@/components/console/SubagentRoutingPanel.vue', () => ({
+  default: defineComponent({
+    props: {
+      type: { type: String, required: true },
+      activity: { type: Array, default: undefined },
+    },
+    setup(props) {
+      return () => {
+        subagentPanelActivity(props.activity)
+        return h('div', { 'data-testid': 'subagent-panel' })
+      }
     },
   }),
 }))
@@ -264,6 +282,18 @@ describe('ChannelManager', () => {
 
     expect(chartUpdateData).toHaveBeenCalledTimes(1)
     expect(chartUpdateData).toHaveBeenCalledWith([], expect.any(Object), undefined)
+  })
+
+  it('passes subagent-only activity to the subagent panel', async () => {
+    apiGet.mockResolvedValue(createStatsResponse())
+    mountChannelManager()
+    await nextTick()
+
+    clickButton('subagentRouting.subagentTab')
+    await nextTick()
+
+    expect(root.querySelector('[data-testid="subagent-panel"]')).toBeTruthy()
+    expect(subagentPanelActivity).toHaveBeenLastCalledWith(subagentActivity)
   })
 
   function mountChannelManager(type: ManagedChannelType = 'messages') {

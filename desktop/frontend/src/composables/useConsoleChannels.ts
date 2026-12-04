@@ -27,9 +27,10 @@ type DashboardCache = {
   metrics: ChannelMetrics[]
   stats: SchedulerStatsResponse | undefined
   recentActivity: ChannelRecentActivity[] | undefined
+  subagentRecentActivity: ChannelRecentActivity[] | undefined
 }
 
-const EMPTY_CACHE: DashboardCache = { metrics: [], stats: undefined, recentActivity: undefined }
+const EMPTY_CACHE: DashboardCache = { metrics: [], stats: undefined, recentActivity: undefined, subagentRecentActivity: undefined }
 
 // ===== 模块级单例状态 =====
 
@@ -109,6 +110,7 @@ async function doRefresh(tab: ChannelType) {
       metrics: dashboard.metrics,
       stats: dashboard.stats,
       recentActivity: dashboard.recentActivity,
+      subagentRecentActivity: dashboard.subagentRecentActivity ?? undefined,
     }
     if (visit === pingVisit && tab === activeTab.value) refreshError.value = ''
   } catch (e) {

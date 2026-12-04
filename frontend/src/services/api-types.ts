@@ -252,6 +252,7 @@ export interface ChannelDashboardResponse {
   metrics: ChannelMetrics[]
   stats: SchedulerStatsResponse
   recentActivity?: ChannelRecentActivity[]  // 最近 15 分钟分段活跃度
+  subagentRecentActivity?: ChannelRecentActivity[] | null  // 仅经子代理渠道池路由的活跃度（文本协议）
 }
 
 export interface SchedulerStatsResponse {

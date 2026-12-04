@@ -96,6 +96,16 @@ func (m *MetricsManager) RecordRequestConnected(baseURL, apiKey, serviceType str
 
 // RecordRequestConnectedAt 与 RecordRequestConnected 相同，但允许注入时间戳（用于测试）。
 func (m *MetricsManager) RecordRequestConnectedAt(baseURL, apiKey, serviceType string, model string, timestamp time.Time) uint64 {
+	return m.RecordRequestConnectedWithRoleAt(baseURL, apiKey, serviceType, model, false, timestamp)
+}
+
+// RecordRequestConnectedWithRole 与 RecordRequestConnected 相同，并标记本次尝试是否经子代理渠道池路由。
+func (m *MetricsManager) RecordRequestConnectedWithRole(baseURL, apiKey, serviceType string, model string, subagent bool) uint64 {
+	return m.RecordRequestConnectedWithRoleAt(baseURL, apiKey, serviceType, model, subagent, time.Now())
+}
+
+// RecordRequestConnectedWithRoleAt 与 RecordRequestConnectedWithRole 相同，但允许注入时间戳（用于测试）。
+func (m *MetricsManager) RecordRequestConnectedWithRoleAt(baseURL, apiKey, serviceType string, model string, subagent bool, timestamp time.Time) uint64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -115,6 +125,7 @@ func (m *MetricsManager) RecordRequestConnectedAt(baseURL, apiKey, serviceType s
 		FailureClass: FailureClassNone,
 		Model:        model,
 		pending:      true,
+		Subagent:     subagent,
 	})
 	metrics.pendingHistoryIdx[requestID] = len(metrics.requestHistory) - 1
 

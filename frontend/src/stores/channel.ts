@@ -59,6 +59,7 @@ export const useChannelStore = defineStore('channel', () => {
   const currentDashboardMetrics = computed(() => currentDashboard.value?.metrics ?? [])
   const currentDashboardStats = computed(() => currentDashboard.value?.stats)
   const currentDashboardRecentActivity = computed(() => currentDashboard.value?.recentActivity)
+  const currentDashboardSubagentRecentActivity = computed(() => currentDashboard.value?.subagentRecentActivity ?? undefined)
 
   // 活跃渠道数（仅 active 状态）
   const activeChannelCount = computed(() => {
@@ -289,6 +290,7 @@ export const useChannelStore = defineStore('channel', () => {
     currentDashboardMetrics,
     currentDashboardStats,
     currentDashboardRecentActivity,
+    currentDashboardSubagentRecentActivity,
     activeChannelCount,
     failoverChannelCount,
 
