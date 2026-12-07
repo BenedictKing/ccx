@@ -212,12 +212,15 @@ type SiteModelPrice struct {
 
 // ModelPricing 描述模型公开计费信息，单位与币种由 unit/currency 标明。
 type ModelPricing struct {
-	Unit                string             `json:"unit,omitempty"`
-	Currency            string             `json:"currency,omitempty"`
-	InputCacheHitPrice  *float64           `json:"inputCacheHitPrice,omitempty"`
-	InputCacheMissPrice *float64           `json:"inputCacheMissPrice,omitempty"`
-	OutputPrice         *float64           `json:"outputPrice,omitempty"`
-	Tiers               []ModelPricingTier `json:"tiers,omitempty"`
+	Unit                string   `json:"unit,omitempty"`
+	Currency            string   `json:"currency,omitempty"`
+	InputCacheHitPrice  *float64 `json:"inputCacheHitPrice,omitempty"`
+	InputCacheMissPrice *float64 `json:"inputCacheMissPrice,omitempty"`
+	OutputPrice         *float64 `json:"outputPrice,omitempty"`
+	// 缓存写入单价（5 分钟 / 1 小时 TTL）；未配置时按输入价的 1.25 倍 / 2 倍估算。
+	CacheCreation5mPrice *float64           `json:"cacheCreation5mPrice,omitempty"`
+	CacheCreation1hPrice *float64           `json:"cacheCreation1hPrice,omitempty"`
+	Tiers                []ModelPricingTier `json:"tiers,omitempty"`
 }
 
 // ModelPricingTier 描述按输入 token 规模区分的模型阶梯计费。
@@ -228,6 +231,9 @@ type ModelPricingTier struct {
 	InputCacheHitPrice  *float64 `json:"inputCacheHitPrice,omitempty"`
 	InputCacheMissPrice *float64 `json:"inputCacheMissPrice,omitempty"`
 	OutputPrice         *float64 `json:"outputPrice,omitempty"`
+	// 阶梯缓存写入单价；未配置时按阶梯输入价推导，阶梯也未配置输入价时沿用基础价。
+	CacheCreation5mPrice *float64 `json:"cacheCreation5mPrice,omitempty"`
+	CacheCreation1hPrice *float64 `json:"cacheCreation1hPrice,omitempty"`
 }
 
 // ContextRoutingConfig 控制上下文路由过滤。

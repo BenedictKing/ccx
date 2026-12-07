@@ -150,7 +150,7 @@
                         <span
                           v-if="(log.cacheCreationTokens || 0) > 0"
                           class="log-cache__item log-cache__item--write"
-                          :title="t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens!) })"
+                          :title="cacheWriteTitle(log)"
                         >
                           <span class="log-cache__tag">W</span>{{ formatTokenCount(log.cacheCreationTokens!) }}
                         </span>
@@ -310,7 +310,7 @@
                         <dt>{{ t('channelLogs.cacheRead') }}</dt><dd>{{ formatTokenCount(log.cacheReadTokens!) }}</dd>
                       </div>
                       <div v-if="(log.cacheCreationTokens || 0) > 0" class="log-detail-row">
-                        <dt>{{ t('channelLogs.cacheWrite') }}</dt><dd>{{ formatTokenCount(log.cacheCreationTokens!) }}</dd>
+                        <dt>{{ t('channelLogs.cacheWrite') }}</dt><dd>{{ formatTokenCount(log.cacheCreationTokens!) }}<template v-if="cacheWriteTtlSplit(log)">（{{ cacheWriteTtlSplit(log) }}）</template></dd>
                       </div>
                       <div v-if="log.tokensPerSecond" class="log-detail-row">
                         <dt>TPS</dt><dd>{{ formatTokensPerSecond(log.tokensPerSecond) }}</dd>
@@ -549,6 +549,20 @@ const formatDurationSeconds = (durationMs: number): string => {
 }
 
 const formatTokenCount = (value: number): string => value.toLocaleString()
+
+// 上游给出缓存 TTL 分档时返回“5 分钟 X · 1 小时 Y”，否则返回空串
+const cacheWriteTtlSplit = (log: ChannelLogEntry): string => {
+  const fiveMinute = log.cacheCreation5mTokens || 0
+  const oneHour = log.cacheCreation1hTokens || 0
+  if (fiveMinute <= 0 && oneHour <= 0) return ''
+  return t('channelLogs.cacheWriteTtlSplit', { fiveMinute: formatTokenCount(fiveMinute), oneHour: formatTokenCount(oneHour) })
+}
+
+const cacheWriteTitle = (log: ChannelLogEntry): string => {
+  const detail = t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens || 0) })
+  const split = cacheWriteTtlSplit(log)
+  return split ? `${detail}（${split}）` : detail
+}
 
 const fallbackContextTokens = (log: ChannelLogEntry): number => {
   if (log.contextTokens || log.inputTokens || log.cacheCreationTokens || log.cacheReadTokens) return 0

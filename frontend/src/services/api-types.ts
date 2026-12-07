@@ -625,6 +625,8 @@ export interface ChannelLogEntry {
   inputTokens?: number
   outputTokens?: number
   cacheCreationTokens?: number
+  cacheCreation5mTokens?: number  // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时才有）
+  cacheCreation1hTokens?: number  // 缓存写入中 1 小时 TTL 的部分（上游给出分档时才有）
   cacheReadTokens?: number
   contextTokens?: number
   estimatedContextTokens?: number

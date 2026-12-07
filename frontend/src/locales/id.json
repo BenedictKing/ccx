@@ -585,6 +585,7 @@
   "channelLogs.cacheReadDetail": "Pembacaan cache {tokens} tokens",
   "channelLogs.cacheWrite": "Cache W",
   "channelLogs.cacheWriteDetail": "Penulisan cache {tokens} tokens",
+  "channelLogs.cacheWriteTtlSplit": "5 menit {fiveMinute} · 1 jam {oneHour}",
   "channelLogs.tpsDetail": "Output {output} tokens ÷ waktu generasi setelah byte pertama",
   "channelLogs.cache": "Cache",
   "channelLogs.col.time": "Waktu",

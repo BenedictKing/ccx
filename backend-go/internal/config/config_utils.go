@@ -792,6 +792,14 @@ func cloneAgentModelProfile(profile AgentModelProfile) AgentModelProfile {
 	return profile
 }
 
+func cloneFloatPointer(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	value := *v
+	return &value
+}
+
 func cloneUpstreamModelCapability(capability UpstreamModelCapability) UpstreamModelCapability {
 	capability.ReasoningEfforts = slices.Clone(capability.ReasoningEfforts)
 	if capability.Capabilities != nil {
@@ -803,33 +811,20 @@ func cloneUpstreamModelCapability(capability UpstreamModelCapability) UpstreamMo
 	}
 	if capability.Pricing != nil {
 		pricing := *capability.Pricing
-		if capability.Pricing.InputCacheHitPrice != nil {
-			value := *capability.Pricing.InputCacheHitPrice
-			pricing.InputCacheHitPrice = &value
-		}
-		if capability.Pricing.InputCacheMissPrice != nil {
-			value := *capability.Pricing.InputCacheMissPrice
-			pricing.InputCacheMissPrice = &value
-		}
-		if capability.Pricing.OutputPrice != nil {
-			value := *capability.Pricing.OutputPrice
-			pricing.OutputPrice = &value
-		}
-		if capability.Pricing.Tiers != nil {
-			pricing.Tiers = slices.Clone(capability.Pricing.Tiers)
+		pricing.InputCacheHitPrice = cloneFloatPointer(pricing.InputCacheHitPrice)
+		pricing.InputCacheMissPrice = cloneFloatPointer(pricing.InputCacheMissPrice)
+		pricing.OutputPrice = cloneFloatPointer(pricing.OutputPrice)
+		pricing.CacheCreation5mPrice = cloneFloatPointer(pricing.CacheCreation5mPrice)
+		pricing.CacheCreation1hPrice = cloneFloatPointer(pricing.CacheCreation1hPrice)
+		if pricing.Tiers != nil {
+			pricing.Tiers = slices.Clone(pricing.Tiers)
 			for i := range pricing.Tiers {
-				if pricing.Tiers[i].InputCacheHitPrice != nil {
-					value := *pricing.Tiers[i].InputCacheHitPrice
-					pricing.Tiers[i].InputCacheHitPrice = &value
-				}
-				if pricing.Tiers[i].InputCacheMissPrice != nil {
-					value := *pricing.Tiers[i].InputCacheMissPrice
-					pricing.Tiers[i].InputCacheMissPrice = &value
-				}
-				if pricing.Tiers[i].OutputPrice != nil {
-					value := *pricing.Tiers[i].OutputPrice
-					pricing.Tiers[i].OutputPrice = &value
-				}
+				tier := &pricing.Tiers[i]
+				tier.InputCacheHitPrice = cloneFloatPointer(tier.InputCacheHitPrice)
+				tier.InputCacheMissPrice = cloneFloatPointer(tier.InputCacheMissPrice)
+				tier.OutputPrice = cloneFloatPointer(tier.OutputPrice)
+				tier.CacheCreation5mPrice = cloneFloatPointer(tier.CacheCreation5mPrice)
+				tier.CacheCreation1hPrice = cloneFloatPointer(tier.CacheCreation1hPrice)
 			}
 		}
 		capability.Pricing = &pricing

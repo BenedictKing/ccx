@@ -76,6 +76,7 @@ func aggregateModelBucketsByCalendarDay(partial []ModelAggregatedBucket, locatio
 		total.InputTokens += bucket.InputTokens
 		total.OutputTokens += bucket.OutputTokens
 		total.CacheCreationTokens += bucket.CacheCreationTokens
+		total.CacheCreation1hTokens += bucket.CacheCreation1hTokens
 		total.CacheReadTokens += bucket.CacheReadTokens
 	}
 	sort.Slice(result, func(i, j int) bool {

@@ -209,4 +209,24 @@ describe('渠道日志列表', () => {
       wrapper.unmount()
     }
   })
+
+  it('上游给出缓存 TTL 分档时在 W 提示与详情中显示，无分档时不显示', async () => {
+    vi.mocked(api.getChannelLogs).mockResolvedValue({ channelIndex: 1, logs: [
+      { ...logs[0]!, requestId: 'req-ttl', cacheCreationTokens: 256664, cacheCreation1hTokens: 256664 },
+      { ...logs[0]!, requestId: 'req-plain' },
+    ] })
+    const wrapper = await openDialog()
+    try {
+      const [ttlLog, plainLog] = wrapper.findAll('.log-item')
+      expect(ttlLog!.find('.log-cache__item--write').attributes('title')).toBe('channelLogs.cacheWriteDetail（channelLogs.cacheWriteTtlSplit）')
+      expect(plainLog!.find('.log-cache__item--write').attributes('title')).toBe('channelLogs.cacheWriteDetail')
+
+      await ttlLog!.trigger('click')
+      expect(wrapper.find('#channel-log-details-0').text()).toContain('channelLogs.cacheWriteTtlSplit')
+      await plainLog!.trigger('click')
+      expect(wrapper.find('#channel-log-details-1').text()).not.toContain('channelLogs.cacheWriteTtlSplit')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

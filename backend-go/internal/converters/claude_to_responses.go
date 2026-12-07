@@ -11,6 +11,20 @@ import (
 	"github.com/tidwall/sjson"
 )
 
+// readCacheCreationSplit 读取缓存写入 TTL 分档：平铺字段优先，缺失时读取 Anthropic 官方嵌套 cache_creation；
+// 事件未携带任何分档字段时保留已有值。
+func (st *claudeToResponsesState) readCacheCreationSplit(usage gjson.Result) {
+	flat5m, flat1h := usage.Get("cache_creation_5m_input_tokens"), usage.Get("cache_creation_1h_input_tokens")
+	if flat5m.Int() > 0 || flat1h.Int() > 0 {
+		st.CacheCreation5mTokens, st.CacheCreation1hTokens = flat5m.Int(), flat1h.Int()
+		return
+	}
+	nested5m, nested1h := usage.Get("cache_creation.ephemeral_5m_input_tokens"), usage.Get("cache_creation.ephemeral_1h_input_tokens")
+	if nested5m.Exists() || nested1h.Exists() || flat5m.Exists() || flat1h.Exists() {
+		st.CacheCreation5mTokens, st.CacheCreation1hTokens = nested5m.Int(), nested1h.Int()
+	}
+}
+
 type claudeToResponsesState struct {
 	Seq                int
 	ResponseID         string
@@ -97,12 +111,7 @@ func ConvertClaudeMessagesToResponses(ctx context.Context, modelName string, ori
 		if v := root.Get("message.usage.cache_creation_input_tokens"); v.Exists() {
 			st.CacheCreationInputTokens = v.Int()
 		}
-		if v := root.Get("message.usage.cache_creation_5m_input_tokens"); v.Exists() {
-			st.CacheCreation5mTokens = v.Int()
-		}
-		if v := root.Get("message.usage.cache_creation_1h_input_tokens"); v.Exists() {
-			st.CacheCreation1hTokens = v.Int()
-		}
+		st.readCacheCreationSplit(root.Get("message.usage"))
 	case "content_block_start":
 		blockType := root.Get("content_block.type").String()
 		switch blockType {
@@ -170,12 +179,7 @@ func ConvertClaudeMessagesToResponses(ctx context.Context, modelName string, ori
 			if v := usage.Get("cache_creation_input_tokens"); v.Exists() {
 				st.CacheCreationInputTokens = v.Int()
 			}
-			if v := usage.Get("cache_creation_5m_input_tokens"); v.Exists() {
-				st.CacheCreation5mTokens = v.Int()
-			}
-			if v := usage.Get("cache_creation_1h_input_tokens"); v.Exists() {
-				st.CacheCreation1hTokens = v.Int()
-			}
+			st.readCacheCreationSplit(usage)
 		}
 	case "message_stop":
 		if st.ActiveItemType == "reasoning" {

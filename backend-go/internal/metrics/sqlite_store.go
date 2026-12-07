@@ -210,6 +210,10 @@ func initSchema(db *sql.DB) error {
 	if err := ensureSQLiteColumn(db, "request_records", "first_content_latency_ms", "REAL"); err != nil {
 		return fmt.Errorf("ensure first-content latency column: %w", err)
 	}
+	// cache_creation_tokens 为写入总量，1 小时 TTL 部分单独记录；旧记录为 0，按 5 分钟价估算。
+	if err := ensureSQLiteColumn(db, "request_records", "cache_creation_1h_tokens", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return fmt.Errorf("ensure cache-creation-1h column: %w", err)
+	}
 
 	// 复合索引：无论 schema 版本如何，幂等创建（不改变 user_version，避免干扰 v2→v3 数据迁移流程）
 	if _, err := db.Exec("CREATE INDEX IF NOT EXISTS idx_records_api_type_metrics_key_timestamp ON request_records(api_type, metrics_key, timestamp)"); err != nil {
@@ -678,8 +682,8 @@ func (s *SQLiteStore) batchInsertRecords(records []PersistentRecord) error {
 	stmt, err := tx.Prepare(`
 		INSERT INTO request_records
 		(metrics_key, base_url, key_mask, timestamp, success, failure_class,
-		 input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, first_byte_latency_ms, first_content_latency_ms, api_type, model)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 input_tokens, output_tokens, cache_creation_tokens, cache_creation_1h_tokens, cache_read_tokens, first_byte_latency_ms, first_content_latency_ms, api_type, model)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
 		return err
@@ -693,7 +697,7 @@ func (s *SQLiteStore) batchInsertRecords(records []PersistentRecord) error {
 		}
 		_, err := stmt.Exec(
 			r.MetricsKey, r.BaseURL, r.KeyMask, r.Timestamp.Unix(), success, string(r.FailureClass),
-			r.InputTokens, r.OutputTokens, r.CacheCreationTokens, r.CacheReadTokens, r.FirstByteLatencyMs, r.FirstContentLatencyMs, r.APIType, r.Model,
+			r.InputTokens, r.OutputTokens, r.CacheCreationTokens, r.CacheCreation1hTokens, r.CacheReadTokens, r.FirstByteLatencyMs, r.FirstContentLatencyMs, r.APIType, r.Model,
 		)
 		if err != nil {
 			return err
@@ -707,7 +711,7 @@ func (s *SQLiteStore) batchInsertRecords(records []PersistentRecord) error {
 func (s *SQLiteStore) LoadRecords(since time.Time, apiType string) ([]PersistentRecord, error) {
 	rows, err := s.db.Query(`
 		SELECT metrics_key, base_url, key_mask, timestamp, success, failure_class,
-		       input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, first_byte_latency_ms, first_content_latency_ms, model
+		       input_tokens, output_tokens, cache_creation_tokens, cache_creation_1h_tokens, cache_read_tokens, first_byte_latency_ms, first_content_latency_ms, model
 		FROM request_records
 		WHERE timestamp >= ? AND api_type = ?
 		ORDER BY timestamp ASC
@@ -727,7 +731,7 @@ func (s *SQLiteStore) LoadRecords(since time.Time, apiType string) ([]Persistent
 
 		err := rows.Scan(
 			&r.MetricsKey, &r.BaseURL, &r.KeyMask, &ts, &success, &failureClass,
-			&r.InputTokens, &r.OutputTokens, &r.CacheCreationTokens, &r.CacheReadTokens, &r.FirstByteLatencyMs, &r.FirstContentLatencyMs, &r.Model,
+			&r.InputTokens, &r.OutputTokens, &r.CacheCreationTokens, &r.CacheCreation1hTokens, &r.CacheReadTokens, &r.FirstByteLatencyMs, &r.FirstContentLatencyMs, &r.Model,
 		)
 		if err != nil {
 			return nil, err
@@ -1075,7 +1079,14 @@ type ModelAggregatedBucket struct {
 	InputTokens         int64
 	OutputTokens        int64
 	CacheCreationTokens int64
-	CacheReadTokens     int64
+	// CacheCreation1hTokens 是 CacheCreationTokens 中 1 小时 TTL 的部分，仅用于费用估算。
+	CacheCreation1hTokens int64
+	CacheReadTokens       int64
+}
+
+// UsageTokens 返回桶的统计口径 token。
+func (b ModelAggregatedBucket) UsageTokens() UsageTokens {
+	return UsageTokens{Input: b.InputTokens, Output: b.OutputTokens, CacheCreation: b.CacheCreationTokens, CacheCreation1h: b.CacheCreation1hTokens, CacheRead: b.CacheReadTokens}
 }
 
 // QueryAggregatedHistory 从 SQLite 查询聚合历史数据
@@ -1166,6 +1177,7 @@ func (s *SQLiteStore) QueryModelAggregatedHistory(apiType string, since time.Tim
 			SUM(input_tokens) AS input_tokens,
 			SUM(output_tokens) AS output_tokens,
 			SUM(cache_creation_tokens) AS cache_creation_tokens,
+			SUM(cache_creation_1h_tokens) AS cache_creation_1h_tokens,
 			SUM(cache_read_tokens) AS cache_read_tokens
 		FROM request_records
 		WHERE api_type = ? AND timestamp >= ? AND model <> ''`
@@ -1193,7 +1205,7 @@ func (s *SQLiteStore) QueryModelAggregatedHistory(apiType string, since time.Tim
 	for rows.Next() {
 		var bucket int64
 		var b ModelAggregatedBucket
-		if err := rows.Scan(&b.MetricsKey, &b.Model, &bucket, &b.TotalRequests, &b.SuccessCount, &b.InputTokens, &b.OutputTokens, &b.CacheCreationTokens, &b.CacheReadTokens); err != nil {
+		if err := rows.Scan(&b.MetricsKey, &b.Model, &bucket, &b.TotalRequests, &b.SuccessCount, &b.InputTokens, &b.OutputTokens, &b.CacheCreationTokens, &b.CacheCreation1hTokens, &b.CacheReadTokens); err != nil {
 			return nil, fmt.Errorf("扫描模型聚合结果失败: %w", err)
 		}
 		b.Timestamp = time.Unix(bucket, 0)

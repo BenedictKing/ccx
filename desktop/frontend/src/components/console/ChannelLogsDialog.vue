@@ -189,6 +189,20 @@ function hasCache(log: ChannelLogEntry) {
   return (log.cacheReadTokens || 0) > 0 || (log.cacheCreationTokens || 0) > 0
 }
 
+// 上游给出缓存 TTL 分档时返回“5 分钟 X · 1 小时 Y”，否则返回空串
+function cacheWriteTtlSplit(log: ChannelLogEntry) {
+  const fiveMinute = log.cacheCreation5mTokens || 0
+  const oneHour = log.cacheCreation1hTokens || 0
+  if (fiveMinute <= 0 && oneHour <= 0) return ''
+  return t('channelLogs.cacheWriteTtlSplit', { fiveMinute: formatTokenCount(fiveMinute), oneHour: formatTokenCount(oneHour) })
+}
+
+function cacheWriteTitle(log: ChannelLogEntry) {
+  const detail = t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens || 0) })
+  const split = cacheWriteTtlSplit(log)
+  return split ? `${detail}（${split}）` : detail
+}
+
 // 无 usage 的请求才回退显示请求侧估算的上下文
 function fallbackContextTokens(log: ChannelLogEntry) {
   if (log.contextTokens || log.inputTokens || log.cacheCreationTokens || log.cacheReadTokens) return 0
@@ -485,7 +499,7 @@ onBeforeUnmount(() => {
                               <span v-if="(log.cacheReadTokens || 0) > 0" class="inline-flex items-center gap-0.5" :title="t('channelLogs.cacheReadDetail', { tokens: formatTokenCount(log.cacheReadTokens!) })">
                                 <span class="border border-cyan-500/30 bg-cyan-500/10 px-0.5 text-[9px] font-bold text-cyan-700 dark:text-cyan-300">R</span>{{ formatTokenCount(log.cacheReadTokens!) }}
                               </span>
-                              <span v-if="(log.cacheCreationTokens || 0) > 0" class="inline-flex items-center gap-0.5" :title="t('channelLogs.cacheWriteDetail', { tokens: formatTokenCount(log.cacheCreationTokens!) })">
+                              <span v-if="(log.cacheCreationTokens || 0) > 0" class="inline-flex items-center gap-0.5" :title="cacheWriteTitle(log)">
                                 <span class="border border-violet-500/30 bg-violet-500/10 px-0.5 text-[9px] font-bold text-violet-700 dark:text-violet-300">W</span>{{ formatTokenCount(log.cacheCreationTokens!) }}
                               </span>
                             </span>
@@ -583,7 +597,7 @@ onBeforeUnmount(() => {
                             <dt>{{ t('channelLogs.contextTokens') }}</dt><dd>{{ formatTokenCount(log.contextTokens) }}</dd>
                           </div>
                           <div v-if="(log.cacheReadTokens || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.cacheRead') }}</dt><dd>{{ formatTokenCount(log.cacheReadTokens!) }}</dd></div>
-                          <div v-if="(log.cacheCreationTokens || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.cacheWrite') }}</dt><dd>{{ formatTokenCount(log.cacheCreationTokens!) }}</dd></div>
+                          <div v-if="(log.cacheCreationTokens || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.cacheWrite') }}</dt><dd>{{ formatTokenCount(log.cacheCreationTokens!) }}<template v-if="cacheWriteTtlSplit(log)">（{{ cacheWriteTtlSplit(log) }}）</template></dd></div>
                           <div v-if="log.tokensPerSecond" class="log-detail-row"><dt>TPS</dt><dd>{{ formatTokensPerSecond(log.tokensPerSecond) }}</dd></div>
                           <div v-if="(log.costUSD || 0) > 0" class="log-detail-row" :title="t('channelLogs.costDetail')"><dt>{{ t('channelLogs.col.cost') }}</dt><dd>${{ formatCost(log.costUSD!) }}</dd></div>
                           <div v-if="(log.costCNY || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.costCNY') }}</dt><dd>¥{{ formatCost(log.costCNY!) }}</dd></div>

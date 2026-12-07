@@ -79,7 +79,9 @@ func routingErrorSummary(info string, code int, secrets ...string) string {
 func routingAttemptDetails(info string, code int, secrets []string, usage *types.Usage) *metrics.RoutingAttemptDetails {
 	details := &metrics.RoutingAttemptDetails{ErrorSummary: routingErrorSummary(info, code, secrets...), UsageObserved: usage != nil}
 	if usage != nil {
-		details.InputTokens, details.OutputTokens, details.CacheCreationTokens, details.CacheReadTokens = metrics.ExtractUsageTokens(usage)
+		tokens := metrics.ExtractUsageTokens(usage)
+		details.InputTokens, details.OutputTokens, details.CacheReadTokens = tokens.Input, tokens.Output, tokens.CacheRead
+		details.CacheCreationTokens, details.CacheCreation1hTokens = tokens.CacheCreation, tokens.CacheCreation1h
 	}
 	return details
 }

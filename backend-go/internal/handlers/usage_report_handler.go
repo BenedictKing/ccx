@@ -159,10 +159,9 @@ func GetUsageReportCSV(store *metrics.SQLiteStore, cfgManager *config.ConfigMana
 			successRate := 100 * float64(bucket.Successes) / float64(bucket.Requests)
 			var cost float64
 			if calculateCost := costCalculators[bucket.APIType]; calculateCost != nil {
-				cost = calculateCost(bucket.MetricsKey, bucket.Model, bucket.InputTokens, bucket.OutputTokens, bucket.CacheCreationTokens, bucket.CacheReadTokens)
+				cost = calculateCost(bucket.MetricsKey, bucket.Model, bucket.UsageTokens())
 			} else {
-				cost = metrics.CalculateTokenCostUSDForChannel(bucket.Model, upstream, cfg.UpstreamModelCapabilities,
-					bucket.InputTokens, bucket.OutputTokens, bucket.CacheCreationTokens, bucket.CacheReadTokens)
+				cost = metrics.CalculateTokenCostUSDForChannel(bucket.Model, upstream, cfg.UpstreamModelCapabilities, bucket.UsageTokens())
 			}
 			// timezone 列报告实际使用的时区名，bucket_start 带该时区的实际偏移；缺省时区时为服务进程时区名（未设置 TZ 时为 Local）。
 			row := []string{month, bucket.Timestamp.Format(time.RFC3339), location.String(), bucket.APIType,

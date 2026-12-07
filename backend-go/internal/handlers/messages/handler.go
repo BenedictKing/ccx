@@ -464,11 +464,12 @@ func handleNormalResponse(
 				common.RequestLogf(c, "[Messages-Token] 虚假值补全: InputTokens=%d->%d, OutputTokens=%d->%d",
 					originalInput, claudeResp.Usage.InputTokens, originalOutput, claudeResp.Usage.OutputTokens)
 			}
+			cacheCreation5m, cacheCreation1h := claudeResp.Usage.CacheCreationSplit()
 			common.RequestLogf(c, "[Messages-Token] InputTokens=%d, OutputTokens=%d, CacheCreationInputTokens=%d, CacheReadInputTokens=%d, CacheCreation5m=%d, CacheCreation1h=%d, CacheTTL=%s",
 				claudeResp.Usage.InputTokens, claudeResp.Usage.OutputTokens,
 				claudeResp.Usage.CacheCreationInputTokens, claudeResp.Usage.CacheReadInputTokens,
-				claudeResp.Usage.CacheCreation5mInputTokens, claudeResp.Usage.CacheCreation1hInputTokens,
-				claudeResp.Usage.CacheTTL)
+				cacheCreation5m, cacheCreation1h,
+				claudeResp.Usage.EffectiveCacheTTL())
 		}
 	}
 

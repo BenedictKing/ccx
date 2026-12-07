@@ -384,7 +384,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 			channelModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType, location)
 			calculateCost := costCalculatorForUpstreams([]config.UpstreamConfig{upstream}, kind, cfg.UpstreamModelCapabilities)
 			for _, b := range channelModelBuckets {
-				result.Summary.TotalCostUSD += calculateCost(b.MetricsKey, b.Model, b.InputTokens, b.OutputTokens, b.CacheCreationTokens, b.CacheReadTokens)
+				result.Summary.TotalCostUSD += calculateCost(b.MetricsKey, b.Model, b.UsageTokens())
 			}
 
 			// 逐 key 按模型生成曲线
@@ -394,11 +394,12 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 				keyModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), []string{keyInfo.APIKey}, serviceType, location)
 
 				// 按 (timestamp, model) 聚合，复用 AggregatedBucket 作为 key 级合并
-				bucketByModel := make(map[string]map[int64]*metrics.AggregatedBucket)
+				// 同一模型可能来自多个指标身份（多 URL），按时间桶合并；保留 1 小时缓存写入量用于计费。
+				bucketByModel := make(map[string]map[int64]*metrics.ModelAggregatedBucket)
 				for _, b := range keyModelBuckets {
 					ts := b.Timestamp.Unix()
 					if bucketByModel[b.Model] == nil {
-						bucketByModel[b.Model] = make(map[int64]*metrics.AggregatedBucket)
+						bucketByModel[b.Model] = make(map[int64]*metrics.ModelAggregatedBucket)
 					}
 					if existing, ok := bucketByModel[b.Model][ts]; ok {
 						existing.TotalRequests += b.TotalRequests
@@ -406,17 +407,11 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 						existing.InputTokens += b.InputTokens
 						existing.OutputTokens += b.OutputTokens
 						existing.CacheCreationTokens += b.CacheCreationTokens
+						existing.CacheCreation1hTokens += b.CacheCreation1hTokens
 						existing.CacheReadTokens += b.CacheReadTokens
 					} else {
-						bucketByModel[b.Model][ts] = &metrics.AggregatedBucket{
-							Timestamp:           b.Timestamp,
-							TotalRequests:       b.TotalRequests,
-							SuccessCount:        b.SuccessCount,
-							InputTokens:         b.InputTokens,
-							OutputTokens:        b.OutputTokens,
-							CacheCreationTokens: b.CacheCreationTokens,
-							CacheReadTokens:     b.CacheReadTokens,
-						}
+						merged := b
+						bucketByModel[b.Model][ts] = &merged
 					}
 				}
 
@@ -454,7 +449,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 							OutputTokens:             b.OutputTokens,
 							CacheCreationInputTokens: b.CacheCreationTokens,
 							CacheReadInputTokens:     b.CacheReadTokens,
-							CostUSD:                  metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, b.InputTokens, b.OutputTokens, b.CacheCreationTokens, b.CacheReadTokens),
+							CostUSD:                  metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, b.UsageTokens()),
 						})
 					}
 					sort.Slice(dataPoints, func(i, j int) bool {
@@ -514,7 +509,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 						OutputTokens:             p.OutputTokens,
 						CacheCreationInputTokens: p.CacheCreationInputTokens,
 						CacheReadInputTokens:     p.CacheReadInputTokens,
-						CostUSD:                  metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, p.InputTokens, p.OutputTokens, p.CacheCreationInputTokens, p.CacheReadInputTokens),
+						CostUSD:                  metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, p.UsageTokens()),
 					}
 				}
 				result.Keys = append(result.Keys, KeyMetricsHistoryResult{
@@ -536,7 +531,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 			channelModelData := metricsManager.GetKeyModelHistoricalStatsMultiURL(upstream.GetAllBaseURLs(), apiKey, serviceType, duration, interval)
 			for model, points := range channelModelData {
 				for _, p := range points {
-					result.Summary.TotalCostUSD += metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, p.InputTokens, p.OutputTokens, p.CacheCreationInputTokens, p.CacheReadInputTokens)
+					result.Summary.TotalCostUSD += metrics.CalculateTokenCostUSDForChannel(model, &upstream, cfg.UpstreamModelCapabilities, p.UsageTokens())
 				}
 			}
 		}

@@ -24,6 +24,8 @@ type ChannelLog struct {
 	InputTokens             int       `json:"inputTokens,omitempty"`
 	OutputTokens            int       `json:"outputTokens,omitempty"`
 	CacheCreationTokens     int       `json:"cacheCreationTokens,omitempty"`
+	CacheCreation5mTokens   int       `json:"cacheCreation5mTokens,omitempty"` // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时记录）
+	CacheCreation1hTokens   int       `json:"cacheCreation1hTokens,omitempty"` // 缓存写入中 1 小时 TTL 的部分（上游给出分档时记录）
 	CacheReadTokens         int       `json:"cacheReadTokens,omitempty"`
 	ContextTokens           int       `json:"contextTokens,omitempty"`
 	EstimatedContextTokens  int       `json:"estimatedContextTokens,omitempty"` // 原始请求上下文估算，不含输出预留；独立于上游 usage

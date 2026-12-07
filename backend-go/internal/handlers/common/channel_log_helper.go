@@ -225,19 +225,20 @@ func applyChannelLogUsage(log *metrics.ChannelLog, usage *types.Usage, completed
 	if log == nil || usage == nil {
 		return
 	}
-	inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens := metrics.ExtractUsageTokens(usage)
-	log.InputTokens = int(inputTokens)
-	log.OutputTokens = int(outputTokens)
-	log.CacheCreationTokens = int(cacheCreationTokens)
-	log.CacheReadTokens = int(cacheReadTokens)
-	log.ContextTokens = int(inputTokens + cacheCreationTokens + cacheReadTokens)
+	tokens := metrics.ExtractUsageTokens(usage)
+	log.InputTokens = int(tokens.Input)
+	log.OutputTokens = int(tokens.Output)
+	log.CacheCreationTokens = int(tokens.CacheCreation)
+	log.CacheCreation5mTokens, log.CacheCreation1hTokens = usage.CacheCreationSplit()
+	log.CacheReadTokens = int(tokens.CacheRead)
+	log.ContextTokens = int(tokens.Input + tokens.CacheCreation + tokens.CacheRead)
 
-	if outputTokens <= 0 || log.FirstByteAt == nil {
+	if tokens.Output <= 0 || log.FirstByteAt == nil {
 		return
 	}
 	generationDuration := completedAt.Sub(*log.FirstByteAt)
 	if generationDuration > 0 {
-		log.TokensPerSecond = float64(outputTokens) / generationDuration.Seconds()
+		log.TokensPerSecond = float64(tokens.Output) / generationDuration.Seconds()
 	}
 }
 

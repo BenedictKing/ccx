@@ -20,7 +20,7 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 
 - **全局统计**：协议页共享时间范围和刷新状态，展示请求、成功率、延迟、Token、缓存和费用趋势；局部模型去向筛选不得改变原趋势。
 - **模型去向**：位于全局统计内，采用“请求模型 → 渠道 → 实际发送模型”三列流向；支持三维筛选、成功请求去向/全部上游尝试、路径下钻和请求详情。窄屏使用路径卡片和全屏详情，不以横向表格替代。
-- **渠道日志**：展示生命周期、状态码、来源、BaseURL、脱敏 Key、原模型/实际模型、重试和耗时；Images 额外显示 operation，缓存与 TPS 等字段按实际记录展示；调度轨迹（`selectionTraceSummary`：阶段计数、跳过的候选及原因、最终选中项）不在界面展示，只随“复制日志”导出的 JSON 提供。列表行以“时间/状态 · 流式 · Token · 费用 · 耗时”五栏摘要呈现：流式栏显示客户端请求为流/非流及 TPS；Token 栏显示输入/输出与缓存读写，读取以 `R`（info 色）、写入以 `W`（accent 色）标签前缀区分；费用栏为按当前模型价格与渠道分组倍率在查询时估算的 USD，无定价或无 usage 时显示占位；耗时栏显示首字与总耗时并按首字延迟着色。未记录流式标识的旧日志不得猜测流/非流。
+- **渠道日志**：展示生命周期、状态码、来源、BaseURL、脱敏 Key、原模型/实际模型、重试和耗时；Images 额外显示 operation，缓存与 TPS 等字段按实际记录展示；调度轨迹（`selectionTraceSummary`：阶段计数、跳过的候选及原因、最终选中项）不在界面展示，只随“复制日志”导出的 JSON 提供。列表行以“时间/状态 · 流式 · Token · 费用 · 耗时”五栏摘要呈现：流式栏显示客户端请求为流/非流及 TPS；Token 栏显示输入/输出与缓存读写，读取以 `R`（info 色）、写入以 `W`（accent 色）标签前缀区分，上游给出缓存 TTL 分档时，`W` 的提示和展开详情额外显示 5 分钟/1 小时写入量（日志字段 `cacheCreation5mTokens`/`cacheCreation1hTokens`，无分档时不返回）；费用栏为按当前模型价格与渠道分组倍率在查询时估算的 USD，无定价或无 usage 时显示占位；耗时栏显示首字与总耗时并按首字延迟着色。未记录流式标识的旧日志不得猜测流/非流。
 - **请求历史**：支持状态、搜索、请求模型、渠道、实际模型和 Key 筛选，游标分页；提供 15m/1h/6h/24h/7d/30d/全部保留范围，超出保留期明确拒绝。
 - **Key 运维**：渠道菜单按脱敏 Key 展示 15 分钟请求量、成功率、最近失败及操作记录，可携带渠道、Key、attempt ID 跳转请求历史。
 - **运行诊断**：顶栏展示版本、持久化配置、保留范围、待写入、丢弃和清理异常；可导出仅含低敏字段的 JSON。
@@ -68,7 +68,10 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 - CSV 带 UTF-8 BOM，包含桶开始时间、协议、渠道、模型、请求/成功/失败、Token、缓存、平均 RPM/TPM、估算 USD 和 attribution。
 - 渠道归属按协议+指标身份匹配：唯一匹配为 matched，多渠道共享身份为 shared，无法归属为 unattributed；选择单渠道时不把共享/未知记录强行归入。
 - 人民币折算：全局统计和 Key 趋势的汇总返回 `totalCostCNY`，渠道日志每条返回 `costCNY`，按“该渠道 USD 费用 × 渠道 `rechargeRate`”计算，未设置汇率的渠道按 6.8。跨渠道统计中，若同一指标身份被多个汇率不同的渠道共享，按 6.8 计算。Web/Desktop 在汇总卡片的 USD 总费用旁显示“≈ ¥X”；Web/Desktop 渠道日志在费用提示和详情中显示人民币。图表序列与 CSV 仍只用 USD。
-- 费用按当前模型/渠道价格配置计算，只作估算。单价来源的优先级：渠道手工 `modelCapabilities` 价格 → 渠道站点价格快照 `sitePricing`（先按重定向后的实际模型匹配，再按请求模型）→ 全局能力覆盖 → 内置注册表；得到的单价再乘渠道分组倍率。只有站点快照区分缓存写入价，其他来源的缓存写入仍按输入价计算。渠道名、serviceType、模型等 CSV 文本防公式注入。
+- 费用按当前模型/渠道价格配置计算，只作估算。单价来源的优先级：渠道手工 `modelCapabilities` 价格 → 渠道站点价格快照 `sitePricing`（先按重定向后的实际模型匹配，再按请求模型）→ 全局能力覆盖 → 内置注册表；得到的单价再乘渠道分组倍率。渠道名、serviceType、模型等 CSV 文本防公式注入。
+- 缓存写入按 TTL 分两档计价。`modelCapabilities.pricing` 及其 `tiers` 可显式配置 `cacheCreation5mPrice`/`cacheCreation1hPrice`（USD/1M，与其他单价同币种）；未配置时按 Anthropic 官方比例取当前生效输入价（命中阶梯时为阶梯输入价）的 1.25 倍和 2 倍。站点快照的 `cacheWrite` 视为 5 分钟写入价，1 小时写入价取其 1.6 倍（即 2/1.25，与 new-api 对 Claude 1h 缓存的折算一致）。缓存写入总量减去 1 小时写入量按 5 分钟价计，上游未给出分档时全部按 5 分钟价计。
+- 用量解析同时接受 Anthropic 官方嵌套格式 `usage.cache_creation.ephemeral_5m_input_tokens`/`ephemeral_1h_input_tokens` 与部分中转使用的平铺字段 `cache_creation_5m_input_tokens`/`cache_creation_1h_input_tokens`，平铺字段优先。`cache_creation_input_tokens` 缺失时以两档之和为总量。只解析不改写，透传给客户端的响应保持上游原样。
+- 指标库 `request_records` 在缓存写入总量 `cache_creation_tokens` 之外记录 `cache_creation_1h_tokens`（加列迁移，旧记录为 0，按 5 分钟价估算）；内存请求历史、聚合桶、渠道/全局趋势、Key 趋势和 CSV 估算 USD 均按两档计费。CSV 列保持不变。
 
 ## 5. 持久化、安全与异常边界
 
@@ -93,6 +96,7 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 | 六协议与内部调用     | 协议隔离，能力测试/发现/预热不计默认分布，compact 不重复计入。               |
 | 重启与部分写入失败   | 遗留在途标未知，丢弃和覆盖可见，不伪造完整历史。                             |
 | 历史筛选与游标       | 状态/搜索/Key 正确，保留期超限拒绝，过期游标返回 410 且可重新查询。          |
+| 缓存写入分档计费     | 官方嵌套与平铺分档均被解析且不改写透传响应；1 小时写入按 2 倍输入价（或显式价）计费，旧记录与无分档用量按 5 分钟价；渠道日志与 `[Messages-Token]`/`[Messages-Stream-Token]` 日志显示 5m/1h 写入量。 |
 | 报表与诊断           | 时区/月/粒度/归属正确，24 小时粒度趋势与 CSV 按同一时区分日且日合计一致，非法时区返回 400，CSV 防公式注入，诊断无敏感字段，DB 失败不显示空成功。 |
 
 统计验收用手工构造的固定请求集核对计数、占比和时间窗口，再与本地假上游实际收到的模型对照；前端覆盖长短名称、空态、窄屏和键盘路径。
@@ -107,7 +111,9 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 - Key 运维：`handlers/key_observability.go`、`metrics/key_operations.go`及测试。
 - 运行诊断：`handlers/diagnostics.go`。
 - 用量报表：`handlers/usage_report_handler.go`、`usage_report_handler_test.go`、`group_multiplier_cost_test.go`；趋势与 CSV 共用的时区解析位于 `handlers/report_timezone.go`（解析、非法时区 400、入口透传与日桶补零回归见 `handlers/report_timezone_test.go`），日历日合并位于 `metrics/sqlite_aggregated_calendar_day.go`，非整点时区、夏令时切换日与 nil 时区回归见 `metrics/sqlite_calendar_day_test.go`，趋势与 CSV 日合计一致性见 `metrics/history_bounds_test.go` 的 `TestLongTrendDailyBucketsMatchUsageCSVInTimezone` 与 `metrics/report_timezone_integration_test.go`。
-- 单价来源优先级：`metrics/cost.go` 的 `CalculateTokenCostUSDWithConfig`/`lookupSitePrice`，回归见 `metrics/cost_test.go` 的 `TestCalculateTokenCostUSDWithConfigSitePricingPriority`。人民币折算：`metrics.CostCNYForChannel`、`handlers/global_stats_handler.go` 的 `channelCostTable`、Key 趋势汇总与渠道日志写入点，回归见 `handlers/recharge_rate_cost_test.go`；Web `GlobalStatsChart.vue`、`KeyTrendChart.vue`、`ChannelLogsDialog.vue`，Desktop `console/charts/GlobalStatsChart.vue`、`KeyTrendChart.vue`。
+- 单价来源优先级：`metrics/cost.go` 的 `CalculateTokenCostUSDWithConfig`/`lookupSitePrice`，回归见 `metrics/cost_test.go` 的 `TestCalculateTokenCostUSDWithConfigSitePricingPriority`。缓存写入分档计价见 `metrics/cost.go` 的 `cacheCreationPrices`，用量分档解析见 `types/types.go` 的 `Usage.CacheCreationSplit`、`handlers/common/stream_usage_patch.go` 的 `extractUsageFromMap` 与 `converters/claude_to_responses.go`，统计口径归一化见 `metrics/channel_metrics.go` 的 `ExtractUsageTokens`，指标库加列见 `metrics/sqlite_store.go`；回归见 `metrics/cost_test.go`、`types/usage_cache_creation_test.go`、`handlers/common/stream_usage_patch_test.go`。人民币折算：`metrics.CostCNYForChannel`、`handlers/global_stats_handler.go` 的 `channelCostTable`、Key 趋势汇总与渠道日志写入点，回归见 `handlers/recharge_rate_cost_test.go`；Web `GlobalStatsChart.vue`、`KeyTrendChart.vue`、`ChannelLogsDialog.vue`，Desktop `console/charts/GlobalStatsChart.vue`、`KeyTrendChart.vue`。
 - Web 展示：`GlobalStatsChart.vue`、`ModelRoutingFlow.vue`、`ModelRoutingPanel.vue`、`KeyOperationsDialog.vue`及对应测试。
+
+2026-12-07 缓存写入分档计费本地验收：Go 全量测试、`go vet`、Web/Desktop `vue-tsc` 与渠道日志组件测试通过；真实对账样例（Opus 5.5、256,664 个 1 小时写入、倍率 1.3）复算为 $2.6804，与上游账单一致。尚未用真实上游确认响应携带官方嵌套分档，运行实例需重启后生效。
 
 2026-11-23 本地验收：定向回归、后端全量测试、metrics/handlers race、`go vet`、全栈与前端构建通过；使用临时 SQLite，不涉及真实上游或运行实例重启。运行实例生效与真实环境验收仍需另行执行。

@@ -90,7 +90,27 @@ type RequestRecord struct {
 	InputTokens              int64
 	OutputTokens             int64
 	CacheCreationInputTokens int64
+	CacheCreation1hTokens    int64 // CacheCreationInputTokens 中 1 小时 TTL 的部分
 	CacheReadInputTokens     int64
+}
+
+// UsageTokens 返回记录的统计口径 token。
+func (r RequestRecord) UsageTokens() UsageTokens {
+	return UsageTokens{
+		Input:           r.InputTokens,
+		Output:          r.OutputTokens,
+		CacheCreation:   r.CacheCreationInputTokens,
+		CacheCreation1h: r.CacheCreation1hTokens,
+		CacheRead:       r.CacheReadInputTokens,
+	}
+}
+
+func (r *RequestRecord) setUsageTokens(tokens UsageTokens) {
+	r.InputTokens = tokens.Input
+	r.OutputTokens = tokens.Output
+	r.CacheCreationInputTokens = tokens.CacheCreation
+	r.CacheCreation1hTokens = tokens.CacheCreation1h
+	r.CacheReadInputTokens = tokens.CacheRead
 }
 
 // KeyMetrics 单个 Key 的指标（绑定到 BaseURL + Key 组合）
@@ -727,9 +747,10 @@ func isBreakerRelevantFailure(success bool, failureClass FailureClass) bool {
 }
 
 // ExtractUsageTokens 按网关统计口径归一化输入、输出与缓存 token。
-func ExtractUsageTokens(usage *types.Usage) (int64, int64, int64, int64) {
+// 缓存写入总量缺失时以 5 分钟与 1 小时分档之和代替；分档同时接受平铺字段与 Anthropic 官方嵌套字段。
+func ExtractUsageTokens(usage *types.Usage) UsageTokens {
 	if usage == nil {
-		return 0, 0, 0, 0
+		return UsageTokens{}
 	}
 	inputTokens := int64(usage.InputTokens)
 	cacheReadTokens := int64(usage.CacheReadInputTokens)
@@ -740,10 +761,16 @@ func ExtractUsageTokens(usage *types.Usage) (int64, int64, int64, int64) {
 		}
 		inputTokens = int64(normalizedInput)
 	}
-	outputTokens := int64(usage.OutputTokens)
+	cacheCreation5m, cacheCreation1h := usage.CacheCreationSplit()
 	cacheCreationTokens := int64(usage.CacheCreationInputTokens)
 	if cacheCreationTokens <= 0 {
-		cacheCreationTokens = int64(usage.CacheCreation5mInputTokens + usage.CacheCreation1hInputTokens)
+		cacheCreationTokens = int64(cacheCreation5m + cacheCreation1h)
 	}
-	return inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens
+	return UsageTokens{
+		Input:           inputTokens,
+		Output:          int64(usage.OutputTokens),
+		CacheCreation:   cacheCreationTokens,
+		CacheCreation1h: min(int64(cacheCreation1h), cacheCreationTokens),
+		CacheRead:       cacheReadTokens,
+	}
 }

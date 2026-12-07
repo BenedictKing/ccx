@@ -120,23 +120,26 @@ func extractUsageFromMap(usage map[string]interface{}) CollectedUsageData {
 		data.CacheReadInputTokens = int(v)
 	}
 
-	var has5m, has1h bool
 	if v, ok := usage["cache_creation_5m_input_tokens"].(float64); ok {
 		data.CacheCreation5mInputTokens = int(v)
-		has5m = data.CacheCreation5mInputTokens > 0
 	}
 	if v, ok := usage["cache_creation_1h_input_tokens"].(float64); ok {
 		data.CacheCreation1hInputTokens = int(v)
-		has1h = data.CacheCreation1hInputTokens > 0
 	}
-
-	if has5m && has1h {
-		data.CacheTTL = "mixed"
-	} else if has1h {
-		data.CacheTTL = "1h"
-	} else if has5m {
-		data.CacheTTL = "5m"
+	// Anthropic 官方格式：usage.cache_creation.ephemeral_{5m,1h}_input_tokens，仅在平铺字段缺失时采用。
+	if nested, ok := usage["cache_creation"].(map[string]interface{}); ok &&
+		data.CacheCreation5mInputTokens == 0 && data.CacheCreation1hInputTokens == 0 {
+		if v, ok := nested["ephemeral_5m_input_tokens"].(float64); ok {
+			data.CacheCreation5mInputTokens = int(v)
+		}
+		if v, ok := nested["ephemeral_1h_input_tokens"].(float64); ok {
+			data.CacheCreation1hInputTokens = int(v)
+		}
 	}
+	if data.CacheCreationInputTokens == 0 {
+		data.CacheCreationInputTokens = data.CacheCreation5mInputTokens + data.CacheCreation1hInputTokens
+	}
+	data.CacheTTL = types.CacheTTLLabel(data.CacheCreation5mInputTokens, data.CacheCreation1hInputTokens)
 
 	return data
 }
@@ -147,9 +150,10 @@ func logUsageDetection(location string, usage map[string]interface{}, needPatch 
 	outputTokens := usage["output_tokens"]
 	cacheCreation, _ := usage["cache_creation_input_tokens"].(float64)
 	cacheRead, _ := usage["cache_read_input_tokens"].(float64)
+	cacheSplit := extractUsageFromMap(usage)
 
-	logWithTag(logTag, "[Messages-Stream-Token] %s: InputTokens=%v, OutputTokens=%v, CacheCreation=%.0f, CacheRead=%.0f, 需补全=%v",
-		location, inputTokens, outputTokens, cacheCreation, cacheRead, needPatch)
+	logWithTag(logTag, "[Messages-Stream-Token] %s: InputTokens=%v, OutputTokens=%v, CacheCreation=%.0f, CacheCreation5m=%d, CacheCreation1h=%d, CacheRead=%.0f, 需补全=%v",
+		location, inputTokens, outputTokens, cacheCreation, cacheSplit.CacheCreation5mInputTokens, cacheSplit.CacheCreation1hInputTokens, cacheRead, needPatch)
 }
 
 // HasEventWithUsage 检查事件是否包含 usage 字段
@@ -348,9 +352,11 @@ func patchUsageFieldsWithLogTag(usage map[string]interface{}, estimatedInput, es
 
 	cacheCreation, _ := usage["cache_creation_input_tokens"].(float64)
 	cacheRead, _ := usage["cache_read_input_tokens"].(float64)
-	cacheCreation5m, _ := usage["cache_creation_5m_input_tokens"].(float64)
-	cacheCreation1h, _ := usage["cache_creation_1h_input_tokens"].(float64)
+	cacheSplit := extractUsageFromMap(usage)
 	cacheTTL, _ := usage["cache_ttl"].(string)
+	if cacheTTL == "" {
+		cacheTTL = cacheSplit.CacheTTL
+	}
 
 	// 低质量渠道模式：偏差 > 5% 时使用本地估算值
 	if lowQuality {
@@ -426,8 +432,8 @@ func patchUsageFieldsWithLogTag(usage map[string]interface{}, estimatedInput, es
 			logWithTag(logTag, "[Messages-Stream-Token-Patch] %s: InputTokens=%v -> %v, OutputTokens=%v -> %v",
 				location, originalInput, usage["input_tokens"], originalOutput, usage["output_tokens"])
 		}
-		logWithTag(logTag, "[Messages-Stream-Token] %s: InputTokens=%v, OutputTokens=%v, CacheCreationInputTokens=%.0f, CacheReadInputTokens=%.0f, CacheCreation5m=%.0f, CacheCreation1h=%.0f, CacheTTL=%s",
-			location, usage["input_tokens"], usage["output_tokens"], cacheCreation, cacheRead, cacheCreation5m, cacheCreation1h, cacheTTL)
+		logWithTag(logTag, "[Messages-Stream-Token] %s: InputTokens=%v, OutputTokens=%v, CacheCreationInputTokens=%.0f, CacheReadInputTokens=%.0f, CacheCreation5m=%d, CacheCreation1h=%d, CacheTTL=%s",
+			location, usage["input_tokens"], usage["output_tokens"], cacheCreation, cacheRead, cacheSplit.CacheCreation5mInputTokens, cacheSplit.CacheCreation1hInputTokens, cacheTTL)
 	}
 }
 

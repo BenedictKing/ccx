@@ -71,8 +71,13 @@ func applyChannelLogCosts(logs []*metrics.ChannelLog, upstream *config.UpstreamC
 		if entry == nil || (entry.InputTokens == 0 && entry.OutputTokens == 0 && entry.CacheCreationTokens == 0 && entry.CacheReadTokens == 0) {
 			continue
 		}
-		entry.CostUSD = metrics.CalculateTokenCostUSDForChannel(entry.Model, upstream, global,
-			int64(entry.InputTokens), int64(entry.OutputTokens), int64(entry.CacheCreationTokens), int64(entry.CacheReadTokens))
+		entry.CostUSD = metrics.CalculateTokenCostUSDForChannel(entry.Model, upstream, global, metrics.UsageTokens{
+			Input:           int64(entry.InputTokens),
+			Output:          int64(entry.OutputTokens),
+			CacheCreation:   int64(entry.CacheCreationTokens),
+			CacheCreation1h: int64(entry.CacheCreation1hTokens),
+			CacheRead:       int64(entry.CacheReadTokens),
+		})
 		entry.CostCNY = metrics.CostCNYForChannel(entry.CostUSD, upstream)
 	}
 }

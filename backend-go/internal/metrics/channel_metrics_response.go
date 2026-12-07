@@ -872,8 +872,14 @@ type KeyModelHistoryDataPoint struct {
 	InputTokens              int64     `json:"inputTokens"`
 	OutputTokens             int64     `json:"outputTokens"`
 	CacheCreationInputTokens int64     `json:"cacheCreationTokens"`
+	CacheCreation1hTokens    int64     `json:"cacheCreation1hTokens,omitempty"` // cacheCreationTokens 中 1 小时 TTL 的部分
 	CacheReadInputTokens     int64     `json:"cacheReadTokens"`
 	CostUSD                  float64   `json:"costUSD"`
+}
+
+// UsageTokens 返回数据点的统计口径 token。
+func (p KeyModelHistoryDataPoint) UsageTokens() UsageTokens {
+	return UsageTokens{Input: p.InputTokens, Output: p.OutputTokens, CacheCreation: p.CacheCreationInputTokens, CacheCreation1h: p.CacheCreation1hTokens, CacheRead: p.CacheReadInputTokens}
 }
 
 // GetKeyModelHistoricalStatsMultiURL 获取单个 Key 按模型分组的历史数据
@@ -918,6 +924,7 @@ func (m *MetricsManager) GetKeyModelHistoricalStatsMultiURL(baseURLs []string, a
 					b.inputTokens += record.InputTokens
 					b.outputTokens += record.OutputTokens
 					b.cacheCreationTokens += record.CacheCreationInputTokens
+					b.cacheCreation1hTokens += record.CacheCreation1hTokens
 					b.cacheReadTokens += record.CacheReadInputTokens
 				}
 			}
@@ -938,8 +945,12 @@ func (m *MetricsManager) GetKeyModelHistoricalStatsMultiURL(baseURLs []string, a
 				InputTokens:              b.inputTokens,
 				OutputTokens:             b.outputTokens,
 				CacheCreationInputTokens: b.cacheCreationTokens,
+				CacheCreation1hTokens:    b.cacheCreation1hTokens,
 				CacheReadInputTokens:     b.cacheReadTokens,
-				CostUSD:                  CalculateTokenCostUSD(model, b.inputTokens, b.outputTokens, b.cacheCreationTokens, b.cacheReadTokens),
+				CostUSD: CalculateTokenCostUSD(model, UsageTokens{
+					Input: b.inputTokens, Output: b.outputTokens, CacheCreation: b.cacheCreationTokens,
+					CacheCreation1h: b.cacheCreation1hTokens, CacheRead: b.cacheReadTokens,
+				}),
 			}
 		}
 		result[model] = points
@@ -950,13 +961,14 @@ func (m *MetricsManager) GetKeyModelHistoricalStatsMultiURL(baseURLs []string, a
 
 // keyBucketData Key 级别时间分桶的辅助结构（包含 Token 数据）
 type keyBucketData struct {
-	requestCount        int64
-	successCount        int64
-	failureCount        int64
-	inputTokens         int64
-	outputTokens        int64
-	cacheCreationTokens int64
-	cacheReadTokens     int64
+	requestCount          int64
+	successCount          int64
+	failureCount          int64
+	inputTokens           int64
+	outputTokens          int64
+	cacheCreationTokens   int64
+	cacheCreation1hTokens int64
+	cacheReadTokens       int64
 }
 
 // ============ 全局统计数据结构和方法（用于全局流量统计图表）============
@@ -1036,14 +1048,15 @@ func (m *MetricsManager) GetGlobalHistoricalStatsWithTokens(duration, interval t
 
 	// 按模型分桶（复用 modelBucket 结构）
 	type modelBucket struct {
-		requestCount        int64
-		successCount        int64
-		failureCount        int64
-		inputTokens         int64
-		outputTokens        int64
-		cacheCreationTokens int64
-		cacheReadTokens     int64
-		costUSD             float64
+		requestCount          int64
+		successCount          int64
+		failureCount          int64
+		inputTokens           int64
+		outputTokens          int64
+		cacheCreationTokens   int64
+		cacheCreation1hTokens int64
+		cacheReadTokens       int64
+		costUSD               float64
 	}
 	modelBuckets := make(map[string][]modelBucket)
 
@@ -1093,6 +1106,7 @@ func (m *MetricsManager) GetGlobalHistoricalStatsWithTokens(duration, interval t
 						mb.inputTokens += record.InputTokens
 						mb.outputTokens += record.OutputTokens
 						mb.cacheCreationTokens += record.CacheCreationInputTokens
+						mb.cacheCreation1hTokens += record.CacheCreation1hTokens
 						mb.cacheReadTokens += record.CacheReadInputTokens
 						if len(costForRecord) > 0 && costForRecord[0] != nil {
 							mb.costUSD += costForRecord[0](metrics.MetricsKey, record)
@@ -1151,7 +1165,10 @@ func (m *MetricsManager) GetGlobalHistoricalStatsWithTokens(duration, interval t
 			for i := 0; i < numPoints; i++ {
 				costUSD := buckets[i].costUSD
 				if len(costForRecord) == 0 || costForRecord[0] == nil {
-					costUSD = CalculateTokenCostUSD(model, buckets[i].inputTokens, buckets[i].outputTokens, buckets[i].cacheCreationTokens, buckets[i].cacheReadTokens)
+					costUSD = CalculateTokenCostUSD(model, UsageTokens{
+						Input: buckets[i].inputTokens, Output: buckets[i].outputTokens, CacheCreation: buckets[i].cacheCreationTokens,
+						CacheCreation1h: buckets[i].cacheCreation1hTokens, CacheRead: buckets[i].cacheReadTokens,
+					})
 				}
 				points[i] = ModelHistoryDataPoint{
 					Timestamp:           startTime.Add(time.Duration(i+1) * interval),
@@ -1364,13 +1381,14 @@ func (m *MetricsManager) GetModelStatsHistory(duration, interval time.Duration) 
 	// 解锁后进行聚合计算
 	// 按模型分组收集记录
 	type modelBucket struct {
-		requestCount        int64
-		successCount        int64
-		failureCount        int64
-		inputTokens         int64
-		outputTokens        int64
-		cacheCreationTokens int64
-		cacheReadTokens     int64
+		requestCount          int64
+		successCount          int64
+		failureCount          int64
+		inputTokens           int64
+		outputTokens          int64
+		cacheCreationTokens   int64
+		cacheCreation1hTokens int64
+		cacheReadTokens       int64
 	}
 	// model -> bucketIndex -> data
 	modelBuckets := make(map[string][]modelBucket)
@@ -1401,6 +1419,7 @@ func (m *MetricsManager) GetModelStatsHistory(duration, interval time.Duration) 
 			b.inputTokens += record.InputTokens
 			b.outputTokens += record.OutputTokens
 			b.cacheCreationTokens += record.CacheCreationInputTokens
+			b.cacheCreation1hTokens += record.CacheCreation1hTokens
 			b.cacheReadTokens += record.CacheReadInputTokens
 		}
 	}
@@ -1419,7 +1438,10 @@ func (m *MetricsManager) GetModelStatsHistory(duration, interval time.Duration) 
 				OutputTokens:        buckets[i].outputTokens,
 				CacheCreationTokens: buckets[i].cacheCreationTokens,
 				CacheReadTokens:     buckets[i].cacheReadTokens,
-				CostUSD:             CalculateTokenCostUSD(model, buckets[i].inputTokens, buckets[i].outputTokens, buckets[i].cacheCreationTokens, buckets[i].cacheReadTokens),
+				CostUSD: CalculateTokenCostUSD(model, UsageTokens{
+					Input: buckets[i].inputTokens, Output: buckets[i].outputTokens, CacheCreation: buckets[i].cacheCreationTokens,
+					CacheCreation1h: buckets[i].cacheCreation1hTokens, CacheRead: buckets[i].cacheReadTokens,
+				}),
 			}
 		}
 		result[model] = points

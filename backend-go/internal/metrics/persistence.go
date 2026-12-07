@@ -81,6 +81,7 @@ type PersistentRecord struct {
 	InputTokens           int64        // 输入 Token 数
 	OutputTokens          int64        // 输出 Token 数
 	CacheCreationTokens   int64        // 缓存创建 Token
+	CacheCreation1hTokens int64        // 缓存创建 Token 中 1 小时 TTL 的部分
 	CacheReadTokens       int64        // 缓存读取 Token
 	Model                 string       // 请求模型
 	APIType               string       // "messages"、"responses"、"gemini" 或 "chat"

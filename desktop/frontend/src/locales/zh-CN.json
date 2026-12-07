@@ -946,6 +946,7 @@
   "channelLogs.cacheReadDetail": "缓存读取 {tokens} tokens",
   "channelLogs.cacheWrite": "缓存W",
   "channelLogs.cacheWriteDetail": "缓存写入 {tokens} tokens",
+  "channelLogs.cacheWriteTtlSplit": "5 分钟 {fiveMinute} · 1 小时 {oneHour}",
   "channelLogs.cache": "缓存",
   "channelLogs.col.time": "时间",
   "channelLogs.col.stream": "流式",

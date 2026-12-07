@@ -585,6 +585,7 @@
   "channelLogs.cacheReadDetail": "Cache read {tokens} tokens",
   "channelLogs.cacheWrite": "Cache W",
   "channelLogs.cacheWriteDetail": "Cache write {tokens} tokens",
+  "channelLogs.cacheWriteTtlSplit": "5m {fiveMinute} · 1h {oneHour}",
   "channelLogs.tpsDetail": "Output {output} tokens ÷ generation time after first byte",
   "channelLogs.cache": "Cache",
   "channelLogs.col.time": "Time",

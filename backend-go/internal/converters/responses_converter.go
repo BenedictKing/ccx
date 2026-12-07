@@ -1248,6 +1248,20 @@ func parseClaudeUsage(usageRaw interface{}) types.ResponsesUsage {
 		has1h = cacheCreation1h > 0
 	}
 
+	// Anthropic 官方嵌套格式 cache_creation.ephemeral_{5m,1h}_input_tokens，仅在平铺字段缺失时采用
+	if nested, ok := usageMap["cache_creation"].(map[string]interface{}); ok && !has5m && !has1h {
+		if v, ok := getIntFromMap(nested, "ephemeral_5m_input_tokens"); ok {
+			cacheCreation5m = v
+			usage.CacheCreation5mInputTokens = v
+			has5m = v > 0
+		}
+		if v, ok := getIntFromMap(nested, "ephemeral_1h_input_tokens"); ok {
+			cacheCreation1h = v
+			usage.CacheCreation1hInputTokens = v
+			has1h = v > 0
+		}
+	}
+
 	// 缓存读取
 	var cacheRead int
 	if v, ok := getIntFromMap(usageMap, "cache_read_input_tokens"); ok {

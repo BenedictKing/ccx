@@ -23,10 +23,10 @@ func TestGlobalCostKeepsSameModelChannelPricesSeparate(t *testing.T) {
 	calculate := globalCostCalculator(cfg, scheduler.ChannelKindChat)
 	first := metrics.GenerateMetricsIdentityKey("https://first.example", "sk-first", "openai")
 	second := metrics.GenerateMetricsIdentityKey("https://second.example", "sk-second", "openai")
-	if got := calculate(first, "private-model", 1_000_000, 0, 0, 0); got != 1 {
+	if got := calculate(first, "private-model", metrics.UsageTokens{Input: 1_000_000}); got != 1 {
 		t.Fatalf("first channel cost = %v, want 1", got)
 	}
-	if got := calculate(second, "private-model", 1_000_000, 0, 0, 0); got != 3 {
+	if got := calculate(second, "private-model", metrics.UsageTokens{Input: 1_000_000}); got != 3 {
 		t.Fatalf("second channel cost = %v, want 3", got)
 	}
 	ts := time.Now().Truncate(5 * time.Minute)
@@ -67,7 +67,7 @@ func TestGlobalCostUsesChannelMultiplierForAllKeys(t *testing.T) {
 				want float64
 			}{{"free", 1}, {"discount", 1}, {"standard", 1}, {"disabled-free", 1}} {
 				for _, identity := range metrics.GenerateMetricsLookupKeys(upstream.BaseURL, tc.key, serviceType) {
-					if got := calculate(identity, "private-model", 1_000_000, 0, 0, 0); got != tc.want {
+					if got := calculate(identity, "private-model", metrics.UsageTokens{Input: 1_000_000}); got != tc.want {
 						t.Errorf("key %s cost = %v, want %v", tc.key, got, tc.want)
 					}
 				}
@@ -100,11 +100,11 @@ func TestGlobalCostKeepsConsistentMultiplierForSharedKeys(t *testing.T) {
 			}
 			calculate := globalCostCalculator(cfg, scheduler.ChannelKindChat)
 			for _, identity := range metrics.GenerateMetricsLookupKeys("https://shared.example", "sk-shared", "openai") {
-				if got := calculate(identity, "private-model", 1_000_000, 0, 0, 0); got != tc.want {
+				if got := calculate(identity, "private-model", metrics.UsageTokens{Input: 1_000_000}); got != tc.want {
 					t.Errorf("shared cost = %v, want %v", got, tc.want)
 				}
 			}
-			if got := calculate("deleted-key", "private-model", 1_000_000, 0, 0, 0); got != 3 {
+			if got := calculate("deleted-key", "private-model", metrics.UsageTokens{Input: 1_000_000}); got != 3 {
 				t.Errorf("unattributed cost = %v, want 3", got)
 			}
 		})

@@ -225,9 +225,53 @@ type Usage struct {
 	CacheCreation5mInputTokens int    `json:"cache_creation_5m_input_tokens,omitempty"` // 5分钟 TTL
 	CacheCreation1hInputTokens int    `json:"cache_creation_1h_input_tokens,omitempty"` // 1小时 TTL
 	CacheTTL                   string `json:"cache_ttl,omitempty"`                      // "5m" | "1h" | "mixed"
+	// CacheCreation 为 Anthropic 官方嵌套的缓存写入 TTL 细分，原样透传给客户端。
+	CacheCreation *CacheCreationBreakdown `json:"cache_creation,omitempty"`
 	// OpenAI 兼容字段
 	PromptTokens     int `json:"prompt_tokens,omitempty"`
 	CompletionTokens int `json:"completion_tokens,omitempty"`
+}
+
+// CacheCreationBreakdown 对应 Anthropic usage.cache_creation 对象。
+type CacheCreationBreakdown struct {
+	Ephemeral5mInputTokens int `json:"ephemeral_5m_input_tokens"`
+	Ephemeral1hInputTokens int `json:"ephemeral_1h_input_tokens"`
+}
+
+// CacheCreationSplit 返回 5 分钟与 1 小时缓存写入量：平铺字段优先，缺失时读取官方嵌套字段。
+func (u *Usage) CacheCreationSplit() (fiveMinute, oneHour int) {
+	if u == nil {
+		return 0, 0
+	}
+	fiveMinute, oneHour = u.CacheCreation5mInputTokens, u.CacheCreation1hInputTokens
+	if fiveMinute == 0 && oneHour == 0 && u.CacheCreation != nil {
+		fiveMinute, oneHour = u.CacheCreation.Ephemeral5mInputTokens, u.CacheCreation.Ephemeral1hInputTokens
+	}
+	return fiveMinute, oneHour
+}
+
+// CacheTTLLabel 按缓存写入分档返回 "5m" | "1h" | "mixed"，无分档时返回空串。
+func CacheTTLLabel(fiveMinute, oneHour int) string {
+	switch {
+	case fiveMinute > 0 && oneHour > 0:
+		return "mixed"
+	case oneHour > 0:
+		return "1h"
+	case fiveMinute > 0:
+		return "5m"
+	}
+	return ""
+}
+
+// EffectiveCacheTTL 优先使用上游显式 cache_ttl，否则按分档推导。
+func (u *Usage) EffectiveCacheTTL() string {
+	if u == nil {
+		return ""
+	}
+	if u.CacheTTL != "" {
+		return u.CacheTTL
+	}
+	return CacheTTLLabel(u.CacheCreationSplit())
 }
 
 // ProviderRequest 提供商请求（通用）

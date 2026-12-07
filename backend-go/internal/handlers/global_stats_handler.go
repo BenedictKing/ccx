@@ -18,8 +18,8 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 		costTable := newChannelCostTable(channelUpstreamsByKind(cfg, kind), kind, cfg.UpstreamModelCapabilities)
 		// 计算器对每个计入 USD 总额的桶/记录恰好调用一次，借此同步累加人民币折算。
 		var totalCostCNY float64
-		calculateCost := func(metricsKey, model string, input, output, cacheCreate, cacheRead int64) float64 {
-			costUSD := costTable.costUSD(metricsKey, model, input, output, cacheCreate, cacheRead)
+		calculateCost := func(metricsKey, model string, tokens metrics.UsageTokens) float64 {
+			costUSD := costTable.costUSD(metricsKey, model, tokens)
 			totalCostCNY += costTable.costCNY(metricsKey, costUSD)
 			return costUSD
 		}
@@ -133,7 +133,7 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 
 		// <=24h 走内存
 		result := metricsManager.GetGlobalHistoricalStatsWithTokens(duration, interval, func(metricsKey string, record metrics.RequestRecord) float64 {
-			return calculateCost(metricsKey, record.Model, record.InputTokens, record.OutputTokens, record.CacheCreationInputTokens, record.CacheReadInputTokens)
+			return calculateCost(metricsKey, record.Model, record.UsageTokens())
 		})
 		result.Summary.IntervalSeconds = int64(interval.Seconds())
 		result.Summary.TotalCostCNY = totalCostCNY
@@ -147,7 +147,7 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 	}
 }
 
-func buildModelDataPointsFromAggregatedBuckets(buckets []metrics.ModelAggregatedBucket, pointIndexByUnix map[int64]int, dataPoints []metrics.GlobalHistoryDataPoint, calculateCost func(string, string, int64, int64, int64, int64) float64) map[string][]metrics.ModelHistoryDataPoint {
+func buildModelDataPointsFromAggregatedBuckets(buckets []metrics.ModelAggregatedBucket, pointIndexByUnix map[int64]int, dataPoints []metrics.GlobalHistoryDataPoint, calculateCost tokenCostCalculator) map[string][]metrics.ModelHistoryDataPoint {
 	if len(buckets) == 0 || len(dataPoints) == 0 {
 		return nil
 	}
@@ -174,13 +174,14 @@ func buildModelDataPointsFromAggregatedBuckets(buckets []metrics.ModelAggregated
 		point.OutputTokens += bucket.OutputTokens
 		point.CacheCreationTokens += bucket.CacheCreationTokens
 		point.CacheReadTokens += bucket.CacheReadTokens
-		point.CostUSD += calculateCost(bucket.MetricsKey, bucket.Model, bucket.InputTokens, bucket.OutputTokens, bucket.CacheCreationTokens, bucket.CacheReadTokens)
+		point.CostUSD += calculateCost(bucket.MetricsKey, bucket.Model, bucket.UsageTokens())
 	}
 
 	return modelDataPoints
 }
 
-type tokenCostCalculator func(string, string, int64, int64, int64, int64) float64
+// tokenCostCalculator 按指标身份与模型估算 USD 费用。
+type tokenCostCalculator func(metricsKey, model string, tokens metrics.UsageTokens) float64
 
 func globalCostCalculator(cfg config.Config, kind scheduler.ChannelKind) tokenCostCalculator {
 	return costCalculatorForUpstreams(channelUpstreamsByKind(cfg, kind), kind, cfg.UpstreamModelCapabilities)
@@ -231,7 +232,7 @@ func newChannelCostTable(upstreams []config.UpstreamConfig, kind scheduler.Chann
 	return channelCostTable{byMetricsKey: byMetricsKey, global: global}
 }
 
-func (t channelCostTable) costUSD(metricsKey, model string, input, output, cacheCreate, cacheRead int64) float64 {
+func (t channelCostTable) costUSD(metricsKey, model string, tokens metrics.UsageTokens) float64 {
 	keyConfig, exists := t.byMetricsKey[metricsKey]
 	if !exists {
 		keyConfig.multiplier = 1
@@ -239,7 +240,7 @@ func (t channelCostTable) costUSD(metricsKey, model string, input, output, cache
 	if keyConfig.multiplier == 0 {
 		return 0
 	}
-	return keyConfig.multiplier * metrics.CalculateTokenCostUSDWithConfig(model, keyConfig.upstream, t.global, input, output, cacheCreate, cacheRead)
+	return keyConfig.multiplier * metrics.CalculateTokenCostUSDWithConfig(model, keyConfig.upstream, t.global, tokens)
 }
 
 // costCNY 按指标身份所属渠道的充值汇率折算人民币，未知身份按默认汇率。

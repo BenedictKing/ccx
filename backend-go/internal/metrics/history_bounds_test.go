@@ -17,7 +17,7 @@ func TestKeyRequestHistoryCapEvictsOldestFinishedRecords(t *testing.T) {
 	for i := range 10025 {
 		manager.mu.Lock()
 		metrics := manager.getWritableMetricsLocked(baseURL, apiKey, serviceType)
-		manager.appendToHistoryKeyWithUsage(metrics, now.Add(time.Duration(i)*time.Millisecond), true, FailureClassNone, 0, 0, 0, 0, fmt.Sprintf("model-%d", i))
+		manager.appendToHistoryKeyWithUsage(metrics, now.Add(time.Duration(i)*time.Millisecond), true, FailureClassNone, UsageTokens{}, fmt.Sprintf("model-%d", i))
 		manager.mu.Unlock()
 	}
 	manager.mu.RLock()

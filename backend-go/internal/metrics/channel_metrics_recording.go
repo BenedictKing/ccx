@@ -26,25 +26,26 @@ func (m *MetricsManager) recordSuccessWithUsageLocked(baseURL, apiKey, serviceTy
 	metrics.SuccessCount++
 	metrics.LastSuccessAt = &now
 
-	inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens := ExtractUsageTokens(usage)
+	tokens := ExtractUsageTokens(usage)
 
-	m.appendToHistoryKeyWithUsage(metrics, now, true, FailureClassNone, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, models...)
+	m.appendToHistoryKeyWithUsage(metrics, now, true, FailureClassNone, tokens, models...)
 	m.handleBreakerSuccessLocked(metrics, now)
 
 	if m.store != nil {
 		m.store.AddRecord(PersistentRecord{
-			Model:               firstRecordedModel(models),
-			MetricsKey:          metrics.MetricsKey,
-			BaseURL:             metrics.BaseURL,
-			KeyMask:             metrics.KeyMask,
-			Timestamp:           now,
-			Success:             true,
-			FailureClass:        FailureClassNone,
-			InputTokens:         inputTokens,
-			OutputTokens:        outputTokens,
-			CacheCreationTokens: cacheCreationTokens,
-			CacheReadTokens:     cacheReadTokens,
-			APIType:             m.apiType,
+			Model:                 firstRecordedModel(models),
+			MetricsKey:            metrics.MetricsKey,
+			BaseURL:               metrics.BaseURL,
+			KeyMask:               metrics.KeyMask,
+			Timestamp:             now,
+			Success:               true,
+			FailureClass:          FailureClassNone,
+			InputTokens:           tokens.Input,
+			OutputTokens:          tokens.Output,
+			CacheCreationTokens:   tokens.CacheCreation,
+			CacheCreation1hTokens: tokens.CacheCreation1h,
+			CacheReadTokens:       tokens.CacheRead,
+			APIType:               m.apiType,
 		})
 	}
 }
@@ -68,7 +69,7 @@ func (m *MetricsManager) recordFailureLocked(baseURL, apiKey, serviceType string
 	metrics.FailureCount++
 	metrics.LastFailureAt = &now
 
-	m.appendToHistoryKeyWithUsage(metrics, now, false, normalizeFailureClass(false, failureClass), 0, 0, 0, 0, models...)
+	m.appendToHistoryKeyWithUsage(metrics, now, false, normalizeFailureClass(false, failureClass), UsageTokens{}, models...)
 	m.handleBreakerFailureLocked(metrics, failureClass, now)
 
 	if m.store != nil {
@@ -239,11 +240,8 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 		metrics.LastSuccessAt = &now
 		m.handleBreakerSuccessLocked(metrics, now)
 
-		inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens := ExtractUsageTokens(usage)
-		record.InputTokens = inputTokens
-		record.OutputTokens = outputTokens
-		record.CacheCreationInputTokens = cacheCreationTokens
-		record.CacheReadInputTokens = cacheReadTokens
+		tokens := ExtractUsageTokens(usage)
+		record.setUsageTokens(tokens)
 
 		if m.store != nil {
 			m.store.AddRecord(PersistentRecord{
@@ -255,10 +253,11 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 				FailureClass:          FailureClassNone,
 				FirstByteLatencyMs:    record.FirstByteLatencyMs,
 				FirstContentLatencyMs: record.FirstContentLatencyMs,
-				InputTokens:           inputTokens,
-				OutputTokens:          outputTokens,
-				CacheCreationTokens:   cacheCreationTokens,
-				CacheReadTokens:       cacheReadTokens,
+				InputTokens:           tokens.Input,
+				OutputTokens:          tokens.Output,
+				CacheCreationTokens:   tokens.CacheCreation,
+				CacheCreation1hTokens: tokens.CacheCreation1h,
+				CacheReadTokens:       tokens.CacheRead,
 				APIType:               m.apiType,
 				Model:                 record.Model,
 			})
@@ -271,10 +270,7 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 	metrics.FailureCount++
 	metrics.LastFailureAt = &now
 	m.handleBreakerFailureLocked(metrics, failureClass, now)
-	record.InputTokens = 0
-	record.OutputTokens = 0
-	record.CacheCreationInputTokens = 0
-	record.CacheReadInputTokens = 0
+	record.setUsageTokens(UsageTokens{})
 
 	if m.store != nil {
 		m.store.AddRecord(PersistentRecord{
@@ -388,7 +384,7 @@ func (m *MetricsManager) RecordRequestEnd(baseURL, apiKey, serviceType string) {
 
 // appendToHistoryKey 向 Key 历史记录添加请求（保留24小时）
 func (m *MetricsManager) appendToHistoryKey(metrics *KeyMetrics, timestamp time.Time, success bool, failureClass FailureClass) {
-	m.appendToHistoryKeyWithUsage(metrics, timestamp, success, failureClass, 0, 0, 0, 0)
+	m.appendToHistoryKeyWithUsage(metrics, timestamp, success, failureClass, UsageTokens{})
 }
 
 const maxKeyRequestHistory = 10000
@@ -519,17 +515,15 @@ func (m *MetricsManager) evictOldestFinishedRecordLocked(metrics *KeyMetrics) {
 }
 
 // appendToHistoryKeyWithUsage 向 Key 历史记录添加请求（带 Usage 数据）
-func (m *MetricsManager) appendToHistoryKeyWithUsage(metrics *KeyMetrics, timestamp time.Time, success bool, failureClass FailureClass, inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens int64, models ...string) {
-	metrics.requestHistory = append(metrics.requestHistory, RequestRecord{
-		Timestamp:                timestamp,
-		Model:                    firstRecordedModel(models),
-		Success:                  success,
-		FailureClass:             normalizeFailureClass(success, failureClass),
-		InputTokens:              inputTokens,
-		OutputTokens:             outputTokens,
-		CacheCreationInputTokens: cacheCreationTokens,
-		CacheReadInputTokens:     cacheReadTokens,
-	})
+func (m *MetricsManager) appendToHistoryKeyWithUsage(metrics *KeyMetrics, timestamp time.Time, success bool, failureClass FailureClass, tokens UsageTokens, models ...string) {
+	record := RequestRecord{
+		Timestamp:    timestamp,
+		Model:        firstRecordedModel(models),
+		Success:      success,
+		FailureClass: normalizeFailureClass(success, failureClass),
+	}
+	record.setUsageTokens(tokens)
+	metrics.requestHistory = append(metrics.requestHistory, record)
 
 	// 清理超过 24 小时的记录
 	m.cleanupHistoryLocked(metrics)

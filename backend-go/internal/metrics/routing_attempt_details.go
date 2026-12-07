@@ -14,6 +14,7 @@ type RoutingAttemptDetails struct {
 	OutputTokens          int64    `json:"outputTokens"`
 	CacheReadTokens       int64    `json:"cacheReadTokens"`
 	CacheCreationTokens   int64    `json:"cacheCreationTokens"`
+	CacheCreation1hTokens int64    `json:"cacheCreation1hTokens,omitempty"` // cacheCreationTokens 中 1 小时 TTL 的部分
 	FirstByteLatencyMs    *float64 `json:"firstByteLatencyMs,omitempty"`
 	FirstContentLatencyMs *float64 `json:"firstContentLatencyMs,omitempty"`
 	DurationMs            *float64 `json:"durationMs,omitempty"`
