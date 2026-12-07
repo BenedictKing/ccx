@@ -189,6 +189,8 @@ export interface Channel {
   embeddingCapabilities?: Record<string, EmbeddingCapability>
   defaultCapability?: UpstreamModelCapability
   allowUnknownContext?: boolean
+  /** 仅编辑提交用：打开编辑时的 Key 列表基线，后端据此三方合并，编辑期间被自动拉黑的 Key 不会因旧快照重新可用。 */
+  baseApiKeys?: string[]
   reasoningMapping?: Record<string, 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>
   reasoningParamStyle?: 'reasoning' | 'reasoning_effort' | 'thinking'
   textVerbosity?: 'low' | 'medium' | 'high' | ''

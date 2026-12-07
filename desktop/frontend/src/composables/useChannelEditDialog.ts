@@ -838,6 +838,8 @@ const { t } = useLanguage()
     syncModelCapabilitiesFromMapping()
     applyQuickCopilotDefaults()
 
+    // 保存在途时忽略重复触发（双击、快捷键连按），避免重复创建渠道。
+    if (saving.value) return false
     if (!isValid.value) {
       error.value = Object.values(errors.value)[0] || ''
       return false
@@ -849,6 +851,7 @@ const { t } = useLanguage()
     try {
       await saveChannel(buildSubmitPayload(), props.channel?.index ?? null, {
         isQuickAdd: !isEditMode.value,
+        expectedChannelUid: props.channel?.channelUid || undefined,
       }, props.channelType)
       if (options.notifyParent) emit('saved')
       if (options.close) emit('close')
@@ -1036,6 +1039,9 @@ const { t } = useLanguage()
       description: form.description,
       apiKeys: getSubmitApiKeys(),
       apiKeyConfigs: form.apiKeyConfigs,
+      defaultContextWindowTokens: form.defaultContextWindowTokens,
+      defaultMaxOutputTokens: form.defaultMaxOutputTokens,
+      allowUnknownContext: form.allowUnknownContext,
       groupMultiplier: managedMultiplier.value ? undefined : form.groupMultiplier,
       rechargeRate: form.rechargeRate,
       modelMapping,
@@ -1072,7 +1078,7 @@ const { t } = useLanguage()
       noVisionModels: getNoVisionModelsFromRows(),
       visionFallbackModel: form.visionFallbackModel,
       historicalImageTurnLimit: form.historicalImageTurnLimit,
-    }, { channelType: props.channelType })
+    }, { channelType: props.channelType, original: props.channel ?? undefined })
   }
 
   return {

@@ -34,6 +34,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
 - Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - Desktop 删除渠道时使用当前行的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递；索引位置与该 UID 不匹配时服务端返回冲突，不得删除替换到该位置的渠道。
+- Desktop 其余按下标写操作的渠道身份按点击时的下标从当前渲染的渠道列表取得（与界面所见一致）；渠道编辑保存使用打开编辑时的渠道 UID 与 Key 列表基线，不在保存时按下标重新查找，编辑期间列表刷新不会改变保存目标。409 `CHANNEL_IDENTITY_CONFLICT` 时刷新列表并在操作错误区提示 `toast.channelListChanged`，编辑弹窗保留表单并显示该提示。编辑弹窗保存在途时重复触发直接忽略。
 - 单渠道和批量延迟只更新发起请求时的页面。切换协议可立即测试新页面，退出登录会丢弃在途请求的回写和已排队的刷新。删除渠道的确认弹窗跨协议失效。
 - Web 测速等待本页首次 dashboard 成功载入后再发出请求。单项和批量响应返回实际被测渠道的 `channelUid`，两端都按发起时的渠道身份核对。UID 相符且唯一时可随重排或改名保留结果。接入旧网关时仅在原索引回写，批量结果还需核对原名称；此类延迟不随重排保留。成功显示毫秒数，业务失败显示本地化的探测失败标记，两种结果均在 5 分钟后失效。
 - 显式注销、当前登录会话收到 401 或重新登录时清空渠道缓存并隔离刷新队列；新会话可立即刷新，旧响应（含 401）及未发出的恢复、启用、促销和快速添加后续请求随原会话失效，同一会话切换协议仍可完成原渠道的操作。
@@ -122,7 +123,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 ## 7. 实现与测试索引
 
-- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。渠道写接口身份参数与 409 提示、编辑的 Key 基线与默认能力提交、新增防重复提交的回归见 `useChannelDialogIdentity.test.ts`、`ChannelOrchestration.test.ts`、`useDisabledApiKeys.test.ts` 和 `channelPayload.test.ts`；前端 API 层实现在 `services/api.ts` 的 `withChannelIdentity` 与 `isChannelIdentityConflict`，保存在途标志在 `useAppController.ts` 的 `isSavingChannel`。均为组件/单元测试，未在真实界面目测。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
+- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。渠道写接口身份参数与 409 提示、编辑的 Key 基线与默认能力提交、新增防重复提交的回归见 `useChannelDialogIdentity.test.ts`、`ChannelOrchestration.test.ts`、`useDisabledApiKeys.test.ts` 和 `channelPayload.test.ts`；前端 API 层实现在 `services/api.ts` 的 `withChannelIdentity` 与 `isChannelIdentityConflict`，保存在途标志在 `useAppController.ts` 的 `isSavingChannel`。Desktop 对应实现在 `utils/channel-type-api.ts` 的 `withChannelIdentity`/`reorderBody`、`composables/useConsoleChannels.ts` 的 `withConflictRefresh`、`composables/useAdminApi.ts` 的 `isChannelIdentityConflict`，回归见 `useConsoleChannels.test.ts`（写接口身份、编辑用打开时 UID、409 刷新）、`useChannelEditDialog.test.ts`（防重复提交、编辑基线）、`ChannelManager.test.ts`（促销区分暂停与熔断）和 `channel-payload.test.ts`。均为组件/单元测试，未在真实界面或桌面壳中目测。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。

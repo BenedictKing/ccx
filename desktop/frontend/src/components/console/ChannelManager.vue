@@ -404,15 +404,16 @@ async function handleResume(channelId: number) {
   }
 }
 
-function isBreakerManagedChannel(channel: Channel) {
-  const channelMetrics = metricsMap.value.get(channel.index)
-  return channel.status === 'suspended' || channelMetrics?.circuitState === 'open'
-}
-
 async function handlePromote(channel: Channel, duration: number) {
   clearActionError()
+  // 人工暂停（status=suspended）不是熔断：不恢复 Key、不改写状态、不设促销，提示先手动启用。
+  if (channel.status === 'suspended') {
+    actionError.value = t('orchestration.promotionPaused', { name: channel.name })
+    return
+  }
   try {
-    if (isBreakerManagedChannel(channel)) {
+    // 只有真正熔断（circuitState=open）才先恢复：重置熔断并恢复余额/配额类拉黑的 Key。
+    if (metricsMap.value.get(channel.index)?.circuitState === 'open') {
       await resumeChannel(channel.index, props.type)
     }
     await promoteChannel(channel.index, duration, props.type)

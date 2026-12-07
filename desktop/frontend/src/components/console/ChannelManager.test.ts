@@ -40,6 +40,8 @@ const dashboardCache = ref({
 })
 const apiGet = vi.fn()
 const deleteChannel = vi.fn().mockResolvedValue(undefined)
+const resumeChannel = vi.fn().mockResolvedValue(undefined)
+const promoteChannel = vi.fn().mockResolvedValue(undefined)
 const chartUpdateData = vi.fn()
 const chartSetLoading = vi.fn()
 
@@ -70,8 +72,8 @@ vi.mock('@/composables/useConsoleChannels', () => ({
     refreshChannels: vi.fn().mockResolvedValue(undefined),
     deleteChannel,
     setChannelStatus: vi.fn().mockResolvedValue(undefined),
-    resumeChannel: vi.fn().mockResolvedValue(undefined),
-    promoteChannel: vi.fn().mockResolvedValue(undefined),
+    resumeChannel,
+    promoteChannel,
     reorderChannels: vi.fn().mockResolvedValue(undefined),
   }),
 }))
@@ -143,7 +145,7 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
       channel: { type: Object, required: true },
       expanded: { type: Boolean, default: false },
     },
-    emits: ['toggle', 'delete', 'capability'],
+    emits: ['toggle', 'delete', 'capability', 'promote'],
     setup(props, { emit }) {
       return () => {
         const channel = props.channel as { index: number; name: string }
@@ -152,6 +154,7 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
           h('button', { type: 'button', onClick: () => emit('toggle') }, props.expanded ? 'collapse' : 'expand'),
           h('button', { type: 'button', onClick: () => emit('delete') }, 'delete'),
           h('button', { type: 'button', onClick: () => emit('capability') }, 'addChannel.testCapability'),
+          h('button', { type: 'button', onClick: () => emit('promote') }, 'orchestration.promotion'),
         ])
       }
     },
@@ -241,6 +244,46 @@ describe('ChannelManager', () => {
     clickButton('addChannel.testCapability')
     await nextTick()
     expect(root.textContent).toContain('capability.title')
+  })
+
+  describe('promotion', () => {
+    const channel = channelsByType.value.messages.channels[0]
+    afterEach(() => {
+      channel.status = 'active'
+      dashboardCache.value.messages.metrics = []
+    })
+
+    async function promote() {
+      apiGet.mockResolvedValue(createStatsResponse())
+      mountChannelManager()
+      await nextTick()
+      clickButton('orchestration.promotion')
+      await nextTick()
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+
+    it('人工暂停的渠道不恢复、不促销，提示先手动启用', async () => {
+      channel.status = 'suspended'
+      await promote()
+      expect(resumeChannel).not.toHaveBeenCalled()
+      expect(promoteChannel).not.toHaveBeenCalled()
+      expect(root.textContent).toContain('orchestration.promotionPaused')
+    })
+
+    it('熔断中的渠道先恢复再促销', async () => {
+      dashboardCache.value.messages.metrics = [{ channelIndex: 1, circuitState: 'open' }] as never
+      await promote()
+      expect(resumeChannel).toHaveBeenCalledWith(1, 'messages')
+      expect(promoteChannel).toHaveBeenCalledWith(1, 300, 'messages')
+      expect(resumeChannel.mock.invocationCallOrder[0]).toBeLessThan(promoteChannel.mock.invocationCallOrder[0])
+    })
+
+    it('健康渠道直接促销，不恢复 Key', async () => {
+      await promote()
+      expect(resumeChannel).not.toHaveBeenCalled()
+      expect(promoteChannel).toHaveBeenCalledWith(1, 300, 'messages')
+    })
   })
 
   it('deletes the last active channel', async () => {

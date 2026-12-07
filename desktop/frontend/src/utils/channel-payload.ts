@@ -100,6 +100,24 @@ export type ChannelProtocol = 'messages' | 'chat' | 'responses' | 'gemini' | 'im
 
 export interface BuildChannelPayloadOptions {
   channelType?: ChannelProtocol
+  /** 编辑时的原渠道；新建时省略。用于只提交用户实际改动的默认能力，并携带 Key 列表基线。 */
+  original?: Pick<Channel, 'defaultCapability' | 'allowUnknownContext' | 'apiKeys'>
+}
+
+/** 由表单生成渠道默认能力；未填写的字段省略，全部为空时返回空对象。 */
+function defaultCapabilityFromForm(form: ChannelFormLike): UpstreamModelCapability {
+  const capability: UpstreamModelCapability = {}
+  const contextWindowTokens = Number(form.defaultContextWindowTokens)
+  const maxOutputTokens = Number(form.defaultMaxOutputTokens)
+  if (Number.isInteger(contextWindowTokens) && contextWindowTokens > 0) capability.contextWindowTokens = contextWindowTokens
+  if (Number.isInteger(maxOutputTokens) && maxOutputTokens > 0) capability.maxOutputTokens = maxOutputTokens
+  return capability
+}
+
+/** 比较表单默认能力与原渠道值；原渠道缺省按空能力处理。 */
+function sameDefaultCapability(left: UpstreamModelCapability, right?: UpstreamModelCapability): boolean {
+  return (left.contextWindowTokens || 0) === (right?.contextWindowTokens || 0)
+    && (left.maxOutputTokens || 0) === (right?.maxOutputTokens || 0)
 }
 
 
@@ -520,8 +538,6 @@ export function buildChannelPayload(
     apiKeys: processedApiKeys,
     modelMapping: form.modelMapping,
     modelCapabilities: modelCapabilities || {},
-    defaultCapability: {},
-    allowUnknownContext: false,
     reasoningMapping: advancedOptions.reasoningMapping,
     reasoningParamStyle: advancedOptions.reasoningParamStyle,
     textVerbosity: advancedOptions.textVerbosity,
@@ -545,6 +561,20 @@ export function buildChannelPayload(
     visionFallbackModel: typeof form.visionFallbackModel === 'object' && form.visionFallbackModel !== null
       ? (form.visionFallbackModel as unknown as { value: string }).value || ''
       : form.visionFallbackModel || '',
+  }
+
+  // 默认能力与未知上下文开关：编辑时只提交用户实际改动的项，打开一次编辑不得清掉后台或站点写入的渠道默认能力。
+  const defaultCapability = defaultCapabilityFromForm(form)
+  if (!options.original || !sameDefaultCapability(defaultCapability, options.original.defaultCapability)) {
+    channelData.defaultCapability = defaultCapability
+  }
+  const allowUnknownContext = form.allowUnknownContext === true
+  if (!options.original || allowUnknownContext !== (options.original.allowUnknownContext === true)) {
+    channelData.allowUnknownContext = allowUnknownContext
+  }
+  // Key 列表基线：后端按“打开时基线 vs 提交值 vs 当前值”合并，编辑期间被自动拉黑的 Key 不会因保存旧快照而重新可用。
+  if (options.original) {
+    channelData.baseApiKeys = [...(options.original.apiKeys || [])]
   }
 
   if (options.channelType === 'vectors') {

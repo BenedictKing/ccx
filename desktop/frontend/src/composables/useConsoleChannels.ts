@@ -1,6 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { useDesktopActivity } from '@/composables/useDesktopActivity'
-import { useAdminApi } from '@/composables/useAdminApi'
+import { isChannelIdentityConflict, useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
 import { consoleSelectionChannelType, useConsoleSelection } from '@/composables/useConsoleSelection'
 import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../../shared/channel-merge'
@@ -136,15 +136,35 @@ async function refreshChannels(tab: ChannelType = activeTab.value) {
 
 // ===== 频道 CRUD 操作 =====
 
+/** 按下标取当前列表中的渠道 UID。界面以同一份列表渲染，取到的就是用户看到的渠道；旧网关无 UID 时返回 undefined。 */
+function channelUidOf(channelType: ChannelType, channelId: number): string | undefined {
+  return channelsByType.value[channelType].channels.find(ch => ch.index === channelId)?.channelUid || undefined
+}
+
+/**
+ * 执行按下标定位的渠道写操作。后端返回渠道身份冲突（409）时说明列表已在别处变化、本次写入未执行：
+ * 刷新列表并改抛可读提示，避免显示成通用失败；其余错误原样抛出。
+ */
+async function withConflictRefresh<T>(channelType: ChannelType, write: () => Promise<T>): Promise<T> {
+  try {
+    return await write()
+  } catch (err) {
+    if (!isChannelIdentityConflict(err)) throw err
+    await refreshChannels(channelType)
+    throw new Error(translate('toast.channelListChanged', '渠道列表已变化，已刷新，请重试'))
+  }
+}
+
 async function saveChannel(
   payload: Omit<Channel, 'index' | 'latency' | 'status'>,
   editingIndex: number | null,
-  options?: { isQuickAdd?: boolean },
+  options?: { isQuickAdd?: boolean; expectedChannelUid?: string },
   channelType: ChannelType = activeTab.value,
 ) {
   const typeApi = getChannelTypeApi(channelType)
   if (editingIndex !== null) {
-    await typeApi.updateChannel(editingIndex, payload)
+    // 编辑弹窗打开期间列表仍会刷新，身份必须用打开时的渠道 UID，不能在保存时按下标重新查找。
+    await withConflictRefresh(channelType, () => typeApi.updateChannel(editingIndex, payload, options?.expectedChannelUid))
     await refreshChannels(channelType)
     return { success: true, messageKey: 'channelEditor.toast.updated' }
   }
@@ -160,10 +180,10 @@ async function saveChannel(
     const [created] = matches
     const others = enabled.filter(ch => ch.index !== created.index)
       .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
-      .map(ch => ch.index)
+    const ordered = placement === 'bottom' ? [...others, created] : [created, ...others]
     try {
-      await typeApi.reorder(placement === 'bottom' ? [...others, created.index] : [created.index, ...others])
-      if (placement === 'top') await typeApi.promote(created.index, 300)
+      await typeApi.reorder(ordered.map(ch => ch.index), ordered.map(ch => ch.channelUid))
+      if (placement === 'top') await typeApi.promote(created.index, 300, created.channelUid || undefined)
       return added
     } catch (err) {
       console.warn('设置快速添加优先级失败:', err)
@@ -177,7 +197,7 @@ async function saveChannel(
 
 async function deleteChannel(channelId: number, expectedChannelUid: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.deleteChannel(channelId, expectedChannelUid)
+  await withConflictRefresh(channelType, () => typeApi.deleteChannel(channelId, expectedChannelUid))
   await refreshChannels(channelType)
 }
 
@@ -236,27 +256,31 @@ async function pingAllChannels() {
 
 async function reorderChannels(order: number[], channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.reorder(order)
+  await withConflictRefresh(channelType, () => typeApi.reorder(order, order.map(id => channelUidOf(channelType, id))))
   await refreshChannels(channelType)
 }
 
 async function setChannelStatus(channelId: number, status: 'active' | 'suspended' | 'disabled', channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.setStatus(channelId, status)
+  await withConflictRefresh(channelType, () => typeApi.setStatus(channelId, status, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
 async function resumeChannel(channelId: number, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  const result = await typeApi.resume(channelId)
-  await typeApi.setStatus(channelId, 'active')
+  const uid = channelUidOf(channelType, channelId)
+  const result = await withConflictRefresh(channelType, async () => {
+    const resumed = await typeApi.resume(channelId, uid)
+    await typeApi.setStatus(channelId, 'active', uid)
+    return resumed
+  })
   await refreshChannels(channelType)
   return result
 }
 
 async function promoteChannel(channelId: number, durationSeconds: number, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.promote(channelId, durationSeconds)
+  await withConflictRefresh(channelType, () => typeApi.promote(channelId, durationSeconds, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
@@ -264,31 +288,31 @@ async function promoteChannel(channelId: number, durationSeconds: number, channe
 
 async function addApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.addApiKey(channelId, key)
+  await withConflictRefresh(channelType, () => typeApi.addApiKey(channelId, key, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
 async function removeApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.removeApiKey(channelId, key)
+  await withConflictRefresh(channelType, () => typeApi.removeApiKey(channelId, key, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
 async function restoreApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.restoreApiKey(channelId, key)
+  await withConflictRefresh(channelType, () => typeApi.restoreApiKey(channelId, key, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
 async function moveApiKeyToTop(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.moveApiKeyToTop(channelId, key)
+  await withConflictRefresh(channelType, () => typeApi.moveApiKeyToTop(channelId, key, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 
 async function moveApiKeyToBottom(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await typeApi.moveApiKeyToBottom(channelId, key)
+  await withConflictRefresh(channelType, () => typeApi.moveApiKeyToBottom(channelId, key, channelUidOf(channelType, channelId)))
   await refreshChannels(channelType)
 }
 

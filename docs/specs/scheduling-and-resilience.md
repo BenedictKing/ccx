@@ -88,7 +88,7 @@
 - 定时恢复提交成功后，只把熔断状态为 `open` 的 Key 转为 half-open 等待探针验证；`closed` 或没有熔断记录的 Key 保持原状，不强制进入只放行单个探针的 half-open。已在 half-open 的 Key 不重置其探测进度。
 - `scheduled_recovery_state.json` 保存最近成功检查的 UTC 时间。首次启动只建立检查点。启动、槽位定时器和分钟兜底均按实际处理时刻检查，只补跑上次检查后最近的槽位。延迟送达的 tick 或系统时钟回拨不能回退检查点，也不能重跑已成功的槽位。恢复执行失败保留原检查点，下次唤醒时重试。
 - 手动 Resume 只恢复其职责范围内的渠道和运行状态，不应复活人工删除、明确排除的站点分组或仍处永久限制的对象。渠道级 Resume（`POST /api/{type}/channels/:id/resume`）重置熔断指标，并只恢复余额、配额等允许自动恢复的原因被拉黑的 Key；人工暂停的 Key、鉴权失败、权限错误和 `remote_token_deleted` 不在此恢复，需在 Key 管理中逐个处理。
-- 人工暂停与熔断是两类状态：渠道 `status=suspended` 表示人工暂停（或没有可用 Key 时被自动暂停），熔断只看 dashboard 指标的 `circuitState=open`。Web 编排的 Promotion 仅在渠道仍为 active 且熔断 open 时先调用一次渠道 Resume（不改写 `status`）再设置促销；渠道为 `suspended` 时不调用 Resume、不改状态、不设促销，提示“渠道已暂停，请先启用再设置促销”。`setChannelPromotion` 本身只写 `promotionUntil`，不恢复 Key、不改状态。
+- 人工暂停与熔断是两类状态：渠道 `status=suspended` 表示人工暂停（或没有可用 Key 时被自动暂停），熔断只看 dashboard 指标的 `circuitState=open`。Web 与 Desktop 编排的 Promotion 仅在渠道仍为 active 且熔断 open 时先调用一次渠道 Resume（不改写 `status`）再设置促销；渠道为 `suspended` 时不调用 Resume、不改状态、不设促销，提示“渠道已暂停，请先启用再设置促销”。`setChannelPromotion` 本身只写 `promotionUntil`，不恢复 Key、不改状态。
 - 所有候选不可用必须返回可诊断原因；degraded 兜底不是绕过 `failedChannels`、硬模型约束或显式指定渠道的理由。
 - 配置重载不丢失现有限速 cooldown；后台恢复、指标写入或观测失败不得直接中断正常代理，但必须留下日志和诊断。
 - 回滚配置时同时考虑渠道状态、禁用 Key、策略和持久指标；仅替换二进制不代表运行状态已回滚。
@@ -117,6 +117,6 @@
 - 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。网关循环、检查点和延迟 tick 回归见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`。恢复后仅 open 的 Key 转 half-open 见 `transitions/recovery.go`、`transitions/recovery_test.go` 及 `metrics` 的 `MoveKeyToHalfOpenIfOpen`。
 - 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。
 - 熔断：`metrics/channel_metrics_circuit.go`、`channel_metrics_circuit_breaker_test.go`。
-- 渠道级手动 Resume：`config/channel_resume.go` 的 `ResumeChannelKeys`，由 `handlers/channel_metrics_handler.go` 的 `ResumeChannel` 调用；Promotion 只写促销期见 `config/channel_orchestration.go` 的 `setChannelPromotion`，不恢复 Key 的回归见 `config_channel_orchestration_test.go`。Web 编排区分人工暂停与熔断的回归见 `frontend/src/components/ChannelOrchestration.test.ts`；仅做组件测试，未在真实界面目测。
+- 渠道级手动 Resume：`config/channel_resume.go` 的 `ResumeChannelKeys`，由 `handlers/channel_metrics_handler.go` 的 `ResumeChannel` 调用；Promotion 只写促销期见 `config/channel_orchestration.go` 的 `setChannelPromotion`，不恢复 Key 的回归见 `config_channel_orchestration_test.go`。Web 编排区分人工暂停与熔断的回归见 `frontend/src/components/ChannelOrchestration.test.ts`，Desktop 见 `desktop/frontend/src/components/console/ChannelManager.test.ts`；仅做组件测试，未在真实界面目测。
 - 主动限速：`ratelimit/limiter.go`、`hints.go`、`keypool/keyconfig.go`及包内测试。Messages 假上游覆盖按 Key 独立计数、共享配额组、已有与新对话分流。原生 Responses WebSocket 和上游 compact 的独立传输路径不在此规则内。智谱 429/1308 的出站次数、共享配额组和 5xx 渠道退避见 `upstream_failover_test.go` 的本地假上游测试；未再次请求真实上游。
 - 调度轨迹：`scheduler/selection_trace.go` 生成摘要，经 `handlers/common/channel_log_helper.go` 写入渠道日志 `selectionTraceSummary`，Web `ChannelLogsDialog.vue` 不展示，仅随复制日志导出。

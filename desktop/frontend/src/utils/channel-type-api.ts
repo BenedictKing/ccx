@@ -15,28 +15,44 @@ export type ManagedChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 
 export interface ChannelTypeApi {
   getMetrics: () => Promise<ChannelMetrics[]>
   getSchedulerStats: () => Promise<SchedulerStatsResponse>
-  reorder: (order: number[]) => Promise<void>
-  setStatus: (channelId: number, status: ChannelStatus) => Promise<void>
-  resume: (channelId: number) => Promise<ResumeChannelResponse>
-  promote: (channelId: number, durationSeconds: number) => Promise<void>
+  reorder: (order: number[], channelUids?: Array<string | undefined>) => Promise<void>
+  setStatus: (channelId: number, status: ChannelStatus, expectedChannelUid?: string) => Promise<void>
+  resume: (channelId: number, expectedChannelUid?: string) => Promise<ResumeChannelResponse>
+  promote: (channelId: number, durationSeconds: number, expectedChannelUid?: string) => Promise<void>
   getDashboard: () => Promise<ChannelDashboardResponse>
   getChannels: () => Promise<ChannelsResponse>
   addChannel: (channel: any) => Promise<any>
-  updateChannel: (channelId: number, channel: any) => Promise<any>
+  updateChannel: (channelId: number, channel: any, expectedChannelUid?: string) => Promise<any>
   deleteChannel: (channelId: number, expectedChannelUid: string) => Promise<void>
   pingChannel: (channelId: number) => Promise<PingResult>
   pingAll: () => Promise<ChannelPingRow[]>
-  addApiKey: (channelId: number, key: string) => Promise<any>
-  removeApiKey: (channelId: number, key: string) => Promise<any>
-  restoreApiKey: (channelId: number, key: string) => Promise<any>
-  moveApiKeyToTop: (channelId: number, key: string) => Promise<any>
-  moveApiKeyToBottom: (channelId: number, key: string) => Promise<any>
+  addApiKey: (channelId: number, key: string, expectedChannelUid?: string) => Promise<any>
+  removeApiKey: (channelId: number, key: string, expectedChannelUid?: string) => Promise<any>
+  restoreApiKey: (channelId: number, key: string, expectedChannelUid?: string) => Promise<any>
+  moveApiKeyToTop: (channelId: number, key: string, expectedChannelUid?: string) => Promise<any>
+  moveApiKeyToBottom: (channelId: number, key: string, expectedChannelUid?: string) => Promise<any>
   getChannelLogs: (channelId: number) => Promise<any>
   getChannelModels: (channelId: number, body: any) => Promise<any>
   getMetricsHistory: (channelId?: number, duration?: string) => Promise<any>
   getKeyMetricsHistory: (channelId: number, duration?: string) => Promise<any>
   getGlobalStats: (duration?: string) => Promise<any>
   getModelStats: (duration?: string) => Promise<any>
+}
+
+/**
+ * 为按 :id 下标定位的渠道写接口附加可选的 expectedChannelUid 查询参数。
+ * 渠道没有 UID（旧网关）时省略参数，沿用按下标写入；不一致时后端返回 409 CHANNEL_IDENTITY_CONFLICT。
+ */
+export function withChannelIdentity(path: string, expectedChannelUid?: string): string {
+  if (!expectedChannelUid) return path
+  const separator = path.includes('?') ? '&' : '?'
+  return `${path}${separator}${new URLSearchParams({ expectedChannelUid })}`
+}
+
+/** 排序请求的渠道身份与 order 逐项对应；长度不符或任一渠道缺 UID 时整体省略（旧网关按下标排序）。 */
+export function reorderBody(order: number[], channelUids?: Array<string | undefined>) {
+  const complete = channelUids && channelUids.length === order.length && channelUids.every(uid => !!uid)
+  return complete ? { order, channelUids: channelUids as string[] } : { order }
 }
 
 /**
@@ -50,22 +66,22 @@ export function getChannelTypeApi(channelType: ManagedChannelType): ChannelTypeA
   return {
     getMetrics: () => api.get(`${prefix}/channels/metrics`),
     getSchedulerStats: () => api.get(`/api/messages/channels/scheduler/stats?type=${channelType}`),
-    reorder: (order) => api.post(`${prefix}/channels/reorder`, { order }),
-    setStatus: (channelId, status) => api.patch(`${prefix}/channels/${channelId}/status`, { status }),
-    resume: (channelId) => api.post(`${prefix}/channels/${channelId}/resume`),
-    promote: (channelId, durationSeconds) => api.post(`${prefix}/channels/${channelId}/promotion`, { duration: durationSeconds }),
+    reorder: (order, channelUids) => api.post(`${prefix}/channels/reorder`, reorderBody(order, channelUids)),
+    setStatus: (channelId, status, uid) => api.patch(withChannelIdentity(`${prefix}/channels/${channelId}/status`, uid), { status }),
+    resume: (channelId, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/resume`, uid)),
+    promote: (channelId, durationSeconds, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/promotion`, uid), { duration: durationSeconds }),
     getDashboard: () => api.get<ChannelDashboardResponse>(`/api/messages/channels/dashboard?type=${channelType}`),
     getChannels: () => api.get<ChannelsResponse>(`${prefix}/channels`),
     addChannel: (channel) => api.post(`${prefix}/channels`, channel),
-    updateChannel: (channelId, channel) => api.put(`${prefix}/channels/${channelId}`, channel),
+    updateChannel: (channelId, channel, uid) => api.put(withChannelIdentity(`${prefix}/channels/${channelId}`, uid), channel),
     deleteChannel: (channelId, expectedChannelUid) => api.del(`${prefix}/channels/${channelId}?${new URLSearchParams({ expectedChannelUid })}`),
     pingChannel: (channelId) => api.get<PingResult>(`${prefix}/ping/${channelId}`),
     pingAll: async () => normalizeChannelPings(await api.get<ChannelPingBatch>(`${prefix}/ping`)),
-    addApiKey: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys`, { apiKey: key }),
-    removeApiKey: (channelId, key) => api.del(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}`),
-    restoreApiKey: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys/restore`, { apiKey: key }),
-    moveApiKeyToTop: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/top`),
-    moveApiKeyToBottom: (channelId, key) => api.post(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/bottom`),
+    addApiKey: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys`, uid), { apiKey: key }),
+    removeApiKey: (channelId, key, uid) => api.del(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}`, uid)),
+    restoreApiKey: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/restore`, uid), { apiKey: key }),
+    moveApiKeyToTop: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/top`, uid)),
+    moveApiKeyToBottom: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/bottom`, uid)),
     getChannelLogs: (channelId) => api.get(`${prefix}/channels/${channelId}/logs`),
     getChannelModels: (channelId, body) => api.post(`${prefix}/channels/${channelId}/models`, body),
     getMetricsHistory: (channelId, duration = '1h') => {

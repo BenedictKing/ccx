@@ -61,10 +61,14 @@ describe('Desktop 渠道写后刷新', () => {
     await Promise.all([poll, save])
 
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').slice(1)
-    expect(writes.map(([url, init]) => [new URL(String(url)).pathname, JSON.parse(String(init?.body))])).toEqual(
+    // 排序与促销都带渠道身份：新渠道刚创建，下标可能被并发写入挪动。
+    expect(writes.map(([url, init]) => [new URL(String(url)).pathname + new URL(String(url)).search, JSON.parse(String(init?.body))])).toEqual(
       placement === 'top'
-        ? [['/api/messages/channels/reorder', { order: [0, 1] }], ['/api/messages/channels/0/promotion', { duration: 300 }]]
-        : [['/api/messages/channels/reorder', { order: [1, 0] }]],
+        ? [
+            ['/api/messages/channels/reorder', { order: [0, 1], channelUids: ['new', 'old'] }],
+            ['/api/messages/channels/0/promotion?expectedChannelUid=new', { duration: 300 }],
+          ]
+        : [['/api/messages/channels/reorder', { order: [1, 0], channelUids: ['old', 'new'] }]],
     )
     expect(store.currentChannelsData.value.channels.map(ch => ch.name)).toEqual(['created', 'existing'])
   })
@@ -104,6 +108,72 @@ describe('Desktop 渠道写后刷新', () => {
     expect(store.incompletePlacement.value.messages).toBe('created')
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
     expect(writes).toHaveLength(failure === 'promotion' ? 3 : failure === 'reorder' ? 2 : 1)
+  })
+})
+
+describe('Desktop 渠道写接口身份校验', () => {
+  const lastWriteUrl = () => {
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method && init.method !== 'GET')
+    return new URL(String(call?.[0]))
+  }
+
+  it.each([
+    ['status', () => store.setChannelStatus(3, 'suspended'), '/api/messages/channels/3/status'],
+    ['promotion', () => store.promoteChannel(3, 300), '/api/messages/channels/3/promotion'],
+    ['add key', () => store.addApiKey(3, 'sk-new'), '/api/messages/channels/3/keys'],
+    ['remove key', () => store.removeApiKey(3, 'sk-a'), '/api/messages/channels/3/keys/sk-a'],
+    ['restore key', () => store.restoreApiKey(3, 'sk-a'), '/api/messages/channels/3/keys/restore'],
+    ['key top', () => store.moveApiKeyToTop(3, 'sk-a'), '/api/messages/channels/3/keys/sk-a/top'],
+  ] as const)('%s 按下标附带当前列表中的渠道 UID', async (_name, write, path) => {
+    await load(row('uid-0', 0), row('uid-3', 3))
+    reply({})
+    reply(dashboard(row('uid-0', 0), row('uid-3', 3)))
+    await write()
+    const url = lastWriteUrl()
+    expect(url.pathname).toBe(path)
+    expect(url.searchParams.get('expectedChannelUid')).toBe('uid-3')
+  })
+
+  it('旧网关渠道没有 UID 时省略身份参数，沿用按下标写入', async () => {
+    await load(row(undefined, 0))
+    reply({})
+    reply(dashboard(row(undefined, 0)))
+    await store.setChannelStatus(0, 'active')
+    expect(lastWriteUrl().search).toBe('')
+  })
+
+  it('编辑保存使用打开时的渠道 UID，而不是保存时同下标的渠道', async () => {
+    await load(row('replacement', 0))
+    reply({})
+    reply(dashboard(row('replacement', 0)))
+    await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+    const url = lastWriteUrl()
+    expect(url.pathname).toBe('/api/messages/channels/0')
+    expect(url.searchParams.get('expectedChannelUid')).toBe('original')
+  })
+
+  it('排序请求附带与 order 逐项对应的渠道 UID', async () => {
+    await load(row('uid-0', 0), row('uid-1', 1))
+    reply({})
+    reply(dashboard(row('uid-0', 0), row('uid-1', 1)))
+    await store.reorderChannels([1, 0])
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ order: [1, 0], channelUids: ['uid-1', 'uid-0'] })
+  })
+
+  it('身份冲突时刷新列表并提示渠道列表已变化，不显示通用失败', async () => {
+    await load(row('uid-0', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    reply(dashboard(row('uid-new', 0)))
+    await expect(store.setChannelStatus(0, 'suspended')).rejects.toThrow('渠道列表已变化，已刷新，请重试')
+    expect(store.currentChannelsData.value.channels[0].channelUid).toBe('uid-new')
+  })
+
+  it('非身份冲突的 409 原样抛出', async () => {
+    await load(row('uid-0', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'other conflict', code: 'OTHER' }, { status: 409 }))
+    await expect(store.setChannelStatus(0, 'suspended')).rejects.not.toThrow('渠道列表已变化')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
 
