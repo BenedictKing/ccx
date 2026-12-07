@@ -22,7 +22,7 @@ func TestBypassRecordsPreserveModelInMemoryAndPersistence(t *testing.T) {
 	if len(stats.ModelDataPoints[model]) == 0 {
 		t.Fatalf("actual model missing from memory stats: %v", stats.ModelDataPoints)
 	}
-	buckets, err := store.QueryModelAggregatedHistory("responses", time.Now().Add(-time.Hour), 60, "", "")
+	buckets, err := store.QueryModelAggregatedHistory("responses", time.Now().Add(-time.Hour), 60, "", "", time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}

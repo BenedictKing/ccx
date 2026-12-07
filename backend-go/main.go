@@ -19,6 +19,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	// 嵌入 IANA 时区数据库：趋势与用量报表按请求的 timezone 分日，
+	// Windows 与精简容器没有系统 zoneinfo 时 time.LoadLocation 会失败并返回 400。
+	_ "time/tzdata"
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/conversation"

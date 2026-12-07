@@ -118,6 +118,7 @@
 **B6 超过 90 天的趋势图按 UTC 日对齐，CSV 按本地日**
 - 修法：两者统一使用服务进程本地时区分日；规格写明口径。
 - 测试：固定时区（如 `Asia/Shanghai`）下，同一批数据的趋势与 CSV 日合计一致。
+- **口径修正（实施中发现）**：上面的写法不成立。服务的 `time.Local` 在容器部署中通常就是 UTC，趋势图等于没修；而 Web 导出 CSV 时显式传浏览器时区（`api.ts` 的 `timezone`），按上面写法会让 CSV 从「用户所在时区分日」退化成「服务时区分日」。改为：趋势与 CSV 都按请求的 `timezone` 参数（合法 IANA 名，非法返回 400）分日，不传时才用服务进程 `time.Local`；Web/Desktop 发趋势请求时带浏览器时区，与导出 CSV 同源。现行口径以 `docs/specs/observability-and-reporting.md` 为准。
 
 ## 7. 批次 C：管理端体验（Web / Desktop）
 

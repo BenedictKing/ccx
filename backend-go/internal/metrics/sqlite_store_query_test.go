@@ -36,7 +36,7 @@ func TestQueryAggregatedHistoryWaitsForFlushAndFlushesBuffer(t *testing.T) {
 	resultCh := make(chan []AggregatedBucket, 1)
 	errCh := make(chan error, 1)
 	go func() {
-		buckets, err := store.QueryAggregatedHistory("messages", time.Now().Add(-time.Hour), 60, record.MetricsKey, "")
+		buckets, err := store.QueryAggregatedHistory("messages", time.Now().Add(-time.Hour), 60, record.MetricsKey, "", time.UTC)
 		if err != nil {
 			errCh <- err
 			return

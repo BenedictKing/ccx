@@ -236,6 +236,11 @@ func channelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 			duration, interval = parseHistoryDuration(c)
 		}
 
+		// 24 小时粒度的长期趋势按请求时区分日，与全局统计和 CSV 报表共用同一套时区口径。
+		location := reportLocationOrReject(c)
+		if location == nil {
+			return
+		}
 		durationLabel := c.DefaultQuery("duration", "24h")
 		upstreams := channelUpstreamsByKind(cfgManager.GetConfig(), kind)
 
@@ -251,7 +256,7 @@ func channelMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 
 			result := make([]MetricsHistoryResponse, 0, len(upstreams))
 			for i, upstream := range upstreams {
-				channelBuckets := filterBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType))
+				channelBuckets := filterBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType), location)
 				points := convertBucketsToDataPoints(channelBuckets)
 				summary := summarizeAggregatedBuckets(durationLabel, channelBuckets)
 				summary.IntervalSeconds = intervalSec
@@ -328,6 +333,12 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 
 		duration = min(duration, maxMetricsHistoryDuration)
 
+		// 24 小时粒度的长期趋势按请求时区分日，与全局统计和 CSV 报表共用同一套时区口径。
+		location := reportLocationOrReject(c)
+		if location == nil {
+			return
+		}
+
 		durationLabel := c.DefaultQuery("duration", "6h")
 
 		channelID, err := strconv.Atoi(c.Param("id"))
@@ -367,10 +378,10 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 			intervalSec := int64(interval.Seconds())
 
 			// 整个渠道的汇总
-			channelBuckets := filterBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType)
+			channelBuckets := filterBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType, location)
 			result.Summary = summarizeAggregatedBuckets(durationLabel, channelBuckets)
 			result.Summary.IntervalSeconds = intervalSec
-			channelModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType)
+			channelModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType, location)
 			calculateCost := costCalculatorForUpstreams([]config.UpstreamConfig{upstream}, kind, cfg.UpstreamModelCapabilities)
 			for _, b := range channelModelBuckets {
 				result.Summary.TotalCostUSD += calculateCost(b.MetricsKey, b.Model, b.InputTokens, b.OutputTokens, b.CacheCreationTokens, b.CacheReadTokens)
@@ -380,7 +391,7 @@ func channelKeyMetricsHistory(metricsManager *metrics.MetricsManager, cfgManager
 			colorIndex := 0
 			for _, keyInfo := range displayKeys {
 				keyMask := truncateKeyMask(keyInfo.KeyMask, 8)
-				keyModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), []string{keyInfo.APIKey}, serviceType)
+				keyModelBuckets := filterModelBucketsByURLs(store, apiType, since, intervalSec, upstream.GetAllBaseURLs(), []string{keyInfo.APIKey}, serviceType, location)
 
 				// 按 (timestamp, model) 聚合，复用 AggregatedBucket 作为 key 级合并
 				bucketByModel := make(map[string]map[int64]*metrics.AggregatedBucket)
@@ -812,7 +823,8 @@ func parseExtendedDuration(s string) (time.Duration, error) {
 // filterBucketsByURLs 按渠道的 URL 和 Key 过滤 SQLite 聚合数据。
 // 返回值会按 [since, now] 区间按 intervalSec 对齐补齐空桶，
 // 防止前端图表把缺失时段挤压成"只有最近数据"的失真比例。
-func filterBucketsByURLs(store metrics.PersistenceStore, apiType string, since time.Time, intervalSec int64, baseURLs []string, apiKeys []string, serviceType string) []metrics.AggregatedBucket {
+// location 仅在 24 小时粒度下决定日历日边界，为 nil 时取服务进程 time.Local。
+func filterBucketsByURLs(store metrics.PersistenceStore, apiType string, since time.Time, intervalSec int64, baseURLs []string, apiKeys []string, serviceType string, location *time.Location) []metrics.AggregatedBucket {
 	// SQLite 里的聚合记录是按 metrics_key(baseURL + apiKey) 归属的。
 	// 因此这里必须按当前渠道的 URL+Key 组合逐个查询并汇总，
 	// 不能只按 baseURL 过滤，否则多个共用 baseURL 的渠道会串数据。
@@ -836,7 +848,7 @@ func filterBucketsByURLs(store metrics.PersistenceStore, apiType string, since t
 				}
 				queriedMetricsKeys[metricsKey] = struct{}{}
 
-				buckets, err := store.QueryAggregatedHistory(apiType, since, intervalSec, metricsKey, "")
+				buckets, err := store.QueryAggregatedHistory(apiType, since, intervalSec, metricsKey, "", location)
 				if err != nil {
 					log.Printf("[Metrics-History] 查询 metricsKey %s 失败(baseURL=%s): %v", metricsKey, baseURL, err)
 					continue
@@ -860,11 +872,12 @@ func filterBucketsByURLs(store metrics.PersistenceStore, apiType string, since t
 		}
 	}
 
-	return fillEmptyBuckets(bucketMap, since, time.Now(), intervalSec)
+	return fillEmptyBuckets(bucketMap, since, time.Now(), intervalSec, location)
 }
 
 // filterModelBucketsByURLs 按 baseURL+apiKey 组合查询按模型聚合的历史桶。
-func filterModelBucketsByURLs(store metrics.PersistenceStore, apiType string, since time.Time, intervalSec int64, baseURLs []string, apiKeys []string, serviceType string) []metrics.ModelAggregatedBucket {
+// location 仅在 24 小时粒度下决定日历日边界，为 nil 时取服务进程 time.Local。
+func filterModelBucketsByURLs(store metrics.PersistenceStore, apiType string, since time.Time, intervalSec int64, baseURLs []string, apiKeys []string, serviceType string, location *time.Location) []metrics.ModelAggregatedBucket {
 	queriedMetricsKeys := make(map[string]struct{})
 	var results []metrics.ModelAggregatedBucket
 	for _, baseURL := range baseURLs {
@@ -884,7 +897,7 @@ func filterModelBucketsByURLs(store metrics.PersistenceStore, apiType string, si
 				}
 				queriedMetricsKeys[metricsKey] = struct{}{}
 
-				buckets, err := store.QueryModelAggregatedHistory(apiType, since, intervalSec, metricsKey, "")
+				buckets, err := store.QueryModelAggregatedHistory(apiType, since, intervalSec, metricsKey, "", location)
 				if err != nil {
 					log.Printf("[Metrics-History] 查询模型聚合 metricsKey %s 失败(baseURL=%s): %v", metricsKey, baseURL, err)
 					continue
@@ -899,7 +912,8 @@ func filterModelBucketsByURLs(store metrics.PersistenceStore, apiType string, si
 // fillEmptyBuckets 按 SQL 桶对齐规则 (timestamp/intervalSec)*intervalSec
 // 在 [since, now] 区间内生成完整时间序列，缺失时段以零值桶填充。
 // 这与内存路径 GetHistoricalStatsMultiURL 的行为保持一致。
-func fillEmptyBuckets(bucketMap map[int64]*metrics.AggregatedBucket, since, now time.Time, intervalSec int64) []metrics.AggregatedBucket {
+// 24 小时粒度的日桶按 location 的日历日对齐（见 fillEmptyDayBuckets），不能按 86400 秒步进。
+func fillEmptyBuckets(bucketMap map[int64]*metrics.AggregatedBucket, since, now time.Time, intervalSec int64, location *time.Location) []metrics.AggregatedBucket {
 	if intervalSec <= 0 {
 		// 异常参数：退化为只返回真实数据，避免死循环
 		result := make([]metrics.AggregatedBucket, 0, len(bucketMap))
@@ -910,6 +924,9 @@ func fillEmptyBuckets(bucketMap map[int64]*metrics.AggregatedBucket, since, now 
 			return result[i].Timestamp.Before(result[j].Timestamp)
 		})
 		return result
+	}
+	if intervalSec == 24*60*60 {
+		return fillEmptyDayBuckets(bucketMap, since, now, location)
 	}
 
 	startBucket := (since.Unix() / intervalSec) * intervalSec
@@ -926,6 +943,36 @@ func fillEmptyBuckets(bucketMap map[int64]*metrics.AggregatedBucket, since, now 
 		} else {
 			result = append(result, metrics.AggregatedBucket{Timestamp: time.Unix(ts, 0)})
 		}
+	}
+	return result
+}
+
+// fillEmptyDayBuckets 按 location 的日历日在 [since, now] 区间内补齐日桶。
+// 日历日零点不一定是 UTC 整秒对齐（非整点时区），一天也可能不是 24 小时（夏令时），
+// 因此必须用 AddDate 逐日推进，否则补零序列与 store 返回的日桶错位，真实数据会被全部丢弃。
+// location 为 nil 时取服务进程 time.Local。
+func fillEmptyDayBuckets(bucketMap map[int64]*metrics.AggregatedBucket, since, now time.Time, location *time.Location) []metrics.AggregatedBucket {
+	if location == nil {
+		location = time.Local
+	}
+	firstY, firstM, firstD := since.In(location).Date()
+	lastY, lastM, lastD := now.In(location).Date()
+	first := time.Date(firstY, firstM, firstD, 0, 0, 0, 0, time.UTC)
+	last := time.Date(lastY, lastM, lastD, 0, 0, 0, 0, time.UTC)
+	result := make([]metrics.AggregatedBucket, 0, int(last.Sub(first)/(24*time.Hour))+1)
+	// 以 UTC 迭代日期标签，不迭代本地的具体时刻，否则午夜不存在的那天会打乱后续日桶边界。
+	for date := first; !date.After(last); date = date.AddDate(0, 0, 1) {
+		year, month, dayOfMonth := date.Date()
+		localNoon := time.Date(year, month, dayOfMonth, 12, 0, 0, 0, location)
+		if localNoon.Day() != dayOfMonth {
+			continue // 时区规则可能跳过整个日期。
+		}
+		day := metrics.CalendarDayStart(localNoon, location)
+		if b, ok := bucketMap[day.Unix()]; ok {
+			result = append(result, *b)
+			continue
+		}
+		result = append(result, metrics.AggregatedBucket{Timestamp: day})
 	}
 	return result
 }

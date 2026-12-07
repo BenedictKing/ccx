@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"sort"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/types"
@@ -262,6 +263,7 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 				Model:                 record.Model,
 			})
 		}
+		m.enforceRequestHistoryLimitLocked(metrics)
 		return
 	}
 
@@ -292,6 +294,7 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 			Model:                 record.Model,
 		})
 	}
+	m.enforceRequestHistoryLimitLocked(metrics)
 }
 
 // RecordRequestFinalizeClientCancel 记录客户端取消的请求（计入总请求数但不计入失败）
@@ -357,6 +360,7 @@ func (m *MetricsManager) removePendingRequestRecordLocked(metrics *KeyMetrics, r
 			metrics.pendingHistoryIdx[rid] = ridx - 1
 		}
 	}
+	m.enforceRequestHistoryLimitLocked(metrics)
 	return true
 }
 
@@ -387,12 +391,15 @@ func (m *MetricsManager) appendToHistoryKey(metrics *KeyMetrics, timestamp time.
 	m.appendToHistoryKeyWithUsage(metrics, timestamp, success, failureClass, 0, 0, 0, 0)
 }
 
+const maxKeyRequestHistory = 10000
+
 // cleanupHistoryLocked 清理超过 24 小时的历史记录，并同步修正 pendingHistoryIdx 索引。
 // 注意：调用方需要持有写锁。
 func (m *MetricsManager) cleanupHistoryLocked(metrics *KeyMetrics) {
 	if metrics == nil || len(metrics.requestHistory) == 0 {
 		return
 	}
+	defer m.enforceRequestHistoryLimitLocked(metrics)
 
 	cutoff := time.Now().Add(-24 * time.Hour)
 
@@ -426,6 +433,87 @@ func (m *MetricsManager) cleanupHistoryLocked(metrics *KeyMetrics) {
 			for id := range metrics.pendingHistoryIdx {
 				delete(metrics.pendingHistoryIdx, id)
 			}
+		}
+	}
+}
+
+// enforceRequestHistoryLimitLocked 淘汰最旧的已结束记录，把历史压回 maxKeyRequestHistory。
+// 在途记录不淘汰：全部在途时允许暂时超限，任一请求结束后的下一次调用会立即收敛。
+func (m *MetricsManager) enforceRequestHistoryLimitLocked(metrics *KeyMetrics) {
+	overflow := len(metrics.requestHistory) - maxKeyRequestHistory
+	if overflow <= 0 {
+		return
+	}
+	if overflow == 1 {
+		// 常见路径：每次只淘汰一条，单次扫描即可，避免排序开销进入请求路径。
+		m.evictOldestFinishedRecordLocked(metrics)
+		return
+	}
+	// 大幅超限（例如重启后加载的 24 小时历史超过上限）：逐条扫描删除是平方级开销，
+	// 这里一次性选出最旧的已结束记录并重建切片与在途索引。
+	history := metrics.requestHistory
+	finished := make([]int, 0, len(history))
+	for i := range history {
+		if !history[i].pending {
+			finished = append(finished, i)
+		}
+	}
+	remove := overflow
+	if len(finished) < remove {
+		remove = len(finished)
+	}
+	if remove == 0 {
+		return
+	}
+	sort.SliceStable(finished, func(a, b int) bool {
+		return history[finished[a]].Timestamp.Before(history[finished[b]].Timestamp)
+	})
+	drop := make([]bool, len(history))
+	for _, index := range finished[:remove] {
+		drop[index] = true
+	}
+	kept := make([]RequestRecord, 0, len(history)-remove)
+	removedBefore := make([]int, len(history))
+	removed := 0
+	for i, record := range history {
+		removedBefore[i] = removed
+		if drop[i] {
+			removed++
+			continue
+		}
+		kept = append(kept, record)
+	}
+	metrics.requestHistory = kept
+	for requestID, index := range metrics.pendingHistoryIdx {
+		switch {
+		case index < 0 || index >= len(drop), drop[index]:
+			delete(metrics.pendingHistoryIdx, requestID)
+		default:
+			metrics.pendingHistoryIdx[requestID] = index - removedBefore[index]
+		}
+	}
+}
+
+// evictOldestFinishedRecordLocked 删除最旧的一条已结束记录；全部在途时不做任何事。
+func (m *MetricsManager) evictOldestFinishedRecordLocked(metrics *KeyMetrics) {
+	oldestFinished := -1
+	for i := range metrics.requestHistory {
+		if metrics.requestHistory[i].pending {
+			continue
+		}
+		if oldestFinished < 0 || metrics.requestHistory[i].Timestamp.Before(metrics.requestHistory[oldestFinished].Timestamp) {
+			oldestFinished = i
+		}
+	}
+	if oldestFinished < 0 {
+		return
+	}
+	metrics.requestHistory = append(metrics.requestHistory[:oldestFinished], metrics.requestHistory[oldestFinished+1:]...)
+	for requestID, index := range metrics.pendingHistoryIdx {
+		if index == oldestFinished {
+			delete(metrics.pendingHistoryIdx, requestID)
+		} else if index > oldestFinished {
+			metrics.pendingHistoryIdx[requestID] = index - 1
 		}
 	}
 }

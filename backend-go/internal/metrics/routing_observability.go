@@ -92,20 +92,23 @@ type RoutingHistoryFilter struct {
 // RoutingStore 的内存窗口为 24 小时，后台持久化独立快照，写入失败不影响代理。
 // 用请求快照原子保存请求与尝试，避免跨表部分写入造成虚假计数。
 type RoutingStore struct {
-	mu            sync.RWMutex
-	requests      map[string]RoutingRequest
-	db            *sql.DB
-	startedAt     time.Time
-	retentionDays int
-	writes        chan RoutingRequest
-	done          chan struct{}
-	closed        bool
-	closeOnce     sync.Once
-	dropped       atomic.Uint64
-	lastCleanup   time.Time
-	order         []string
-	limited       bool
-	health        persistenceHealth
+	mu               sync.RWMutex
+	requests         map[string]RoutingRequest
+	db               *sql.DB
+	startedAt        time.Time
+	retentionDays    int
+	writes           chan struct{}
+	stop             chan struct{}
+	dirty            map[string]struct{}
+	done             chan struct{}
+	closed           bool
+	closeOnce        sync.Once
+	dropped          atomic.Uint64
+	persistedDropped uint64 // 初始化后仅由写盘协程更新
+	lastCleanup      time.Time
+	order            []string
+	limited          bool
+	health           persistenceHealth
 }
 
 const maxRoutingRequests = 50000
@@ -126,7 +129,7 @@ func NewRoutingStoreWithRetention(store *SQLiteStore, days int) (*RoutingStore, 
 }
 
 func newRoutingStore(store *SQLiteStore, days int) (*RoutingStore, error) {
-	s := &RoutingStore{requests: make(map[string]RoutingRequest), startedAt: time.Now(), retentionDays: 3, writes: make(chan RoutingRequest, 2048), done: make(chan struct{})}
+	s := &RoutingStore{requests: make(map[string]RoutingRequest), startedAt: time.Now(), retentionDays: 3, writes: make(chan struct{}, 1), stop: make(chan struct{}), dirty: make(map[string]struct{}), done: make(chan struct{})}
 	if store != nil {
 		s.db, s.retentionDays = store.db, store.retentionDays
 	}
@@ -161,6 +164,7 @@ func (s *RoutingStore) init() error {
 		return err
 	}
 	s.dropped.Store(dropped)
+	s.persistedDropped = dropped
 	if err := s.recoverInterruptedRequests(); err != nil {
 		return fmt.Errorf("recover interrupted routing history: %w", err)
 	}
@@ -223,11 +227,22 @@ func (s *RoutingStore) update(id string, change func(*RoutingRequest)) {
 	change(&request)
 	s.requests[id] = request
 	if s.db != nil {
-		select {
-		case s.writes <- cloneRoutingRequest(request):
-		default:
-			s.dropped.Add(1)
+		if s.dirty == nil {
+			s.dirty = make(map[string]struct{})
 		}
+		s.dirty[id] = struct{}{}
+		s.wakeWriter()
+	}
+}
+
+func (s *RoutingStore) wakeWriter() {
+	if s.db == nil {
+		return
+	}
+	select {
+	case s.writes <- struct{}{}:
+	default:
+		// 唤醒信号可以合并，待写状态和丢弃计数不会随信号丢失。
 	}
 }
 
@@ -248,7 +263,8 @@ func (s *RoutingStore) StartRequest(request RoutingRequest) {
 		s.limited = true
 		removed := false
 		for i, id := range s.order {
-			if s.requests[id].Status != RoutingStatusInProgress {
+			// 尚未被写盘协程取走的终态不能因内存达到上限而丢失。
+			if _, pending := s.dirty[id]; !pending && s.requests[id].Status != RoutingStatusInProgress {
 				delete(s.requests, id)
 				s.order = append(s.order[:i], s.order[i+1:]...)
 				removed = true
@@ -257,6 +273,7 @@ func (s *RoutingStore) StartRequest(request RoutingRequest) {
 		}
 		if !removed {
 			s.dropped.Add(1)
+			s.wakeWriter()
 			s.mu.Unlock()
 			return
 		}
@@ -267,7 +284,8 @@ func (s *RoutingStore) StartRequest(request RoutingRequest) {
 	if time.Since(s.lastCleanup) > time.Minute {
 		cutoff := time.Now().Add(-routingHistoryWindow)
 		for id, old := range s.requests {
-			if old.ReceivedAt.Before(cutoff) && old.Status != RoutingStatusInProgress {
+			_, pending := s.dirty[id]
+			if !pending && old.ReceivedAt.Before(cutoff) && old.Status != RoutingStatusInProgress {
 				delete(s.requests, id)
 			}
 		}
@@ -552,30 +570,44 @@ func (s *RoutingStore) cleanupHistory(now time.Time) error {
 	_, err := s.db.Exec("DELETE FROM routing_records_v1 WHERE received_at < ?", now.Add(-time.Duration(s.retentionDays)*24*time.Hour-RoutingSnapshotMaxAge).UnixNano())
 	return err
 }
+func (s *RoutingStore) flushDirty() {
+	if s.db == nil {
+		return
+	}
+	s.mu.Lock()
+	requests := make([]RoutingRequest, 0, len(s.dirty))
+	for id := range s.dirty {
+		requests = append(requests, cloneRoutingRequest(s.requests[id]))
+		delete(s.dirty, id)
+	}
+	s.mu.Unlock()
+
+	for _, request := range requests {
+		err := s.persist(request)
+		s.health.recordWrite(err)
+		if err != nil {
+			s.dropped.Add(1)
+		}
+	}
+	if dropped := s.dropped.Load(); dropped != s.persistedDropped {
+		if _, err := s.db.Exec("INSERT INTO routing_coverage_v1(name,value) VALUES('dropped',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", dropped); err == nil {
+			s.persistedDropped = dropped
+		}
+	}
+}
+
 func (s *RoutingStore) writeLoop() {
 	defer close(s.done)
 	timer := time.NewTicker(time.Hour)
 	defer timer.Stop()
-	storedDropped := s.dropped.Load()
 	for {
 		select {
-		case request, ok := <-s.writes:
-			if !ok {
-				return
-			}
-			if s.db != nil {
-				err := s.persist(request)
-				s.health.recordWrite(err)
-				if err != nil {
-					s.dropped.Add(1)
-				}
-			}
-			if s.db != nil && s.dropped.Load() != storedDropped {
-				value := s.dropped.Load()
-				if _, err := s.db.Exec("INSERT INTO routing_coverage_v1(name,value) VALUES('dropped',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", value); err == nil {
-					storedDropped = value
-				}
-			}
+		case <-s.writes:
+			s.flushDirty()
+		case <-s.stop:
+			// 关闭不再接受新更新；取走全部脏 ID 后写盘，保证终态不留在队列中。
+			s.flushDirty()
+			return
 		case <-timer.C:
 			if s.db != nil {
 				s.health.recordCleanup(s.cleanupHistory(time.Now()))
@@ -587,5 +619,5 @@ func (s *RoutingStore) Close() {
 	if s == nil {
 		return
 	}
-	s.closeOnce.Do(func() { s.mu.Lock(); s.closed = true; close(s.writes); s.mu.Unlock(); <-s.done })
+	s.closeOnce.Do(func() { s.mu.Lock(); s.closed = true; close(s.stop); s.mu.Unlock(); <-s.done })
 }

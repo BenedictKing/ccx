@@ -26,7 +26,7 @@ func TestQueryModelAggregatedHistoryKeepsPricingIdentity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	buckets, err := store.QueryModelAggregatedHistory("chat", time.Now().Add(-time.Hour), 300, "", "")
+	buckets, err := store.QueryModelAggregatedHistory("chat", time.Now().Add(-time.Hour), 300, "", "", time.UTC)
 	if err != nil || len(buckets) != 2 {
 		t.Fatalf("expected separate identity buckets: %+v, err=%v", buckets, err)
 	}
