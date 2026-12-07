@@ -40,6 +40,7 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import ActivityChart from './ActivityChart.vue'
+import ChannelKeyStatus from './ChannelKeyStatus.vue'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = withDefaults(defineProps<{
@@ -288,7 +289,7 @@ function handleCardClick(event: MouseEvent) {
     </div>
 
     <div class="relative z-10 min-w-0 space-y-1">
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span
           class="h-2 w-2 shrink-0 rounded-full shadow-[0_0_8px_currentColor]"
           :class="statusConfig.dot"
@@ -323,14 +324,8 @@ function handleCardClick(event: MouseEvent) {
         >
           <ExternalLink class="h-3 w-3" />
         </button>
-        <button
-          type="button"
-          class="inline-flex shrink-0 items-center gap-1 border border-border bg-secondary/50 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-primary/30 hover:text-primary"
-          @click.stop="emit('edit')"
-        >
-          <Key class="h-3 w-3" />
-          {{ keyCount }} keys
-        </button>
+        <!-- API key 状态：可调度/暂停/受限/拉黑 -->
+        <ChannelKeyStatus :channel="channel" :metrics="metrics" @edit="emit('edit')" />
         <span
           v-if="isPromoted"
           class="inline-flex shrink-0 items-center gap-1 border border-purple-500/25 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300"

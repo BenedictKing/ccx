@@ -62,8 +62,10 @@ import { maskApiKey } from '../../utils/apiKeyMask'
 import {
   channelKeySchedulability,
   disabledKeyReasonLabelKey,
-  isAutoRecoverableDisabledReason,
+  disabledKeyRecoverMessage,
+  keyIssueMessage,
   pausedChannelApiKeyCount,
+  uniqueDisabledApiKeys,
   type KeyIssue,
 } from '../../utils/channelApiKeys'
 
@@ -96,10 +98,7 @@ const summary = computed(() => channelKeySchedulability({
 
 const pausedCount = computed(() => pausedChannelApiKeyCount(props.channel))
 
-const blacklisted = computed<DisabledKeyInfo[]>(() => {
-  const seen = new Set<string>()
-  return (props.channel.disabledApiKeys || []).filter(item => !seen.has(item.key) && seen.add(item.key))
-})
+const blacklisted = computed<DisabledKeyInfo[]>(() => uniqueDisabledApiKeys(props.channel.disabledApiKeys))
 
 const mainLabel = computed(() => {
   const { schedulable, total } = summary.value
@@ -122,43 +121,11 @@ const mainLines = computed(() => {
   ]
 })
 
-function formatAt(value?: string): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  const today = new Date(props.now)
-  return date.toDateString() === today.toDateString()
-    ? time
-    : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${time}`
-}
-
 function issueText(issue: KeyIssue): string {
-  switch (issue.kind) {
-    case 'cooldown':
-      return t('orchestration.keyStatus.issue.cooldown', { time: formatAt(issue.until) })
-    case 'channel-cooldown':
-      return t('orchestration.keyStatus.issue.channelCooldown', { time: formatAt(issue.until) })
-    case 'circuit-open':
-      return issue.until
-        ? t('orchestration.keyStatus.issue.circuitOpenUntil', { time: formatAt(issue.until) })
-        : t('orchestration.keyStatus.issue.circuitOpen')
-    case 'remote':
-      return t('orchestration.keyStatus.issue.remote', { status: issue.detail || '' })
-    case 'half-open':
-      return t('orchestration.keyStatus.issue.halfOpen')
-    case 'model-restricted':
-      return t('orchestration.keyStatus.issue.modelRestricted', { model: issue.detail || '' })
-  }
+  return t(...keyIssueMessage(issue, props.now))
 }
 
 function recoverText(item: DisabledKeyInfo): string {
-  if (!isAutoRecoverableDisabledReason(item.reason)) return t('orchestration.keyStatus.recoverManual')
-  // 只有周期用量上限按上游重置时间精确恢复；其余可恢复原因在 recoverAt 之后的定时槽位恢复。
-  if (item.reason === 'usage_limit' && item.recoverAt && Date.parse(item.recoverAt) > props.now) {
-    return t('orchestration.keyStatus.recoverAt', { time: formatAt(item.recoverAt) })
-  }
-  return t('orchestration.keyStatus.recoverBySlot')
+  return t(...disabledKeyRecoverMessage(item, props.now))
 }
 </script>

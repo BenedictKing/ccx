@@ -28,10 +28,11 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - `/conversations` 仅保留到 `/channels/messages` 的兼容跳转，不再展示驾驶舱。
 - 协议页顺序为全局统计/模型去向、渠道概况、普通或子代理编排；渠道编辑、日志、能力测试、Key 运维和诊断使用对应对话框/侧栏。
 - 编排列表的 Key 区必须让人看出每把 Key 当前能否被调度。Dashboard `metrics[i]` 携带渠道级 `cooldownUntil` 与按 `channels[i].apiKeys` 顺序对齐的 `keyStates`（每项可含 `cooldownUntil`、非 closed 时的 `circuitState`/`nextRetryAt`；关闭自动熔断的渠道不返回熔断状态）。界面规则：
-  - 主徽标显示“可调度数”，即现用且未暂停的 Key 中去掉远端状态异常（`remoteStatus`）、单 Key 熔断 open、Key 或 quota group 冷却中的部分；渠道级冷却期间可调度数为 0。可调度数小于现用未暂停数时显示 `可调度/总数` 并着警告色，为 0 时着错误色。
-  - 暂停、拉黑、受限分别计数：拉黑提示逐把列出原因与预计恢复时间（`recoverAt`，无则“定时恢复”）；受限计数覆盖上述冷却、熔断 open 和远端状态，提示逐把列出原因与截止时间。
+  - 主徽标显示“可调度数”，即现用（未拉黑）且未暂停的 Key 中去掉远端状态异常（`remoteStatus`）、单 Key 熔断 open、Key 或 quota group 冷却中的部分；渠道级冷却期间可调度数为 0。可调度数小于现用未暂停数时显示 `可调度/总数` 并着警告色，为 0 时着错误色。
+  - 暂停、拉黑、受限分别计数：拉黑 Key 只进入红色拉黑计数，不再进入主徽标的可调度数或总数，例如 4 把 Key 中 3 把拉黑时显示 `1 keys + 拉黑 3`，而不是 `4 keys + 拉黑 3` 或 `1/4 keys + 拉黑 3`。拉黑提示逐把列出原因与预计恢复时间（`recoverAt`，无则“定时恢复”）；受限计数覆盖上述冷却、熔断 open 和远端状态，提示逐把列出原因与截止时间。
   - half-open 探测中、仅部分模型被限制（Key×模型、quota group×模型）的 Key 仍计入可调度数，只在主徽标提示中列出。
-  - 提示只在悬停或聚焦时挂载，避免大量渠道常驻浮层。Desktop 编排暂未接入该展示。
+  - 提示只在悬停或聚焦时挂载，避免大量渠道常驻浮层。
+  - Web 与 Desktop 编排使用同一套判定：主徽标、暂停、受限、拉黑的计数规则和逐把原因文案由两端共用的模块提供，不在 Desktop 复制一份规则。Desktop 渠道卡片的主徽标沿用原位置并保留 `keys` 后缀，现用 Key 中有临时受限时显示 `1/4 keys`，仅存在拉黑时显示 `1 keys`；受限与拉黑提示逐把列出原因、截止时间或恢复方式。没有运行态数据（旧网关或尚未取到指标）时只显示现用未暂停的数量；标题徽标区空间不足时允许换行，不得覆盖后续指标与操作列。
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
 - 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
 - 编排与 Key 管理的按下标写操作（状态、促销、恢复、排序、Key 增删/暂停/恢复/拉黑恢复/模型限制恢复、渠道更新）都携带渠道身份：`:id` 接口带查询参数 `expectedChannelUid`，排序带与 `order` 逐项对应的 `channelUids`。身份取点击时渠道对象的 `channelUid`；渠道没有 UID（旧网关）时省略参数，沿用按下标写入。服务端返回 409 且 `code=CHANNEL_IDENTITY_CONFLICT` 时，界面提示“渠道列表已变化，已刷新，请重试”（`toast.channelListChanged`）并刷新渠道列表，不显示通用失败，也不伪装成功；编辑弹窗保留草稿与表单内容。其他 4xx/5xx 仍走原有通用失败提示。
@@ -133,7 +134,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。
 - Web 页面：`ChannelsView.vue`、`SiteOnboardingView.vue`及组件测试。
-- Web 编排 Key 状态：后端 `scheduler/key_runtime_state.go`（`KeyRuntimeStates`、`ChannelCooldownUntil`）经 `handlers/channel_metrics_handler.go` 的 `GetChannelDashboard` 下发；前端判定见 `frontend/src/utils/channelApiKeys.ts` 的 `channelKeySchedulability`，展示见 `components/channel-orchestration/ChannelKeyStatus.vue`，回归为 `channelApiKeys.test.ts`、`ChannelKeyStatus.test.ts` 与 `scheduler/key_runtime_state_test.go`；仅做组件与单元测试，未在真实界面目测。
+- Web 与 Desktop 编排 Key 状态：后端 `scheduler/key_runtime_state.go`（`KeyRuntimeStates`、`ChannelCooldownUntil`）经 `handlers/channel_metrics_handler.go` 的 `GetChannelDashboard` 下发；可调度判定与提示文案选择在两端共用的 `shared/channel-key-status.ts`（`channelKeySchedulability`、`keyIssueMessage`、`disabledKeyRecoverMessage`），Web 经 `frontend/src/utils/channelApiKeys.ts`、Desktop 经 `desktop/frontend/src/utils/channelKeyStatus.ts` 重导出；展示分别为 `frontend/src/components/channel-orchestration/ChannelKeyStatus.vue` 与 `desktop/frontend/src/components/console/ChannelKeyStatus.vue`。回归为 `frontend/src/utils/channelApiKeys.test.ts`、两端各自的 `ChannelKeyStatus.test.ts` 与 `scheduler/key_runtime_state_test.go`。Desktop 另用真实 `ChannelCard` 临时页在 1180/960 宽度下目测了拉黑计数、标题徽标换行和拉黑提示，未在 Wails 壳中验证；Web 未在真实页面目测。
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。
 - Desktop 页面：`desktop/frontend/src/App.vue`、`components/layout/Sidebar.vue`。

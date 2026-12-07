@@ -61,6 +61,24 @@ describe('渠道 Key 可调度状态', () => {
     ])
   })
 
+  it('拉黑 Key 不计入主徽标的总数和可调度数，其余受限 Key 仍按比例显示', () => {
+    const summary = channelKeySchedulability({
+      apiKeys: ['ok', 'cool', 'usage', 'auth', 'invalid'],
+      disabledApiKeys: [
+        { key: 'usage', reason: 'usage_limit' },
+        { key: 'usage', reason: 'usage_limit' },
+        { key: 'auth', reason: 'authentication_error' },
+        { key: 'invalid', reason: 'invalid' },
+        { key: 'historical', reason: 'invalid' },
+      ],
+      keyStates: [{}, { cooldownUntil: later }, {}, { circuitState: 'open' }, {}],
+    }, now)
+    expect(summary).toMatchObject({ schedulable: 1, total: 2 })
+    expect(summary.blocked.map(item => [item.key, item.issues.map(issue => issue.kind)])).toEqual([
+      ['cool', ['cooldown']],
+    ])
+  })
+
   it('渠道冷却时全部不可调度；half-open 与模型限制仅作提示', () => {
     const channel = {
       apiKeys: ['a', 'b'],
