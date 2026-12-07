@@ -18,6 +18,8 @@ Web 与 Desktop 共享 CCX 管理 API，提供渠道、站点、观测和运行�
 
 Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识别渠道，双方均无 UID 时，通过名称、服务类型和测速地址列表唯一匹配，插入或重排后也只为匹配的渠道保留未满 5 分钟的本地延迟。
 
+渠道管理视图（dashboard 与渠道列表接口）只在管理鉴权通过后返回渠道的完整 Key，用于编辑弹窗展示与 Key 列表基线合并；观测、日志、请求记录、Key 运维记录和账号接口不得返回完整 Key（分别见观测与账号规格）。改为 Key ID 引用属于后续加固，不在当前契约内。
+
 ### Web
 
 - 认证会话更换时关闭能力测试弹窗，清除源渠道与任务。复制、测试和重试只使用打开弹窗时的会话。手动刷新遇到 401 时提示重新认证；同一登录尝试的并发 401 只记一次失败，旧会话的返回不能覆盖新登录。
@@ -53,7 +55,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 渠道和站点操作使用管理密钥；打开 Web UI 或创建预设渠道需要服务时，先按 Desktop 管理器启动并报告真实错误。
 - 环境页编辑的是 Desktop 数据目录下实际生效的 `.env`，不是源码 `backend-go/.env`；保存后提示重启。
 - 关闭主窗口按当前托盘行为保活，退出/Shutdown 才执行管理器停止；自启动、语言和更新入口按分发版本显示。
-- GitHub 安装包支持应用内更新，Store/MSIX 由 Store 更新；更新必须校验 SHA256，macOS 打开 DMG、Windows 启动安装器、Linux AppImage 按当前 updater 流程处理。
+- 更新方式按分发渠道区分：macOS 的 GitHub 安装包使用应用内更新，下载 `.zip` 资产并按 `checksums-*.txt` 校验 SHA256 后替换；Windows、Linux 的 GitHub 安装包检测到新版本时只打开 GitHub 发布页，由用户手动下载安装，不在应用内下载或执行安装器；Store/MSIX 由 Store 更新。Windows 安装器与 Linux AppImage 的应用内更新是后续功能，未立项前不得声称支持。
 
 ## 3. Desktop 服务与 Agent 配置
 

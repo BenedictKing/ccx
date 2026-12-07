@@ -33,7 +33,7 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 - 两种 generations Schema 都按原生 JSON 透传，`input`、`parameters` 等扩展字段不丢弃，模型映射只重写 `model`；不保证原生形态响应被转换成 OpenAI `data[]` 结构。
 - `convertImageUrlToB64Json` 仅在客户端请求 `b64_json` 且显式开启时下载并转换 URL。
 - Vectors 校验响应为包含 `data[].embedding` 数组的 JSON；不同向量空间、维度或归一化语义不得因 fallback 混用。
-- 所有代理入口使用代理访问密钥鉴权；`x-api-key`、`Authorization: Bearer` 和当前兼容的 query `key` 按中间件规则处理。
+- 所有代理入口使用代理访问密钥鉴权；密钥只从请求头读取（`x-api-key`、`Authorization: Bearer`、Gemini SDK 的 `x-goog-api-key`），不支持 query `key`，详见[部署规格](deployment-and-data.md)。
 
 ## 3. 请求与响应运行逻辑
 
