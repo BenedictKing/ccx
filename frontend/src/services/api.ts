@@ -55,6 +55,26 @@ export class SessionUnauthorizedError extends ApiError {
   }
 }
 
+/** 渠道写接口在下标位置的渠道 UID 与调用方确认的不一致时返回的错误码（HTTP 409）。 */
+export const CHANNEL_IDENTITY_CONFLICT = 'CHANNEL_IDENTITY_CONFLICT'
+
+/** 判断错误是否为渠道身份冲突：渠道列表已在别处变化，本次写入未执行。 */
+export function isChannelIdentityConflict(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false
+  const details = error.details
+  return typeof details === 'object' && details !== null && (details as { code?: unknown }).code === CHANNEL_IDENTITY_CONFLICT
+}
+
+/**
+ * 为按 :id 下标定位的渠道写接口附加可选的 expectedChannelUid 查询参数。
+ * 渠道没有 UID（旧网关）时省略参数，沿用按下标写入。
+ */
+function withChannelIdentity(path: string, expectedChannelUid?: string): string {
+  if (!expectedChannelUid) return path
+  const separator = path.includes('?') ? '&' : '?'
+  return `${path}${separator}${new URLSearchParams({ expectedChannelUid })}`
+}
+
 export class ApiService {
   async getDiagnostics(): Promise<DiagnosticReport> {
     return this.request('/diagnostics')
@@ -235,8 +255,8 @@ export class ApiService {
     })
   }
 
-  async updateChannel(type: ChannelKind, id: number, channel: Partial<Channel>): Promise<void> {
-    await this.request(`/${type}/channels/${id}`, {
+  async updateChannel(type: ChannelKind, id: number, channel: Partial<Channel>, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${id}`, expectedChannelUid), {
       method: 'PUT',
       body: JSON.stringify(channel)
     })
@@ -248,28 +268,28 @@ export class ApiService {
     await this.request(`/${type}/channels/${id}?${query}`, { method: 'DELETE' })
   }
 
-  async addChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/keys`, {
+  async addChannelApiKey(type: ChannelKind, channelId: number, apiKey: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/keys`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ apiKey })
     })
   }
 
-  async removeChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, {
+  async removeChannelApiKey(type: ChannelKind, channelId: number, apiKey: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}`, expectedChannelUid), {
       method: 'DELETE'
     })
   }
 
-  async restoreChannelApiKey(type: ChannelKind, channelId: number, apiKey: string): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/keys/restore`, {
+  async restoreChannelApiKey(type: ChannelKind, channelId: number, apiKey: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/keys/restore`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ apiKey })
     })
   }
 
-  async restoreChannelApiKeyModel(type: ChannelKind, channelId: number, apiKey: string, model: string): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/keys/restore-model`, {
+  async restoreChannelApiKeyModel(type: ChannelKind, channelId: number, apiKey: string, model: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/keys/restore-model`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ apiKey, model })
     })
@@ -279,9 +299,10 @@ export class ApiService {
     type: ChannelKind,
     channelId: number,
     apiKey: string,
-    position: 'top' | 'bottom'
+    position: 'top' | 'bottom',
+    expectedChannelUid?: string
   ): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/${position}`, {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/keys/${encodeURIComponent(apiKey)}/${position}`, expectedChannelUid), {
       method: 'POST'
     })
   }
@@ -290,10 +311,11 @@ export class ApiService {
     channelType: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors',
     channelId: number,
     apiKey: string,
-    suspended: boolean
+    suspended: boolean,
+    expectedChannelUid?: string
   ): Promise<void> {
     const action = suspended ? 'suspend' : 'resume'
-    await this.request(`/${channelType}/channels/${channelId}/keys/${action}`, {
+    await this.request(withChannelIdentity(`/${channelType}/channels/${channelId}/keys/${action}`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ apiKey })
     })
@@ -305,16 +327,15 @@ export class ApiService {
     apiKey: string,
     quotaGroup: string,
     model: string,
-    disabled: boolean
+    disabled: boolean,
+    expectedChannelUid?: string
   ): Promise<GroupModelMutationResponse> {
     const action = disabled ? 'disable' : 'restore'
-    return this.request(`/${channelType}/channels/${channelId}/keys/group-model/${action}`, {
+    return this.request(withChannelIdentity(`/${channelType}/channels/${channelId}/keys/group-model/${action}`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ apiKey, quotaGroup, model })
     })
   }
-
-
 
   async pingChannel(type: ChannelKind, id: number): Promise<PingResult> {
     return this.request(`/${type}/ping/${id}`)
@@ -331,8 +352,8 @@ export class ApiService {
     })
   }
 
-  async updateChannelModelMapping(id: number, sourcePattern: string, targetModel: string, reasoning: string): Promise<void> {
-    await this.request(`/messages/channels/${id}/mappings`, {
+  async updateChannelModelMapping(id: number, sourcePattern: string, targetModel: string, reasoning: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/messages/channels/${id}/mappings`, expectedChannelUid), {
       method: 'PUT',
       body: JSON.stringify({ source_pattern: sourcePattern, target_model: targetModel, reasoning })
     })
@@ -423,13 +444,6 @@ export class ApiService {
 
   // ============== Responses 渠道管理 API ==============
 
-
-
-
-
-
-
-
   async getResponsesChannelModels(id: number, request: ChannelModelsRequest): Promise<ModelsResponse> {
     return this.request(`/responses/channels/${id}/models`, {
       method: 'POST',
@@ -437,36 +451,37 @@ export class ApiService {
     })
   }
 
-  async updateResponsesChannelModelMapping(id: number, sourcePattern: string, targetModel: string, reasoning: string): Promise<void> {
-    await this.request(`/responses/channels/${id}/mappings`, {
+  async updateResponsesChannelModelMapping(id: number, sourcePattern: string, targetModel: string, reasoning: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/responses/channels/${id}/mappings`, expectedChannelUid), {
       method: 'PUT',
       body: JSON.stringify({ source_pattern: sourcePattern, target_model: targetModel, reasoning })
     })
   }
 
-
-
   // ============== 多渠道调度 API ==============
 
-  // 重新排序渠道优先级
-  async reorderChannels(type: ChannelKind, order: number[]): Promise<void> {
+  // 重新排序渠道优先级；channelUids 与 order 逐项对应，任一渠道缺 UID 时整体省略（旧网关按下标排序）
+  async reorderChannels(type: ChannelKind, order: number[], channelUids?: Array<string | undefined>): Promise<void> {
+    const uids = channelUids && channelUids.length === order.length && channelUids.every(uid => !!uid)
+      ? channelUids as string[]
+      : undefined
     await this.request(`/${type}/channels/reorder`, {
       method: 'POST',
-      body: JSON.stringify({ order })
+      body: JSON.stringify(uids ? { order, channelUids: uids } : { order })
     })
   }
 
   // 设置渠道状态
-  async setChannelStatus(type: ChannelKind, channelId: number, status: ChannelStatus): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/status`, {
+  async setChannelStatus(type: ChannelKind, channelId: number, status: ChannelStatus, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/status`, expectedChannelUid), {
       method: 'PATCH',
       body: JSON.stringify({ status })
     })
   }
 
-  // 恢复熔断渠道（重置错误计数）
-  async resumeChannel(type: ChannelKind, channelId: number): Promise<ResumeChannelResponse> {
-    return this.request(`/${type}/channels/${channelId}/resume`, {
+  // 恢复渠道：重置熔断指标，只恢复余额/配额等可自动恢复原因被拉黑的 Key
+  async resumeChannel(type: ChannelKind, channelId: number, expectedChannelUid?: string): Promise<ResumeChannelResponse> {
+    return this.request(withChannelIdentity(`/${type}/channels/${channelId}/resume`, expectedChannelUid), {
       method: 'POST'
     })
   }
@@ -490,8 +505,8 @@ export class ApiService {
   }
 
   // 设置渠道促销期
-  async setChannelPromotion(type: ChannelKind, channelId: number, durationSeconds: number): Promise<void> {
-    await this.request(`/${type}/channels/${channelId}/promotion`, {
+  async setChannelPromotion(type: ChannelKind, channelId: number, durationSeconds: number, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/${type}/channels/${channelId}/promotion`, expectedChannelUid), {
       method: 'POST',
       body: JSON.stringify({ duration: durationSeconds })
     })
@@ -576,13 +591,6 @@ export class ApiService {
 
   // ============== Chat 渠道管理 API ==============
 
-
-
-
-
-
-
-
   // ============== Chat 历史指标 API ==============
 
   async getChatChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
@@ -613,13 +621,6 @@ export class ApiService {
 
   // ============== Images 渠道管理 API ==============
 
-
-
-
-
-
-
-
   async getImagesChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
     return this.request(`/images/channels/metrics/history?${this.historyQuery(duration, interval)}`)
   }
@@ -648,13 +649,6 @@ export class ApiService {
 
   // ============== Vectors 渠道管理 API ==============
 
-
-
-
-
-
-
-
   async getVectorsChannelMetricsHistory(duration: string = '24h', interval?: string): Promise<MetricsHistoryResponse[]> {
     return this.request(`/vectors/channels/metrics/history?${this.historyQuery(duration, interval)}`)
   }
@@ -682,13 +676,6 @@ export class ApiService {
   }
 
   // ============== Gemini 渠道管理 API ==============
-
-
-
-
-
-
-
 
   // ============== Gemini 历史指标 API ==============
 

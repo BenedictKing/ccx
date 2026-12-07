@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/metrics"
@@ -673,7 +674,9 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 	}
 }
 
-// ResumeChannel 恢复指定类型的熔断渠道（重置熔断状态、恢复拉黑 Key，保留历史统计）
+// ResumeChannel 手动恢复指定类型的渠道：重置渠道熔断状态（保留历史统计），并恢复因余额、配额等
+// 允许自动恢复的原因被拉黑的 Key。人工暂停的 Key 与鉴权失败、远端删除等永久限制的 Key 不在此恢复。
+// 接受可选查询参数 expectedChannelUid，与下标渠道不一致时返回 409。
 func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
@@ -697,9 +700,14 @@ func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigMan
 		}
 
 		result, err := transitions.RestoreAllAndReset(
-			func() (int, error) { return cfgManager.RestoreAllKeys(apiType, id) },
+			func() (int, error) {
+				return cfgManager.ResumeChannelKeys(apiType, id, channeladmin.ExpectedChannelUID(c)...)
+			},
 			func() { sch.ResetChannelMetrics(id, kind) },
 		)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
 		if err != nil {
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
@@ -708,7 +716,7 @@ func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigMan
 
 		message := "渠道已恢复，熔断状态已重置（历史统计保留）"
 		if restoredCount > 0 {
-			message = fmt.Sprintf("渠道已恢复，熔断状态已重置，同时恢复了 %d 个被拉黑的 Key", restoredCount)
+			message = fmt.Sprintf("渠道已恢复，熔断状态已重置，同时恢复了 %d 个可自动恢复的被拉黑 Key", restoredCount)
 		}
 
 		c.JSON(200, gin.H{"success": true, "message": message, "restoredKeys": restoredCount})

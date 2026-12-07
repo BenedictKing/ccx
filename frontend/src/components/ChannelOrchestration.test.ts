@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, channelKindFromRoute, type Channel, type ChannelKind, type ChannelMetrics } from '../services/api'
+import { ApiError, api, channelKindFromRoute, type Channel, type ChannelKind, type ChannelMetrics } from '../services/api'
 import { useChannelStore } from '../stores/channel'
 import { usePreferencesStore } from '../stores/preferences'
 import ChannelsView from '../views/ChannelsView.vue'
@@ -79,11 +79,11 @@ describe('切换协议时的渠道编排', () => {
       const remove = vi.spyOn(api, 'deleteChannel').mockResolvedValue()
 
       await store.saveChannel(channel('created'), null)
-      await store.saveChannel(channel('updated'), 4)
+      await store.saveChannel(channel('updated'), 4, { expectedChannelUid: 'expected-channel' })
       await store.deleteChannel(4, 'expected-channel')
 
       expect(add).toHaveBeenCalledWith(type, expect.objectContaining({ name: 'created' }))
-      expect(update).toHaveBeenCalledWith(type, 4, expect.objectContaining({ name: 'updated' }))
+      expect(update).toHaveBeenCalledWith(type, 4, expect.objectContaining({ name: 'updated' }), 'expected-channel')
       expect(remove).toHaveBeenCalledWith(type, 4, 'expected-channel')
     }
   )
@@ -106,25 +106,145 @@ describe('切换协议时的渠道编排', () => {
     expect(component.emitted('testCapability')).toEqual([[0, rows[0]], [1, rows[1]]])
   })
 
-  it.each(['resume', 'promotion'] as const)('%s 的后续写入绑定到点击的渠道', async action => {
+  it.each(['resume', 'promotion'] as const)('%s 的后续写入绑定到点击的渠道并携带其 UID', async action => {
     const pending = deferred<Awaited<ReturnType<typeof api.resumeChannel>>>()
     const resume = vi.spyOn(api, 'resumeChannel').mockReturnValue(pending.promise)
     const status = vi.spyOn(api, 'setChannelStatus').mockResolvedValue()
     const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
-    const { router, wrapper } = await openChannels()
+    const { router, wrapper, store } = await openChannels()
+    // 真正熔断（circuitState=open）：促销前先恢复；人工暂停见下方用例。
+    const tripped: Channel = { ...channel('images'), channelUid: 'source', status: action === 'promotion' ? 'active' : 'suspended' }
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({
+      ...dashboard(), channels: [tripped], metrics: [{ ...metric(11), circuitState: 'open' }],
+    })
+    await store.refreshChannels()
+    await flushPromises()
     const component = wrapper.getComponent(ChannelOrchestration)
     const button = action === 'resume'
       ? component.get('button[title="orchestration.resume"]')
       : component.findAll('button').find(item => item.text() === 'orchestration.promotion')!
     await button.trigger('click')
-    expect(resume.mock.calls).toEqual([['images', 0]])
+    expect(resume.mock.calls).toEqual([['images', 0, 'source']])
     await router.push('/channels/vectors')
     pending.resolve({ success: true, message: 'ok', restoredKeys: 1 })
     await flushPromises()
-    expect(status.mock.calls).toEqual([['images', 0, 'active']])
-    expect(promotion.mock.calls).toEqual(action === 'promotion' ? [['images', 0, 300]] : [])
+    // 促销只恢复熔断，不改写渠道状态；恢复按钮仍恢复并启用。
+    expect(status.mock.calls).toEqual(action === 'resume' ? [['images', 0, 'active', 'source']] : [])
+    expect(promotion.mock.calls).toEqual(action === 'promotion' ? [['images', 0, 300, 'source']] : [])
     expect(component.emitted('refresh')).toBeUndefined()
     expect(component.emitted('success')).toBeUndefined()
+  })
+
+  it('人工暂停的渠道点促销不恢复 Key、不改状态、不设促销，并提示先启用', async () => {
+    const resume = vi.spyOn(api, 'resumeChannel').mockResolvedValue({ success: true, message: 'ok', restoredKeys: 0 })
+    const status = vi.spyOn(api, 'setChannelStatus').mockResolvedValue()
+    const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
+    const { wrapper, store } = await openChannels()
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({
+      ...dashboard(), channels: [{ ...channel('images'), channelUid: 'paused', status: 'suspended' }],
+      metrics: [{ ...metric(11), circuitState: 'open' }],
+    })
+    await store.refreshChannels()
+    await flushPromises()
+    const component = wrapper.getComponent(ChannelOrchestration)
+    await component.findAll('button').find(item => item.text() === 'orchestration.promotion')!.trigger('click')
+    await flushPromises()
+    expect(resume).not.toHaveBeenCalled()
+    expect(status).not.toHaveBeenCalled()
+    expect(promotion).not.toHaveBeenCalled()
+    expect(component.emitted('error')).toEqual([['orchestration.promotionPaused']])
+    expect(component.emitted('success')).toBeUndefined()
+  })
+
+  it('熔断未 open 的 active 渠道点促销直接设置，不先恢复', async () => {
+    const resume = vi.spyOn(api, 'resumeChannel').mockResolvedValue({ success: true, message: 'ok', restoredKeys: 0 })
+    const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
+    const { wrapper, store } = await openChannels()
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({
+      ...dashboard(), channels: [{ ...channel('images'), channelUid: 'healthy', status: 'active' }],
+      metrics: [{ ...metric(11), circuitState: 'closed' }],
+    })
+    await store.refreshChannels()
+    await flushPromises()
+    const component = wrapper.getComponent(ChannelOrchestration)
+    await component.findAll('button').find(item => item.text() === 'orchestration.promotion')!.trigger('click')
+    await flushPromises()
+    expect(resume).not.toHaveBeenCalled()
+    expect(promotion.mock.calls).toEqual([['images', 0, 300, 'healthy']])
+    expect(component.emitted('success')).toEqual([['orchestration.promotionSuccess']])
+  })
+
+  // 暂停按钮只出现在 active 渠道，恢复按钮只出现在 suspended 渠道。
+  const loadChannel = async (store: ReturnType<typeof useChannelStore>, status: Channel['status'], circuitState: 'open' | 'closed' = 'open') => {
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({
+      ...dashboard(), channels: [{ ...channel('images'), channelUid: 'source', status }],
+      metrics: [{ ...metric(11), circuitState }],
+    })
+    await store.refreshChannels()
+    await flushPromises()
+  }
+  // 结构化最小接口：避免 VueWrapper 泛型 Omit 类型在不同组件间不兼容。
+  const actionButton = (component: {
+    get: (selector: string) => { trigger: (event: string) => Promise<void> }
+    findAll: (selector: string) => Array<{ text: () => string; trigger: (event: string) => Promise<void> }>
+  }, action: 'pause' | 'resume' | 'promotion') =>
+    action === 'pause' ? component.get('button[title="orchestration.pause"]')
+      : action === 'resume' ? component.get('button[title="orchestration.resume"]')
+      : component.findAll('button').find(item => item.text() === 'orchestration.promotion')!
+
+  it.each(['pause', 'resume', 'promotion'] as const)('%s 遇到渠道身份冲突时提示列表已刷新而不是通用失败', async action => {
+    const conflict = new ApiError('渠道身份冲突', 409, { error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' })
+    vi.spyOn(api, 'setChannelStatus').mockRejectedValue(conflict)
+    vi.spyOn(api, 'resumeChannel').mockRejectedValue(conflict)
+    vi.spyOn(api, 'setChannelPromotion').mockRejectedValue(conflict)
+    const { wrapper, store } = await openChannels()
+    // 暂停：active 且未熔断；恢复：人工暂停；促销：active 但熔断 open，先恢复时遇到冲突。
+    await loadChannel(store, action === 'pause' ? 'active' : action === 'promotion' ? 'active' : 'suspended',
+      action === 'pause' ? 'closed' : 'open')
+    const component = wrapper.getComponent(ChannelOrchestration)
+    await actionButton(component, action).trigger('click')
+    await flushPromises()
+    const errors = (component.emitted('error') ?? []).map(([message]) => message)
+    expect(errors).toEqual(['toast.channelListChanged'])
+    expect(component.emitted('refresh')?.length ?? 0).toBeGreaterThanOrEqual(1)
+    expect(component.emitted('success')).toBeUndefined()
+  })
+
+  it.each(['pause', 'promotion'] as const)('%s 的其他失败仍显示通用失败提示', async action => {
+    vi.spyOn(api, 'setChannelStatus').mockRejectedValue(new Error('disk full'))
+    vi.spyOn(api, 'resumeChannel').mockResolvedValue({ success: true, message: 'ok', restoredKeys: 0 })
+    // 同为 409 但错误码不同，不按渠道身份冲突处理。
+    vi.spyOn(api, 'setChannelPromotion').mockRejectedValue(new ApiError('其他冲突', 409, { code: 'OTHER' }))
+    const { wrapper, store } = await openChannels()
+    await loadChannel(store, 'active', action === 'pause' ? 'closed' : 'open')
+    const component = wrapper.getComponent(ChannelOrchestration)
+    await actionButton(component, action).trigger('click')
+    await flushPromises()
+    const errors = (component.emitted('error') ?? []).map(([message]) => message)
+    expect(errors).toEqual(['toast.operationFailed'])
+  })
+
+  it('排序携带逐项对应的渠道 UID，冲突时刷新列表并恢复原顺序', async () => {
+    const rows: Channel[] = [
+      { ...channel('a'), channelUid: 'uid-a' },
+      { ...channel('b', 1), channelUid: 'uid-b', status: 'active' },
+    ]
+    const { wrapper, store } = await openChannels()
+    const read = vi.mocked(api.getChannelDashboard)
+    read.mockResolvedValueOnce({ ...dashboard(), channels: rows })
+    await store.refreshChannels()
+    await flushPromises()
+    const reorder = vi.spyOn(api, 'reorderChannels').mockRejectedValue(
+      new ApiError('渠道身份冲突', 409, { code: 'CHANNEL_IDENTITY_CONFLICT' }))
+    const component = wrapper.getComponent(ChannelOrchestration)
+    const orderBefore = component.props('channels').map((ch: Channel) => ch.index)
+    await component.findAll('button').find(item => item.text() === 'orchestration.moveTop')!.trigger('click')
+    await flushPromises()
+    expect(reorder.mock.calls).toEqual([['images', [1, 0], ['uid-b', 'uid-a']]])
+    expect(component.emitted('error')).toEqual([['toast.channelListChanged']])
+    expect(component.emitted('refresh')?.length).toBe(1)
+    // 冲突后用刷新前props重建本地顺序，等待父级刷新带回最新列表。
+    expect(component.props('channels').map((ch: Channel) => ch.index)).toEqual(orderBefore)
   })
 
   it('独立指标返回后保留新协议的 dashboard 数据', async () => {
@@ -441,7 +561,9 @@ describe('切换协议时的渠道编排', () => {
     const reorder = vi.spyOn(api, 'reorderChannels').mockResolvedValue()
     const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const read = vi.mocked(api.getChannelDashboard).mockClear().mockImplementation(async type =>
-      type === 'images' ? { ...dashboard(type), channels: [channel('new'), channel('older', 1)] } : dashboard(type))
+      type === 'images' ? { ...dashboard(type), channels: [
+        { ...channel('new'), channelUid: 'uid-new' }, { ...channel('older', 1), channelUid: 'uid-older' },
+      ] } : dashboard(type))
     const work = store.saveChannel(channel('new'), null, { isQuickAdd: true })
     await router.push('/channels/vectors')
     await store.refreshChannels()
@@ -450,7 +572,9 @@ describe('切换协议时的渠道编排', () => {
     const result = await work
     expect(result.success).toBe(true)
     expect(read.mock.calls).toEqual([['vectors'], ['images']])
-    expect(reorder.mock.calls).toEqual([['images', placement === 'top' ? [0, 1] : [1, 0]]])
-    expect(promote.mock.calls).toEqual(placement === 'top' ? [['images', 0, 300]] : [])
+    // 排序身份与 order 逐项对应，促销绑定新渠道的 UID。
+    expect(reorder.mock.calls).toEqual([['images', placement === 'top' ? [0, 1] : [1, 0],
+      placement === 'top' ? ['uid-new', 'uid-older'] : ['uid-older', 'uid-new']]])
+    expect(promote.mock.calls).toEqual(placement === 'top' ? [['images', 0, 300, 'uid-new']] : [])
   })
 })

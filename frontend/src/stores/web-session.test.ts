@@ -251,22 +251,24 @@ describe('Web 登录会话', () => {
 })
 
 describe('促销续写', () => {
-  it.each(['切协议', '恢复中注销', '启用中注销'] as const)('%s 时仅原会话可以继续', async step => {
+  it.each(['切协议', '恢复中注销'] as const)('%s 时仅原会话可以继续', async step => {
     const pinia = createPinia()
     const auth = useAuthStore(pinia)
     auth.setApiKey('fixture')
     const paused = deferred<void>()
     const resume = vi.spyOn(api, 'resumeChannel').mockImplementation(async () => {
-      if (step !== '启用中注销') await paused.promise
+      await paused.promise
       return { success: true, message: 'ok' }
     })
-    const status = vi.spyOn(api, 'setChannelStatus').mockImplementation(async () => {
-      if (step === '启用中注销') await paused.promise
-    })
+    // 促销不再改写渠道状态：熔断渠道恢复后仍按原 status 保存。
+    const status = vi.spyOn(api, 'setChannelStatus').mockResolvedValue()
     const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const box = { template: '<div><slot /></div>' }
+    const metric = { channelIndex: 0, requestCount: 1, successCount: 1, failureCount: 0, successRate: 100, errorRate: 0,
+      consecutiveFailures: 0, latency: 0, circuitState: 'open' as const }
     const wrapper = mount(ChannelOrchestration, {
-      props: { channels: [channel('source')], currentChannelIndex: -1, channelType: 'images', dashboardMetrics: [], dashboardStats: stats },
+      props: { channels: [{ ...channel('source'), status: 'active' }], currentChannelIndex: -1, channelType: 'images',
+        dashboardMetrics: [metric], dashboardStats: stats },
       global: { plugins: [pinia], stubs: {
         VCard: box, VCardTitle: box, VAvatar: box, VChip: box, VIcon: box, VList: box, VListItemTitle: box,
         VExpandTransition: box, VDivider: true, VBtn: box, VTextField: true, VTooltip: true, VMenu: box, VProgressCircular: true,
@@ -275,14 +277,14 @@ describe('促销续写', () => {
       } },
     })
     await wrapper.findAll('button').find(button => button.text() === 'orchestration.promotion')!.trigger('click')
-    expect(resume.mock.calls).toEqual([['images', 0]])
+    expect(resume.mock.calls).toEqual([['images', 0, 'source']])
     await wrapper.setProps({ channelType: 'vectors' })
     if (step !== '切协议') { auth.clearAuth(); auth.setApiKey('fixture') }
     await nextTick()
     paused.resolve()
     await flushPromises()
-    expect(status.mock.calls).toEqual(step === '恢复中注销' ? [] : [['images', 0, 'active']])
-    expect(promotion.mock.calls).toEqual(step === '切协议' ? [['images', 0, 300]] : [])
+    expect(status).not.toHaveBeenCalled()
+    expect(promotion.mock.calls).toEqual(step === '切协议' ? [['images', 0, 300, 'source']] : [])
     expect(wrapper.emitted('success')).toBeUndefined()
     expect(wrapper.emitted('error')).toBeUndefined()
   })

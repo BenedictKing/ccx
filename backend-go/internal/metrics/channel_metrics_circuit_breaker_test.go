@@ -61,6 +61,62 @@ func TestMoveKeyToHalfOpenKeepsBreakerHistory(t *testing.T) {
 	}
 }
 
+// MoveKeyToHalfOpenIfOpen 只切换 open 状态，不新建指标、不改动 closed/half-open。
+func TestMoveKeyToHalfOpenIfOpen(t *testing.T) {
+	const baseURL, key = "https://example.com", "sk-test"
+	tests := []struct {
+		name       string
+		setup      func(m *MetricsManager)
+		wantMoved  bool
+		wantState  CircuitState
+		wantRecord bool
+	}{
+		{
+			name:       "open 转 half-open",
+			setup:      func(m *MetricsManager) { m.RecordFailureWithClass(baseURL, key, "claude", FailureClassOverloaded) },
+			wantMoved:  true,
+			wantState:  CircuitStateHalfOpen,
+			wantRecord: true,
+		},
+		{
+			name:       "closed 保持不变",
+			setup:      func(m *MetricsManager) { m.RecordSuccess(baseURL, key, "claude") },
+			wantState:  CircuitStateClosed,
+			wantRecord: true,
+		},
+		{
+			name:       "half-open 保持不变",
+			setup:      func(m *MetricsManager) { m.MoveKeyToHalfOpen(baseURL, key, "claude") },
+			wantState:  CircuitStateHalfOpen,
+			wantRecord: true,
+		},
+		{
+			name:      "无记录不新建指标",
+			setup:     func(m *MetricsManager) {},
+			wantState: CircuitStateClosed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := NewMetricsManager()
+			defer m.Stop()
+			tt.setup(m)
+			if moved := m.MoveKeyToHalfOpenIfOpen(baseURL, key, "claude"); moved != tt.wantMoved {
+				t.Fatalf("moved = %v, want %v", moved, tt.wantMoved)
+			}
+			m.mu.RLock()
+			_, exists := m.keyMetrics[GenerateMetricsIdentityKey(baseURL, key, "claude")]
+			m.mu.RUnlock()
+			if exists != tt.wantRecord {
+				t.Fatalf("metrics record exists = %v, want %v", exists, tt.wantRecord)
+			}
+			if got := m.GetKeyCircuitState(baseURL, key, "claude"); got != tt.wantState {
+				t.Fatalf("state = %v, want %v", got, tt.wantState)
+			}
+		})
+	}
+}
+
 func TestOverloadedFailureClassOpensCircuitImmediately(t *testing.T) {
 	m := NewMetricsManager()
 	defer m.Stop()

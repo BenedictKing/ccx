@@ -12,6 +12,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/keypool"
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/ratelimit"
+	"github.com/BenedictKing/ccx/internal/session"
 )
 
 const (
@@ -835,6 +836,7 @@ func (s *ChannelScheduler) ValidateUpstreamContext(kind ChannelKind, model strin
 }
 
 // preferredTraceChannel 对加密续轮优先恢复成功渠道，普通亲和仍按上下文桶、角色和 TTL 隔离。
+// 亲和记录保存了渠道 UID：候选列表中该下标已是另一个渠道时不算命中，UID 仍在候选中时沿用其新下标。
 func (s *ChannelScheduler) preferredTraceChannel(opts SelectionOptions, channels []ChannelInfo) (int, bool) {
 	if opts.Kind == ChannelKindResponses && opts.PreserveTraceAffinity {
 		if s.conversationTracker != nil {
@@ -848,11 +850,20 @@ func (s *ChannelScheduler) preferredTraceChannel(opts SelectionOptions, channels
 				return -1, true
 			}
 		}
-		if preferred, ok := s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, nil)); ok {
+		if preferred, ok := s.traceAffinity.ResolvePreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, nil), affinityCandidates(channels)); ok {
 			return preferred, true
 		}
 	}
-	return s.traceAffinity.GetPreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, opts.ContextRequirement))
+	return s.traceAffinity.ResolvePreferredChannel(traceAffinityKey(opts.Kind, opts.UserID, opts.AgentRole, opts.ContextRequirement), affinityCandidates(channels))
+}
+
+// affinityCandidates 把本轮候选渠道投影为亲和解析使用的身份列表。
+func affinityCandidates(channels []ChannelInfo) []session.AffinityChannel {
+	candidates := make([]session.AffinityChannel, 0, len(channels))
+	for _, ch := range channels {
+		candidates = append(candidates, session.AffinityChannel{Index: ch.Index, UID: ch.ChannelUID})
+	}
+	return candidates
 }
 
 func traceAffinityKey(kind ChannelKind, userID string, role string, requirement *ContextRequirement) string {
@@ -988,6 +999,7 @@ func (s *ChannelScheduler) selectFallbackChannelWithRecord(
 // Priority 约定为非负整数，数字越小优先级越高；0 表示未显式配置，将回退为渠道索引。
 type ChannelInfo struct {
 	Index       int    `json:"index"`
+	ChannelUID  string `json:"channelUid,omitempty"` // 渠道稳定身份，Trace 亲和据此核对下标是否漂移
 	Name        string `json:"name"`
 	Priority    int    `json:"priority"`
 	Status      string `json:"status"`
@@ -1028,7 +1040,7 @@ func (s *ChannelScheduler) getActiveChannelsWithTrace(cfg config.Config, kind Ch
 			}
 			priority = policyOrder[upstream.ChannelUID]
 		}
-		ch := ChannelInfo{Index: i, Name: upstream.Name, Priority: priority, Status: status}
+		ch := ChannelInfo{Index: i, ChannelUID: upstream.ChannelUID, Name: upstream.Name, Priority: priority, Status: status}
 		if status == "disabled" {
 			trace.skipChannel(ch, "active_model_filter", "disabled_status", status)
 			continue

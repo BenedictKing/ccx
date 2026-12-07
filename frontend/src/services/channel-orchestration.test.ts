@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API_BASE, ApiError, api, channelKindFromRoute, type Channel, type ChannelKind } from './api'
+import { API_BASE, ApiError, api, channelKindFromRoute, isChannelIdentityConflict, type Channel, type ChannelKind } from './api'
 
 const protocols: ChannelKind[] = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors']
 const fetchMock = vi.fn<typeof fetch>()
@@ -98,6 +98,69 @@ describe('渠道编排管理 API', () => {
       [`${API_BASE}/${type}/channels/4`, 'PUT', JSON.stringify(update)],
       [`${API_BASE}/${type}/channels/4?${new URLSearchParams({ expectedChannelUid: uid })}`, 'DELETE', undefined],
     ])
+  })
+
+  it.each(protocols)('%s 的按下标写接口都携带 expectedChannelUid，且带在原有查询参数之后', async type => {
+    const uid = 'uid /?&='
+    const query = new URLSearchParams({ expectedChannelUid: uid }).toString()
+    for (let i = 0; i < 10; i++) fetchMock.mockResolvedValueOnce(Response.json({}))
+    await api.updateChannel(type, 7, { name: 'renamed', baseApiKeys: ['a'] }, uid)
+    await api.setChannelStatus(type, 7, 'active', uid)
+    await api.setChannelPromotion(type, 7, 300, uid)
+    await api.resumeChannel(type, 7, uid)
+    await api.addChannelApiKey(type, 7, 'sk', uid)
+    await api.removeChannelApiKey(type, 7, 'sk', uid)
+    await api.setApiKeySuspended(type, 7, 'sk', true, uid)
+    await api.setApiKeySuspended(type, 7, 'sk', false, uid)
+    await api.restoreChannelApiKey(type, 7, 'sk', uid)
+    await api.updateGroupModelRestriction(type, 7, 'sk', 'vip', 'm', true, uid)
+
+    const base = `${API_BASE}/${type}/channels/7`
+    expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method ?? 'GET'])).toEqual([
+      [`${base}?${query}`, 'PUT'],
+      [`${base}/status?${query}`, 'PATCH'],
+      [`${base}/promotion?${query}`, 'POST'],
+      [`${base}/resume?${query}`, 'POST'],
+      [`${base}/keys?${query}`, 'POST'],
+      [`${base}/keys/sk?${query}`, 'DELETE'],
+      [`${base}/keys/suspend?${query}`, 'POST'],
+      [`${base}/keys/resume?${query}`, 'POST'],
+      [`${base}/keys/restore?${query}`, 'POST'],
+      [`${base}/keys/group-model/disable?${query}`, 'POST'],
+    ])
+    // 渠道更新请求体携带 Key 基线，UID 只出现在查询参数中。
+    expect(fetchMock.mock.calls[0][1]?.body).toBe('{"name":"renamed","baseApiKeys":["a"]}')
+  })
+
+  it('省略 UID 时不附加身份参数（旧网关兼容）', async () => {
+    for (let i = 0; i < 3; i++) fetchMock.mockResolvedValueOnce(Response.json({}))
+    await api.updateChannel('messages', 7, { name: 'x' })
+    await api.setChannelStatus('messages', 7, 'active')
+    await api.restoreChannelApiKey('messages', 7, 'sk', '')
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      `${API_BASE}/messages/channels/7`, `${API_BASE}/messages/channels/7/status`, `${API_BASE}/messages/channels/7/keys/restore`,
+    ])
+  })
+
+  it('排序身份与 order 逐项对应；长度不符或缺 UID 时整体省略', async () => {
+    for (let i = 0; i < 3; i++) fetchMock.mockResolvedValueOnce(Response.json({}))
+    await api.reorderChannels('messages', [1, 0], ['b', 'a'])
+    await api.reorderChannels('messages', [1, 0], ['b'])
+    await api.reorderChannels('messages', [1, 0], ['b', undefined])
+    expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual([
+      '{"order":[1,0],"channelUids":["b","a"]}', '{"order":[1,0]}', '{"order":[1,0]}',
+    ])
+  })
+
+  it('只有 409 + CHANNEL_IDENTITY_CONFLICT 才识别为渠道身份冲突', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    const conflict = api.setChannelStatus('messages', 0, 'active')
+    await expect(conflict).rejects.toMatchObject({ status: 409 })
+    const conflictError = await conflict.catch((error: unknown) => error)
+    expect(isChannelIdentityConflict(conflictError)).toBe(true)
+    expect(isChannelIdentityConflict(new ApiError('其他', 409, { code: 'OTHER' }))).toBe(false)
+    expect(isChannelIdentityConflict(new ApiError('其他', 500, { code: 'CHANNEL_IDENTITY_CONFLICT' }))).toBe(false)
+    expect(isChannelIdentityConflict(new Error('network'))).toBe(false)
   })
 
   it('无参数 getChannels 保持 Messages 启动认证路径', async () => {

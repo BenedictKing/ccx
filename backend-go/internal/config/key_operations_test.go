@@ -57,8 +57,12 @@ func TestKeyOperationEventsCoverManualAutomaticAndFailures(t *testing.T) {
 			if err := cm.SuspendKey(apiType, 0, key); err != nil {
 				t.Fatal(err)
 			}
-			if count, err := cm.RestoreAllKeys(apiType, 0); err != nil || count != 1 {
-				t.Fatalf("restore all: %d %v", count, err)
+			// 渠道级恢复不解除人工暂停，需要逐个 ResumeKey。
+			if count, err := cm.ResumeChannelKeys(apiType, 0); err != nil || count != 0 {
+				t.Fatalf("resume channel should keep manual pause: %d %v", count, err)
+			}
+			if err := cm.ResumeKey(apiType, 0, key); err != nil {
+				t.Fatal(err)
 			}
 			cm.configFile = t.TempDir() // 写入目录必然失败，不修改任何用户配置。
 			if err := cm.SuspendKey(apiType, 0, key); err == nil {

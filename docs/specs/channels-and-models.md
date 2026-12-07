@@ -38,6 +38,9 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 - 新增或复制渠道生成新 UID；普通列表拖拽修改顺序，不改变 UID。删除渠道同时清理其子代理引用，历史观测仍保留调用时名称。
 - 六协议仅在保存成功后将新增渠道置于列表首位，并将其新 UID 追加到已启用的对应文本协议子代理策略末尾；写盘失败时原列表与策略保持原状，恢复写入后可重试同一新增请求。
 - 六协议的 `DELETE /api/{type}/channels/:id` 接受可选查询参数 `expectedChannelUid`。提供时，服务端在同一配置写锁内核对索引处的 UID 并删除。若该位置已不存在或 UID 与确认时的值不符（包括传入空值或无法解码的 UID），返回 409，不按 UID 追删其他位置，也不写配置或清理子代理引用、日志、指标与失败 Key 缓存。省略参数时沿用按索引删除的行为，各协议保留原有成功响应、无效 ID 和索引越界响应。
+- 其余按 `:id` 下标定位的渠道写接口同样接受可选查询参数 `expectedChannelUid`：渠道更新（`PUT`）、状态、促销、恢复（`resume`）、Key 新增/删除/置顶/置底/暂停/恢复/拉黑恢复/模型限制恢复/分组模型禁用与恢复、模型映射更新。排序接口在请求体中接受与 `order` 逐项对应的 `channelUids`。提供身份而索引越界、或该位置 UID 不符时返回 409 `CHANNEL_IDENTITY_CONFLICT` 且不写配置；省略时沿用按索引写入。只读接口、能力测试、兼容诊断和新增渠道不需要身份。
+- 渠道更新按“未提交的字段保持原值”合并。Web 编辑表单只提交用户实际改动的 `defaultCapability` 与 `allowUnknownContext`：打开编辑弹窗不改这两项直接保存，不得清掉后台或站点对账写入的渠道默认能力，也不得把 `allowUnknownContext` 重置为 false。新建渠道仍写入表单默认值。
+- 渠道更新提交 `apiKeys` 时按三方合并保证不会复活后台已拉黑的 Key：提交值相对可选基线 `baseApiKeys` 新增的 Key 进入可用列表，基线中有而提交值没有的 Key 从可用列表移除，其余 Key 沿用当前状态——当前已在 `disabledApiKeys` 的 Key 即使出现在提交值中也不放回可用列表。请求未带 `baseApiKeys` 时以当前可用列表为基线，旧调用保持整表提交的原有行为。
 - Web/Desktop 必须共享后端字段校验和 API 类型；前端预览模型时复用精确优先、最长包含、同长度字典序的规则，不另造匹配语义。
 - 管理接口返回渠道视图时不得暴露完整上游 Key；真实 Key 只在新增/编辑所需的最小范围内处理。
 - 六协议按 `apiKeys` 中首次出现的顺序排列活跃 Key 的 `apiKeyConfigs`，缺少附加配置的活跃 Key 补一个仅含 Key 的条目。其余配置追加在活跃项之后，保留各 Key 在配置列表中首次出现的相对顺序。仅提交 `apiKeys` 时沿用渠道已有的配置列表，显式提交 `apiKeyConfigs` 时使用提交的列表。
@@ -120,6 +123,9 @@ MiniMax M4 与 M3.1 Flash 的内置能力先验分别覆盖 `minimax-m4` 与 `mi
 | 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；输出上限和上下文不足时无候选。      |
 | 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。         |
 | 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。 |
+| 写接口渠道身份               | 更新、状态、促销、恢复、Key 增删/暂停/恢复、映射与排序携带身份；下标位置 UID 不符时返回 409 且不写配置。 |
+| 编辑保留默认能力             | 不改 `defaultCapability`/`allowUnknownContext` 直接保存，原值保留；新建仍写表单默认值。 |
+| 编辑 Key 列表三方合并        | 打开后被自动拉黑的 Key 保存后仍留在禁用列表；用户新增的 Key 可用、删除的 Key 移除；不带基线的旧调用保持整表提交。 |
 | Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。 |
 | 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。 |
 | 非标准 `/models` 响应        | Codex `models[].slug` 与 Gemini `models[].name` 转换为 `data[].id`；2xx 错误体返回 502 并携带上游错误文本，前端显示该文本而非脚本异常。 |
@@ -133,6 +139,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 
 - 配置字段：`backend-go/internal/config/config.go`（`sitePricing` 仅经内部 `UpstreamUpdate.SitePricing` 写入；`rechargeRate` 校验与清除见 `key_group_multiplier.go` 的 `validateChannelRates`/`EffectiveRechargeRate`；两者回归见 `site_pricing_update_test.go`）；渠道倍率迁移与回归见 `key_group_multiplier.go`、`key_group_multiplier_test.go`。费用报表用本地 SQLite 验证，尚未使用托管站点真实账号验证。
 - 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。候选渠道列表由 `config_utils.go` 的 `withClonedChannelLists` 隔离。写锁与旧 UID 保存回归见 `channel_uid_test.go`，六协议 HTTP 删除、写入失败和重试回归见 `internal/handlers/channel_delete_uid_test.go`。
+- 其余写接口的身份校验共用 `channel_identity.go` 的 `checkChannelIdentity`/`checkChannelIdentities`，HTTP 层由 `channeladmin/identity.go` 的 `RejectChannelUIDConflict` 统一转成 409；回归见 `channeladmin/identity_test.go`、`config_channel_orchestration_test.go` 与 `config_channel_update_test.go`。Web 编辑提交语义见 `frontend/src/utils/channelPayload.ts`（默认能力只提交改动、携带 `baseApiKeys`）及 `channelPayload.test.ts`；Key 列表三方合并由 `config_utils.go` 的 `applyAPIKeysUpdate` 实现，六协议回归见 `config_channel_update_test.go` 的 `TestChannelUpdateAPIKeysMergeKeepsDisabled`。仅做自动化验证，未在真实界面目测。
 - 映射与白名单：`config_utils.go`及对应测试。
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。

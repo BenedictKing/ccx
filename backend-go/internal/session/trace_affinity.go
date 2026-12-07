@@ -14,7 +14,16 @@ var affinityDebug = os.Getenv("AFFINITY_DEBUG") == "true"
 // TraceAffinity 记录 trace 与渠道的亲和关系
 type TraceAffinity struct {
 	ChannelIndex int
-	LastUsedAt   time.Time
+	// ChannelUID 是亲和渠道的稳定身份。新增渠道会插到列表最前面使下标整体位移，
+	// 读取时按下标取到的可能是另一个渠道，因此必须同时核对 UID。
+	ChannelUID string
+	LastUsedAt time.Time
+}
+
+// AffinityChannel 是解析亲和渠道时的候选身份，Index 为当前配置下标。
+type AffinityChannel struct {
+	Index int
+	UID   string
 }
 
 // CredentialAffinityScope 按协议、稳定渠道身份、角色和会话隔离 Key 亲和。
@@ -101,23 +110,29 @@ func (m *TraceAffinityManager) GetPreferredChannel(userID string) (int, bool) {
 }
 
 // SetPreferredChannel 设置 user_id 偏好的渠道
-func (m *TraceAffinityManager) SetPreferredChannel(userID string, channelIndex int) {
+// channelUID 为可选的渠道稳定身份；提供时读取方会按下标和 UID 双重核对。
+func (m *TraceAffinityManager) SetPreferredChannel(userID string, channelIndex int, channelUID ...string) {
 	if userID == "" {
 		return
 	}
 
 	var logType int // 0=无, 1=新建, 2=变更
 	var oldChannel int
+	uid := ""
+	if len(channelUID) > 0 {
+		uid = channelUID[0]
+	}
 
 	m.mu.Lock()
 	oldAffinity, existed := m.affinity[userID]
-	if existed && oldAffinity.ChannelIndex != channelIndex {
+	if existed && (oldAffinity.ChannelIndex != channelIndex || oldAffinity.ChannelUID != uid) {
 		logType, oldChannel = 2, oldAffinity.ChannelIndex
 	} else if !existed {
 		logType = 1
 	}
 	m.affinity[userID] = &TraceAffinity{
 		ChannelIndex: channelIndex,
+		ChannelUID:   uid,
 		LastUsedAt:   time.Now(),
 	}
 	m.mu.Unlock()
@@ -162,13 +177,16 @@ func (m *TraceAffinityManager) Remove(userID string) {
 	}
 }
 
-// RemoveByChannel 移除指定渠道的所有亲和记录
-// 用于渠道被禁用或删除时
-func (m *TraceAffinityManager) RemoveByChannel(channelIndex int) {
+// RemoveByChannelUID 移除指向指定渠道的所有亲和记录，用于渠道被删除时。
+// 按渠道 UID 而不是下标匹配，避免下标被其他渠道接替后误删别人的亲和。
+func (m *TraceAffinityManager) RemoveByChannelUID(channelUID string) int {
+	if channelUID == "" {
+		return 0
+	}
 	m.mu.Lock()
 	removed := 0
 	for userID, affinity := range m.affinity {
-		if affinity.ChannelIndex == channelIndex {
+		if affinity.ChannelUID == channelUID {
 			delete(m.affinity, userID)
 			removed++
 		}
@@ -176,8 +194,47 @@ func (m *TraceAffinityManager) RemoveByChannel(channelIndex int) {
 	m.mu.Unlock()
 
 	if affinityDebug && removed > 0 {
-		log.Printf("[Affinity-RemoveByChannel] 渠道[%d]被移除，清理了 %d 条亲和记录", channelIndex, removed)
+		log.Printf("[Affinity-RemoveByChannel] 渠道已被移除，清理了 %d 条亲和记录", removed)
 	}
+	return removed
+}
+
+// ResolvePreferredChannel 在当前候选渠道中解析 user_id 的亲和渠道下标。
+//
+// 亲和记录带有渠道 UID 时：候选列表中该下标的渠道 UID 与记录一致才算命中；
+// 不一致说明渠道列表已变化（新增渠道插到最前面、删除或重排），此时按 UID 在候选中找回新下标，
+// 找不到则视为没有亲和。记录没有 UID 时沿用按下标匹配的旧行为。
+func (m *TraceAffinityManager) ResolvePreferredChannel(userID string, candidates []AffinityChannel) (int, bool) {
+	if userID == "" {
+		return -1, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	affinity, exists := m.affinity[userID]
+	if !exists || time.Since(affinity.LastUsedAt) > m.ttl {
+		return -1, false
+	}
+	if affinity.ChannelUID == "" {
+		return affinity.ChannelIndex, true
+	}
+	resolved := -1
+	for _, candidate := range candidates {
+		if candidate.UID != affinity.ChannelUID {
+			continue
+		}
+		resolved = candidate.Index
+		break
+	}
+	if resolved < 0 {
+		// 亲和渠道已不在候选中（被删除、移入备用池或未通过过滤）：本次不使用亲和。
+		return -1, false
+	}
+	if resolved != affinity.ChannelIndex {
+		// 渠道下标已漂移，记下新下标，后续请求无需再按 UID 查找。
+		affinity.ChannelIndex = resolved
+	}
+	return resolved, true
 }
 
 // PreferredCredential 返回未过期的凭证身份；身份是摘要，不保存 Key 明文。

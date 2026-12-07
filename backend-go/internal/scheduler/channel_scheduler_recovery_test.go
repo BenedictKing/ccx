@@ -37,6 +37,13 @@ func TestScheduledRecoveryPublishesActivationWithKeysBeforeUpdatingMetrics(t *te
 	}
 	manager := metrics.NewMetricsManager()
 	defer manager.Stop()
+	// 被拉黑期间该 Key 已熔断 open：定时恢复只应把 open 的 Key 转 half-open。
+	for i := 0; i < 5; i++ {
+		manager.RecordFailure(channel.BaseURL, "ready", "claude")
+	}
+	if got := manager.GetKeyCircuitState(channel.BaseURL, "ready", "claude"); got != metrics.CircuitStateOpen {
+		t.Fatalf("precondition circuit state = %v, want open", got)
+	}
 	s := &ChannelScheduler{configManager: cm, messagesMetricsManager: manager}
 	var outcomes []string
 	cm.SetKeyOperationObserver(func(event config.KeyOperationEvent) {
@@ -52,7 +59,7 @@ func TestScheduledRecoveryPublishesActivationWithKeysBeforeUpdatingMetrics(t *te
 				t.Errorf("first persisted recovery lacks activation, restored key or model cleanup: %+v", got)
 			}
 		}
-		if got := manager.GetKeyCircuitState(channel.BaseURL, "ready", "claude"); got != metrics.CircuitStateClosed {
+		if got := manager.GetKeyCircuitState(channel.BaseURL, "ready", "claude"); got != metrics.CircuitStateOpen {
 			t.Errorf("circuit state before recovery returned = %v", got)
 		}
 	})

@@ -620,7 +620,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, nextTick } from 'vue'
 import draggable from 'vuedraggable'
-import { api, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
+import { api, isChannelIdentityConflict, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
 import type { RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
@@ -1129,13 +1129,11 @@ const saveOrder = async () => {
   isSavingOrder.value = true
   try {
     const order = activeChannels.value.map(ch => ch.index)
-    await api.reorderChannels(page.type, order)
+    await api.reorderChannels(page.type, order, activeChannels.value.map(ch => ch.channelUid))
     // Do not call emit('refresh') to avoid list flicker caused by parent refresh
   } catch (error) {
     if (page !== channelPage) return
-    console.error('Failed to save order:', error)
-    const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
-    emit('error', t('toast.operationFailed', { message: errorMessage }))
+    reportWriteError(error)
     // Reinitialize the list when save fails to restore the original order
     initActiveChannels()
   } finally {
@@ -1174,17 +1172,32 @@ const moveChannelToBottom = async (channelIndex: number) => {
   await saveOrder()
 }
 
+// 点击时下标位置渠道的 UID：写接口携带身份，服务端校验不一致时返回 409。
+const clickedChannelUid = (channelId: number): string | undefined =>
+  props.channels.find(channel => channel.index === channelId)?.channelUid
+
+// 写接口失败：渠道身份冲突时提示“渠道列表已变化，已刷新，请重试”并刷新列表，而不是通用失败。
+const reportWriteError = (error: unknown) => {
+  if (isChannelIdentityConflict(error)) {
+    emit('error', t('toast.channelListChanged'))
+    emit('refresh')
+    return
+  }
+  console.error('Failed to write channel:', error)
+  const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
+  emit('error', t('toast.operationFailed', { message: errorMessage }))
+}
+
 // Set channel status
 const setChannelStatus = async (channelId: number, status: ChannelStatus) => {
   const page = channelPage
+  const expectedChannelUid = clickedChannelUid(channelId)
   try {
-    await api.setChannelStatus(page.type, channelId, status)
+    await api.setChannelStatus(page.type, channelId, status, expectedChannelUid)
     if (page === channelPage) emit('refresh')
   } catch (error) {
     if (page !== channelPage) return
-    console.error('Failed to set channel status:', error)
-    const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
-    emit('error', t('toast.operationFailed', { message: errorMessage }))
+    reportWriteError(error)
   }
 }
 
@@ -1194,9 +1207,10 @@ const enableChannel = async (channelId: number) => {
 }
 
 const resumeAndActivate = async (page: typeof channelPage, channelId: number) => {
-  const result = await api.resumeChannel(page.type, channelId)
+  const expectedChannelUid = clickedChannelUid(channelId)
+  const result = await api.resumeChannel(page.type, channelId, expectedChannelUid)
   auth.assertSession(page.session)
-  await api.setChannelStatus(page.type, channelId, 'active')
+  await api.setChannelStatus(page.type, channelId, 'active', expectedChannelUid)
   return result
 }
 
@@ -1229,9 +1243,7 @@ const resumeChannel = async (channelId: number) => {
       : t('orchestration.resumeSuccess'))
   } catch (error) {
     if (page !== channelPage) return
-    console.error('Failed to resume channel:', error)
-    const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
-    emit('error', t('toast.operationFailed', { message: errorMessage }))
+    reportWriteError(error)
   }
 }
 
@@ -1242,23 +1254,27 @@ const setPromotion = async (channel: Channel) => {
   try {
     const PROMOTION_DURATION = 300 // 5 minutes
 
-    // If the channel is in a breaker-managed state, resume it first
-    if (isBreakerManagedChannel(channel)) {
-      await resumeAndActivate(page, index)
+    // 人工暂停（status=suspended）不是熔断：不恢复 Key、不改写状态、不设促销，提示先手动启用。
+    if (channel.status === 'suspended') {
+      emit('error', t('orchestration.promotionPaused', { name }))
+      return
+    }
+
+    // 只有真正熔断（指标 circuitState=open）才在促销前恢复渠道；人工暂停的渠道走到上面分支。
+    if (getChannelMetrics(index)?.circuitState === 'open') {
+      await api.resumeChannel(page.type, index, channel.channelUid)
     }
 
     auth.assertSession(page.session)
-    await api.setChannelPromotion(page.type, index, PROMOTION_DURATION)
+    await api.setChannelPromotion(page.type, index, PROMOTION_DURATION, channel.channelUid)
     if (page !== channelPage) return
     emit('refresh')
     // Notify the user
     emit('success', t('orchestration.promotionSuccess', { name }))
   } catch (error) {
     if (page !== channelPage) return
-    emit('refresh')
-    console.error('Failed to set promotion:', error)
-    const errorMessage = error instanceof Error ? error.message : t('addChannel.unknownError')
-    emit('error', t('toast.operationFailed', { message: errorMessage }))
+    if (!isChannelIdentityConflict(error)) emit('refresh')
+    reportWriteError(error)
   }
 }
 

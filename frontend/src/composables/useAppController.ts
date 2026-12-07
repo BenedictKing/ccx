@@ -1,7 +1,7 @@
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
-import { api, fetchHealth, ApiError, SessionUnauthorizedError, type Channel } from '../services/api'
+import { api, fetchHealth, ApiError, SessionUnauthorizedError, isChannelIdentityConflict, type Channel } from '../services/api'
 import { versionService } from '../services/version'
 import { useAuthStore } from '../stores/auth'
 import { useChannelStore } from '../stores/channel'
@@ -127,7 +127,11 @@ export function useAppController() {
   const channelAt = (index: number): Channel | undefined =>
     channelStore.currentChannelsData.channels.find((row: Channel) => row.index === index)
 
+  // 新增/编辑渠道的在途标志：提交期间按钮 loading 并禁用，重复触发直接忽略，失败或完成后复位。
+  const isSavingChannel = ref(false)
+
   const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean; sourceChannel?: Channel }) => {
+    if (isSavingChannel.value) return undefined
     const editing: Channel | null = options?.sourceChannel ?? dialogStore.editingChannel
     if (editing) {
       if (!dialogStore.showEditChannelModal || editing !== dialogStore.editingChannel) return
@@ -138,8 +142,9 @@ export function useAppController() {
       }
     } else if (!dialogStore.showAddChannelModal) return
     const page = channelStore.channelPageVersion
+    isSavingChannel.value = true
     try {
-      const result = await channelStore.saveChannel(channel, editing?.index ?? null, options)
+      const result = await channelStore.saveChannel(channel, editing?.index ?? null, { ...options, expectedChannelUid: editing?.channelUid })
       if (page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel) return result
       showToast(result.message, 'success')
       if (result.quickAddMessage) {
@@ -151,8 +156,18 @@ export function useAppController() {
 
       return result
     } catch (error) {
-      if (page === channelStore.channelPageVersion && editing === dialogStore.editingChannel) handleAuthError(error)
+      if (page === channelStore.channelPageVersion && editing === dialogStore.editingChannel) {
+        // 下标位置的渠道已被其他渠道接替：列表刷新后重试，保留草稿与弹窗，不显示通用失败。
+        if (isChannelIdentityConflict(error)) {
+          showToast(t('toast.channelListChanged'), 'error')
+          await refreshChannels()
+        } else {
+          handleAuthError(error)
+        }
+      }
       return undefined
+    } finally {
+      isSavingChannel.value = false
     }
   }
 
@@ -199,7 +214,13 @@ export function useAppController() {
       const result = await channelStore.deleteChannel(channelId, expectedChannelUid)
       if (page === channelStore.channelPageVersion) showToast(result.message, 'success')
     } catch (error) {
-      if (page === channelStore.channelPageVersion) handleAuthError(error)
+      if (page !== channelStore.channelPageVersion) return
+      if (isChannelIdentityConflict(error)) {
+        showToast(t('toast.channelListChanged'), 'error')
+        await refreshChannels()
+      } else {
+        handleAuthError(error)
+      }
     }
   }
 
@@ -217,14 +238,22 @@ export function useAppController() {
 
     const session = authStore.sessionVersion
     const channelType = channelStore.activeTab
+    const channelId = dialogStore.selectedChannelForKey
+    const expectedChannelUid = channelAt(channelId)?.channelUid
     try {
-      await api.addChannelApiKey(channelType, dialogStore.selectedChannelForKey, apiKey)
+      await api.addChannelApiKey(channelType, channelId, apiKey, expectedChannelUid)
       if (session !== authStore.sessionVersion) return
       showToast(t('toast.apiKeyAdded'), 'success')
       dialogStore.closeAddKeyModal()
       await refreshChannels()
     } catch (error) {
-      if (session === authStore.sessionVersion) showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      if (session !== authStore.sessionVersion) return
+      if (isChannelIdentityConflict(error)) {
+        showToast(t('toast.channelListChanged'), 'error')
+        await refreshChannels()
+      } else {
+        showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      }
     }
   }
 
@@ -933,6 +962,7 @@ export function useAppController() {
     showSuccessToast,
     refreshChannels,
     saveChannel,
+    isSavingChannel,
     editChannel,
     editingBindingChannel,
     deleteChannel,

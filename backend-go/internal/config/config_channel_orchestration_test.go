@@ -18,9 +18,9 @@ import (
 
 type orchestrationAPI struct {
 	protocol  string
-	reorder   func(*ConfigManager, []int) error
-	status    func(*ConfigManager, int, string) error
-	promotion func(*ConfigManager, int, time.Duration) error
+	reorder   func(*ConfigManager, []int, ...[]string) error
+	status    func(*ConfigManager, int, string, ...string) error
+	promotion func(*ConfigManager, int, time.Duration, ...string) error
 	leader    func(*ConfigManager) (int, bool)
 }
 
@@ -229,6 +229,38 @@ func TestChannelOrchestrationValidation(t *testing.T) {
 			}
 			if _, err := os.Stat(cm.configFile); !os.IsNotExist(err) {
 				t.Fatalf("invalid operation wrote config: %v", err)
+			}
+		})
+	}
+}
+
+// TestChannelPromotionDoesNotRestoreKeys 固定促销只写促销期：人工暂停的渠道与被拉黑、人工暂停的 Key
+// 都不因设置促销而改变，恢复口径只由渠道级 Resume（ResumeChannelKeys）负责。
+func TestChannelPromotionDoesNotRestoreKeys(t *testing.T) {
+	paused := false
+	for _, api := range orchestrationAPIs {
+		t.Run(api.protocol, func(t *testing.T) {
+			channel := UpstreamConfig{
+				Name: "paused", ChannelUID: "paused-uid", Status: "suspended",
+				APIKeys:       []string{"live"},
+				APIKeyConfigs: []APIKeyConfig{{Key: "live", Enabled: &paused}},
+				DisabledAPIKeys: []DisabledKeyInfo{
+					{Key: "balance", Reason: "insufficient_balance"},
+					{Key: "auth", Reason: "authentication_error"},
+				},
+			}
+			cm := newChannelUpdateManager(t, strings.ToLower(api.protocol), channel)
+			if err := api.promotion(cm, 0, time.Minute, "paused-uid"); err != nil {
+				t.Fatalf("设置促销失败: %v", err)
+			}
+			got := channelForUpdateKind(cm.GetConfig(), strings.ToLower(api.protocol))
+			if got.PromotionUntil == nil {
+				t.Fatal("促销期未写入")
+			}
+			got.PromotionUntil = nil
+			if !reflect.DeepEqual(got.Status, channel.Status) || !reflect.DeepEqual(got.APIKeys, channel.APIKeys) ||
+				!reflect.DeepEqual(got.APIKeyConfigs, channel.APIKeyConfigs) || !reflect.DeepEqual(got.DisabledAPIKeys, channel.DisabledAPIKeys) {
+				t.Errorf("促销改变了渠道状态或 Key: %+v", got)
 			}
 		})
 	}

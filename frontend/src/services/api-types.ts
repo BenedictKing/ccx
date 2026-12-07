@@ -173,6 +173,7 @@ export interface Channel {
   baseUrl: string
   baseUrls?: string[]                // 多 BaseURL 支持（failover 模式）
   apiKeys: string[]
+  baseApiKeys?: string[]             // 仅编辑提交：打开表单时的可用 Key 快照，供后端三方合并，避免复活编辑期间被拉黑的 Key
   apiKeyConfigs?: APIKeyConfig[]
   disabledApiKeys?: DisabledKeyInfo[]  // 被拉黑的 API Key
   disabledKeyModels?: DisabledKeyModelInfo[]  // 被限制的 (Key, 模型) 组合

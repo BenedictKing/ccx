@@ -114,12 +114,16 @@ func (cm *ConfigManager) AddChatUpstream(upstream UpstreamConfig) error {
 
 // UpdateChatUpstream 更新 Chat 上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateChatUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateChatUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.ChatUpstream) {
 		return false, fmt.Errorf("无效的 Chat 上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.ChatUpstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -166,7 +170,7 @@ func (cm *ConfigManager) UpdateChatUpstream(index int, updates UpstreamUpdate) (
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Chat 渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Chat 渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -315,13 +319,13 @@ func (cm *ConfigManager) RemoveChatUpstream(index int, expectedUID ...string) (*
 }
 
 // AddChatAPIKey 添加 Chat 上游的 API 密钥
-func (cm *ConfigManager) AddChatAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Chat", index, apiKey)
+func (cm *ConfigManager) AddChatAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Chat", index, apiKey, expectedUID...)
 }
 
 // RemoveChatAPIKey 删除 Chat 上游的 API 密钥
-func (cm *ConfigManager) RemoveChatAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Chat", index, apiKey)
+func (cm *ConfigManager) RemoveChatAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Chat", index, apiKey, expectedUID...)
 }
 
 // GetNextChatAPIKey 获取下一个 Chat API 密钥（纯 failover 模式）
@@ -330,29 +334,29 @@ func (cm *ConfigManager) GetNextChatAPIKey(upstream *UpstreamConfig, failedKeys 
 }
 
 // MoveChatAPIKeyToTop 将指定 Chat 渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveChatAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveChatAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveChatAPIKeyToBottom 将指定 Chat 渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveChatAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveChatAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("chat", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderChatUpstreams 重新排序 Chat 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderChatUpstreams(order []int) error {
-	return cm.reorderChannels("Chat", order)
+func (cm *ConfigManager) ReorderChatUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Chat", order, expectedUIDs...)
 }
 
 // SetChatChannelStatus 设置 Chat 渠道状态
-func (cm *ConfigManager) SetChatChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Chat", index, status)
+func (cm *ConfigManager) SetChatChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Chat", index, status, expectedUID...)
 }
 
 // SetChatChannelPromotion 设置 Chat 渠道促销期
-func (cm *ConfigManager) SetChatChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Chat", index, duration)
+func (cm *ConfigManager) SetChatChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Chat", index, duration, expectedUID...)
 }
 
 // GetPromotedChatChannel 获取当前处于促销期的 Chat 渠道索引

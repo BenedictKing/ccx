@@ -10,10 +10,7 @@ var ErrChannelUIDConflict = errors.New("渠道已移位或移除，请刷新后�
 
 // 调用方持有删除操作的写锁。省略 UID 时沿用各协议原有的索引校验。
 func matchesChannelDeleteUID(channels []UpstreamConfig, index int, expectedUID []string) bool {
-	if len(expectedUID) == 0 {
-		return true
-	}
-	return index >= 0 && index < len(channels) && expectedUID[0] != "" && channels[index].ChannelUID == expectedUID[0]
+	return checkChannelIdentity(channels, index, expectedUID) == nil
 }
 
 func newChannelUID() string { return uuid.NewString() }

@@ -15,7 +15,7 @@ import (
 	"testing"
 )
 
-type manualKeyMethod func(*ConfigManager, int, string) error
+type manualKeyMethod func(*ConfigManager, int, string, ...string) error
 
 var manualKeyEntries = []struct {
 	apiType                  string

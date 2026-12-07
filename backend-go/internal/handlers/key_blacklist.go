@@ -4,13 +4,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/gin-gonic/gin"
 )
 
-// RestoreBlacklistedKey 恢复被拉黑的 API Key
-// POST /api/{type}/channels/:id/keys/restore
+// RestoreBlacklistedKey 恢复被拉黑的 API Key（逐个显式恢复，不区分拉黑原因）
+// POST /api/{type}/channels/:id/keys/restore?expectedChannelUid=<uid>
 // Body: {"apiKey": "sk-xxx"}
+// 本文件的接口均接受可选的 expectedChannelUid，与下标渠道不一致时返回 409。
 func RestoreBlacklistedKey(cfgManager *config.ConfigManager, apiType string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		idStr := c.Param("id")
@@ -28,7 +30,10 @@ func RestoreBlacklistedKey(cfgManager *config.ConfigManager, apiType string) gin
 			return
 		}
 
-		if err := cfgManager.RestoreKey(apiType, id, req.APIKey); err != nil {
+		if err := cfgManager.RestoreKey(apiType, id, req.APIKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -61,7 +66,10 @@ func RestoreKeyModel(cfgManager *config.ConfigManager, apiType string) gin.Handl
 			return
 		}
 
-		if err := cfgManager.RestoreKeyModel(apiType, id, req.APIKey, req.Model); err != nil {
+		if err := cfgManager.RestoreKeyModel(apiType, id, req.APIKey, req.Model, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -90,8 +98,11 @@ func DisableGroupModel(cfgManager *config.ConfigManager, apiType string) gin.Han
 			c.JSON(400, gin.H{"error": "apiKey and model are required"})
 			return
 		}
-		quotaGroup, affectedKeyCount, err := cfgManager.DisableGroupModel(apiType, id, req.APIKey, req.Model)
+		quotaGroup, affectedKeyCount, err := cfgManager.DisableGroupModel(apiType, id, req.APIKey, req.Model, channeladmin.ExpectedChannelUID(c)...)
 		if err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -123,8 +134,11 @@ func RestoreGroupModel(cfgManager *config.ConfigManager, apiType string) gin.Han
 			c.JSON(400, gin.H{"error": "model and apiKey or quotaGroup are required"})
 			return
 		}
-		quotaGroup, affectedKeyCount, err := cfgManager.RestoreGroupModel(apiType, id, req.APIKey, req.QuotaGroup, req.Model)
+		quotaGroup, affectedKeyCount, err := cfgManager.RestoreGroupModel(apiType, id, req.APIKey, req.QuotaGroup, req.Model, channeladmin.ExpectedChannelUID(c)...)
 		if err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}

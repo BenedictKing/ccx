@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/statelog"
@@ -476,6 +477,7 @@ type UpstreamUpdate struct {
 	BaseURL                       *string                            `json:"baseUrl"`
 	BaseURLs                      []string                           `json:"baseUrls"`
 	APIKeys                       []string                           `json:"apiKeys"`
+	BaseAPIKeys                   []string                           `json:"baseApiKeys"` // 可选：编辑表单打开时的可用 Key 快照，用于三方合并，见 mergeSubmittedAPIKeys
 	APIKeyConfigs                 []APIKeyConfig                     `json:"apiKeyConfigs"`
 	Description                   *string                            `json:"description"`
 	Website                       *string                            `json:"website"`
@@ -622,7 +624,9 @@ type ConfigManager struct {
 	closeOnce             sync.Once     // 确保 Close 只执行一次
 	backgroundWG          sync.WaitGroup
 	configChangeCallbacks []func(Config)
-	keyOperationObserver  func(KeyOperationEvent)
+	// configChangeSeq 串行执行配置变更回调并按发布顺序丢弃过期快照，见 fireConfigChangeCallbacks。
+	configChangeSeq      configChangeSequencer
+	keyOperationObserver func(KeyOperationEvent)
 	// selfWriteSum 由 mu 保护，记录最后一次自身保存的文件摘要。
 	selfWriteSum string
 }
@@ -986,9 +990,13 @@ func NormalizeChannelHistoricalImageTurnLimit(limit int) int {
 // BlacklistKey 将指定 Key 从活跃列表移到拉黑列表（持久化）
 // apiType: Messages/Responses/Gemini/Chat，用于定位 upstream slice
 // channelIndex: 渠道在 upstream slice 中的索引
-func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey string, reason string, message string) (operationErr error) {
+func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey string, reason string, message string, snapshot ...ChannelSnapshot) (operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+	// 在途请求按快照写回：渠道已被接替或移除时跳过，不记操作记录；Key 是否仍在现用列表由下方既有校验处理。
+	if err := cm.checkRequestSnapshotLocked(apiType, channelIndex, "", snapshot, false); err != nil {
+		return err
+	}
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "blacklist", "automatic", reason)(&operationErr)
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
@@ -1159,26 +1167,43 @@ func (cm *ConfigManager) RegisterOnConfigChange(fn func(Config)) {
 	cm.configChangeCallbacks = append(cm.configChangeCallbacks, fn)
 }
 
-// fireConfigChangeCallbacks 在锁外通知所有已注册的回调
-// 调用方需已持有 cm.mu，本方法会在内部释放锁
-// fireConfigChangeCallbacks 在锁外异步通知所有已注册的回调
-// 调用方需已持有 cm.mu，本方法会在内部释放锁
+// configChangeSequencer 保证配置变更回调按发布顺序生效。
+// seq 在持有 cm.mu 时分配，因此与运行配置的更新顺序一致；
+// mu 串行执行回调，执行前复核序号，已过期的快照直接丢弃。
+type configChangeSequencer struct {
+	seq atomic.Uint64
+	mu  sync.Mutex
+}
+
+// fireConfigChangeCallbacks 在锁外异步通知所有已注册的回调。
+// 调用方需已持有 cm.mu，本方法会在内部释放锁。
+//
+// 每次发布（保存或外部重载成功）分配一个单调递增的序号，回调由 configChangeSequencer.mu
+// 串行执行：轮到某个快照时如果已有更新的快照发布，旧快照被丢弃。
+// 因此旧快照既不会与新快照交错生效，也不会晚于新快照生效，运行组件最终一定是最新发布的配置。
+// 异步执行是为了避免回调中触发配置写操作导致重入死锁。
 func (cm *ConfigManager) fireConfigChangeCallbacks() {
 	snapshot := cm.config.deepCopy()
 	callbacks := cm.configChangeCallbacks
+	seq := cm.configChangeSeq.seq.Add(1)
 	cm.mu.Unlock()
-	// 异步执行回调，避免回调中触发配置写操作导致重入死锁
-	if len(callbacks) > 0 {
-		go func() {
-			for _, fn := range callbacks {
-				fn(snapshot)
-			}
-		}()
+	if len(callbacks) == 0 {
+		return
 	}
+	go func() {
+		cm.configChangeSeq.mu.Lock()
+		defer cm.configChangeSeq.mu.Unlock()
+		if seq != cm.configChangeSeq.seq.Load() {
+			return // 已有更新的快照发布，丢弃过期快照
+		}
+		for _, fn := range callbacks {
+			fn(snapshot)
+		}
+	}()
 }
 
 // RestoreKey 将指定 Key 从拉黑列表恢复到活跃列表（持久化）
-func (cm *ConfigManager) RestoreKey(apiType string, channelIndex int, apiKey string) (operationErr error) {
+func (cm *ConfigManager) RestoreKey(apiType string, channelIndex int, apiKey string, expectedUID ...string) (operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "restore", "manual", "")(&operationErr)
@@ -1186,6 +1211,9 @@ func (cm *ConfigManager) RestoreKey(apiType string, channelIndex int, apiKey str
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return err
 	}
 
 	upstream := &(*upstreams)[channelIndex]
@@ -1232,7 +1260,7 @@ func (cm *ConfigManager) RestoreKey(apiType string, channelIndex int, apiKey str
 // SuspendKey 手动暂停指定 API Key（设置 Enabled=false，不移出 APIKeys 列表）
 // apiType: Messages/Responses/Gemini/Chat/Images/Vectors
 // channelIndex: 渠道在 upstream slice 中的索引
-func (cm *ConfigManager) SuspendKey(apiType string, channelIndex int, apiKey string) (operationErr error) {
+func (cm *ConfigManager) SuspendKey(apiType string, channelIndex int, apiKey string, expectedUID ...string) (operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "pause", "manual", "")(&operationErr)
@@ -1240,6 +1268,9 @@ func (cm *ConfigManager) SuspendKey(apiType string, channelIndex int, apiKey str
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return err
 	}
 
 	upstream := &(*upstreams)[channelIndex]
@@ -1268,7 +1299,7 @@ func (cm *ConfigManager) SuspendKey(apiType string, channelIndex int, apiKey str
 // ResumeKey 手动恢复指定 API Key（移除 Enabled 限制，恢复为活跃状态）
 // apiType: Messages/Responses/Gemini/Chat/Images/Vectors
 // channelIndex: 渠道在 upstream slice 中的索引
-func (cm *ConfigManager) ResumeKey(apiType string, channelIndex int, apiKey string) (operationErr error) {
+func (cm *ConfigManager) ResumeKey(apiType string, channelIndex int, apiKey string, expectedUID ...string) (operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "resume", "manual", "")(&operationErr)
@@ -1276,6 +1307,9 @@ func (cm *ConfigManager) ResumeKey(apiType string, channelIndex int, apiKey stri
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return err
 	}
 
 	upstream := &(*upstreams)[channelIndex]
@@ -1298,84 +1332,6 @@ func (cm *ConfigManager) ResumeKey(apiType string, channelIndex int, apiKey stri
 	log.Printf("[%s-Suspend] Key %s 已手动恢复 (渠道: %s)", apiType, utils.MaskAPIKey(apiKey), upstream.Name)
 	statelog.LogStateTransition(apiType+"-Suspend", "key", utils.MaskAPIKey(apiKey), "suspended", "active", "manual_resume", "channel="+upstream.Name)
 	return nil
-}
-
-// RestoreAllKeys 恢复指定渠道所有不可用的 Key（被拉黑或手动暂停，持久化）。
-// 返回实际恢复的唯一 Key 数量。
-func (cm *ConfigManager) RestoreAllKeys(apiType string, channelIndex int) (restoredCount int, operationErr error) {
-	cm.mu.Lock()
-	defer cm.mu.Unlock()
-
-	upstreams := cm.getUpstreamSliceLocked(apiType)
-	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
-		return 0, fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
-	}
-
-	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
-	blacklisted := upstream.DisabledAPIKeys
-	disabledCount := len(blacklisted)
-	observedKeys := make(map[string]bool)
-	for _, key := range slices.Concat(upstream.APIKeys, disabledKeys(upstream.DisabledAPIKeys)) {
-		if keyOperationState(upstream, key) != "active" && !observedKeys[key] {
-			observedKeys[key] = true
-			defer cm.observeKeyOperationLocked(apiType, channelIndex, key, "restore", "manual", "")(&operationErr)
-		}
-	}
-	restoredKeys := make(map[string]struct{}, disabledCount)
-	savedConfigs := make(map[string]*APIKeyConfig, disabledCount)
-	for _, dk := range upstream.DisabledAPIKeys {
-		restoredKeys[dk.Key] = struct{}{}
-		if !slices.Contains(upstream.APIKeys, dk.Key) {
-			upstream.APIKeys = append(upstream.APIKeys, dk.Key)
-		}
-		if dk.Config != nil {
-			copyCfg := *dk.Config
-			savedConfigs[dk.Key] = &copyCfg
-		}
-		upstream.HistoricalAPIKeys = slices.DeleteFunc(upstream.HistoricalAPIKeys, func(k string) bool {
-			return k == dk.Key
-		})
-	}
-
-	if disabledCount > 0 {
-		for key, cfg := range savedConfigs {
-			upstream.APIKeyConfigs = restoreAPIKeyConfig(upstream.APIKeyConfigs, key, cfg)
-		}
-		upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, upstream.APIKeyConfigs)
-		upstream.DisabledAPIKeys = nil
-	}
-
-	activeKeys := make(map[string]struct{}, len(upstream.APIKeys))
-	for _, key := range upstream.APIKeys {
-		activeKeys[key] = struct{}{}
-	}
-	resumedCount := 0
-	for i := range upstream.APIKeyConfigs {
-		cfg := &upstream.APIKeyConfigs[i]
-		if _, active := activeKeys[cfg.Key]; !active || cfg.Enabled == nil || *cfg.Enabled {
-			continue
-		}
-		cfg.Enabled = nil
-		restoredKeys[cfg.Key] = struct{}{}
-		resumedCount++
-	}
-
-	if len(restoredKeys) == 0 {
-		return 0, nil
-	}
-	if err := cm.saveConfigLocked(candidate); err != nil {
-		return 0, err
-	}
-	for _, dk := range blacklisted {
-		delete(cm.failedKeysCache, failedKeyCacheKey(apiType, dk.Key))
-	}
-	if disabledCount > 0 {
-		log.Printf("[%s-Blacklist] 渠道 [%d] %s 的 %d 个被拉黑 Key 已全部恢复", apiType, channelIndex, upstream.Name, disabledCount)
-	}
-	if resumedCount > 0 {
-		log.Printf("[%s-Suspend] 渠道 [%d] %s 的 %d 个手动暂停 Key 已全部恢复", apiType, channelIndex, upstream.Name, resumedCount)
-	}
-	return len(restoredKeys), nil
 }
 
 // RestoreDisabledKeys 恢复指定渠道中命中的被拉黑 Key，并返回实际恢复的 key 列表。
@@ -1453,9 +1409,13 @@ func restoreDisabledKeys(upstream *UpstreamConfig, keySet map[string]struct{}) [
 // 仅限制该 Key 对该模型的路由，不影响该 Key 的其他模型，也不从 APIKeys 中移除。
 // recoverAt 为上游明确给出的恢复时间（RFC3339）；为空、无效或已过期时沿用 1 小时兜底，
 // 与 applyKeyBlacklistLocked 的 Key 级拉黑语义保持一致。
-func (cm *ConfigManager) DisableKeyModel(apiType string, channelIndex int, apiKey, model, reason, message, recoverAt string) error {
+func (cm *ConfigManager) DisableKeyModel(apiType string, channelIndex int, apiKey, model, reason, message, recoverAt string, snapshot ...ChannelSnapshot) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+	// 在途请求按快照写回：渠道已被接替或移除、或 Key 已不属该渠道时跳过，不限制其他渠道的 Key。
+	if err := cm.checkRequestSnapshotLocked(apiType, channelIndex, apiKey, snapshot, true); err != nil {
+		return err
+	}
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
@@ -1523,13 +1483,16 @@ func (cm *ConfigManager) IsKeyModelDisabled(apiType string, channelIndex int, ap
 }
 
 // RestoreKeyModel 手动移除指定渠道下 (apiKey, model) 组合的限制（持久化）。
-func (cm *ConfigManager) RestoreKeyModel(apiType string, channelIndex int, apiKey, model string) error {
+func (cm *ConfigManager) RestoreKeyModel(apiType string, channelIndex int, apiKey, model string, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return err
 	}
 	upstream := &(*upstreams)[channelIndex]
 

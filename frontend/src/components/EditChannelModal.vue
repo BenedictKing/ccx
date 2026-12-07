@@ -424,7 +424,7 @@
         <v-btn
           color="primary"
           variant="elevated"
-          :disabled="!isFormValid"
+          :disabled="!isFormValid || submitting"
           :loading="submitting"
           @click="handleSubmit"
         >

@@ -41,14 +41,39 @@ func (s *ChannelScheduler) SetTraceAffinity(userID string, channelIndex int, kin
 
 // SetTraceAffinityForRequirement 设置带上下文桶隔离的 Trace 亲和。
 // role 为代理角色：主对话为空或 "main"，精确 subagent/security_monitor/session_naming 时传递具体角色。
+// 亲和记录同时保存渠道 UID，读取时据此识别下标漂移；渠道已无法按当前配置解析时不记录。
 func (s *ChannelScheduler) SetTraceAffinityForRequirement(userID string, channelIndex int, kind ChannelKind, role string, requirement *ContextRequirement) {
-	if userID != "" {
-		compositeKey := traceAffinityKey(kind, userID, role, requirement)
-		s.traceAffinity.SetPreferredChannel(compositeKey, channelIndex)
-		if kind == ChannelKindResponses && requirement != nil {
-			// 加密续轮使用不带上下文桶的最近成功渠道；普通请求继续使用原有分桶。
-			s.traceAffinity.SetPreferredChannel(traceAffinityKey(kind, userID, role, nil), channelIndex)
-		}
+	if userID == "" {
+		return
+	}
+	channelUID, ok := s.traceAffinityChannelUID(channelIndex, kind)
+	if !ok {
+		prefix := kindSchedulerLogPrefix(kind)
+		log.Printf("[%s-Affinity] 渠道 [%d] 已不在当前配置中，跳过记录 Trace 亲和 (user: %s)", prefix, channelIndex, maskUserID(userID))
+		return
+	}
+	compositeKey := traceAffinityKey(kind, userID, role, requirement)
+	s.traceAffinity.SetPreferredChannel(compositeKey, channelIndex, channelUID)
+	if kind == ChannelKindResponses && requirement != nil {
+		// 加密续轮使用不带上下文桶的最近成功渠道；普通请求继续使用原有分桶。
+		s.traceAffinity.SetPreferredChannel(traceAffinityKey(kind, userID, role, nil), channelIndex, channelUID)
+	}
+}
+
+// traceAffinityChannelUID 解析渠道当前的稳定身份；下标越界时返回 false。
+func (s *ChannelScheduler) traceAffinityChannelUID(channelIndex int, kind ChannelKind) (string, bool) {
+	cfg := s.ConfigSnapshot()
+	upstreams := config.UpstreamsForProtocol(cfg, string(kind))
+	if channelIndex < 0 || channelIndex >= len(upstreams) {
+		return "", false
+	}
+	return upstreams[channelIndex].ChannelUID, true
+}
+
+// RemoveTraceAffinity 在渠道删除后清理指向它的全部 Trace 亲和记录。
+func (s *ChannelScheduler) RemoveTraceAffinity(channelUID string) {
+	if s.traceAffinity != nil {
+		s.traceAffinity.RemoveByChannelUID(channelUID)
 	}
 }
 

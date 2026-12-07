@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE, ApiError, api, type Channel, type ChannelKind } from '../services/api'
 import { useChannelStore } from '../stores/channel'
 import { useAppController } from './useAppController'
@@ -53,7 +53,7 @@ it.each(['messages', 'responses', 'chat', 'gemini', 'images', 'vectors'] as cons
     app.dialogStore.openAddKeyModal(0)
     app.dialogStore.newApiKey = '  sk-new  '
     await app.addApiKey()
-    expect(add).toHaveBeenCalledWith(protocol, 0, 'sk-new')
+    expect(add).toHaveBeenCalledWith(protocol, 0, 'sk-new', protocol)
     expect(router.currentRoute.value.params.type).toBe(protocol)
   }
 )
@@ -123,8 +123,8 @@ it.each(['messages','chat','responses','gemini','images','vectors'] as const)(
     await removal
     expect(wire).toHaveBeenCalledTimes(1)
     const [[url, init]] = wire.mock.calls
-    const target = new URL(String(url), location.origin)
-    expect(target.pathname).toBe(new URL(API_BASE + '/' + kind + '/channels/0', location.origin).pathname)
+    const target = new URL(String(url), window.location.origin)
+    expect(target.pathname).toBe(new URL(API_BASE + '/' + kind + '/channels/0', window.location.origin).pathname)
     expect(target.searchParams.get('expectedChannelUid')).toBe(uid)
     expect(init?.method).toBe('DELETE')
   })
@@ -136,7 +136,7 @@ it('同页刷新保留同 UID 的正常编辑，替换索引后复制仍使用�
   app.editChannel(store.currentChannelsData.channels[0])
   await store.refreshChannels()
   await app.saveChannel(row('edited'))
-  expect(update).toHaveBeenCalledWith('messages', 0, expect.objectContaining({ name: 'edited' }))
+  expect(update).toHaveBeenCalledWith('messages', 0, expect.objectContaining({ name: 'edited' }), 'messages')
   await app.testChannelCapability(0)
   vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([row('replacement')]))
   await store.refreshChannels()
@@ -242,4 +242,125 @@ it('同 UID 的绑定和解绑读回只更新已提交字段，保留编辑草�
   await app.refreshChannels()
   expect(app.editingBindingChannel.value).toBeUndefined()
   expect(source.siteGroup).toBeUndefined()
+})
+
+// 渠道写接口身份冲突（409 CHANNEL_IDENTITY_CONFLICT）与新增防重复提交。
+describe('渠道写接口冲突与防重复提交', () => {
+  const conflict = () => new ApiError('渠道身份冲突', 409, { error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' })
+  const conflictMessage = i18n.global.t('toast.channelListChanged')
+
+  it('编辑保存遇到渠道身份冲突时提示列表已刷新并刷新渠道，保留草稿与弹窗', async () => {
+    const { app, store } = await openPage()
+    vi.spyOn(api, 'updateChannel').mockRejectedValue(conflict())
+    app.editChannel(store.currentChannelsData.channels[0])
+    const draft = row('draft')
+    await app.saveChannel(draft)
+    expect(app.dialogStore.showEditChannelModal).toBe(true)
+    expect(app.dialogStore.editingChannel).not.toBeNull()
+    expect(app.toasts.value.map(item => item.message)).toEqual([conflictMessage])
+    expect(app.toasts.value[0].type).toBe('error')
+    // 冲突触发了渠道列表刷新，而不是通用失败提示。
+    expect(api.getChannelDashboard).toHaveBeenCalledTimes(2)
+  })
+
+  it('删除与新增 Key 的渠道身份冲突同样走刷新提示', async () => {
+    const { app } = await openPage()
+    vi.spyOn(api, 'deleteChannel').mockRejectedValue(conflict())
+    const removal = app.deleteChannel(0, 'messages')
+    app.dialogStore.resolveConfirm(true)
+    await removal
+    expect(app.toasts.value.map(item => item.message)).toEqual([conflictMessage])
+
+    app.toasts.value.splice(0)
+    vi.spyOn(api, 'addChannelApiKey').mockRejectedValue(conflict())
+    app.dialogStore.openAddKeyModal(0)
+    app.dialogStore.newApiKey = 'sk-new'
+    await app.addApiKey()
+    expect(api.addChannelApiKey).toHaveBeenCalledWith('messages', 0, 'sk-new', 'messages')
+    expect(app.dialogStore.showAddKeyModal).toBe(true)
+    expect(app.toasts.value.map(item => item.message)).toEqual([conflictMessage])
+  })
+
+  it('非冲突的保存失败仍走通用失败提示，不复位草稿', async () => {
+    const { app, store } = await openPage()
+    vi.spyOn(api, 'updateChannel').mockRejectedValue(new ApiError('写入失败', 500))
+    app.editChannel(store.currentChannelsData.channels[0])
+    await app.saveChannel(row('draft'))
+    expect(app.toasts.value[0].message).toContain('写入失败')
+    expect(app.dialogStore.showEditChannelModal).toBe(true)
+  })
+
+  it('新增渠道提交期间重复触发被忽略，按钮 loading，失败后复位', async () => {
+    const { app } = await openPage()
+    let finish!: () => void
+    const add = vi.spyOn(api, 'addChannel').mockImplementation(() => new Promise<void>(resolve => { finish = resolve }))
+    app.openAddChannelModal()
+    const first = app.saveChannel(row('created'), { isQuickAdd: false })
+    expect(app.isSavingChannel.value).toBe(true)
+    // 重复点击、快捷键再次触发都被忽略。
+    await Promise.all([app.saveChannel(row('created')), app.saveChannel(row('created'))])
+    finish()
+    await first
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(app.isSavingChannel.value).toBe(false)
+    expect(app.dialogStore.showAddChannelModal).toBe(false)
+
+    add.mockRejectedValue(new Error('offline'))
+    app.openAddChannelModal()
+    await app.saveChannel(row('created'))
+    expect(app.isSavingChannel.value).toBe(false)
+    expect(app.dialogStore.showAddChannelModal).toBe(true)
+    expect(app.toasts.value.at(-1)?.message).toContain('offline')
+    // 复位后可以再次提交。
+    add.mockResolvedValue()
+    await app.saveChannel(row('created'))
+    expect(add).toHaveBeenCalledTimes(3)
+    expect(app.dialogStore.showAddChannelModal).toBe(false)
+  })
+
+  it('编辑提交携带打开时的 Key 基线，不改默认能力时不提交这两项，重复提交被拦截', async () => {
+    const { app, store, pinia, router } = await openPage()
+    const original: Channel = { ...row('messages'), defaultCapability: { contextWindowTokens: 200000 }, allowUnknownContext: true }
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([original]))
+await store.refreshChannels()
+    const save = vi.fn()
+    let editor!: ReturnType<typeof useEditChannelModal>
+    mount(defineComponent({ setup() {
+      editor = useEditChannelModal({
+        get show() { return app.dialogStore.showEditChannelModal },
+        get channel() { return app.dialogStore.editingChannel },
+        get saving() { return app.isSavingChannel.value },
+        channelType: 'messages',
+      }, save)
+      return () => h('div')
+    } }), { global: { plugins: [pinia, router, i18n] } })
+    app.editChannel(store.currentChannelsData.channels[0])
+    await nextTick()
+    editor.formRef.value = { validate: async () => ({ valid: true }) }
+    editor.form.apiKeys = ['messages-key', 'added-key']
+    await editor.handleSubmit()
+    const payload = save.mock.calls[0][1]
+    expect(payload.baseApiKeys).toEqual(['messages-key'])
+    expect(payload.apiKeys).toEqual(['messages-key', 'added-key'])
+    // 默认能力和未知上下文未改动，不得被空值覆盖。
+    expect('defaultCapability' in payload).toBe(false)
+    expect('allowUnknownContext' in payload).toBe(false)
+
+    // 表单校验在途时再次提交被忽略；父级保存在途时同样忽略。
+    let release!: () => void
+    editor.formRef.value = { validate: () => new Promise<{ valid: boolean }>(resolve => { release = () => resolve({ valid: true }) }) }
+    const pending = editor.handleSubmit()
+    expect(editor.submitting.value).toBe(true)
+    await editor.handleSubmit()
+    release()
+    await pending
+    expect(save.mock.calls.length).toBe(2)
+    expect(editor.submitting.value).toBe(false)
+
+    editor.formRef.value = { validate: async () => ({ valid: true }) }
+    editor.form.defaultContextWindowTokens = 128000
+    editor.form.allowUnknownContext = false
+    await editor.handleSubmit()
+    expect(save.mock.calls[2][1]).toMatchObject({ defaultCapability: { contextWindowTokens: 128000 }, allowUnknownContext: false })
+  })
 })

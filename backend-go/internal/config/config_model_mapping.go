@@ -7,13 +7,16 @@ import (
 )
 
 // UpdateChannelModelMapping 在一份候选配置中修改目标和推理档位。
-func (cm *ConfigManager) UpdateChannelModelMapping(protocol string, index int, sourcePattern, targetModel, reasoning string) error {
+func (cm *ConfigManager) UpdateChannelModelMapping(protocol string, index int, sourcePattern, targetModel, reasoning string, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	channels := UpstreamsForProtocol(cm.config, protocol)
 	if index < 0 || index >= len(channels) {
 		return fmt.Errorf("无效的上游索引: %d", index)
+	}
+	if err := checkChannelIdentity(channels, index, expectedUID); err != nil {
+		return err
 	}
 	if _, exists := channels[index].ModelMapping[sourcePattern]; !exists {
 		return fmt.Errorf("源模型匹配模式 '%s' 不存在", sourcePattern)

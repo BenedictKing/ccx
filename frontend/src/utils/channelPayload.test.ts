@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildChannelPayload, embeddingCapabilityRowsToRecord } from './channelPayload'
+import { buildChannelPayload, embeddingCapabilityRowsToRecord, type ChannelFormLike } from './channelPayload'
 
 describe('buildChannelPayload', () => {
   it('应序列化 reasoningMapping 与渠道级 verbosity/fastMode', () => {
@@ -928,5 +928,66 @@ describe('buildChannelPayload', () => {
         normalized: '',
       },
     ])).toBeNull()
+  })
+})
+
+describe('buildChannelPayload 编辑提交语义（默认能力与 Key 基线）', () => {
+  const form = (overrides: Partial<ChannelFormLike> = {}): ChannelFormLike => ({
+    name: 'edit', serviceType: 'openai', baseUrl: 'https://example.test', baseUrls: [], website: '',
+    insecureSkipVerify: false, lowQuality: false, injectDummyThoughtSignature: false,
+    stripThoughtSignature: false, passbackReasoningContent: false, passbackThinkingBlocks: false,
+    description: '', apiKeys: ['a', 'b'], modelMapping: {}, reasoningMapping: {},
+    reasoningParamStyle: 'reasoning', textVerbosity: '', fastMode: false, customHeaders: {},
+    proxyUrl: '', routePrefix: '', supportedModels: [], autoBlacklistBalance: true,
+    normalizeMetadataUserId: false, stripEmptyTextBlocks: false, normalizeSystemRoleToTopLevel: false,
+    codexNativeToolPassthrough: false, codexToolCompat: false, noVision: false, noVisionModels: [],
+    visionFallbackModel: '', ...overrides,
+  })
+  const original = {
+    apiKeys: ['a', 'b'],
+    defaultCapability: { contextWindowTokens: 200000, maxOutputTokens: 8192 },
+    allowUnknownContext: true,
+  }
+  const loaded = (overrides: Partial<ChannelFormLike> = {}) => form({
+    defaultContextWindowTokens: 200000, defaultMaxOutputTokens: 8192, allowUnknownContext: true, ...overrides,
+  })
+
+  it('新建渠道仍写表单默认能力空对象与未知上下文开关', () => {
+    const payload = buildChannelPayload(form(), { channelType: 'messages' })
+    expect(payload.defaultCapability).toEqual({})
+    expect(payload.allowUnknownContext).toBe(false)
+    expect('baseApiKeys' in payload).toBe(false)
+  })
+
+  it('打开编辑不改默认能力时，两项都不提交，后台写入的渠道默认能力不会被清空', () => {
+    const payload = buildChannelPayload(loaded(), { channelType: 'messages', original })
+    expect('defaultCapability' in payload).toBe(false)
+    expect('allowUnknownContext' in payload).toBe(false)
+  })
+
+  it('只提交用户实际改动的项：默认能力或未知上下文单独变化', () => {
+    const capabilityOnly = buildChannelPayload(loaded({ defaultContextWindowTokens: 128000 }), { original })
+    expect(capabilityOnly.defaultCapability).toEqual({ contextWindowTokens: 128000, maxOutputTokens: 8192 })
+    expect('allowUnknownContext' in capabilityOnly).toBe(false)
+
+    const unknownOnly = buildChannelPayload(loaded({ allowUnknownContext: false }), { original })
+    expect('defaultCapability' in unknownOnly).toBe(false)
+    expect(unknownOnly.allowUnknownContext).toBe(false)
+  })
+
+  it('原渠道未设置默认能力时，空表单同样视为未改动', () => {
+    const payload = buildChannelPayload(form({ allowUnknownContext: false }), {
+      original: { apiKeys: ['a'], allowUnknownContext: undefined },
+    })
+    expect('defaultCapability' in payload).toBe(false)
+    expect('allowUnknownContext' in payload).toBe(false)
+  })
+
+  it('编辑提交携带打开时的 Key 基线，且不共享原数组引用', () => {
+    const payload = buildChannelPayload(form({ apiKeys: ['a', 'new-key'] }), { channelType: 'messages', original })
+    expect(payload.baseApiKeys).toEqual(['a', 'b'])
+    expect(payload.apiKeys).toEqual(['a', 'new-key'])
+    payload.baseApiKeys?.push('mutated')
+    expect(original.apiKeys).toEqual(['a', 'b'])
   })
 })

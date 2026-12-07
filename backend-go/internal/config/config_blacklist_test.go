@@ -399,7 +399,7 @@ func TestCircuitBreakerDisabledUpdatesAllProtocolChannels(t *testing.T) {
 	}
 	enabled := true
 	update := UpstreamUpdate{CircuitBreakerDisabled: &enabled}
-	for _, apply := range []func(int, UpstreamUpdate) (bool, error){
+	for _, apply := range []func(int, UpstreamUpdate, ...string) (bool, error){
 		cm.UpdateUpstream, cm.UpdateChatUpstream, cm.UpdateResponsesUpstream,
 		cm.UpdateGeminiUpstream, cm.UpdateImagesUpstream, cm.UpdateVectorsUpstream,
 	} {

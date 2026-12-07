@@ -19,7 +19,7 @@ import (
 
 type channelUpdateEntry struct {
 	protocol string
-	update   func(*ConfigManager, int, UpstreamUpdate) (bool, error)
+	update   func(*ConfigManager, int, UpstreamUpdate, ...string) (bool, error)
 	prefix   string
 }
 
@@ -467,5 +467,94 @@ func TestChannelUpdateAtomic(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestChannelUpdateAPIKeysMergeKeepsDisabled 覆盖编辑表单 Key 列表的三方合并：
+// 打开时基线 vs 提交值 vs 当前值，编辑期间被拉黑的 Key 不得因保存旧快照而重新参与调度。
+func TestChannelUpdateAPIKeysMergeKeepsDisabled(t *testing.T) {
+	disabled := func(keys ...string) []DisabledKeyInfo {
+		var out []DisabledKeyInfo
+		for _, key := range keys {
+			out = append(out, DisabledKeyInfo{Key: key, Reason: "insufficient_balance"})
+		}
+		return out
+	}
+	disabledKeys := func(items []DisabledKeyInfo) []string {
+		var out []string
+		for _, dk := range items {
+			out = append(out, dk.Key)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name         string
+		active       []string
+		disabled     []DisabledKeyInfo
+		base         []string
+		submitted    []string
+		wantActive   []string
+		wantDisabled []string
+	}{
+		{
+			name:   "编辑期间被拉黑的 Key 留在禁用列表",
+			active: []string{"a", "c"}, disabled: disabled("b"),
+			base: []string{"a", "b", "c"}, submitted: []string{"a", "b", "c"},
+			wantActive: []string{"a", "c"}, wantDisabled: []string{"b"},
+		},
+		{
+			name:   "用户新增和删除 Key，其余沿用当前状态",
+			active: []string{"a", "c"}, disabled: disabled("b"),
+			base: []string{"a", "b", "c"}, submitted: []string{"b", "c", "new"},
+			wantActive: []string{"c", "new"}, wantDisabled: []string{"b"},
+		},
+		{
+			name:   "编辑期间恢复到可用列表的 Key 保留",
+			active: []string{"a", "recovered"}, disabled: nil,
+			base: []string{"a"}, submitted: []string{"a"},
+			wantActive: []string{"a", "recovered"},
+		},
+		{
+			name:   "用户显式添加禁用中的 Key 视为恢复",
+			active: []string{"a"}, disabled: disabled("old"),
+			base: []string{"a"}, submitted: []string{"a", "old"},
+			wantActive: []string{"a", "old"},
+		},
+		{
+			name:   "不带基线的整表提交沿用旧行为，提交的禁用 Key 视为显式恢复",
+			active: []string{"a", "c"}, disabled: disabled("b"),
+			submitted:  []string{"a", "b", "c", "new"},
+			wantActive: []string{"a", "b", "c", "new"},
+		},
+		{
+			name:       "不带基线的整表提交仍按提交值删除可用 Key",
+			active:     []string{"a", "c"},
+			submitted:  []string{"c"},
+			wantActive: []string{"c"},
+		},
+	} {
+		for _, entry := range allChannelUpdateEntries() {
+			t.Run(entry.protocol+"/"+tc.name, func(t *testing.T) {
+				cm := newChannelUpdateManager(t, entry.protocol, UpstreamConfig{
+					Name: "merge", BaseURL: "https://example.com", Status: "active",
+					APIKeys: slices.Clone(tc.active), DisabledAPIKeys: slices.Clone(tc.disabled),
+				})
+				if _, err := entry.update(cm, 0, UpstreamUpdate{APIKeys: tc.submitted, BaseAPIKeys: tc.base}); err != nil {
+					t.Fatalf("更新失败: %v", err)
+				}
+				got := channelForUpdateKind(cm.GetConfig(), entry.protocol)
+				if !slices.Equal(got.APIKeys, tc.wantActive) {
+					t.Errorf("APIKeys = %v，期望 %v", got.APIKeys, tc.wantActive)
+				}
+				if gotDisabled := disabledKeys(got.DisabledAPIKeys); !slices.Equal(gotDisabled, tc.wantDisabled) {
+					t.Errorf("DisabledAPIKeys = %v，期望 %v", gotDisabled, tc.wantDisabled)
+				}
+				for _, key := range got.APIKeys {
+					if slices.Contains(disabledKeys(got.DisabledAPIKeys), key) {
+						t.Errorf("Key %s 同时出现在可用和禁用列表", key)
+					}
+				}
+			})
+		}
 	}
 }

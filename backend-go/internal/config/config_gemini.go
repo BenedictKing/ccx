@@ -114,12 +114,16 @@ func (cm *ConfigManager) AddGeminiUpstream(upstream UpstreamConfig) error {
 
 // UpdateGeminiUpstream 更新 Gemini 上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateGeminiUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateGeminiUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.GeminiUpstream) {
 		return false, fmt.Errorf("无效的 Gemini 上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.GeminiUpstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -166,7 +170,7 @@ func (cm *ConfigManager) UpdateGeminiUpstream(index int, updates UpstreamUpdate)
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Gemini 渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Gemini 渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -316,13 +320,13 @@ func (cm *ConfigManager) RemoveGeminiUpstream(index int, expectedUID ...string) 
 }
 
 // AddGeminiAPIKey 添加 Gemini 上游的 API 密钥
-func (cm *ConfigManager) AddGeminiAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Gemini", index, apiKey)
+func (cm *ConfigManager) AddGeminiAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Gemini", index, apiKey, expectedUID...)
 }
 
 // RemoveGeminiAPIKey 删除 Gemini 上游的 API 密钥
-func (cm *ConfigManager) RemoveGeminiAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Gemini", index, apiKey)
+func (cm *ConfigManager) RemoveGeminiAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Gemini", index, apiKey, expectedUID...)
 }
 
 // GetNextGeminiAPIKey 获取下一个 Gemini API 密钥（纯 failover 模式）
@@ -331,29 +335,29 @@ func (cm *ConfigManager) GetNextGeminiAPIKey(upstream *UpstreamConfig, failedKey
 }
 
 // MoveGeminiAPIKeyToTop 将指定 Gemini 渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveGeminiAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveGeminiAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveGeminiAPIKeyToBottom 将指定 Gemini 渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveGeminiAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveGeminiAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("gemini", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderGeminiUpstreams 重新排序 Gemini 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderGeminiUpstreams(order []int) error {
-	return cm.reorderChannels("Gemini", order)
+func (cm *ConfigManager) ReorderGeminiUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Gemini", order, expectedUIDs...)
 }
 
 // SetGeminiChannelStatus 设置 Gemini 渠道状态
-func (cm *ConfigManager) SetGeminiChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Gemini", index, status)
+func (cm *ConfigManager) SetGeminiChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Gemini", index, status, expectedUID...)
 }
 
 // SetGeminiChannelPromotion 设置 Gemini 渠道促销期
-func (cm *ConfigManager) SetGeminiChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Gemini", index, duration)
+func (cm *ConfigManager) SetGeminiChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Gemini", index, duration, expectedUID...)
 }
 
 // GetPromotedGeminiChannel 获取当前处于促销期的 Gemini 渠道索引

@@ -43,13 +43,16 @@ func (u *UpstreamConfig) IsGroupModelDisabled(apiKey, quotaGroup, model string) 
 
 // DisableGroupModel 永久禁用目标 Key 当前所属配额组的模型。
 // 空配额组不会与其他空组 Key 合并，而是退化为单 Key 限制。
-func (cm *ConfigManager) DisableGroupModel(apiType string, channelIndex int, apiKey, model string) (string, int, error) {
+func (cm *ConfigManager) DisableGroupModel(apiType string, channelIndex int, apiKey, model string, expectedUID ...string) (string, int, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return "", 0, fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return "", 0, err
 	}
 	apiKey = strings.TrimSpace(apiKey)
 	model = strings.TrimSpace(model)
@@ -88,13 +91,16 @@ func (cm *ConfigManager) DisableGroupModel(apiType string, channelIndex int, api
 }
 
 // RestoreGroupModel 移除人工分组模型限制。
-func (cm *ConfigManager) RestoreGroupModel(apiType string, channelIndex int, apiKey, quotaGroup, model string) (string, int, error) {
+func (cm *ConfigManager) RestoreGroupModel(apiType string, channelIndex int, apiKey, quotaGroup, model string, expectedUID ...string) (string, int, error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
 	if upstreams == nil || channelIndex < 0 || channelIndex >= len(*upstreams) {
 		return "", 0, fmt.Errorf("无效的渠道索引: %s[%d]", apiType, channelIndex)
+	}
+	if err := checkChannelIdentity(*upstreams, channelIndex, expectedUID); err != nil {
+		return "", 0, err
 	}
 	apiKey = strings.TrimSpace(apiKey)
 	quotaGroup = strings.TrimSpace(quotaGroup)

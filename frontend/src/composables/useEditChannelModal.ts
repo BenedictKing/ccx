@@ -40,6 +40,8 @@ export interface EditChannelModalProps {
   show: boolean
   channel?: Channel | null
   bindingChannel?: Channel
+  /** 父级的保存在途状态：提交期间按钮保持 loading 并忽略重复触发。 */
+  saving?: boolean
   channelType?: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 }
 
@@ -728,8 +730,19 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     )
   })
 
+  // 打开编辑时的可用 Key 快照：随保存提交给后端做三方合并，编辑期间被自动拉黑的 Key 不会因旧快照重新可用。
+  const baselineApiKeys = ref<string[]>([])
+
   const buildSubmitPayload = () => {
-    const payload = buildChannelPayload(form, { channelType: props.channelType })
+    const editing = isEditing.value ? props.channel : undefined
+    const payload = buildChannelPayload(form, {
+      channelType: props.channelType,
+      original: editing ? {
+        defaultCapability: editing.defaultCapability,
+        allowUnknownContext: editing.allowUnknownContext,
+        apiKeys: baselineApiKeys.value,
+      } : undefined,
+    })
     if (managedMultiplier.value) delete payload.groupMultiplier
     applyVisionFallbackReasoning(payload)
     if (!form.streamFirstContentTimeoutEnabled) {
@@ -802,6 +815,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.normalizeSystemRoleToTopLevel = false
     form.description = ''
     form.apiKeys = []
+    baselineApiKeys.value = []
     form.apiKeyConfigs = undefined
     form.groupMultiplier = null
     form.rechargeRate = null
@@ -891,6 +905,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
     // 直接存储原始密钥，不需要映射关系
     form.apiKeys = [...channel.apiKeys]
+    baselineApiKeys.value = [...channel.apiKeys]
     form.groupMultiplier = channel.groupMultiplier ?? null
     form.rechargeRate = channel.rechargeRate ?? null
     form.apiKeyConfigs = channel.apiKeyConfigs
@@ -992,11 +1007,17 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     channel: computed(() => props.channel),
     channelType: channelTypeRef,
     emitError: message => emit('error', message),
+    onChannelConflict: () => {
+      // Key 写操作遇到渠道身份冲突：提示列表已刷新，并刷新渠道列表（保留表单草稿）。
+      emit('error', t('toast.channelListChanged'))
+      emit('updated')
+    },
     form,
   })
 
-  // 提交状态
-  const submitting = ref(false)
+  // 提交状态：本地表单校验期间或父级保存在途时为 true；重复触发直接忽略，失败后由父级复位。
+  const validating = ref(false)
+  const submitting = computed(() => validating.value || props.saving === true)
 
   const {
     targetModelOptions,
@@ -1097,26 +1118,32 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   }
 
   const handleSubmit = async () => {
-    if (!formRef.value) return
+    if (submitting.value || !formRef.value) return
     const source = props.channel
+    validating.value = true
+    try {
+      if (props.channelType === 'vectors') {
+        syncEmbeddingCapabilitiesFromMapping()
+      } else {
+        syncModelCapabilitiesFromMapping()
+      }
 
-    if (props.channelType === 'vectors') {
-      syncEmbeddingCapabilitiesFromMapping()
-    } else {
-      syncModelCapabilitiesFromMapping()
+      const { valid } = await formRef.value.validate()
+      if (!valid || !props.show || props.channel !== source) return
+      if (modelCapabilitiesError.value) return
+      if (embeddingCapabilitiesError.value) return
+
+      // 将模型映射行同步到 form 对象
+      syncModelMappingToForm()
+
+      const channelData = buildSubmitPayload()
+
+      emit('save', channelData, source ? { sourceChannel: source } : undefined)
+      // 父级同步置位在途标志，但 saving prop 要到下一次渲染才传回；等一拍避免按钮 loading 闪烁。
+      await nextTick()
+    } finally {
+      validating.value = false
     }
-
-    const { valid } = await formRef.value.validate()
-    if (!valid || !props.show || props.channel !== source) return
-    if (modelCapabilitiesError.value) return
-    if (embeddingCapabilitiesError.value) return
-
-    // 将模型映射行同步到 form 对象
-    syncModelMappingToForm()
-
-    const channelData = buildSubmitPayload()
-
-    emit('save', channelData, source ? { sourceChannel: source } : undefined)
   }
 
   const handleCancel = () => {

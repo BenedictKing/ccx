@@ -141,12 +141,16 @@ func (cm *ConfigManager) AddVectorsUpstream(upstream UpstreamConfig) error {
 
 // UpdateVectorsUpstream 更新 Vectors 上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.VectorsUpstream) {
 		return false, fmt.Errorf("无效的 Vectors 上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.VectorsUpstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if updates.Name != nil {
@@ -212,7 +216,7 @@ func (cm *ConfigManager) UpdateVectorsUpstream(index int, updates UpstreamUpdate
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Vectors 渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Vectors 渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -358,13 +362,13 @@ func (cm *ConfigManager) RemoveVectorsUpstream(index int, expectedUID ...string)
 }
 
 // AddVectorsAPIKey 添加 Vectors 上游的 API 密钥
-func (cm *ConfigManager) AddVectorsAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Vectors", index, apiKey)
+func (cm *ConfigManager) AddVectorsAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Vectors", index, apiKey, expectedUID...)
 }
 
 // RemoveVectorsAPIKey 删除 Vectors 上游的 API 密钥
-func (cm *ConfigManager) RemoveVectorsAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Vectors", index, apiKey)
+func (cm *ConfigManager) RemoveVectorsAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Vectors", index, apiKey, expectedUID...)
 }
 
 // GetNextVectorsAPIKey 获取下一个 Vectors API 密钥（纯 failover 模式）
@@ -373,29 +377,29 @@ func (cm *ConfigManager) GetNextVectorsAPIKey(upstream *UpstreamConfig, failedKe
 }
 
 // MoveVectorsAPIKeyToTop 将指定 Vectors 渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveVectorsAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("vectors", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveVectorsAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("vectors", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveVectorsAPIKeyToBottom 将指定 Vectors 渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveVectorsAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("vectors", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveVectorsAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("vectors", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderVectorsUpstreams 重新排序 Vectors 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderVectorsUpstreams(order []int) error {
-	return cm.reorderChannels("Vectors", order)
+func (cm *ConfigManager) ReorderVectorsUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Vectors", order, expectedUIDs...)
 }
 
 // SetVectorsChannelStatus 设置 Vectors 渠道状态
-func (cm *ConfigManager) SetVectorsChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Vectors", index, status)
+func (cm *ConfigManager) SetVectorsChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Vectors", index, status, expectedUID...)
 }
 
 // SetVectorsChannelPromotion 设置 Vectors 渠道促销期
-func (cm *ConfigManager) SetVectorsChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Vectors", index, duration)
+func (cm *ConfigManager) SetVectorsChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Vectors", index, duration, expectedUID...)
 }
 
 // GetPromotedVectorsChannel 获取当前处于促销期的 Vectors 渠道索引

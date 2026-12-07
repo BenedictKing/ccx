@@ -80,7 +80,10 @@ func UpdateUpstream(cfgManager *config.ConfigManager, sch *scheduler.ChannelSche
 			}
 		}
 
-		shouldResetMetrics, err := cfgManager.UpdateVectorsUpstream(id, updates)
+		shouldResetMetrics, err := cfgManager.UpdateVectorsUpstream(id, updates, channeladmin.ExpectedChannelUID(c)...)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
 		if err != nil {
 			status := http.StatusInternalServerError
 			if errors.Is(err, config.ErrDuplicateChannelName) {
@@ -113,12 +116,11 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
-		removed, err := cfgManager.RemoveVectorsUpstream(id, channeladmin.ExpectedDeleteUID(c)...)
-		if err == config.ErrChannelUIDConflict {
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-			return
-		}
+		removed, err := cfgManager.RemoveVectorsUpstream(id, channeladmin.ExpectedChannelUID(c)...)
 		if err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			status := http.StatusInternalServerError
 			if strings.Contains(err.Error(), "无效") {
 				status = http.StatusNotFound
@@ -127,6 +129,8 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
+		// 渠道删除后同步清理其 Trace 亲和，避免残留记录在下标复用时被误用。
+		channelScheduler.RemoveTraceAffinity(removed.ChannelUID)
 		channelScheduler.DeleteChannelLogs(removed, scheduler.ChannelKindVectors)
 		channelScheduler.DeleteChannelMetrics(removed, scheduler.ChannelKindVectors)
 		c.JSON(http.StatusOK, gin.H{"message": "Vectors upstream deleted successfully"})
@@ -149,7 +153,10 @@ func AddApiKey(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.AddVectorsAPIKey(id, req.APIKey); err != nil {
+		if err := cfgManager.AddVectorsAPIKey(id, req.APIKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			status := http.StatusInternalServerError
 			if strings.Contains(err.Error(), "无效") {
 				status = http.StatusNotFound
@@ -177,7 +184,10 @@ func DeleteApiKey(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.RemoveVectorsAPIKey(id, apiKey); err != nil {
+		if err := cfgManager.RemoveVectorsAPIKey(id, apiKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			status := http.StatusInternalServerError
 			if strings.Contains(err.Error(), "无效") || strings.Contains(err.Error(), "不存在") {
 				status = http.StatusNotFound
@@ -197,7 +207,10 @@ func MoveApiKeyToTop(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid upstream ID"})
 			return
 		}
-		if err := cfgManager.MoveVectorsAPIKeyToTop(id, c.Param("apiKey")); err != nil {
+		if err := cfgManager.MoveVectorsAPIKeyToTop(id, c.Param("apiKey"), channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -212,7 +225,10 @@ func MoveApiKeyToBottom(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid upstream ID"})
 			return
 		}
-		if err := cfgManager.MoveVectorsAPIKeyToBottom(id, c.Param("apiKey")); err != nil {
+		if err := cfgManager.MoveVectorsAPIKeyToBottom(id, c.Param("apiKey"), channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -224,12 +240,17 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req struct {
 			Order []int `json:"order"`
+			// 可选的渠道身份列表，与 order 逐项对应；提供时逐项核对下标位置的渠道 UID。
+			ChannelUIDs []string `json:"channelUids"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body"})
 			return
 		}
-		if err := cfgManager.ReorderVectorsUpstreams(req.Order); err != nil {
+		if err := cfgManager.ReorderVectorsUpstreams(req.Order, req.ChannelUIDs); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -239,8 +260,8 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return channeladmin.NamedChannelStatusHandler(
-		func(index int, status string) error {
-			return cfgManager.SetVectorsChannelStatus(index, status)
+		func(index int, status string, expectedUID ...string) error {
+			return cfgManager.SetVectorsChannelStatus(index, status, expectedUID...)
 		},
 		"Vectors channel status updated",
 	)
@@ -248,8 +269,8 @@ func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
 
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return channeladmin.NamedChannelPromotionHandler(
-		func(index int, duration time.Duration) error {
-			return cfgManager.SetVectorsChannelPromotion(index, duration)
+		func(index int, duration time.Duration, expectedUID ...string) error {
+			return cfgManager.SetVectorsChannelPromotion(index, duration, expectedUID...)
 		},
 		"Invalid channel ID",
 		"Invalid request body",
@@ -459,7 +480,10 @@ func UpdateModelMapping(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "target_model is required"})
 			return
 		}
-		if err := cfgManager.UpdateChannelModelMapping("vectors", id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
+		if err := cfgManager.UpdateChannelModelMapping("vectors", id, req.SourcePattern, req.TargetModel, req.Reasoning, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			status := http.StatusBadRequest
 			if strings.Contains(err.Error(), "无效") || strings.Contains(err.Error(), "不存在") {
 				status = http.StatusNotFound

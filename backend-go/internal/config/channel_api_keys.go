@@ -25,13 +25,16 @@ func apiKeyLogUpstream(apiType string) string {
 	return " " + apiType + " 上游"
 }
 
-func (cm *ConfigManager) addChannelAPIKey(apiType string, index int, apiKey string) error {
+func (cm *ConfigManager) addChannelAPIKey(apiType string, index int, apiKey string, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	protocol := strings.ToLower(apiType)
 	current, err := cm.config.channelForAPIKey(protocol, index)
 	if err != nil {
+		return err
+	}
+	if err := checkChannelIdentity(UpstreamsForProtocol(cm.config, protocol), index, expectedUID); err != nil {
 		return err
 	}
 	if slices.Contains(current.APIKeys, apiKey) {
@@ -69,13 +72,16 @@ func (cm *ConfigManager) addChannelAPIKey(apiType string, index int, apiKey stri
 	return nil
 }
 
-func (cm *ConfigManager) removeChannelAPIKey(apiType string, index int, apiKey string) error {
+func (cm *ConfigManager) removeChannelAPIKey(apiType string, index int, apiKey string, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	protocol := strings.ToLower(apiType)
 	current, err := cm.config.channelForAPIKey(protocol, index)
 	if err != nil {
+		return err
+	}
+	if err := checkChannelIdentity(UpstreamsForProtocol(cm.config, protocol), index, expectedUID); err != nil {
 		return err
 	}
 	active := slices.Index(current.APIKeys, apiKey)
@@ -111,12 +117,15 @@ func (cm *ConfigManager) removeChannelAPIKey(apiType string, index int, apiKey s
 	return nil
 }
 
-func (cm *ConfigManager) moveChannelAPIKey(protocol string, index int, apiKey string, toTop bool) error {
+func (cm *ConfigManager) moveChannelAPIKey(protocol string, index int, apiKey string, toTop bool, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	current, err := cm.config.channelForAPIKey(protocol, index)
 	if err != nil {
+		return err
+	}
+	if err := checkChannelIdentity(UpstreamsForProtocol(cm.config, protocol), index, expectedUID); err != nil {
 		return err
 	}
 	from := slices.Index(current.APIKeys, apiKey)

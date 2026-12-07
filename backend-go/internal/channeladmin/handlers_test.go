@@ -3,12 +3,14 @@ package channeladmin
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/gin-gonic/gin"
 )
 
@@ -68,6 +70,15 @@ func TestNamedChannelStatusHandler(t *testing.T) {
 			wantCalled: true,
 		},
 		{
+			name:       "channel identity conflict",
+			id:         "12",
+			body:       `{"status":"active"}`,
+			setError:   fmt.Errorf("wrap: %w", config.ErrChannelUIDConflict),
+			wantStatus: http.StatusConflict,
+			wantError:  config.ErrChannelUIDConflict.Error(),
+			wantCalled: true,
+		},
+		{
 			name:       "configuration error",
 			id:         "12",
 			body:       `{"status":"active"}`,
@@ -92,7 +103,7 @@ func TestNamedChannelStatusHandler(t *testing.T) {
 			called := false
 			channelID := 0
 			status := ""
-			handler := NamedChannelStatusHandler(func(id int, nextStatus string) error {
+			handler := NamedChannelStatusHandler(func(id int, nextStatus string, expectedUID ...string) error {
 				called = true
 				channelID = id
 				status = nextStatus
@@ -107,8 +118,12 @@ func TestNamedChannelStatusHandler(t *testing.T) {
 				t.Fatalf("setter called = %t, want %t", called, test.wantCalled)
 			}
 			if test.wantError != "" {
-				if got := decodeResponse(t, response)["error"]; got != test.wantError {
+				body := decodeResponse(t, response)
+				if got := body["error"]; got != test.wantError {
 					t.Fatalf("error = %v, want %q", got, test.wantError)
+				}
+				if test.wantStatus == http.StatusConflict && body["code"] != ConflictCode {
+					t.Fatalf("conflict code = %v, want %q", body["code"], ConflictCode)
 				}
 				return
 			}
@@ -151,6 +166,15 @@ func TestNamedChannelPromotionHandler(t *testing.T) {
 			wantError:  "Invalid request body",
 		},
 		{
+			name:       "channel identity conflict",
+			id:         "12",
+			body:       `{"duration":60}`,
+			setError:   fmt.Errorf("wrap: %w", config.ErrChannelUIDConflict),
+			wantStatus: http.StatusConflict,
+			wantError:  config.ErrChannelUIDConflict.Error(),
+			wantCalled: true,
+		},
+		{
 			name:       "configuration error",
 			id:         "12",
 			body:       `{"duration":60}`,
@@ -185,7 +209,7 @@ func TestNamedChannelPromotionHandler(t *testing.T) {
 			called := false
 			channelID := 0
 			duration := time.Duration(0)
-			handler := NamedChannelPromotionHandler(func(id int, nextDuration time.Duration) error {
+			handler := NamedChannelPromotionHandler(func(id int, nextDuration time.Duration, expectedUID ...string) error {
 				called = true
 				channelID = id
 				duration = nextDuration
@@ -200,8 +224,12 @@ func TestNamedChannelPromotionHandler(t *testing.T) {
 				t.Fatalf("setter called = %t, want %t", called, test.wantCalled)
 			}
 			if test.wantError != "" {
-				if got := decodeResponse(t, response)["error"]; got != test.wantError {
+				body := decodeResponse(t, response)
+				if got := body["error"]; got != test.wantError {
 					t.Fatalf("error = %v, want %q", got, test.wantError)
+				}
+				if test.wantStatus == http.StatusConflict && body["code"] != ConflictCode {
+					t.Fatalf("conflict code = %v, want %q", body["code"], ConflictCode)
 				}
 				return
 			}

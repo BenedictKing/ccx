@@ -35,10 +35,11 @@ func TestKeyMaintenanceSaveFailureAndRetry(t *testing.T) {
 		{"resume", one(func(c *ConfigManager, k string) error { return c.ResumeKey(k, 0, "p") }), result{}, []string{"p"}, nil},
 		{"blacklist", one(func(c *ConfigManager, k string) error { return c.BlacklistKey(k, 0, "a", "unauthorized", "body") }), result{}, []string{"a"}, nil},
 		{"restore", one(func(c *ConfigManager, k string) error { return c.RestoreKey(k, 0, "d") }), result{}, []string{"d"}, []string{"d"}},
-		{"restore-all", func(c *ConfigManager, k string) (result, error) {
-			n, err := c.RestoreAllKeys(k, 0)
+		// 渠道恢复只恢复余额类拉黑的 d；无原因拉黑的 e 与手动暂停的 p 保持不变。
+		{"resume-channel", func(c *ConfigManager, k string) (result, error) {
+			n, err := c.ResumeChannelKeys(k, 0)
 			return result{count: n}, err
-		}, result{count: 3}, []string{"d", "e", "p"}, []string{"d", "e"}},
+		}, result{count: 1}, []string{"d"}, []string{"d"}},
 		{"restore-selected", func(c *ConfigManager, k string) (result, error) {
 			keys, err := c.RestoreDisabledKeys(k, 0, []string{"d", "d"})
 			return result{keys: keys}, err
@@ -77,7 +78,7 @@ func TestKeyMaintenanceSaveFailureAndRetry(t *testing.T) {
 				*cm.getUpstreamSliceLocked(kind) = []UpstreamConfig{{
 					Name: "legacy-target", APIKeys: []string{"a", "p"},
 					APIKeyConfigs:       []APIKeyConfig{{Key: "a", QuotaGroup: "team"}, {Key: "p", QuotaGroup: "team", Enabled: &paused}},
-					DisabledAPIKeys:     []DisabledKeyInfo{{Key: "d", Config: &APIKeyConfig{Name: "saved", QuotaGroup: "old-group"}}, {Key: "e"}},
+					DisabledAPIKeys:     []DisabledKeyInfo{{Key: "d", Reason: "insufficient_balance", Config: &APIKeyConfig{Name: "saved", QuotaGroup: "old-group"}}, {Key: "e"}},
 					HistoricalAPIKeys:   []string{"d", "e"},
 					DisabledKeyModels:   []DisabledKeyModelInfo{{Key: "a", Model: "old", RecoverAt: "2000-01-01T00:00:00Z"}},
 					DisabledGroupModels: []DisabledGroupModelInfo{{QuotaGroup: "team", Model: "old"}},

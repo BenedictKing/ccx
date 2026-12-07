@@ -132,12 +132,16 @@ func (cm *ConfigManager) AddImagesUpstream(upstream UpstreamConfig) error {
 
 // UpdateImagesUpstream 更新 Images 上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.ImagesUpstream) {
 		return false, fmt.Errorf("无效的 Images 上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.ImagesUpstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -189,7 +193,7 @@ func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate)
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Images 渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Images 渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -335,13 +339,13 @@ func (cm *ConfigManager) RemoveImagesUpstream(index int, expectedUID ...string) 
 }
 
 // AddImagesAPIKey 添加 Images 上游的 API 密钥
-func (cm *ConfigManager) AddImagesAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Images", index, apiKey)
+func (cm *ConfigManager) AddImagesAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Images", index, apiKey, expectedUID...)
 }
 
 // RemoveImagesAPIKey 删除 Images 上游的 API 密钥
-func (cm *ConfigManager) RemoveImagesAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Images", index, apiKey)
+func (cm *ConfigManager) RemoveImagesAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Images", index, apiKey, expectedUID...)
 }
 
 // GetNextImagesAPIKey 获取下一个 Images API 密钥（纯 failover 模式）
@@ -350,29 +354,29 @@ func (cm *ConfigManager) GetNextImagesAPIKey(upstream *UpstreamConfig, failedKey
 }
 
 // MoveImagesAPIKeyToTop 将指定 Images 渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveImagesAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("images", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveImagesAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("images", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveImagesAPIKeyToBottom 将指定 Images 渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveImagesAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("images", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveImagesAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("images", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderImagesUpstreams 重新排序 Images 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderImagesUpstreams(order []int) error {
-	return cm.reorderChannels("Images", order)
+func (cm *ConfigManager) ReorderImagesUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Images", order, expectedUIDs...)
 }
 
 // SetImagesChannelStatus 设置 Images 渠道状态
-func (cm *ConfigManager) SetImagesChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Images", index, status)
+func (cm *ConfigManager) SetImagesChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Images", index, status, expectedUID...)
 }
 
 // SetImagesChannelPromotion 设置 Images 渠道促销期
-func (cm *ConfigManager) SetImagesChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Images", index, duration)
+func (cm *ConfigManager) SetImagesChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Images", index, duration, expectedUID...)
 }
 
 // GetPromotedImagesChannel 获取当前处于促销期的 Images 渠道索引

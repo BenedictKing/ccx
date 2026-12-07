@@ -371,10 +371,68 @@ func GetChannelEffectiveState(upstream *UpstreamConfig) string {
 	return "active"
 }
 
+// mergeSubmittedAPIKeys 按“打开时基线 vs 提交值 vs 当前值”三方合并渠道更新提交的 Key 列表。
+//
+// base 是调用方打开编辑表单时的可用 Key 快照；为 nil 时以当前可用 Key 为基线，保持整表提交的旧调用行为
+// （提交的禁用 Key 视为显式恢复，与 Add*APIKey 一致，同时从禁用列表移出，不再同时出现在两个列表）。
+//   - 提交值相对基线新增的 Key 视为用户显式添加：进入可用列表，若仍在禁用列表中一并移出；
+//   - 基线中有而提交值没有的 Key 视为用户删除：从可用列表移除；
+//   - 其余 Key 沿用当前状态：编辑期间被自动拉黑的 Key 即使仍在提交值中也留在禁用列表，
+//     编辑期间由定时恢复或其他会话加入可用列表的 Key 保留在末尾。
+//
+// 返回合并后的可用 Key（未去重）和因提交而保持禁用的 Key。调用方持有配置写锁，upstream 已是候选副本。
+func mergeSubmittedAPIKeys(upstream *UpstreamConfig, base, submitted []string) (merged, keptDisabled []string) {
+	current := upstream.APIKeys
+	disabled := make(map[string]bool, len(upstream.DisabledAPIKeys))
+	for _, dk := range upstream.DisabledAPIKeys {
+		disabled[dk.Key] = true
+	}
+	if base == nil {
+		base = current
+	}
+
+	merged = make([]string, 0, len(submitted))
+	for _, key := range submitted {
+		switch {
+		case !slices.Contains(base, key):
+			merged = append(merged, key)
+			if disabled[key] {
+				upstream.DisabledAPIKeys = slices.DeleteFunc(upstream.DisabledAPIKeys, func(dk DisabledKeyInfo) bool { return dk.Key == key })
+				removeDisabledKeyModelsForKey(upstream, key)
+				delete(disabled, key)
+			}
+		case slices.Contains(current, key):
+			merged = append(merged, key)
+		case disabled[key] && !slices.Contains(keptDisabled, key):
+			keptDisabled = append(keptDisabled, key)
+		}
+	}
+	for _, key := range current {
+		if !slices.Contains(submitted, key) && !slices.Contains(base, key) {
+			merged = append(merged, key)
+		}
+	}
+	return merged, keptDisabled
+}
+
 // applyAPIKeysUpdate 保留现用和历史 Key 的顺序；单 Key 更换按去重前的数量判断。
-func applyAPIKeysUpdate(upstream *UpstreamConfig, newKeys []string, index int, channelLabel string) bool {
+// baseKeys 是可选的编辑基线（UpstreamUpdate.BaseAPIKeys），合并规则见 mergeSubmittedAPIKeys。
+func applyAPIKeysUpdate(upstream *UpstreamConfig, newKeys []string, index int, channelLabel string, baseKeys ...[]string) bool {
 	if newKeys == nil {
 		return false
+	}
+	var base []string
+	if len(baseKeys) > 0 {
+		base = baseKeys[0]
+	}
+	submitted := newKeys
+	newKeys, keptDisabled := mergeSubmittedAPIKeys(upstream, base, submitted)
+	for _, key := range keptDisabled {
+		log.Printf("[Config-Upstream] %s [%d] %s: Key %s 仍在禁用列表，保存编辑时未放回可用列表", channelLabel, index, upstream.Name, utils.MaskAPIKey(key))
+	}
+	// 合并结果与提交值一致时沿用提交值判断单 Key 更换，保持按去重前数量判断的既有语义。
+	if slices.Equal(deduplicateStrings(newKeys), deduplicateStrings(submitted)) {
+		newKeys = submitted
 	}
 	active := make(map[string]bool, len(newKeys))
 	for _, key := range newKeys {

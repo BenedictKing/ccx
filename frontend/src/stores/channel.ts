@@ -129,14 +129,14 @@ export const useChannelStore = defineStore('channel', () => {
   async function saveChannel(
     channel: Omit<Channel, 'index' | 'latency' | 'status'>,
     editingChannelIndex: number | null,
-    options?: { isQuickAdd?: boolean }
+    options?: { isQuickAdd?: boolean; expectedChannelUid?: string }
   ): Promise<{ success: boolean; message: string; quickAddMessage?: string; channelId?: number }> {
     const session = auth.sessionVersion
     const type = activeTab.value
     const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
     if (editingChannelIndex !== null) {
-      // 更新现有渠道
-      await api.updateChannel(type, editingChannelIndex, channel)
+      // 更新现有渠道：携带打开时的渠道 UID，下标位置渠道不一致时服务端返回 409。
+      await api.updateChannel(type, editingChannelIndex, channel, options?.expectedChannelUid)
       return { success: true, message: t('store.channel.updated'), channelId: editingChannelIndex }
     } else {
       // 添加新渠道
@@ -157,10 +157,13 @@ export const useChannelStore = defineStore('channel', () => {
             .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
             .map(ch => ch.index)
           const order = placeAtBottom ? [...others, created.index] : [created.index, ...others]
-          await api.reorderChannels(type, order)
+          // channelUids 必须与 order 逐项对应（位置而非优先级顺序）。
+          const uidByIndex = new Map(enabled.map(ch => [ch.index, ch.channelUid]))
+          const orderUids = order.map(index => uidByIndex.get(index))
+          await api.reorderChannels(type, order, orderUids)
           if (placeAtBottom) return added
           auth.assertSession(session)
-          await api.setChannelPromotion(type, created.index, 300)
+          await api.setChannelPromotion(type, created.index, 300, created.channelUid)
           return { ...added, quickAddMessage: t('store.channel.quickAddPrioritized', { name: channel.name }) }
         }
       } catch (err) {

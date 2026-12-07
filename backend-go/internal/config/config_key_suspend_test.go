@@ -2,8 +2,10 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -63,30 +65,44 @@ func TestSuspendAndResumeKey(t *testing.T) {
 	}
 }
 
-func TestRestoreAllKeysAlsoResumesManuallyPausedKeys(t *testing.T) {
-	cm := &ConfigManager{configFile: filepath.Join(t.TempDir(), "config.json")}
+// 渠道级手动恢复只恢复余额、配额类拉黑的 Key；人工暂停与鉴权失败等永久限制保持不变（调度规格 §5）。
+func TestResumeChannelKeysOnlyRestoresAutoRecoverableBlacklist(t *testing.T) {
+	cm := &ConfigManager{configFile: filepath.Join(t.TempDir(), "config.json"), failedKeysCache: make(map[string]*FailedKey)}
 	disabled := false
 	cm.config.Upstream = []UpstreamConfig{{
-		APIKeys: []string{"sk-paused"},
+		ChannelUID: "uid-a",
+		APIKeys:    []string{"sk-paused"},
 		APIKeyConfigs: []APIKeyConfig{{
 			Key:     "sk-paused",
 			Enabled: &disabled,
 			Name:    "primary",
 		}},
+		DisabledAPIKeys: []DisabledKeyInfo{
+			{Key: "sk-balance", Reason: "insufficient_balance"},
+			{Key: "sk-auth", Reason: "authentication_error"},
+			{Key: "sk-deleted", Reason: "remote_token_deleted"},
+		},
 	}}
 
-	restored, err := cm.RestoreAllKeys("Messages", 0)
-	if err != nil {
-		t.Fatalf("RestoreAllKeys() error = %v", err)
+	if _, err := cm.ResumeChannelKeys("Messages", 0, "uid-other"); !errors.Is(err, ErrChannelUIDConflict) {
+		t.Fatalf("UID 不一致应返回冲突, got %v", err)
 	}
-	if restored != 1 {
-		t.Fatalf("restored = %d, want 1", restored)
+	restored, err := cm.ResumeChannelKeys("Messages", 0, "uid-a")
+	if err != nil || restored != 1 {
+		t.Fatalf("restored = %d, err = %v, want 1, nil", restored, err)
 	}
-	cfg := cm.config.Upstream[0].APIKeyConfigs[0]
-	if cfg.Enabled != nil || cfg.Name != "primary" {
-		t.Fatalf("恢复结果 = %+v, 应解除暂停并保留其他配置", cfg)
+	upstream := cm.config.Upstream[0]
+	if !slices.Contains(upstream.APIKeys, "sk-balance") {
+		t.Fatalf("余额类拉黑 Key 应恢复, APIKeys = %v", upstream.APIKeys)
 	}
-	restored, err = cm.RestoreAllKeys("Messages", 0)
+	if got := disabledKeys(upstream.DisabledAPIKeys); !slices.Equal(got, []string{"sk-auth", "sk-deleted"}) {
+		t.Fatalf("永久限制 Key 不应恢复, DisabledAPIKeys = %v", got)
+	}
+	idx := slices.IndexFunc(upstream.APIKeyConfigs, func(c APIKeyConfig) bool { return c.Key == "sk-paused" })
+	if idx < 0 || upstream.APIKeyConfigs[idx].Enabled == nil || *upstream.APIKeyConfigs[idx].Enabled {
+		t.Fatalf("人工暂停不应被渠道恢复解除: %+v", upstream.APIKeyConfigs)
+	}
+	restored, err = cm.ResumeChannelKeys("Messages", 0)
 	if err != nil || restored != 0 {
 		t.Fatalf("重复恢复 restored = %d, err = %v, want 0, nil", restored, err)
 	}

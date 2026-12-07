@@ -114,12 +114,16 @@ func (cm *ConfigManager) AddResponsesUpstream(upstream UpstreamConfig) error {
 
 // UpdateResponsesUpstream 更新 Responses 上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.ResponsesUpstream) {
 		return false, fmt.Errorf("无效的 Responses 上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.ResponsesUpstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -166,7 +170,7 @@ func (cm *ConfigManager) UpdateResponsesUpstream(index int, updates UpstreamUpda
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Responses 渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "Responses 渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -321,13 +325,13 @@ func (cm *ConfigManager) RemoveResponsesUpstream(index int, expectedUID ...strin
 }
 
 // AddResponsesAPIKey 添加 Responses 上游的 API 密钥
-func (cm *ConfigManager) AddResponsesAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Responses", index, apiKey)
+func (cm *ConfigManager) AddResponsesAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Responses", index, apiKey, expectedUID...)
 }
 
 // RemoveResponsesAPIKey 删除 Responses 上游的 API 密钥
-func (cm *ConfigManager) RemoveResponsesAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Responses", index, apiKey)
+func (cm *ConfigManager) RemoveResponsesAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Responses", index, apiKey, expectedUID...)
 }
 
 // GetNextResponsesAPIKey 获取下一个 API 密钥（Responses 纯 failover 模式）
@@ -336,29 +340,29 @@ func (cm *ConfigManager) GetNextResponsesAPIKey(upstream *UpstreamConfig, failed
 }
 
 // MoveResponsesAPIKeyToTop 将指定 Responses 渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveResponsesAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveResponsesAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveResponsesAPIKeyToBottom 将指定 Responses 渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveResponsesAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveResponsesAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("responses", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderResponsesUpstreams 重新排序 Responses 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderResponsesUpstreams(order []int) error {
-	return cm.reorderChannels("Responses", order)
+func (cm *ConfigManager) ReorderResponsesUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Responses", order, expectedUIDs...)
 }
 
 // SetResponsesChannelStatus 设置 Responses 渠道状态
-func (cm *ConfigManager) SetResponsesChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Responses", index, status)
+func (cm *ConfigManager) SetResponsesChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Responses", index, status, expectedUID...)
 }
 
 // SetResponsesChannelPromotion 设置 Responses 渠道促销期
-func (cm *ConfigManager) SetResponsesChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Responses", index, duration)
+func (cm *ConfigManager) SetResponsesChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Responses", index, duration, expectedUID...)
 }
 
 // GetPromotedResponsesChannel 获取当前处于促销期的 Responses 渠道索引

@@ -15,12 +15,16 @@ func orchestrationProtocolLabel(protocol string) string {
 	return " " + protocol + " "
 }
 
-func (cm *ConfigManager) reorderChannels(protocol string, order []int) error {
+func (cm *ConfigManager) reorderChannels(protocol string, order []int, expectedUIDs ...[]string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if len(order) == 0 {
 		return fmt.Errorf("排序数组不能为空")
+	}
+	// 可选渠道身份列表：拖拽基于的列表已变化时拒绝，避免把优先级写到相邻渠道。
+	if err := checkChannelIdentities(UpstreamsForProtocol(cm.config, strings.ToLower(protocol)), order, firstUIDs(expectedUIDs)); err != nil {
+		return err
 	}
 	next := cm.config.withClonedChannelLists()
 	channels := UpstreamsForProtocol(next, strings.ToLower(protocol))
@@ -43,7 +47,7 @@ func (cm *ConfigManager) reorderChannels(protocol string, order []int) error {
 	return nil
 }
 
-func (cm *ConfigManager) setChannelStatus(protocol string, index int, status string) error {
+func (cm *ConfigManager) setChannelStatus(protocol string, index int, status string, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
@@ -51,6 +55,9 @@ func (cm *ConfigManager) setChannelStatus(protocol string, index int, status str
 	channels := UpstreamsForProtocol(next, strings.ToLower(protocol))
 	if index < 0 || index >= len(channels) {
 		return fmt.Errorf("无效的上游索引: %d", index)
+	}
+	if err := checkChannelIdentity(channels, index, expectedUID); err != nil {
+		return err
 	}
 	status = strings.ToLower(status)
 	switch status {
@@ -76,7 +83,7 @@ func (cm *ConfigManager) setChannelStatus(protocol string, index int, status str
 	return nil
 }
 
-func (cm *ConfigManager) setChannelPromotion(protocol string, index int, duration time.Duration) error {
+func (cm *ConfigManager) setChannelPromotion(protocol string, index int, duration time.Duration, expectedUID ...string) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
@@ -85,6 +92,9 @@ func (cm *ConfigManager) setChannelPromotion(protocol string, index int, duratio
 	label := orchestrationProtocolLabel(protocol)
 	if index < 0 || index >= len(channels) {
 		return fmt.Errorf("无效的%s上游索引: %d", label, index)
+	}
+	if err := checkChannelIdentity(channels, index, expectedUID); err != nil {
+		return err
 	}
 	channel := &channels[index]
 	if duration <= 0 {
@@ -105,4 +115,12 @@ func (cm *ConfigManager) setChannelPromotion(protocol string, index int, duratio
 		log.Printf("[Config-Promotion] 已设置%s渠道 [%d] %s 进入促销期，截止: %s", label, index, channel.Name, channel.PromotionUntil.Format(time.RFC3339))
 	}
 	return nil
+}
+
+// firstUIDs 取出可选的渠道身份列表；未提供时返回 nil。
+func firstUIDs(expectedUIDs [][]string) []string {
+	if len(expectedUIDs) == 0 {
+		return nil
+	}
+	return expectedUIDs[0]
 }

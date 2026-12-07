@@ -78,7 +78,10 @@ func UpdateUpstream(cfgManager *config.ConfigManager, sch *scheduler.ChannelSche
 			}
 		}
 
-		shouldResetMetrics, err := cfgManager.UpdateGeminiUpstream(id, updates)
+		shouldResetMetrics, err := cfgManager.UpdateGeminiUpstream(id, updates, channeladmin.ExpectedChannelUID(c)...)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
 		if err != nil {
 			c.JSON(500, gin.H{"error": err.Error()})
 			return
@@ -109,12 +112,11 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
-		removed, err := cfgManager.RemoveGeminiUpstream(id, channeladmin.ExpectedDeleteUID(c)...)
-		if err == config.ErrChannelUIDConflict {
-			c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
-			return
-		}
+		removed, err := cfgManager.RemoveGeminiUpstream(id, channeladmin.ExpectedChannelUID(c)...)
 		if err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			if strings.Contains(err.Error(), "无效的") {
 				c.JSON(404, gin.H{"error": "Upstream not found"})
 			} else {
@@ -123,6 +125,8 @@ func DeleteUpstream(cfgManager *config.ConfigManager, channelScheduler *schedule
 			return
 		}
 
+		// 渠道删除后同步清理其 Trace 亲和，避免残留记录在下标复用时被误用。
+		channelScheduler.RemoveTraceAffinity(removed.ChannelUID)
 		channelScheduler.DeleteChannelLogs(removed, scheduler.ChannelKindGemini)
 		channelScheduler.DeleteChannelMetrics(removed, scheduler.ChannelKindGemini)
 
@@ -148,7 +152,10 @@ func AddApiKey(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.AddGeminiAPIKey(id, req.APIKey); err != nil {
+		if err := cfgManager.AddGeminiAPIKey(id, req.APIKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Upstream not found"})
 			} else if strings.Contains(err.Error(), "API密钥已存在") {
@@ -182,7 +189,10 @@ func DeleteApiKey(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.RemoveGeminiAPIKey(id, apiKey); err != nil {
+		if err := cfgManager.RemoveGeminiAPIKey(id, apiKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Upstream not found"})
 			} else if strings.Contains(err.Error(), "API密钥不存在") {
@@ -205,7 +215,10 @@ func MoveApiKeyToTop(cfgManager *config.ConfigManager) gin.HandlerFunc {
 		id, _ := strconv.Atoi(c.Param("id"))
 		apiKey := c.Param("apiKey")
 
-		if err := cfgManager.MoveGeminiAPIKeyToTop(id, apiKey); err != nil {
+		if err := cfgManager.MoveGeminiAPIKeyToTop(id, apiKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -219,7 +232,10 @@ func MoveApiKeyToBottom(cfgManager *config.ConfigManager) gin.HandlerFunc {
 		id, _ := strconv.Atoi(c.Param("id"))
 		apiKey := c.Param("apiKey")
 
-		if err := cfgManager.MoveGeminiAPIKeyToBottom(id, apiKey); err != nil {
+		if err := cfgManager.MoveGeminiAPIKeyToBottom(id, apiKey, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -232,13 +248,18 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var req struct {
 			Order []int `json:"order"`
+			// 可选的渠道身份列表，与 order 逐项对应；提供时逐项核对下标位置的渠道 UID。
+			ChannelUIDs []string `json:"channelUids"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(400, gin.H{"error": "Invalid request body"})
 			return
 		}
 
-		if err := cfgManager.ReorderGeminiUpstreams(req.Order); err != nil {
+		if err := cfgManager.ReorderGeminiUpstreams(req.Order, req.ChannelUIDs); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
@@ -253,8 +274,8 @@ func ReorderChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 // SetChannelStatus 设置 Gemini 渠道状态
 func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return channeladmin.NamedChannelStatusHandler(
-		func(index int, status string) error {
-			return cfgManager.SetGeminiChannelStatus(index, status)
+		func(index int, status string, expectedUID ...string) error {
+			return cfgManager.SetGeminiChannelStatus(index, status, expectedUID...)
 		},
 		"Gemini 渠道状态已更新",
 	)
@@ -263,8 +284,8 @@ func SetChannelStatus(cfgManager *config.ConfigManager) gin.HandlerFunc {
 // SetChannelPromotion 设置 Gemini 渠道促销期
 func SetChannelPromotion(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return channeladmin.NamedChannelPromotionHandler(
-		func(index int, duration time.Duration) error {
-			return cfgManager.SetGeminiChannelPromotion(index, duration)
+		func(index int, duration time.Duration, expectedUID ...string) error {
+			return cfgManager.SetGeminiChannelPromotion(index, duration, expectedUID...)
 		},
 		"Invalid channel ID",
 		"Invalid request body",
@@ -514,7 +535,10 @@ func UpdateModelMapping(cfgManager *config.ConfigManager) gin.HandlerFunc {
 			return
 		}
 
-		if err := cfgManager.UpdateChannelModelMapping("gemini", id, req.SourcePattern, req.TargetModel, req.Reasoning); err != nil {
+		if err := cfgManager.UpdateChannelModelMapping("gemini", id, req.SourcePattern, req.TargetModel, req.Reasoning, channeladmin.ExpectedChannelUID(c)...); err != nil {
+			if channeladmin.RejectChannelUIDConflict(c, err) {
+				return
+			}
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Channel not found"})
 			} else if strings.Contains(err.Error(), "不存在") {

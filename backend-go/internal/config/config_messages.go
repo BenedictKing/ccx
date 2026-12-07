@@ -116,12 +116,16 @@ func (cm *ConfigManager) AddUpstream(upstream UpstreamConfig) error {
 
 // UpdateUpstream 更新上游
 // 返回值：shouldResetMetrics 表示是否需要重置渠道指标（熔断状态）
-func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shouldResetMetrics bool, err error) {
+func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate, expectedUID ...string) (shouldResetMetrics bool, err error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
 	if index < 0 || index >= len(cm.config.Upstream) {
 		return false, fmt.Errorf("无效的上游索引: %d", index)
+	}
+	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
+	if err := checkChannelIdentity(cm.config.Upstream, index, expectedUID); err != nil {
+		return false, err
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -168,7 +172,7 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate) (shou
 	if updates.Website != nil {
 		upstream.Website = *updates.Website
 	}
-	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "渠道")
+	shouldResetMetrics = applyAPIKeysUpdate(upstream, updates.APIKeys, index, "渠道", updates.BaseAPIKeys)
 	applyAPIKeyConfigUpdate(upstream, updates)
 	if updates.ModelMapping != nil {
 		upstream.ModelMapping = updates.ModelMapping
@@ -324,40 +328,40 @@ func (cm *ConfigManager) RemoveUpstream(index int, expectedUID ...string) (*Upst
 }
 
 // AddAPIKey 添加API密钥
-func (cm *ConfigManager) AddAPIKey(index int, apiKey string) error {
-	return cm.addChannelAPIKey("Messages", index, apiKey)
+func (cm *ConfigManager) AddAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.addChannelAPIKey("Messages", index, apiKey, expectedUID...)
 }
 
 // RemoveAPIKey 删除API密钥
-func (cm *ConfigManager) RemoveAPIKey(index int, apiKey string) error {
-	return cm.removeChannelAPIKey("Messages", index, apiKey)
+func (cm *ConfigManager) RemoveAPIKey(index int, apiKey string, expectedUID ...string) error {
+	return cm.removeChannelAPIKey("Messages", index, apiKey, expectedUID...)
 }
 
 // MoveAPIKeyToTop 将指定渠道的 API 密钥移到最前面
-func (cm *ConfigManager) MoveAPIKeyToTop(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("messages", upstreamIndex, apiKey, true)
+func (cm *ConfigManager) MoveAPIKeyToTop(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("messages", upstreamIndex, apiKey, true, expectedUID...)
 }
 
 // MoveAPIKeyToBottom 将指定渠道的 API 密钥移到最后面
-func (cm *ConfigManager) MoveAPIKeyToBottom(upstreamIndex int, apiKey string) error {
-	return cm.moveChannelAPIKey("messages", upstreamIndex, apiKey, false)
+func (cm *ConfigManager) MoveAPIKeyToBottom(upstreamIndex int, apiKey string, expectedUID ...string) error {
+	return cm.moveChannelAPIKey("messages", upstreamIndex, apiKey, false, expectedUID...)
 }
 
 // ReorderUpstreams 重新排序 Messages 渠道优先级
 // order 是渠道索引数组，按新的优先级顺序排列（只更新传入的渠道，支持部分排序）
-func (cm *ConfigManager) ReorderUpstreams(order []int) error {
-	return cm.reorderChannels("Messages", order)
+func (cm *ConfigManager) ReorderUpstreams(order []int, expectedUIDs ...[]string) error {
+	return cm.reorderChannels("Messages", order, expectedUIDs...)
 }
 
 // SetChannelStatus 设置 Messages 渠道状态
-func (cm *ConfigManager) SetChannelStatus(index int, status string) error {
-	return cm.setChannelStatus("Messages", index, status)
+func (cm *ConfigManager) SetChannelStatus(index int, status string, expectedUID ...string) error {
+	return cm.setChannelStatus("Messages", index, status, expectedUID...)
 }
 
 // SetChannelPromotion 设置渠道促销期
 // duration 为促销持续时间，传入 0 表示清除促销期
-func (cm *ConfigManager) SetChannelPromotion(index int, duration time.Duration) error {
-	return cm.setChannelPromotion("Messages", index, duration)
+func (cm *ConfigManager) SetChannelPromotion(index int, duration time.Duration, expectedUID ...string) error {
+	return cm.setChannelPromotion("Messages", index, duration, expectedUID...)
 }
 
 // GetPromotedChannel 获取当前处于促销期的渠道索引（返回优先级最高的）

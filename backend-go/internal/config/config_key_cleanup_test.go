@@ -10,7 +10,7 @@ func TestRemoveAPIKeyDeletesBlacklistedEntry(t *testing.T) {
 	tests := []struct {
 		name       string
 		apiType    string
-		remove     func(*ConfigManager, int, string) error
+		remove     func(*ConfigManager, int, string, ...string) error
 		getChannel func(*Config) UpstreamConfig
 	}{
 		{name: "Messages", apiType: "Messages", remove: (*ConfigManager).RemoveAPIKey, getChannel: func(c *Config) UpstreamConfig { return c.Upstream[0] }},

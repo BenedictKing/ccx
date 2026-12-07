@@ -580,6 +580,23 @@ func (m *MetricsManager) MoveKeyToHalfOpen(baseURL, apiKey, serviceType string) 
 	log.Printf("[Metrics-Circuit] Key [%s] (%s) 已切换到 half-open", metrics.KeyMask, metrics.BaseURL)
 }
 
+// MoveKeyToHalfOpenIfOpen 仅当指定 Key 当前处于 open 熔断状态时切换到 half-open，返回是否发生切换。
+// closed、已是 half-open 或没有指标记录的 Key 保持不变（不会新建指标），
+// 避免定时恢复把健康 Key 强制拉进只放行单个探针的 half-open。
+// 检查与切换在同一把锁内完成，不存在先查后改的竞态。
+func (m *MetricsManager) MoveKeyToHalfOpenIfOpen(baseURL, apiKey, serviceType string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	metrics := m.getFirstMatchingMetricsLocked(baseURL, apiKey, serviceType)
+	if metrics == nil || metrics.CircuitState != CircuitStateOpen {
+		return false
+	}
+	m.moveCircuitToHalfOpenLocked(metrics, time.Now())
+	log.Printf("[Metrics-Circuit] Key [%s] (%s) 已从 open 切换到 half-open", metrics.KeyMask, metrics.BaseURL)
+	return true
+}
+
 // ResetKeyFailureState 重置单个 Key 的熔断/失败状态（保留历史统计与总量计数）。
 // 用于“恢复熔断”场景：清零连续失败、清空 breaker 滑动窗口、解除熔断标记。
 func (m *MetricsManager) ResetKeyFailureState(baseURL, apiKey, serviceType string) {

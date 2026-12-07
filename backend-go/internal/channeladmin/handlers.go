@@ -10,8 +10,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ExpectedDeleteUID 区分省略 UID 与传入无效 UID，只有省略时才允许按索引删除。
-func ExpectedDeleteUID(c *gin.Context) []string {
+// ExpectedChannelUID 读取可选的渠道身份查询参数 expectedChannelUid，供按 :id 下标定位的写接口使用。
+// 返回 nil 表示未提供（沿用按下标定位的旧行为）；非 nil 时取首项，空字符串表示提供了无效身份。
+// 必须区分省略与传入无效 UID，只有省略时才允许按索引写入。
+func ExpectedChannelUID(c *gin.Context) []string {
 	const key = "expectedChannelUid"
 	if values, ok := c.GetQueryArray(key); ok {
 		return values
@@ -27,7 +29,8 @@ func ExpectedDeleteUID(c *gin.Context) []string {
 }
 
 // NamedChannelStatusHandler 构造渠道状态更新接口。
-func NamedChannelStatusHandler(setStatus func(index int, status string) error, successMessage string) gin.HandlerFunc {
+// setStatus 接受可选的渠道身份（expectedChannelUid 查询参数），返回身份冲突时响应 409。
+func NamedChannelStatusHandler(setStatus func(index int, status string, expectedUID ...string) error, successMessage string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil {
@@ -43,7 +46,10 @@ func NamedChannelStatusHandler(setStatus func(index int, status string) error, s
 			return
 		}
 
-		if err := setStatus(id, req.Status); err != nil {
+		if err := setStatus(id, req.Status, ExpectedChannelUID(c)...); err != nil {
+			if RejectChannelUIDConflict(c, err) {
+				return
+			}
 			if strings.Contains(err.Error(), "无效的上游索引") {
 				c.JSON(404, gin.H{"error": "Channel not found"})
 			} else {
@@ -61,8 +67,9 @@ func NamedChannelStatusHandler(setStatus func(index int, status string) error, s
 }
 
 // NamedChannelPromotionHandler 构造渠道促销期更新接口。
+// setPromotion 接受可选的渠道身份（expectedChannelUid 查询参数），返回身份冲突时响应 409。
 func NamedChannelPromotionHandler(
-	setPromotion func(index int, duration time.Duration) error,
+	setPromotion func(index int, duration time.Duration, expectedUID ...string) error,
 	invalidIDMessage, invalidRequestMessage, clearedMessage, setMessage string,
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -80,7 +87,10 @@ func NamedChannelPromotionHandler(
 			return
 		}
 
-		if err := setPromotion(id, time.Duration(req.Duration)*time.Second); err != nil {
+		if err := setPromotion(id, time.Duration(req.Duration)*time.Second, ExpectedChannelUID(c)...); err != nil {
+			if RejectChannelUIDConflict(c, err) {
+				return
+			}
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}

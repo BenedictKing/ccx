@@ -160,7 +160,8 @@
         <v-btn
           color="primary"
           variant="elevated"
-          :disabled="!isQuickFormValid"
+          :disabled="!isQuickFormValid || props.saving"
+          :loading="props.saving"
           prepend-icon="mdi-check"
           @click="handleQuickSubmit"
         >
@@ -187,10 +188,13 @@ type ChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 've
 
 interface Props {
   show: boolean
+  /** 父级的保存在途状态：提交期间按钮 loading 并禁用，重复触发直接忽略。 */
+  saving?: boolean
   channelType?: ChannelType
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  saving: false,
   channelType: 'messages',
 })
 
@@ -429,6 +433,7 @@ function togglePlacement() {
 }
 
 function handleQuickSubmit() {
+  if (props.saving) return
   parseQuickInput()
   if (!isQuickFormValid.value) return
 
