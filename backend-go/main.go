@@ -931,10 +931,8 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	} else {
 		fmt.Printf("[Server-Info] 日志目录: %s\n", paths.LogDir)
 	}
-	// 生产环境检查：必须设置有效的访问密钥
-	if envCfg.IsProduction() && envCfg.ProxyAccessKey == "your-proxy-access-key" {
-		log.Fatal("[Server-Fatal] 生产环境必须设置 PROXY_ACCESS_KEY，禁止使用默认值")
-	}
+	// 访问密钥校验必须在监听前完成：生产环境拒绝代理或管理密钥使用占位默认值，
+	// 额外代理 Key 必须配独立管理 Key；具体规则见 config.ValidateAccessKeys。
 	if err := envCfg.ValidateAccessKeys(); err != nil {
 		log.Fatalf("[Server-Fatal] 访问密钥配置无效: %v", err)
 	}

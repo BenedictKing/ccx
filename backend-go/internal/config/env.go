@@ -8,6 +8,10 @@ import (
 	"strings"
 )
 
+// DefaultProxyAccessKey 是 PROXY_ACCESS_KEY 未配置时的占位默认值。
+// 该值随仓库示例公开，生产环境必须替换，代理密钥和管理密钥都不得使用它。
+const DefaultProxyAccessKey = "your-proxy-access-key"
+
 type EnvConfig struct {
 	Port                 int
 	BindHost             string
@@ -71,7 +75,7 @@ func NewEnvConfig() *EnvConfig {
 		TLSAutoCert:          getEnv("TLS_AUTO_CERT", "true") != "false",
 		EnableWebUI:          getEnv("ENABLE_WEB_UI", "true") != "false",
 		UILanguage:           normalizeUILanguage(getEnv("APP_UI_LANGUAGE", "zh-CN")),
-		ProxyAccessKey:       getEnv("PROXY_ACCESS_KEY", "your-proxy-access-key"),
+		ProxyAccessKey:       getEnv("PROXY_ACCESS_KEY", DefaultProxyAccessKey),
 		ExtraProxyAccessKeys: parseExtraProxyAccessKeys(getEnv("EXTRA_PROXY_ACCESS_KEYS", "")),
 		AdminAccessKey:       getEnv("ADMIN_ACCESS_KEY", ""), // 空值时回退到 ProxyAccessKey
 		LogLevel:             getEnv("LOG_LEVEL", "info"),
@@ -159,8 +163,18 @@ func (c *EnvConfig) HasExtraProxyAccessKeys() bool {
 	return len(c.ExtraProxyAccessKeys) > 0
 }
 
-// ValidateAccessKeys 校验访问密钥配置的安全边界
+// ValidateAccessKeys 校验访问密钥配置的安全边界，启动时必须在监听前调用。
+// 生产环境下，代理密钥或显式设置的管理密钥使用占位默认值都属于配置错误。
 func (c *EnvConfig) ValidateAccessKeys() error {
+	if c.IsProduction() {
+		if c.ProxyAccessKey == DefaultProxyAccessKey {
+			return fmt.Errorf("PROXY_ACCESS_KEY must be set in production and must not use the default placeholder")
+		}
+		if c.AdminAccessKey == DefaultProxyAccessKey {
+			return fmt.Errorf("ADMIN_ACCESS_KEY must not use the default placeholder in production")
+		}
+	}
+
 	if !c.HasExtraProxyAccessKeys() {
 		return nil
 	}
@@ -172,7 +186,7 @@ func (c *EnvConfig) ValidateAccessKeys() error {
 		return fmt.Errorf("ADMIN_ACCESS_KEY must differ from PROXY_ACCESS_KEY when EXTRA_PROXY_ACCESS_KEYS is set")
 	}
 	for _, key := range c.ExtraProxyAccessKeys {
-		if key == "your-proxy-access-key" {
+		if key == DefaultProxyAccessKey {
 			return fmt.Errorf("EXTRA_PROXY_ACCESS_KEYS must not contain the default placeholder key")
 		}
 		if secureCompare(key, c.ProxyAccessKey) {

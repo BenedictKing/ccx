@@ -21,6 +21,9 @@ const (
 	keyRecoveryTime = 5 * time.Minute
 	maxFailureCount = 3
 
+	// backupTimeLayout 是配置备份文件名里的时间戳格式，固定宽度保证文件名字典序与时间序一致。
+	backupTimeLayout = "2006-01-02T15-04-05.000000000"
+
 	// configReloadDebounce 是 watcher 收到文件变更后的防抖窗口：
 	// 在窗口内的连续事件合并为一次 loadConfig，避免编辑器原子保存或快速多次写入触发多次重载。
 	configReloadDebounce = 100 * time.Millisecond
@@ -630,10 +633,13 @@ func (cm *ConfigManager) normalizeChannelPriorities() bool {
 }
 
 // saveConfigLocked 保存配置（已加锁）。
+// 旧配置文件已存在时必须先成功备份，备份失败则中止保存并返回错误，不覆盖主配置。
 func (cm *ConfigManager) saveConfigLocked(config Config) error {
 	normalizeChannelUIDs(&config)
 	// 备份当前配置
-	cm.backupConfig()
+	if err := cm.backupConfig(); err != nil {
+		return fmt.Errorf("备份配置失败，已中止保存: %w", err)
+	}
 
 	// 清理已废弃字段，确保不会被序列化到 JSON
 	config.CurrentUpstream = 0
@@ -675,10 +681,16 @@ func (cm *ConfigManager) SaveConfig() error {
 	return cm.saveConfigLocked(cm.config)
 }
 
-// backupConfig 备份配置
-func (cm *ConfigManager) backupConfig() {
-	if _, err := os.Stat(cm.configFile); os.IsNotExist(err) {
-		return
+// backupConfig 把当前配置文件备份到备份目录，并在成功后清理超出上限的旧备份。
+// 旧配置文件不存在（首次保存）时无需备份，返回 nil；
+// 此后检查配置文件、创建备份目录、读取旧文件、写入备份任一步失败都返回错误，
+// 由调用方中止本次保存，避免在没有备份的情况下覆盖主配置。
+func (cm *ConfigManager) backupConfig() error {
+	if _, err := os.Stat(cm.configFile); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return backupFailure("检查配置文件", err)
 	}
 
 	backupDir := cm.backupDir
@@ -686,43 +698,74 @@ func (cm *ConfigManager) backupConfig() {
 		backupDir = filepath.Join(filepath.Dir(cm.configFile), "backups")
 	}
 	if err := os.MkdirAll(backupDir, 0700); err != nil { // 仅所有者可访问
-		log.Printf("[Config-Backup] 警告: 创建备份目录失败: %v", err)
-		return
+		return backupFailure("创建备份目录", err)
 	}
 
 	// 读取当前配置
 	data, err := os.ReadFile(cm.configFile)
 	if err != nil {
-		log.Printf("[Config-Backup] 警告: 读取配置文件失败: %v", err)
-		return
+		return backupFailure("读取配置文件", err)
 	}
 
 	// 创建备份文件
-	timestamp := time.Now().Format("2006-01-02T15-04-05.000000000")
+	timestamp := time.Now().Format(backupTimeLayout)
 	backupFile := filepath.Join(backupDir, fmt.Sprintf("config-%s.json", timestamp))
 	if err := os.WriteFile(backupFile, data, 0600); err != nil { // 仅所有者可读写
-		log.Printf("[Config-Backup] 警告: 写入备份文件失败: %v", err)
-		return
+		return backupFailure("写入备份文件", err)
 	}
 
-	// 清理旧备份
+	// 清理旧备份（清理失败不影响本次保存）
 	cm.cleanupOldBackups(backupDir)
+	return nil
 }
 
-// cleanupOldBackups 清理旧备份
+// backupFailure 记录并返回备份错误。多数调用方只向 API 返回笼统的保存失败，
+// 这里必须留下日志，否则无法判断保存是因为哪一步备份失败而中止。
+func backupFailure(step string, err error) error {
+	wrapped := fmt.Errorf("%s失败: %w", step, err)
+	log.Printf("[Config-Backup] 配置备份失败，已中止本次保存: %v", wrapped)
+	return wrapped
+}
+
+// isConfigBackupFile 按命名规则判断文件名是否为本模块生成的配置备份：config-<时间戳>.json。
+// 清理只处理符合该格式的文件，备份目录里的其他文件（手动副本、说明文件、子目录）一律不动。
+func isConfigBackupFile(name string) bool {
+	if !strings.HasPrefix(name, "config-") || !strings.HasSuffix(name, ".json") {
+		return false
+	}
+	stamp := strings.TrimSuffix(strings.TrimPrefix(name, "config-"), ".json")
+	if len(stamp) != len(backupTimeLayout) {
+		return false
+	}
+	_, err := time.Parse(backupTimeLayout, stamp)
+	return err == nil
+}
+
+// cleanupOldBackups 清理超出保留上限的旧备份。
+// 只统计并删除符合本模块命名格式的备份文件；ReadDir 按文件名排序，
+// 时间戳格式保证字典序与时间序一致，因此最旧的备份排在最前。
 func (cm *ConfigManager) cleanupOldBackups(backupDir string) {
 	entries, err := os.ReadDir(backupDir)
 	if err != nil {
 		return
 	}
 
-	if len(entries) <= maxBackups {
+	backups := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !isConfigBackupFile(entry.Name()) {
+			continue
+		}
+		backups = append(backups, entry.Name())
+	}
+	if len(backups) <= maxBackups {
 		return
 	}
 
 	// 删除最旧的备份
-	for i := 0; i < len(entries)-maxBackups; i++ {
-		os.Remove(filepath.Join(backupDir, entries[i].Name()))
+	for _, name := range backups[:len(backups)-maxBackups] {
+		if err := os.Remove(filepath.Join(backupDir, name)); err != nil {
+			log.Printf("[Config-Backup] 警告: 清理旧备份失败: %v", err)
+		}
 	}
 }
 

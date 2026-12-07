@@ -20,42 +20,17 @@ func WebAuthMiddleware(envCfg *config.EnvConfig, cfgManager *config.ConfigManage
 			return
 		}
 
-		// 公开端点直接放行（健康检查固定为 /health）
-		if path == "/health" {
+		// 代理端点与公开健康检查直接放行：/v1/...、/v1beta/...、/health，
+		// 以及带单段路由前缀的同形路径（main.go 另注册了 /:routePrefix/...）。
+		if isPublicProxyPath(path) {
 			c.Next()
 			return
 		}
 
-		// 静态资源文件直接放行
-		if isStaticResource(path) {
-			c.Next()
-			return
-		}
-
-		// API 代理端点后续处理
-		if strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") {
-			c.Next()
-			return
-		}
-
-		// 如果禁用了 Web UI，返回 404
-		if !envCfg.EnableWebUI {
-			c.JSON(404, gin.H{
-				"error":   "Web界面已禁用",
-				"message": "此服务器运行在纯API模式下，请通过API端点访问服务",
-			})
-			c.Abort()
-			return
-		}
-
-		// SPA 页面路由直接交给前端处理，但需要排除 /api* 路径
-		if path == "/" || path == "/index.html" || (!strings.Contains(path, ".") && !strings.HasPrefix(path, "/api") && !strings.HasPrefix(path, "/admin")) {
-			c.Next()
-			return
-		}
-
-		// 检查访问密钥（管理 API + 管理端点）
-		if strings.HasPrefix(path, "/api") || strings.HasPrefix(path, "/admin") {
+		// 管理 API + 管理端点一律先鉴权：必须先于静态资源和“Web界面已禁用”的放行/拦截规则，
+		// 否则 /api/.../x.js 这类路径会因后缀被判成静态资源而跳过认证。
+		isManagement := isManagementPath(path)
+		if isManagement {
 			providedKey := getAPIKey(c)
 
 			// 记录认证尝试
@@ -86,8 +61,68 @@ func WebAuthMiddleware(envCfg *config.EnvConfig, cfgManager *config.ConfigManage
 			}
 		}
 
+		// 静态资源文件直接放行（管理路径已在 isStaticResource 内排除，不会走到这里）
+		if isStaticResource(path) {
+			c.Next()
+			return
+		}
+
+		// 如果禁用了 Web UI，返回 404（管理路径鉴权通过后同样落到这里）
+		if !envCfg.EnableWebUI {
+			c.JSON(404, gin.H{
+				"error":   "Web界面已禁用",
+				"message": "此服务器运行在纯API模式下，请通过API端点访问服务",
+			})
+			c.Abort()
+			return
+		}
+
+		// SPA 页面路由直接交给前端处理，但需要排除 /api* 路径
+		if path == "/" || path == "/index.html" || (!strings.Contains(path, ".") && !isManagement) {
+			c.Next()
+			return
+		}
+
 		c.Next()
 	}
+}
+
+// isManagementPath 判断是否为管理 API 或管理端点路径。
+// 沿用 /api、/admin 的前缀匹配（包含其子路径）：宁可多鉴权，也不给管理接口留缺口。
+func isManagementPath(path string) bool {
+	return strings.HasPrefix(path, "/api") || strings.HasPrefix(path, "/admin")
+}
+
+// isPublicProxyPath 判断是否为免 Web 访问控制的代理端点或健康检查路径：
+//   - /health、/v1/...、/v1beta/...
+//   - 带单段路由前缀的同形路径 /<prefix>/health、/<prefix>/v1/...、/<prefix>/v1beta/...
+//
+// 前缀段为 api 或 admin 的路径不属于代理端点，必须回到管理鉴权。
+func isPublicProxyPath(path string) bool {
+	if path == "/health" {
+		return true
+	}
+	if strings.HasPrefix(path, "/v1/") || strings.HasPrefix(path, "/v1beta/") {
+		return true
+	}
+	return isPrefixedProxyPath(path)
+}
+
+// isPrefixedProxyPath 识别 /<prefix>/v1/...、/<prefix>/v1beta/... 和 /<prefix>/health。
+func isPrefixedProxyPath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/")
+	if !ok {
+		return false
+	}
+	prefix, remainder, found := strings.Cut(rest, "/")
+	// 只排除恰好为 api / admin 的前缀段：apis、admin2 这类渠道前缀仍是代理端点。
+	if !found || prefix == "" || prefix == "api" || prefix == "admin" {
+		return false
+	}
+	if remainder == "health" {
+		return true
+	}
+	return strings.HasPrefix(remainder, "v1/") || strings.HasPrefix(remainder, "v1beta/")
 }
 
 // isPollingEndpoint 判断是否为轮询端点（前缀匹配，兼容 query string 和尾部斜杠）
@@ -109,8 +144,13 @@ func isPollingEndpoint(path string) bool {
 	return false
 }
 
-// isStaticResource 判断是否为静态资源
+// isStaticResource 判断是否为静态资源。
+// 管理路径（/api、/admin 及其子路径）永远不算静态资源，避免按后缀匹配绕过管理鉴权。
 func isStaticResource(path string) bool {
+	if isManagementPath(path) {
+		return false
+	}
+
 	staticExtensions := []string{
 		"/assets/", ".css", ".js", ".ico", ".png", ".jpg",
 		".gif", ".svg", ".woff", ".woff2", ".ttf", ".eot",
