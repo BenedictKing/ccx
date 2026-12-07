@@ -438,6 +438,11 @@ func matchesAccountChannel(channel config.UpstreamConfig, account SiteAccount, g
 			return true
 		}
 	}
+	for _, disabled := range channel.DisabledAPIKeys {
+		if disabled.Config != nil && disabled.Config.SourceAccountUID == account.UID && keyFingerprint(disabled.Key) == fingerprint {
+			return true
+		}
+	}
 	if channel.SiteAccountUID != "" {
 		return channel.SiteAccountUID == account.UID && channel.SiteGroup == group
 	}

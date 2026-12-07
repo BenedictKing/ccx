@@ -3,6 +3,7 @@ package siteaccess
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -182,5 +183,48 @@ func TestRecordRealTrafficByChannelName(t *testing.T) {
 	account, _, _ = store.Get(uid)
 	if len(account.Evidence) != before {
 		t.Fatalf("非托管渠道不应产生证据记录")
+	}
+}
+
+func TestEvidenceWritesAreThrottledByLevelDiagnosticAndWindow(t *testing.T) {
+	store := NewAccountStore(filepath.Join(t.TempDir(), "accounts.json"))
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	store.now = func() time.Time { return now }
+	uid, err := store.Upsert(SiteAccount{
+		SiteType: "newapi", BaseURL: "https://relay.example", CredentialMode: "key", AccessToken: "sk-evidence-test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseline := store.saveCount
+	for range 100 {
+		RecordRealRequest(store, uid, "chat", "default", true, "")
+	}
+	if got := store.saveCount - baseline; got != 1 {
+		t.Fatalf("连续成功写盘次数 = %d, want 1", got)
+	}
+
+	RecordRealRequest(store, uid, "chat", "default", false, "quota exhausted")
+	if got := store.saveCount - baseline; got != 2 {
+		t.Fatalf("成功转失败后写盘次数 = %d, want 2", got)
+	}
+	RecordRealRequest(store, uid, "chat", "default", false, "quota exhausted: retry later")
+	if got := store.saveCount - baseline; got != 3 {
+		t.Fatalf("诊断变化后写盘次数 = %d, want 3", got)
+	}
+	RecordRealRequest(store, uid, "chat", "default", true, "")
+	if got := store.saveCount - baseline; got != 4 {
+		t.Fatalf("诊断清除后写盘次数 = %d, want 4", got)
+	}
+
+	now = now.Add(9 * time.Minute)
+	RecordRealRequest(store, uid, "chat", "default", true, "")
+	if got := store.saveCount - baseline; got != 4 {
+		t.Fatalf("十分钟窗口内不应写盘, got %d", got)
+	}
+	now = now.Add(time.Minute)
+	RecordRealRequest(store, uid, "chat", "default", true, "")
+	if got := store.saveCount - baseline; got != 5 {
+		t.Fatalf("窗口到期后写盘次数 = %d, want 5", got)
 	}
 }

@@ -60,7 +60,7 @@ func (a *SiteAccount) evidenceFor(protocol, group string) *ChannelEvidence {
 // RecordConfigured 记录「配置已保存」证据（provision 成功时调用）。
 func RecordConfigured(store *AccountStore, accountUID, protocol, group string) {
 	mutateAccountEvidence(store, accountUID, protocol, group, func(e *ChannelEvidence) {
-		now := time.Now()
+		now := store.nowTime()
 		e.ConfiguredAt = &now
 		if evidenceLevelRank(e.Level) < 1 {
 			e.Level = EvidenceConfigured
@@ -76,7 +76,7 @@ func RecordInfoVerified(store *AccountStore, accountUID, protocol, group string,
 			e.LastDiagnostic = verifyErr.Error()
 			return
 		}
-		now := time.Now()
+		now := store.nowTime()
 		e.InfoVerifiedAt = &now
 		e.LastDiagnostic = ""
 		if evidenceLevelRank(e.Level) < 2 {
@@ -93,7 +93,7 @@ func RecordRealRequest(store *AccountStore, accountUID, protocol, group string, 
 			e.LastDiagnostic = diagnostic
 			return
 		}
-		now := time.Now()
+		now := store.nowTime()
 		e.RealRequestAt = &now
 		e.LastDiagnostic = ""
 		e.Level = EvidenceRealRequest
@@ -101,7 +101,7 @@ func RecordRealRequest(store *AccountStore, accountUID, protocol, group string, 
 }
 
 func mutateAccountEvidence(store *AccountStore, accountUID, protocol, group string, fn func(*ChannelEvidence)) {
-	_ = store.Patch(accountUID, func(account *SiteAccount) error { fn(account.evidenceFor(protocol, group)); return nil })
+	_ = store.patchEvidence(accountUID, protocol, group, fn)
 }
 
 // RecordRealTraffic 使用持久化归属回填，改名不影响账号证据。

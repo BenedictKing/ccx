@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -101,9 +102,12 @@ func (a *SiteAccount) plaintextAccessToken() (string, error) {
 
 // AccountStore 是站点账号的 JSON 持久化存储，落盘字段加密、写盘原子化。
 type AccountStore struct {
-	path       string
-	mu         sync.RWMutex
-	operations sync.Mutex // 接入与对账串行化，避免同一远端 Key 被并发创建
+	path           string
+	mu             sync.RWMutex
+	operations     sync.Mutex // 接入与对账串行化，避免同一远端 Key 被并发创建
+	now            func() time.Time
+	saveCount      int
+	evidenceWrites map[evidenceWriteKey]evidenceWriteState
 }
 
 var (
@@ -122,6 +126,13 @@ func sharedTokenEncryption() (*tokenEncryption, error) {
 // NewAccountStore 创建账号存储；path 为 JSON 文件路径（不存在时按空存储启动）。
 func NewAccountStore(path string) *AccountStore {
 	return &AccountStore{path: path}
+}
+
+func (s *AccountStore) nowTime() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
 }
 
 // Upsert 写入或更新账号；AccessToken 为明文，落盘前加密。
@@ -194,7 +205,11 @@ func (s *AccountStore) Upsert(account SiteAccount) (string, error) {
 			}
 			account.UpdatedAt = now
 			accounts[i] = account
-			return account.UID, s.saveLocked(accounts)
+			if err := s.saveLocked(accounts); err != nil {
+				return "", err
+			}
+			s.invalidateEvidenceWritesLocked(account.UID)
+			return account.UID, nil
 		}
 	}
 	if account.UID != "" {
@@ -211,7 +226,10 @@ func (s *AccountStore) Upsert(account SiteAccount) (string, error) {
 	account.CreatedAt = now
 	account.UpdatedAt = now
 	accounts = append(accounts, account)
-	return account.UID, s.saveLocked(accounts)
+	if err := s.saveLocked(accounts); err != nil {
+		return "", err
+	}
+	return account.UID, nil
 }
 
 // Patch 在同一临界区读取、修改并保存账号，避免接入与业务证据相互覆盖。
@@ -226,11 +244,19 @@ func (s *AccountStore) Patch(uid string, mutate func(*SiteAccount) error) error 
 		if accounts[i].UID != uid {
 			continue
 		}
+		before := append([]ChannelEvidence(nil), accounts[i].Evidence...)
 		if err := mutate(&accounts[i]); err != nil {
 			return err
 		}
 		accounts[i].UpdatedAt = time.Now()
-		return s.saveLocked(accounts)
+		if err := s.saveLocked(accounts); err != nil {
+			return err
+		}
+		// 外部改写证据后节流摘要不再代表磁盘内容，下一次证据记录必须重新写盘。
+		if !reflect.DeepEqual(before, accounts[i].Evidence) {
+			s.invalidateEvidenceWritesLocked(uid)
+		}
+		return nil
 	}
 	return fmt.Errorf("账号不存在: %s", uid)
 }
@@ -284,7 +310,11 @@ func (s *AccountStore) Delete(uid string) error {
 			kept = append(kept, a)
 		}
 	}
-	return s.saveLocked(kept)
+	if err := s.saveLocked(kept); err != nil {
+		return err
+	}
+	s.invalidateEvidenceWritesLocked(uid)
+	return nil
 }
 
 func (s *AccountStore) loadLocked() ([]SiteAccount, error) {
@@ -321,5 +351,6 @@ func (s *AccountStore) saveLocked(accounts []SiteAccount) error {
 	if err := os.Rename(tmp, s.path); err != nil {
 		return fmt.Errorf("[SiteAccess-Store] 替换文件失败: %w", err)
 	}
+	s.saveCount++
 	return nil
 }

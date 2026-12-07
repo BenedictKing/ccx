@@ -997,6 +997,10 @@ func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey s
 	if err := cm.checkRequestSnapshotLocked(apiType, channelIndex, "", snapshot, false); err != nil {
 		return err
 	}
+	return cm.blacklistKeyLocked(apiType, channelIndex, apiKey, reason, message)
+}
+
+func (cm *ConfigManager) blacklistKeyLocked(apiType string, channelIndex int, apiKey, reason, message string) (operationErr error) {
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "blacklist", "automatic", reason)(&operationErr)
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
@@ -1019,7 +1023,15 @@ func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey s
 	}
 
 	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
-	// 从 APIKeys 中移除
+	// 先取配置快照；从现用列表移除后 normalizeAPIKeyConfigs 会丢弃这个 Key 的配置。
+	var disabledCfg *APIKeyConfig
+	for _, cfg := range upstream.APIKeyConfigs {
+		if cfg.Key == apiKey {
+			copyCfg := cloneAPIKeyConfig(cfg)
+			disabledCfg = &copyCfg
+			break
+		}
+	}
 	upstream.APIKeys = append(upstream.APIKeys[:keyIdx], upstream.APIKeys[keyIdx+1:]...)
 	upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, upstream.APIKeyConfigs)
 
@@ -1028,14 +1040,6 @@ func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey s
 	recoverAt := ""
 	if IsAutoRecoverableDisabledReason(reason) {
 		recoverAt = time.Now().Add(time.Hour).Format(time.RFC3339)
-	}
-	var disabledCfg *APIKeyConfig
-	for _, cfg := range upstream.APIKeyConfigs {
-		if cfg.Key == apiKey {
-			copyCfg := cloneAPIKeyConfig(cfg)
-			disabledCfg = &copyCfg
-			break
-		}
 	}
 	upstream.DisabledAPIKeys = append(upstream.DisabledAPIKeys, DisabledKeyInfo{
 		Key:        apiKey,

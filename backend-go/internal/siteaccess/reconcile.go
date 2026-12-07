@@ -112,7 +112,7 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 			foundLocal = true
 			action.ChannelName = channel.Name
 			if remote == nil {
-				action.Action, action.Detail = disableLocalProvisionedKey(cfgManager, apiType, channel.Name, meta.KeyFingerprint)
+				action.Action, action.Detail = disableLocalProvisionedKey(cfgManager, apiType, channel, meta.KeyFingerprint)
 				actions = append(actions, action)
 			} else {
 				_, err := syncRemoteKey(cfgManager, apiType, i, channel, meta, *remote, ratios)
@@ -131,26 +131,35 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	return actions, nil
 }
 
-// disableLocalProvisionedKey 在指定渠道中按指纹定位并拉黑远端已删的 Key。
-// 找不到渠道或 Key 时返回 missing_local（渠道可能已被用户手动删除/换 Key）。
-func disableLocalProvisionedKey(cfgManager *config.ConfigManager, apiType, channelName, fingerprint string) (string, string) {
-	channels := protocolChannels(cfgManager, apiType)
-	for i := range channels {
-		if channels[i].Name != channelName {
-			continue
-		}
-		for _, key := range channels[i].APIKeys {
-			if strings.TrimSpace(fingerprint) == "" || keyFingerprint(key) != fingerprint {
-				continue
+// disableLocalProvisionedKey 从对账快照按指纹找到 Key，写入时由 ConfigManager 重新校验归属与当前状态。
+func disableLocalProvisionedKey(cfgManager *config.ConfigManager, apiType string, channel config.UpstreamConfig, fingerprint string) (string, string) {
+	var apiKey string
+	if strings.TrimSpace(fingerprint) != "" {
+		for _, key := range channel.APIKeys {
+			if keyFingerprint(key) == fingerprint {
+				apiKey = key
+				break
 			}
-			if err := cfgManager.BlacklistKey(apiType, i, key, "remote_token_deleted", "远端站点已删除该 Key，对账自动停用"); err != nil {
-				return "error", fmt.Sprintf("本地停用失败: %v", err)
-			}
-			return "disabled", "远端已删除，本地 Key 已停用"
 		}
-		return "missing_local", "渠道中未找到对应 Key（可能已被手动调整）"
+		if apiKey == "" {
+			for _, disabled := range channel.DisabledAPIKeys {
+				if keyFingerprint(disabled.Key) == fingerprint {
+					apiKey = disabled.Key
+					break
+				}
+			}
+		}
 	}
-	return "missing_local", "渠道不存在（可能已被手动删除）"
+	if apiKey != "" {
+		found, err := cfgManager.MarkRemoteTokenDeletedKey(apiType, channel.ChannelUID, apiKey)
+		if err != nil {
+			return "error", fmt.Sprintf("本地停用失败: %v", err)
+		}
+		if found {
+			return "disabled", "远端已删除，本地 Key 已停用并且不会自动恢复"
+		}
+	}
+	return "missing_local", "渠道中未找到对应 Key（可能已被手动调整）"
 }
 
 // ReconcileAll 对全部站点账号执行对账；单账号失败不中断其他账号。
