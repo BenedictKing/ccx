@@ -109,8 +109,7 @@ func flattenMetadataUserID(raw interface{}) string {
 // 识别顺序：系统提示文本（security_monitor / session_naming）→ Codex（subagent）→ Claude Code（subagent / main）
 //   - security_monitor & session_naming：通过 system 字段精确识别（exact）
 //   - Codex Responses：通过 client_metadata 精确识别 subagent（exact）
-//   - Claude Code Messages：优先使用 X-Claude-Code-Agent-Id 精确识别 subagent；无该头时
-//     再通过 metadata.user_id + 消息/工具数量弱识别（heuristic）
+//   - Claude Code Messages：X-Claude-Code-Agent-Id 精确识别 subagent；无该头时视为主对话
 func ExtractAgentContext(c *gin.Context, bodyBytes []byte) *types.AgentContext {
 	ctx := &types.AgentContext{}
 
@@ -154,7 +153,7 @@ func ExtractAgentContext(c *gin.Context, bodyBytes []byte) *types.AgentContext {
 		}
 	}
 
-	// Claude Code 弱识别（仅观测，不强制路由）
+	// Claude Code：仅凭 Agent-Id 头精确识别 subagent，不做启发式猜测
 	if metadata, ok := req["metadata"].(map[string]interface{}); ok {
 		if hasClaudeCodeSessionID(metadata) {
 			if c != nil && strings.TrimSpace(c.GetHeader("X-Claude-Code-Agent-Id")) != "" {
@@ -163,13 +162,7 @@ func ExtractAgentContext(c *gin.Context, bodyBytes []byte) *types.AgentContext {
 				ctx.Confidence = "exact"
 				return ctx
 			}
-			if isLikelyClaudeCodeSubagent(req) {
-				ctx.AgentRole = "subagent"
-				ctx.AgentType = "claude_code_subagent"
-				ctx.Confidence = "heuristic"
-				return ctx
-			}
-			// 带有 Claude Code session 标记但不符合 subagent 启发式 → 视为主对话
+			// 带有 Claude Code session 标记但无 Agent-Id 头 → 视为主对话
 			ctx.AgentRole = "main"
 			return ctx
 		}
@@ -221,26 +214,6 @@ func hasClaudeCodeSessionID(metadata map[string]interface{}) bool {
 	_, hasDevice := parsed["device_id"].(string)
 	_, hasSession := parsed["session_id"].(string)
 	return hasDevice || hasSession
-}
-
-// isLikelyClaudeCodeSubagent 弱识别 Claude Code subagent：
-// subagent 通常携带大量工具定义但 user 消息极少（仅任务 prompt）。
-func isLikelyClaudeCodeSubagent(req map[string]interface{}) bool {
-	tools, _ := req["tools"].([]interface{})
-	if len(tools) < 5 {
-		return false
-	}
-
-	messages, _ := req["messages"].([]interface{})
-	userMsgCount := 0
-	for _, m := range messages {
-		if msg, ok := m.(map[string]interface{}); ok {
-			if role, _ := msg["role"].(string); role == "user" {
-				userMsgCount++
-			}
-		}
-	}
-	return userMsgCount <= 2
 }
 
 func PrepareUpstreamHeaders(c *gin.Context, targetHost string) http.Header {

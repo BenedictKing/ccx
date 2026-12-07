@@ -8,12 +8,12 @@ type AgentContext struct {
 	AgentRole      string `json:"agentRole,omitempty"`       // "main" | "subagent" | "security_monitor" | "session_naming"
 	AgentType      string `json:"agentType,omitempty"`       // "codex_subagent" | "claude_code_subagent"
 	ParentThreadID string `json:"parentThreadId,omitempty"`  // Codex parent thread id
-	Confidence     string `json:"agentConfidence,omitempty"` // "exact" | "heuristic"
+	Confidence     string `json:"agentConfidence,omitempty"` // "exact"（非 exact 的 subagent 由 RoutingRole 兜底按 main 调度）
 }
 
 // RoutingRole 返回参与调度的角色：
 // - 精确识别的 subagent、security_monitor、session_naming：返回原角色，隔离亲和与凭证
-// - 启发式 subagent：返回 "main"，仅用于观测，调度上按主对话处理
+// - 非 exact 的 subagent（兜底）：返回 "main"，调度上按主对话处理
 func (a *AgentContext) RoutingRole() string {
 	if a == nil {
 		return ""

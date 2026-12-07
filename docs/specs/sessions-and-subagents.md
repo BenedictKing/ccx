@@ -43,7 +43,7 @@
 
 ### 识别门槛
 
-识别优先级：系统提示文本（exact）→ Codex 元数据（exact）→ Claude Code 头/启发式（exact/heuristic）。
+识别优先级：系统提示文本（exact）→ Codex 元数据（exact）→ Claude Code 头（exact）。只做精确识别，不做启发式猜测。
 
 - **系统提示模式匹配**：从 `system` 字段（支持字符串或内容块数组）提取文本，精确识别：
   - 包含 `"You are a security monitor"` → `security_monitor/exact`（auto 模式权限分类器）
@@ -52,7 +52,8 @@
 
 - Codex Responses：`client_metadata.x-openai-subagent` 或 `x-codex-parent-thread-id` 非空，标记 `subagent/exact`。
 - Claude Code Messages：具有 Claude Code session 标记且 `X-Claude-Code-Agent-Id` 非空，标记 `subagent/exact`。
-- 仅有工具数量和少量 user 消息的 Claude 请求可标记 `heuristic`，但不得改模型或渠道；调度角色（Trace 亲和、凭证亲和、成功来源）统一经 `AgentContext.RoutingRole()` 按主对话处理，观测字段保留原始角色与置信度。
+- 具有 Claude Code session 标记但无 `X-Claude-Code-Agent-Id` 的请求一律标记 `main`，不再按工具数量或 user 消息数推测 subagent（启发式在会话首轮会误判主对话、在 subagent 后续轮次又漏判，且调度上本就按主对话处理，标记只会误导观测）。
+- `AgentContext.RoutingRole()` 仍对非 `exact` 的 subagent 兜底返回 `main`，保证任何非精确识别都不影响调度。
 - HTTP 与 Responses WebSocket 使用同一提取逻辑；日志同时记录观测角色、置信度和策略是否实际应用。
 
 ### 策略执行

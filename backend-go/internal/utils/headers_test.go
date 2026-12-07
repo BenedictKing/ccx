@@ -266,7 +266,8 @@ func TestSetGeminiAuthenticationHeader(t *testing.T) {
 	}
 }
 
-func TestExtractAgentContextClaudeCodeSubagentFromRawMetadata(t *testing.T) {
+func TestExtractAgentContextClaudeCodeFirstTurnWithoutAgentHeaderIsMain(t *testing.T) {
+	// 会话首轮：工具多、user 消息少，过去会被启发式误判为 subagent；现在无 Agent-Id 头一律视为主对话
 	body := []byte(`{
 		"model": "claude-sonnet-4-20250514",
 		"metadata": {
@@ -282,14 +283,11 @@ func TestExtractAgentContextClaudeCodeSubagentFromRawMetadata(t *testing.T) {
 	if ctx == nil {
 		t.Fatal("expected agent context")
 	}
-	if ctx.AgentRole != "subagent" {
-		t.Fatalf("expected AgentRole=subagent, got %q", ctx.AgentRole)
+	if ctx.AgentRole != "main" {
+		t.Fatalf("expected AgentRole=main, got %q", ctx.AgentRole)
 	}
-	if ctx.AgentType != "claude_code_subagent" {
-		t.Fatalf("expected AgentType=claude_code_subagent, got %q", ctx.AgentType)
-	}
-	if ctx.Confidence != "heuristic" {
-		t.Fatalf("expected Confidence=heuristic, got %q", ctx.Confidence)
+	if ctx.AgentType != "" || ctx.Confidence != "" {
+		t.Fatalf("expected empty AgentType/Confidence, got %q/%q", ctx.AgentType, ctx.Confidence)
 	}
 }
 

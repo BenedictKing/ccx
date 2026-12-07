@@ -658,7 +658,7 @@ export interface ChannelLogEntry {
   agentRole?: string         // main | subagent
   agentType?: string         // codex_subagent | claude_code_subagent
   parentThreadId?: string    // Codex parent thread id
-  agentConfidence?: string   // exact | heuristic
+  agentConfidence?: string   // exact
   subagentPolicyApplied?: boolean
   sessionId?: string         // 扁平化会话标识（用于请求关联）
 }

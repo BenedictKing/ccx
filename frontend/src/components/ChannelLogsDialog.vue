@@ -94,7 +94,7 @@
                     {{ reasoningEffortLabel(log) }}
                   </v-chip>
                   <v-chip v-if="log.agentRole === 'subagent'" size="x-small" color="warning" variant="tonal" class="text-uppercase">
-                    SUBAGENT<span v-if="log.agentConfidence === 'heuristic'" class="ml-1">?</span>
+                    SUBAGENT
                   </v-chip>
                   <v-chip v-else-if="log.agentRole === 'main'" size="x-small" color="success" variant="tonal" class="text-uppercase">
                     MAIN

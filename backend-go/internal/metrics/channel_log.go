@@ -59,7 +59,7 @@ type ChannelLog struct {
 	AgentRole             string `json:"agentRole,omitempty"`       // main | subagent
 	AgentType             string `json:"agentType,omitempty"`       // codex_subagent | claude_code_subagent
 	ParentThreadID        string `json:"parentThreadId,omitempty"`  // Codex parent thread id
-	AgentConfidence       string `json:"agentConfidence,omitempty"` // exact | heuristic
+	AgentConfidence       string `json:"agentConfidence,omitempty"` // exact
 	SubagentPolicyApplied bool   `json:"subagentPolicyApplied,omitempty"`
 	SessionID             string `json:"sessionId,omitempty"` // 扁平化会话标识（用于请求关联）
 }
