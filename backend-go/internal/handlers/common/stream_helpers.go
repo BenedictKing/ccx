@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BenedictKing/ccx/internal/providers"
 	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/google/uuid"
 )
@@ -21,13 +22,78 @@ func streamErrorClientMessage(err error) string {
 	return fmt.Sprintf("Stream processing error: %v", err)
 }
 
+// upstreamStreamErrorDetail 从错误中提取上游流内错误的原始 type/message，
+// 用于向客户端返回保留原文的错误（Claude 风格错误体或 SSE error 事件）。
+// 识别三种载体：provider 上报的原始流内错误、可 failover 的流内错误、以及拉黑/请求侧拒绝分类结果。
+func upstreamStreamErrorDetail(err error) (errType string, message string, ok bool) {
+	if err == nil {
+		return "", "", false
+	}
+	var rejected *UpstreamRequestRejectedError
+	if errors.As(err, &rejected) {
+		errType = strings.TrimSpace(rejected.Type)
+		if errType == "" {
+			errType = strings.TrimSpace(rejected.Code)
+		}
+		if errType == "" {
+			errType = "invalid_request_error"
+		}
+		if strings.TrimSpace(rejected.Message) == "" {
+			return errType, rejected.Error(), true
+		}
+		return errType, rejected.Message, true
+	}
+	var blErr *ErrBlacklistKey
+	if errors.As(err, &blErr) {
+		return blErr.Reason, blErr.Message, true
+	}
+	rawJSON := ""
+	var streamErr *providers.UpstreamStreamError
+	if errors.As(err, &streamErr) {
+		rawJSON = streamErr.RawJSON
+	}
+	var dataErr *UpstreamStreamDataError
+	if errors.As(err, &dataErr) {
+		rawJSON = dataErr.RawJSON
+	}
+	if strings.TrimSpace(rawJSON) == "" {
+		return "", "", false
+	}
+	p := parseStreamErrorPayload(rawJSON)
+	if !p.hasError {
+		return "api_error", rawJSON, true
+	}
+	errType = strings.TrimSpace(p.errType)
+	if errType == "" {
+		errType = strings.TrimSpace(p.errCode)
+	}
+	if errType == "" {
+		errType = "api_error"
+	}
+	if strings.TrimSpace(p.errMsg) == "" {
+		return errType, rawJSON, true
+	}
+	return errType, p.errMsg, true
+}
+
 // BuildStreamErrorEvent 构建流错误 SSE 事件
 func BuildStreamErrorEvent(err error) string {
+	errType := "stream_error"
+	message := streamErrorClientMessage(err)
+	// 上游流内错误对象：透传原始 type/message，不再包装成 "Stream processing error: ..."
+	if t, msg, ok := upstreamStreamErrorDetail(err); ok {
+		if t != "" {
+			errType = t
+		}
+		if msg != "" {
+			message = msg
+		}
+	}
 	errorEvent := map[string]interface{}{
 		"type": "error",
 		"error": map[string]interface{}{
-			"type":    "stream_error",
-			"message": streamErrorClientMessage(err),
+			"type":    errType,
+			"message": message,
 		},
 	}
 	eventJSON, _ := json.Marshal(errorEvent)
@@ -280,6 +346,46 @@ func ExtractThinkingFromEvent(event string, buf *bytes.Buffer) {
 	}
 }
 
+// HasClaudeThinkingDelta 判断 Claude SSE 事件是否携带非空的 thinking / redacted_thinking 增量。
+// 这类增量说明模型已开始输出：与 Gemini thought、Responses reasoning 增量同等计为首内容，
+// 用于结束首字等待（阶段A）。它只参与首内容判定，是否算可交付内容仍由各入口的判空口径决定；
+// 空 thinking（占位 content_block_start、空字符串增量）不算。
+func HasClaudeThinkingDelta(event string) bool {
+	for _, line := range strings.Split(event, "\n") {
+		jsonStr, ok := extractSSEJSONLine(line)
+		if !ok {
+			continue
+		}
+		var data struct {
+			Type  string `json:"type"`
+			Delta struct {
+				Type     string `json:"type"`
+				Thinking string `json:"thinking"`
+				Text     string `json:"text"`
+				Data     string `json:"data"`
+			} `json:"delta"`
+		}
+		if json.Unmarshal([]byte(jsonStr), &data) != nil {
+			continue
+		}
+		if data.Type != "content_block_delta" {
+			continue
+		}
+		switch data.Delta.Type {
+		case "thinking_delta":
+			if !IsEffectivelyEmptyStreamText(data.Delta.Thinking) {
+				return true
+			}
+		case "redacted_thinking_delta":
+			// 加密思考增量只有 data 字段，没有明文 thinking；原生客户端会原样收到该块。
+			if data.Delta.Data != "" || !IsEffectivelyEmptyStreamText(data.Delta.Thinking) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // DetectStreamBlacklistError 检测 SSE error 事件中是否包含应拉黑 Key 的错误
 // 返回 (reason, message)，reason 非空表示应拉黑
 func DetectStreamBlacklistError(event string) (reason string, message string) {
@@ -482,6 +588,12 @@ func DetectStreamDataError(jsonData string) (reason string, message string, reco
 		if r, m := DetectStreamBlacklistError("event: error\ndata: " + string(payload) + "\n\n"); r != "" {
 			return r, m, utils.ExtractQuotaRecoverAt(m), true
 		}
+	}
+	// 复用非流式路径（HTTP 错误状态码）的拉黑判定：它还覆盖认证/权限/余额的 type、code 词汇表
+	// （如 OpenAI 的 type=invalid_request_error + code=invalid_api_key）。
+	// statusCode=0 表示流内错误没有 HTTP 状态码语义，不参与按状态码的规则。
+	if result := ShouldBlacklistKey(0, []byte(jsonData)); result.ShouldBlacklist {
+		return result.Reason, result.Message, utils.ExtractQuotaRecoverAt(result.Message), true
 	}
 	return "", truncateMsg(errMsg), "", true
 }

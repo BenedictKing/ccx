@@ -2,10 +2,12 @@ package responses
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/types"
+	"github.com/tidwall/gjson"
 )
 
 func parseInputToItems(input interface{}) ([]types.ResponsesItem, error) {
@@ -314,22 +316,110 @@ func isResponsesErrorEventType(eventType string) bool {
 	}
 }
 
-func extractResponsesErrorInfo(data map[string]interface{}) responsesStreamErrorInfo {
-	if errObj, ok := data["error"].(map[string]interface{}); ok {
-		return responsesErrorInfoFromMap(errObj)
+// detectResponsesUpstreamLineError 识别上游单行中的错误事件：
+//   - Responses 风格的 error / response.error / response.failed 事件（含仅以 SSE event 名标注的情况）；
+//   - 转换路径上游的原始错误对象：OpenAI/Gemini 的顶层 {"error":...}、Claude 的 type=error。
+//     这类行会被协议转换器静默丢弃，只能在转换前按原始行识别，否则中途错误会被当作正常结束。
+func detectResponsesUpstreamLineError(line, sseEventName string) (responsesStreamErrorInfo, bool) {
+	if info, ok := detectResponsesStreamError(line+"\n", sseEventName); ok {
+		return info, true
 	}
-	if response, ok := data["response"].(map[string]interface{}); ok {
-		if errObj, ok := response["error"].(map[string]interface{}); ok {
-			return responsesErrorInfoFromMap(errObj)
+	trimmed := strings.TrimSpace(line)
+	if !strings.HasPrefix(trimmed, "data:") {
+		return responsesStreamErrorInfo{}, false
+	}
+	jsonStr := strings.TrimSpace(strings.TrimPrefix(trimmed, "data:"))
+	if jsonStr == "" || jsonStr == "[DONE]" || !strings.Contains(jsonStr, `"error"`) {
+		return responsesStreamErrorInfo{}, false
+	}
+	var data map[string]interface{}
+	if err := json.Unmarshal([]byte(jsonStr), &data); err != nil {
+		// Gemini 流式错误可能是数组形态：data: [{"error":{...}}]
+		var arr []map[string]interface{}
+		if err := json.Unmarshal([]byte(jsonStr), &arr); err != nil || len(arr) == 0 {
+			return responsesStreamErrorInfo{}, false
+		}
+		data = arr[0]
+	}
+	switch v := data["error"].(type) {
+	case map[string]interface{}:
+		info := responsesErrorInfoFromMap(v)
+		if info.Code == "" {
+			// Gemini 等上游的 code 为数字，回填为字符串便于诊断
+			if codeNum, ok := v["code"].(float64); ok {
+				info.Code = strconv.Itoa(int(codeNum))
+			}
+		}
+		if info.Type == "" {
+			info.Type, _ = v["status"].(string)
+		}
+		if info.Message == "" {
+			info.Message = "upstream returned an error object"
+		}
+		return info, true
+	case string:
+		if strings.TrimSpace(v) != "" {
+			return responsesStreamErrorInfo{Message: v}, true
 		}
 	}
-	if errMsg, ok := data["error"].(string); ok {
-		return responsesStreamErrorInfo{Message: errMsg}
+	return responsesStreamErrorInfo{}, false
+}
+
+// responsesEventDataType 返回 SSE 事件 data JSON 中的 type 字段（无 data 行或非 JSON 时为空）。
+func responsesEventDataType(event string) string {
+	for _, line := range strings.Split(event, "\n") {
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		jsonStr := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if t := gjson.Get(jsonStr, "type"); t.Exists() {
+			return t.String()
+		}
 	}
-	if msg, ok := data["message"].(string); ok {
-		return responsesStreamErrorInfo{Message: msg}
+	return ""
+}
+
+// responsesFailureCode 为合成的 response.failed 选择错误码：优先上游 code，其次 type。
+func (info responsesStreamErrorInfo) responsesFailureCode() string {
+	if strings.TrimSpace(info.Code) != "" {
+		return info.Code
 	}
-	return responsesStreamErrorInfo{}
+	if strings.TrimSpace(info.Type) != "" {
+		return info.Type
+	}
+	return "server_error"
+}
+
+func extractResponsesErrorInfo(data map[string]interface{}) responsesStreamErrorInfo {
+	var info responsesStreamErrorInfo
+	switch v := data["error"].(type) {
+	case map[string]interface{}:
+		info = responsesErrorInfoFromMap(v)
+	case string:
+		info = responsesStreamErrorInfo{Message: v}
+	default:
+		if response, ok := data["response"].(map[string]interface{}); ok {
+			if errObj, ok := response["error"].(map[string]interface{}); ok {
+				info = responsesErrorInfoFromMap(errObj)
+			}
+		}
+		if info.Message == "" {
+			if msg, ok := data["message"].(string); ok {
+				info.Message = msg
+			}
+		}
+	}
+	// OpenAI 原生 error 事件的 code 位于顶层（如 {"type":"error","code":"server_error","message":"…"}），
+	// 嵌套对象没有给出 code 时用顶层 code 回填，便于拉黑/请求侧判定与失败终态透传。
+	if info.Code == "" {
+		switch v := data["code"].(type) {
+		case string:
+			info.Code = v
+		case float64:
+			info.Code = strconv.Itoa(int(v))
+		}
+	}
+	return info
 }
 
 func responsesErrorInfoFromMap(errObj map[string]interface{}) responsesStreamErrorInfo {
@@ -354,7 +444,15 @@ func detectResponsesErrorBlacklist(info responsesStreamErrorInfo) (reason, messa
 	if info.Type == "" {
 		info.Type = info.Code
 	}
-	return common.DetectStreamBlacklistError("event: error\ndata: " + info.errorJSON() + "\n\n")
+	if reason, message = common.DetectStreamBlacklistError("event: error\ndata: " + info.errorJSON() + "\n\n"); reason != "" {
+		return reason, message
+	}
+	// 流内错误没有 HTTP 状态码语义：复用非流式路径的认证/权限/余额 type、code 判定，
+	// 与 Chat/Gemini 预检的 DetectStreamDataError 保持同一拉黑口径。
+	if result := common.ShouldBlacklistKey(0, []byte(info.errorJSON())); result.ShouldBlacklist {
+		return result.Reason, result.Message
+	}
+	return "", ""
 }
 
 func formatResponsesErrorDiagnostic(info responsesStreamErrorInfo) string {

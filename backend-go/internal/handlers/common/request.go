@@ -4,6 +4,7 @@ package common
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -120,8 +121,14 @@ func ReadRequestBody(c *gin.Context, maxBodySize int64) ([]byte, error) {
 	}
 
 	if encoding := c.Request.Header.Get("Content-Encoding"); encoding != "" {
-		decompressed, decompressErr := utils.DecompressBytesByEncoding(bodyBytes, encoding)
+		// 受限解压：解压流最多读取 maxBodySize+1 字节，读满即判定超限，
+		// 避免小体积压缩请求体在服务端无上限膨胀（压缩炸弹）。
+		decompressed, decompressErr := utils.DecompressBytesByEncodingWithLimit(bodyBytes, encoding, maxBodySize+1)
 		if decompressErr != nil {
+			if errors.Is(decompressErr, utils.ErrDecompressionLimitExceeded) {
+				c.JSON(413, gin.H{"error": fmt.Sprintf("Request body too large after decompression, maximum size is %d MB", maxBodySize/1024/1024)})
+				return nil, fmt.Errorf("request body too large after decompression")
+			}
 			c.JSON(400, gin.H{"error": fmt.Sprintf("Failed to decompress request body: %v", decompressErr)})
 			return nil, decompressErr
 		}

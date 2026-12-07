@@ -51,10 +51,20 @@ func Handler(envCfg *config.EnvConfig, cfgManager *config.ConfigManager, channel
 		// 入口保留原始请求体；按渠道在发往上游前决定是否做渠道级预处理（如规范化 metadata.user_id）
 		c.Set("requestBodyBytes", bodyBytes)
 
-		// 解析请求
+		// 解析请求：JSON 非法在选渠前按 Claude 风格错误体返回 400，
+		// 不产生上游尝试或渠道熔断样本（对齐 Chat/Gemini 入口）；空请求体沿用既有处理。
 		var claudeReq types.ClaudeRequest
 		if len(bodyBytes) > 0 {
-			_ = json.Unmarshal(bodyBytes, &claudeReq)
+			if err := json.Unmarshal(bodyBytes, &claudeReq); err != nil {
+				c.JSON(400, gin.H{
+					"type": "error",
+					"error": gin.H{
+						"type":    "invalid_request_error",
+						"message": fmt.Sprintf("Invalid request body: %v", err),
+					},
+				})
+				return
+			}
 		}
 
 		// 提取统一会话标识用于 Trace 亲和性（保持 metadata.user_id 默认规范化后的既有路由语义）

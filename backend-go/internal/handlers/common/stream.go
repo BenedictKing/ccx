@@ -14,6 +14,7 @@ import (
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/metrics"
+	"github.com/BenedictKing/ccx/internal/providers"
 	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/gin-gonic/gin"
@@ -96,6 +97,11 @@ func RespondUpstreamRequestRejected(c *gin.Context, apiType string, rejected *Up
 	if errType == "" {
 		errType = "invalid_request_error"
 	}
+	if strings.EqualFold(apiType, "Messages") {
+		// Messages 入口使用 Claude 风格错误体，与 Messages 其他请求侧错误保持一致
+		c.JSON(400, gin.H{"type": "error", "error": gin.H{"type": errType, "message": message}})
+		return
+	}
 	errObj := gin.H{"message": message, "type": errType, "param": nil}
 	if code := strings.TrimSpace(rejected.Code); code != "" {
 		errObj["code"] = code
@@ -108,6 +114,45 @@ func streamPreflightEmptyError(preflight *StreamPreflightResult) error {
 		return ErrEmptyStreamResponse
 	}
 	return fmt.Errorf("%w: %s", ErrEmptyStreamResponse, preflight.Diagnostic)
+}
+
+// UpstreamStreamDataError 上游在 HTTP 200 的流内返回了错误对象（如 OpenAI 兼容上游的
+// data: {"error":{...}}），且不属于拉黑类或请求侧确定性错误：Header 未写，可安全 failover。
+// 通过 Unwrap 匹配 ErrEmptyStreamResponse 以复用 failover 分支，同时保留原始错误 JSON，
+// 供最终返回给客户端的错误体透传原文，而不是退化成“空响应”。
+type UpstreamStreamDataError struct {
+	RawJSON string
+}
+
+func (e *UpstreamStreamDataError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrEmptyStreamResponse, e.RawJSON)
+}
+
+func (e *UpstreamStreamDataError) Unwrap() error {
+	return ErrEmptyStreamResponse
+}
+
+// ClassifyUpstreamStreamDataError 把 provider 上报的流内错误对象按与 Chat/Gemini 预检
+// 相同的词汇表分类，返回可直接交给 failover 执行器的错误：
+//   - 认证/权限/余额类 → *ErrBlacklistKey（拉黑 Key 并 failover）；
+//   - 请求侧确定性错误（invalid_request_error、上下文超长等）→ *UpstreamRequestRejectedError（终态，不 failover）；
+//   - 其余 → *UpstreamStreamDataError（可 failover，保留原始 JSON）。
+//
+// 非流内错误（读流错误、传输错误等）原样返回。
+func ClassifyUpstreamStreamDataError(err error) error {
+	var streamErr *providers.UpstreamStreamError
+	if !errors.As(err, &streamErr) || strings.TrimSpace(streamErr.RawJSON) == "" {
+		return err
+	}
+	if reason, msg, recoverAt, isErr := DetectStreamDataError(streamErr.RawJSON); isErr {
+		if reason != "" {
+			return &ErrBlacklistKey{Reason: reason, Message: msg, RecoverAt: recoverAt}
+		}
+		if rejected := RequestSideStreamError(streamErr.RawJSON); rejected != nil {
+			return rejected
+		}
+	}
+	return &UpstreamStreamDataError{RawJSON: streamErr.RawJSON}
 }
 
 // StreamPreflightTimeouts 流式预检测超时参数
@@ -242,8 +287,9 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 	var textBuf bytes.Buffer
 	var thinkingBuf bytes.Buffer
 	toolTracker := NewStreamToolCallTracker()
-	hasNonTextContent := false // tool_use / server_tool_use 等非文本语义内容
-	hasFirstContent := false   // 已收到首个有效内容（进入阶段B）
+	hasNonTextContent := false     // tool_use / server_tool_use 等非文本语义内容
+	hasFirstContent := false       // 已收到首个有效内容（进入阶段B），含非空 thinking / redacted_thinking 增量
+	hasDeliverableContent := false // 已收到按调用方判空口径（options）算作有效的内容
 	seenEvent := false
 	seenMessageStop := false
 	seenUsageOnlyEvent := false
@@ -268,11 +314,24 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 		case event, ok := <-eventChan:
 			now := time.Now()
 			if !ok {
+				// provider 在关闭 eventChan 之前已把流内错误写入带缓冲的 errChan：
+				// 这里优先取回该错误，避免 select 先选中 eventChan 关闭而把上游错误判成空响应。
+				if errChan != nil {
+					select {
+					case pendingErr := <-errChan:
+						if pendingErr != nil {
+							result.HasError = true
+							result.Error = pendingErr
+							return result
+						}
+					default:
+					}
+				}
 				// eventChan 关闭：流结束
 				if hasNonTextContent {
 					return result // 有非文本内容，视为非空
 				}
-				if hasFirstContent && !seenMessageStop && isShortPreflightText(textBuf.String()) {
+				if hasDeliverableContent && !seenMessageStop && isShortPreflightText(textBuf.String()) {
 					result.HasError = true
 					result.Error = fmt.Errorf("%w: short stream closed before message_stop (%d estimated tokens)",
 						ErrStreamStalled, estimatePreflightTextTokens(textBuf.String()))
@@ -313,6 +372,7 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 						observer.MarkFirstContent(now)
 					}
 					hasFirstContent = true
+					hasDeliverableContent = true
 					if firstContentTimer != nil {
 						firstContentTimer.Stop()
 					}
@@ -336,6 +396,7 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 						observer.MarkFirstContent(now)
 					}
 					hasFirstContent = true
+					hasDeliverableContent = true
 					if firstContentTimer != nil {
 						firstContentTimer.Stop()
 					}
@@ -367,10 +428,16 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 			ExtractThinkingFromEvent(event, &thinkingBuf)
 
 			outputText := textBuf.String()
-			// 检查是否有有效内容（非空且不是仅 "{"）
-			if !isEmptyPreflightContent(outputText, thinkingBuf.String(), options) {
+			// 可交付内容：按调用方判空口径（options）算作有效的内容（非空且不是仅 "{"）。
+			deliverable := !isEmptyPreflightContent(outputText, thinkingBuf.String(), options)
+			hasDeliverableContent = hasDeliverableContent || deliverable
+			// 首内容 = 可交付内容，或非空的 thinking / redacted_thinking 增量。
+			// 后者与 Gemini thought、Responses reasoning 增量一致，说明模型已开始输出：
+			// 必须结束阶段A（首字等待），否则长思考会在首字超时后被逐渠道重放并最终返回 503。
+			// thinking 只参与首内容判定，不改变流结束时的判空口径（仍由 isEmptyPreflightContent 决定）。
+			if deliverable || HasClaudeThinkingDelta(event) {
 				if !hasFirstContent {
-					// 阶段A→阶段B：首次检测到有效文本内容
+					// 阶段A→阶段B：首次检测到首内容
 					if observer != nil {
 						observer.MarkFirstContent(now)
 					}
@@ -383,11 +450,12 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 						inactivityChan = inactivityTimer.C
 						defer inactivityTimer.Stop()
 					}
-					// 如果禁用阶段B，直接放行（兼容旧行为）
-					if timeouts.InactivityTimeoutMs <= 0 {
+					// 如果禁用阶段B，直接放行（兼容旧行为）。
+					// 仅有 thinking 增量时不放行：继续缓冲到流结束，才能按判空口径决定是否 failover。
+					if timeouts.InactivityTimeoutMs <= 0 && deliverable {
 						return result
 					}
-				} else if toolTracker.HasPendingToolCall() || !isShortPreflightText(outputText) {
+				} else if deliverable && (toolTracker.HasPendingToolCall() || !isShortPreflightText(outputText)) {
 					// 阶段B中累计文本达到阈值：健康流，放行
 					if observer != nil {
 						observer.MarkStreamActivity(now)
@@ -436,7 +504,14 @@ func PreflightStreamEventsWithOptions(eventChan <-chan string, errChan <-chan er
 			}
 			if err != nil {
 				result.HasError = true
-				if hasFirstContent && isShortPreflightText(textBuf.String()) && isStreamEOFError(err) {
+				// 上游流内错误对象：保留原文与类型，由 HandleStreamResponse 统一分类，
+				// 不按“短流 EOF”改写，否则会丢失原始错误并误判为断流。
+				var streamDataErr *providers.UpstreamStreamError
+				if errors.As(err, &streamDataErr) {
+					result.Error = err
+					return result
+				}
+				if hasDeliverableContent && isShortPreflightText(textBuf.String()) && isStreamEOFError(err) {
 					result.Error = fmt.Errorf("%w: short stream ended before message_stop (%d estimated tokens): %v",
 						ErrStreamStalled, estimatePreflightTextTokens(textBuf.String()), err)
 				} else {

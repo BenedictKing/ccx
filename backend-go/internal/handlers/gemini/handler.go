@@ -80,8 +80,26 @@ func Handler(
 			return
 		}
 
-		// 判断是否流式
-		isStream := strings.Contains(c.Request.URL.Path, "streamGenerateContent")
+		// 解析 action：只支持 generateContent / streamGenerateContent。
+		// countTokens、embedContent 等未实现的操作以前会被静默改写成生成请求，
+		// 客户端拿到"看似成功"的生成结果；现在在选渠前返回 Gemini 风格 404，不发起上游调用。
+		action := extractModelAction(modelAction)
+		switch action {
+		case "", "generateContent", "streamGenerateContent":
+		default:
+			common.RequestLogf(c, "[Gemini-UnsupportedAction] 不支持的模型操作: %s:%s，不发起上游请求", model, action)
+			c.JSON(404, types.GeminiError{
+				Error: types.GeminiErrorDetail{
+					Code:    404,
+					Message: fmt.Sprintf("Unsupported model action %q: only generateContent and streamGenerateContent are supported", action),
+					Status:  "NOT_FOUND",
+				},
+			})
+			return
+		}
+
+		// 是否流式由 action 决定
+		isStream := action == "streamGenerateContent"
 
 		// 提取统一会话标识用于 Trace 亲和性
 		userID := utils.ExtractUnifiedSessionID(c, bodyBytes)
@@ -115,6 +133,15 @@ func extractModelName(param string) string {
 		return param[:idx]
 	}
 	return param
+}
+
+// extractModelAction 从 URL 参数提取 action（冒号后的部分）。
+// 输入: "gemini-2.0-flash:streamGenerateContent" → "streamGenerateContent"；不带 ":" 时返回空（沿用非流式生成语义）。
+func extractModelAction(param string) string {
+	if idx := strings.Index(param, ":"); idx >= 0 {
+		return param[idx+1:]
+	}
+	return ""
 }
 
 func countGeminiUserContents(req types.GeminiRequest) int {

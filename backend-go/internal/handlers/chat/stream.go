@@ -447,6 +447,12 @@ func chatStreamHasSemanticContent(lines []string, upstreamType string) bool {
 			if common.HasClaudeSemanticContent(event) {
 				return true
 			}
+			// thinking / redacted_thinking 增量会被转换为 reasoning_content 交付给 Chat 客户端，
+			// 与 Gemini thought、OpenAI reasoning_content 同等计入语义内容，
+			// 避免长思考在首字阶段超时后被逐渠道重放并最终返回 503。
+			if common.HasClaudeThinkingDelta(event) {
+				return true
+			}
 			var data map[string]interface{}
 			if err := json.Unmarshal([]byte(jsonData), &data); err != nil {
 				continue

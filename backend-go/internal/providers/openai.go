@@ -619,9 +619,9 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				continue
 			}
 
-			// 检查是否有错误
-			if errObj, ok := chunk["error"]; ok {
-				errChan <- fmt.Errorf("upstream error: %v", errObj)
+			// 检查是否有错误：携带原始 JSON 上报，交由 handlers 层按非流式上游错误同一词汇表分类
+			if errObj, exists := chunk["error"]; exists && errObj != nil {
+				errChan <- NewUpstreamStreamError(jsonStr)
 				return
 			}
 

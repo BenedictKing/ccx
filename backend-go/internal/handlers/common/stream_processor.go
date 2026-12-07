@@ -680,10 +680,38 @@ func ProcessStreamEvents(
 	keepaliveTicker := time.NewTicker(15 * time.Second)
 	defer keepaliveTicker.Stop()
 
+	// failWithStreamError 提交后收到上游流内错误（含 provider 上报的原始错误对象）：
+	// 向客户端补一个 Claude 风格 error 事件（保留上游原始 type/message），并按失败返回。
+	failWithStreamError := func(err error) (*types.Usage, error) {
+		RequestLogf(c, "[Messages-Stream] 错误: 流式传输错误: %v", err)
+		logPartialResponse(ctx, envCfg)
+
+		// 向客户端发送错误事件（如果连接仍然有效）
+		if !ctx.ClientGone {
+			errorEvent := BuildStreamErrorEvent(err)
+			w.Write([]byte(errorEvent))
+			flusher.Flush()
+		}
+
+		progress.Finish("error")
+		return nil, err
+	}
+
 	for {
 		select {
 		case event, ok := <-eventChan:
 			if !ok {
+				// provider 在关闭 eventChan 之前已把流内错误写入带缓冲的 errChan：
+				// 优先取回该错误，避免 select 先选中 eventChan 关闭而把中途错误当成正常结束。
+				if errChan != nil {
+					select {
+					case pendingErr := <-errChan:
+						if pendingErr != nil {
+							return failWithStreamError(pendingErr)
+						}
+					default:
+					}
+				}
 				progress.Finish("completed")
 				usage := logStreamCompletion(ctx, envCfg, startTime)
 				storeStreamThinkingCache(ctx, envCfg)
@@ -735,18 +763,7 @@ func ProcessStreamEvents(
 				continue
 			}
 			if err != nil {
-				RequestLogf(c, "[Messages-Stream] 错误: 流式传输错误: %v", err)
-				logPartialResponse(ctx, envCfg)
-
-				// 向客户端发送错误事件（如果连接仍然有效）
-				if !ctx.ClientGone {
-					errorEvent := BuildStreamErrorEvent(err)
-					w.Write([]byte(errorEvent))
-					flusher.Flush()
-				}
-
-				progress.Finish("error")
-				return nil, err
+				return failWithStreamError(err)
 			}
 		case <-postCommitChan:
 			lastEventAgeMs := int64(-1)
@@ -1302,7 +1319,8 @@ func HandleStreamResponse(
 		} else if errors.Is(preflight.Error, ErrStreamStalled) {
 			RequestLogf(c, "[Messages-StreamStalled] 流式断流: 首字后 %dms 无活动，触发重试", timeouts.InactivityTimeoutMs)
 		}
-		return nil, ClassifyPreflightStreamError(preflight.Error)
+		// 先识别上游流内错误对象（保留原始 JSON），再走统一的预检错误归类
+		return nil, ClassifyPreflightStreamError(ClassifyUpstreamStreamDataError(preflight.Error))
 	}
 
 	// 空响应：Header 未发送，可安全重试

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -40,6 +41,33 @@ func DecompressBytesByEncoding(bodyBytes []byte, encoding string) ([]byte, error
 	}
 	defer reader.Close()
 	return io.ReadAll(reader)
+}
+
+// ErrDecompressionLimitExceeded 解压结果超过调用方给定的上限（压缩炸弹防护）。
+var ErrDecompressionLimitExceeded = errors.New("decompressed body exceeds size limit")
+
+// DecompressBytesByEncodingWithLimit 根据指定 Content-Encoding 解压完整字节数组，
+// 但最多只从解压流读取 limit+1 字节：解压结果超过 limit 时返回 ErrDecompressionLimitExceeded，
+// 避免小体积压缩请求体在服务端膨胀成无上限内存占用。
+// limit <= 0 表示不限制，行为与 DecompressBytesByEncoding 一致。
+// 仅用于请求体解压；上游响应解压仍走 DecompressBytesByEncoding / DecompressResponseBodyIfNeeded。
+func DecompressBytesByEncodingWithLimit(bodyBytes []byte, encoding string, limit int64) ([]byte, error) {
+	reader, err := NewDecompressedReaderByEncoding(encoding, io.NopCloser(bytes.NewReader(bodyBytes)))
+	if err != nil {
+		return bodyBytes, err
+	}
+	defer reader.Close()
+	if limit <= 0 {
+		return io.ReadAll(reader)
+	}
+	decompressed, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	if err != nil {
+		return bodyBytes, err
+	}
+	if int64(len(decompressed)) > limit {
+		return nil, fmt.Errorf("%w: decompressed size exceeds %d bytes", ErrDecompressionLimitExceeded, limit)
+	}
+	return decompressed, nil
 }
 
 // DecompressResponseBodyIfNeeded 将 resp.Body 包装为按 Content-Encoding 解压后的 reader。

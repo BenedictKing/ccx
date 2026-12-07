@@ -2,6 +2,7 @@ package common
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -86,6 +87,85 @@ func TestReadRequestBodyDecompressesZstd(t *testing.T) {
 	}
 	if !bytes.Equal(restored, original) {
 		t.Fatalf("restored body = %s, want %s", string(restored), string(original))
+	}
+}
+
+// 压缩请求体解压后不得超过请求体上限：超限返回 413，而不是无上限读入内存后才发现超限。
+func TestReadRequestBodyRejectsDecompressedBodyOverLimit(t *testing.T) {
+	const maxBodySize = 1024
+	tests := []struct {
+		name       string
+		padding    int
+		wantStatus int
+		wantBody   *[]byte
+		wantErr    string
+	}{
+		{
+			name:       "解压后恰好等于上限时放行",
+			padding:    maxBodySize - len(`{"model":"gpt-5","pad":""}`),
+			wantStatus: 0,
+		},
+		{
+			name:       "解压后超出一字节即 413",
+			padding:    maxBodySize + 1 - len(`{"model":"gpt-5","pad":""}`),
+			wantStatus: http.StatusRequestEntityTooLarge,
+			wantErr:    "request body too large after decompression",
+		},
+		{
+			name:       "高压缩比压缩体解压超限即 413",
+			padding:    256 * 1024,
+			wantStatus: http.StatusRequestEntityTooLarge,
+			wantErr:    "request body too large after decompression",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			original := []byte(`{"model":"gpt-5","pad":"` + strings.Repeat("a", tt.padding) + `"}`)
+			var compressed bytes.Buffer
+			w := gzip.NewWriter(&compressed)
+			if _, err := w.Write(original); err != nil {
+				t.Fatalf("gzip write: %v", err)
+			}
+			if err := w.Close(); err != nil {
+				t.Fatalf("gzip close: %v", err)
+			}
+			if tt.wantStatus != 0 && compressed.Len() >= maxBodySize {
+				t.Fatalf("测试需要压缩体本身不超过上限, got %d bytes", compressed.Len())
+			}
+
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(compressed.Bytes()))
+			c.Request.Header.Set("Content-Encoding", "gzip")
+
+			got, err := ReadRequestBody(c, maxBodySize)
+			if tt.wantStatus == 0 {
+				if err != nil {
+					t.Fatalf("ReadRequestBody() err = %v", err)
+				}
+				if !bytes.Equal(got, original) {
+					t.Fatalf("decompressed body length = %d, want %d", len(got), len(original))
+				}
+				if len(got) != maxBodySize {
+					t.Fatalf("边界用例解压后应恰好等于上限, got %d", len(got))
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("err = %v, want contains %q", err, tt.wantErr)
+			}
+			if got != nil {
+				t.Fatalf("超限时不应返回解压结果, got %d bytes", len(got))
+			}
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d, body=%s", recorder.Code, tt.wantStatus, recorder.Body.String())
+			}
+			if !strings.Contains(recorder.Body.String(), "Request body too large after decompression") {
+				t.Fatalf("错误体应说明解压后超限, got %s", recorder.Body.String())
+			}
+		})
 	}
 }
 

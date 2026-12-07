@@ -3,7 +3,9 @@ package responses
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -63,6 +65,8 @@ func handleStreamSuccess(
 		text string
 		raw  string
 		ok   bool
+		// err 仅在结束哨兵（ok=false）上有意义：nil 表示上游正常 EOF，非 nil 表示读流出错中断。
+		err error
 	}
 	lineChan := make(chan scanLine, 1)
 	scanner.Split(utils.SplitSSELines)
@@ -76,8 +80,9 @@ func handleStreamSuccess(
 				return
 			}
 		}
+		// scanner 结束：io.EOF 时 Err() 为 nil；连接中断、超长行等读错误时非 nil
 		select {
-		case lineChan <- scanLine{ok: false}: // scanner 结束
+		case lineChan <- scanLine{ok: false, err: scanner.Err()}:
 		case <-scanDone:
 		}
 	}()
@@ -137,11 +142,35 @@ func handleStreamSuccess(
 		}
 	}
 
+	// preflightUpstreamError 预检阶段识别到上游错误事件：Header 未发送，按流内错误统一分类
+	// （拉黑类 → ErrBlacklistKey；请求侧确定性错误 → 终态拒绝；其余 → 可 failover）。
+	preflightUpstreamError := func(upstreamErr responsesStreamErrorInfo) error {
+		preflightDiagnostic = formatResponsesErrorDiagnostic(upstreamErr)
+		close(scanDone)
+		if r, m := detectResponsesErrorBlacklist(upstreamErr); r != "" {
+			return &common.ErrBlacklistKey{Reason: r, Message: m, RecoverAt: utils.ExtractQuotaRecoverAt(m)}
+		}
+		if rejected := common.RequestSideStreamError(upstreamErr.errorJSON()); rejected != nil {
+			return rejected
+		}
+		common.RequestLogf(c, "[Responses-UpstreamError] %s，触发重试", preflightDiagnostic)
+		return fmt.Errorf("%w: %s", common.ErrEmptyStreamResponse, preflightDiagnostic)
+	}
+
 	for !preflightDone {
 		select {
 		case sl := <-lineChan:
 			if !sl.ok {
-				// scanner 结束
+				if sl.err != nil {
+					// 预检阶段读流出错：Header 未发送，客户端已断开时按取消返回，否则可安全 failover
+					close(scanDone)
+					if ctxErr := responsesClientAbortError(c, nil); ctxErr != nil {
+						return nil, ctxErr
+					}
+					common.RequestLogf(c, "[Responses-StreamReadError] 预检阶段读取上游流失败: %v，触发重试", sl.err)
+					return nil, fmt.Errorf("%w: upstream read error: %v", common.ErrEmptyStreamResponse, sl.err)
+				}
+				// scanner 正常结束
 				if preflightHasNonTextContent {
 					preflightEmpty = false
 				} else {
@@ -167,6 +196,13 @@ func handleStreamSuccess(
 				if r, m := common.DetectStreamBlacklistError(line + "\n"); r != "" {
 					blacklistReason = r
 					blacklistMessage = m
+				}
+			}
+
+			// 转换路径：上游原始错误对象会被转换器丢弃，需在转换前按原始行识别
+			if needConvert {
+				if upstreamErr, ok := detectResponsesUpstreamLineError(line, currentSSEEventName); ok {
+					return nil, preflightUpstreamError(upstreamErr)
 				}
 			}
 
@@ -209,16 +245,7 @@ func handleStreamSuccess(
 			for _, event := range eventsToCheck {
 				seenConvertedEvent = true
 				if upstreamErr, ok := detectResponsesStreamError(event, currentSSEEventName); ok {
-					preflightDiagnostic = formatResponsesErrorDiagnostic(upstreamErr)
-					close(scanDone)
-					if r, m := detectResponsesErrorBlacklist(upstreamErr); r != "" {
-						return nil, &common.ErrBlacklistKey{Reason: r, Message: m, RecoverAt: utils.ExtractQuotaRecoverAt(m)}
-					}
-					if rejected := common.RequestSideStreamError(upstreamErr.errorJSON()); rejected != nil {
-						return nil, rejected
-					}
-					common.RequestLogf(c, "[Responses-UpstreamError] %s，触发重试", preflightDiagnostic)
-					return nil, fmt.Errorf("%w: %s", common.ErrEmptyStreamResponse, preflightDiagnostic)
+					return nil, preflightUpstreamError(upstreamErr)
 				}
 				hadPendingToolCall := preflightToolTracker.HasPendingToolCall()
 				if malformed, name := preflightToolTracker.ProcessResponsesEvent(event); malformed {
@@ -376,6 +403,16 @@ func handleStreamSuccess(
 	eventsSentCount := 0
 	progress := common.NewStreamProgressLogger("Responses", startTime, envCfg.ShouldLog("info"), common.RequestLogTag(c))
 
+	// 提交后的终态跟踪：区分正常结束、上游失败与客户端断开，避免把失败记成成功。
+	incompleteEventSent := false                    // 已处理上游 response.incomplete（原生透传的合法终态）
+	failedEventSent := false                        // 已向客户端写出 response.failed（上游自带或本地合成）
+	failedEventSeen := false                        // 已处理上游 response.failed（不论是否写出成功）
+	terminalDelivered := false                      // 终态事件（completed/incomplete/failed）或上游 error 事件已成功写给客户端
+	var clientWriteErr error                        // 首次写客户端失败的错误
+	var streamReadErr error                         // 上游读流错误（非 EOF）
+	var upstreamStreamErr *responsesStreamErrorInfo // 提交后上游发出的错误事件
+	postCommitSSEEventName := ""
+
 	// 收集流式 output items（含 reasoning 的 encrypted_content）用于 session 回写
 	outputCollector := newStreamOutputCollector()
 	// 收集 reasoning encrypted_content 到 thinkingcache，供未来续接重放使用
@@ -390,6 +427,23 @@ func handleStreamSuccess(
 			if synthesizer != nil {
 				synthesizer.ProcessLine(line)
 			}
+		}
+
+		// 识别提交后的上游错误事件（原生 error/response.failed，或转换路径上游的原始错误对象）
+		if strings.TrimSpace(line) == "" {
+			postCommitSSEEventName = ""
+		} else if strings.HasPrefix(line, "event:") {
+			postCommitSSEEventName = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+		}
+		if upstreamStreamErr == nil {
+			if info, ok := detectResponsesUpstreamLineError(line, postCommitSSEEventName); ok {
+				upstreamStreamErr = &info
+				common.RequestLogf(c, "[Responses-UpstreamError] 提交后%s", formatResponsesErrorDiagnostic(info))
+			}
+		}
+		// 转换路径：上游错误对象会被转换器丢弃，不转发由该行派生的事件；失败终态在流结束时统一补写
+		if needConvert && upstreamStreamErr != nil {
+			return nil
 		}
 
 		// 处理转换后的事件
@@ -501,12 +555,29 @@ func handleStreamSuccess(
 					eventToSend = normalizeCompletedEventUsageToOpenAISemantics(eventToSend)
 				}
 			}
+			// 终态事件（completed/incomplete/failed）与上游 error 事件一旦写出，客户端即已知流的结局：
+			// 此后客户端断开属于正常收尾，不再按“终态前断开”记为取消。
+			eventType := responsesEventDataType(event)
+			isTerminalEvent := false
+			switch eventType {
+			case "response.completed":
+				isTerminalEvent = true
+			case "response.incomplete":
+				incompleteEventSent = true
+				isTerminalEvent = true
+			case "response.failed":
+				failedEventSeen = true
+				isTerminalEvent = true
+			case "error", "response.error":
+				isTerminalEvent = true
+			}
 
 			// 转发给客户端
 			if !clientGone {
 				_, err := c.Writer.Write([]byte(eventToSend))
 				if err != nil {
 					clientGone = true
+					clientWriteErr = err
 					if !isClientDisconnectError(err) {
 						common.RequestLogf(c, "[Responses-Stream] 警告: 流式响应传输错误: %v", err)
 					} else if envCfg.ShouldLog("info") {
@@ -514,6 +585,12 @@ func handleStreamSuccess(
 					}
 				} else {
 					eventsSentCount++
+					if isTerminalEvent {
+						terminalDelivered = true
+						if eventType == "response.failed" {
+							failedEventSent = true
+						}
+					}
 					if flusher != nil {
 						flusher.Flush()
 					}
@@ -538,10 +615,17 @@ func handleStreamSuccess(
 		return hadChange
 	}
 
+	// shouldStopReading 上游已明确失败时停止读取：转换路径的上游错误之后可能还有 [DONE]，
+	// 继续转换会合成 response.completed；原生路径收到 response.failed 即为终态。
+	shouldStopReading := func() bool {
+		return upstreamStreamErr != nil && (needConvert || failedEventSeen)
+	}
+
 	// 回放预检测期间缓冲的行
 	for _, bufferedLine := range bufferedLines {
 		observePostCommitEvents(processLine(bufferedLine))
 	}
+	stopReading := shouldStopReading()
 
 	// 继续从 lineChan 读取剩余的流数据（带 SSE keep-alive 防止下游 idle timeout）
 	keepaliveTicker := time.NewTicker(15 * time.Second)
@@ -593,13 +677,22 @@ func handleStreamSuccess(
 		return timeouts.InactivityTimeoutMs
 	}
 
-	for {
+	for !stopReading {
 		select {
 		case sl, ok := <-lineChan:
 			if !ok || !sl.ok {
-				goto streamEnd
+				// ok=true 的结束哨兵携带读错误；channel 已关闭（ok=false）视为正常 EOF
+				if ok {
+					streamReadErr = sl.err
+				}
+				stopReading = true
+				continue
 			}
 			events := processLine(sl)
+			if shouldStopReading() {
+				stopReading = true
+				continue
+			}
 			keepaliveTicker.Reset(15 * time.Second)
 			wasToolCallPending := postCommitToolTracker.HasPendingToolCall()
 			toolCallStateChanged := observePostCommitEvents(events)
@@ -648,17 +741,63 @@ func handleStreamSuccess(
 				_, err := c.Writer.Write([]byte(": keepalive\n\n"))
 				if err != nil {
 					clientGone = true
+					clientWriteErr = err
 				} else if flusher != nil {
 					flusher.Flush()
 				}
 			}
 		}
 	}
-streamEnd:
-	progress.Finish("completed")
+	// 读取已结束（正常 EOF、读错误或上游失败后主动停止），通知 scanner goroutine 退出
+	close(scanDone)
 
-	// 兜底：如果上游未发送终止符（如 MiniMax 不发 [DONE]），补发 response.completed
-	if !completedEventSent && !clientGone && needConvert {
+	// 判定本次流的结束类型：
+	//   (c) 客户端在终态写出前断开/写回失败 → 取消，不记成功也不记渠道失败；
+	//   (b) 读流出错中断、上游错误事件、原生透传缺少终态 → 失败，不补发 response.completed；
+	//   (a) 其余正常结束 → 成功；转换路径缺终止符时沿用兜底补发 response.completed。
+	cancelErr := error(nil)
+	if !terminalDelivered {
+		cancelErr = responsesClientAbortError(c, clientWriteErr)
+	}
+	// 已处理上游成功终态（completed/incomplete）后的读错误（如客户端断开导致的 context canceled、
+	// 上游在终态后断连）不影响已完整交付的响应。
+	successTerminalSeen := completedEventSent || incompleteEventSent
+	var failErr error
+	failCode, failMessage := "", ""
+	if cancelErr == nil {
+		switch {
+		case streamReadErr != nil && !successTerminalSeen:
+			failErr = fmt.Errorf("responses upstream stream read error: %w", streamReadErr)
+			failCode, failMessage = "server_error", "upstream stream interrupted: "+streamReadErr.Error()
+			common.RequestLogf(c, "[Responses-StreamReadError] 提交后读取上游流失败: %v，按失败记录", streamReadErr)
+		case upstreamStreamErr != nil:
+			failErr = fmt.Errorf("responses upstream stream error: %s", formatResponsesErrorDiagnostic(*upstreamStreamErr))
+			failCode, failMessage = upstreamStreamErr.responsesFailureCode(), upstreamStreamErr.Message
+		case !needConvert && !completedEventSent && !incompleteEventSent && !failedEventSeen:
+			failErr = errors.New("responses upstream stream ended without terminal event")
+			failCode, failMessage = "server_error", "upstream stream ended without a terminal event"
+			common.RequestLogf(c, "[Responses-StreamTruncated] 原生透传流正常结束但缺少终态事件，按失败记录")
+		}
+	}
+
+	switch {
+	case cancelErr != nil:
+		progress.Finish("canceled")
+	case failErr != nil:
+		progress.Finish("error")
+		// 已向客户端写过数据时补一个 response.failed 终态；上游已发 response.failed 则不重复
+		if !clientGone && eventsSentCount > 0 && !failedEventSent {
+			failedEvent := converters.SynthesizeResponsesFailed(eventsSentCount+1, outputCollector.responseID, failCode, failMessage)
+			if _, err := c.Writer.Write([]byte(failedEvent)); err == nil && flusher != nil {
+				flusher.Flush()
+			}
+		}
+	default:
+		progress.Finish("completed")
+	}
+
+	// 兜底：如果上游正常结束但未发送终止符（如 MiniMax 不发 [DONE]），补发 response.completed
+	if cancelErr == nil && failErr == nil && !completedEventSent && !clientGone && needConvert {
 		common.RequestLogf(c, "[Responses-Stream] 上游未发送终止符，补发 response.completed (upstreamType=%s)", upstreamType)
 
 		var fallbackEvents []string
@@ -721,12 +860,8 @@ streamEnd:
 		reasoningCollector.Store(streamSessionID)
 	}
 
-	if err := scanner.Err(); err != nil {
-		if !isClientDisconnectError(err) {
-			common.RequestLogf(c, "[Responses-Stream] 警告: 流式响应读取错误: %v", err)
-		} else if envCfg.ShouldLog("info") {
-			common.RequestLogf(c, "[Responses-Stream] 上游读取因客户端取消而结束")
-		}
+	if cancelErr != nil && envCfg.ShouldLog("info") {
+		common.RequestLogf(c, "[Responses-Stream] 客户端在终态前断开，按取消记录: %v", cancelErr)
 	}
 
 	if envCfg.EnableResponseLogs {
@@ -755,6 +890,13 @@ streamEnd:
 				common.RequestLogf(c, "[Responses-Stream] 上游流式响应原始内容:\n%s", logBuffer.String())
 			}
 		}
+	}
+
+	if cancelErr != nil {
+		return nil, cancelErr
+	}
+	if failErr != nil {
+		return nil, failErr
 	}
 
 	// 返回收集到的 usage 数据
@@ -928,4 +1070,22 @@ func writeResponsesContentText(buf *bytes.Buffer, content interface{}) {
 			writeResponsesContentText(buf, v["content"])
 		}
 	}
+}
+
+// responsesClientAbortError 判断客户端是否已断开/写回失败，返回可被 failover 层识别为“取消”的错误：
+//   - 请求上下文已取消（客户端断开时 net/http 会取消它）：直接返回 context 错误；
+//   - 仅写客户端失败（对端已关闭但服务端尚未感知）：包装为 context.Canceled，
+//     确保 HTTP/2 stream closed 等非 net.OpError 的写失败也按取消记录，而不是记成渠道故障。
+//
+// 客户端仍在线时返回 nil。
+func responsesClientAbortError(c *gin.Context, writeErr error) error {
+	if c != nil && c.Request != nil {
+		if ctxErr := c.Request.Context().Err(); ctxErr != nil {
+			return ctxErr
+		}
+	}
+	if writeErr == nil {
+		return nil
+	}
+	return fmt.Errorf("%w: client write failed: %v", context.Canceled, writeErr)
 }

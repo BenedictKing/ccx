@@ -2,7 +2,9 @@ package chat
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -54,13 +56,11 @@ func streamPassthrough(
 		} else {
 			remaining := inactivityTimeout - time.Since(lastActivity)
 			if remaining <= 0 {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			n, err, timedOut := readChunkWithTimeout(resp, buf, remaining)
 			if timedOut {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			readErr = err
 			if n > 0 {
@@ -109,13 +109,27 @@ func streamPassthrough(
 				}
 			}
 
-			c.Writer.Write(chunk)
+			if _, writeErr := c.Writer.Write(chunk); writeErr != nil {
+				// 客户端断开或写回失败：停止读取上游，不补写 SSE 终止符，按取消记录
+				progress.Finish("canceled")
+				return nil, chatClientAbortError(c, writeErr)
+			}
 			writtenTail = lastBytes(writtenTail+string(chunk), 2)
 			if flusher != nil {
 				flusher.Flush()
 			}
 		}
 		if readErr != nil {
+			// 真实读错误（非 io.EOF）：上游流被截断，不补终止符、不记成功
+			if !errors.Is(readErr, io.EOF) {
+				progress.Finish("error")
+				return nil, chatStreamReadError(c, readErr)
+			}
+			// 正常 EOF：客户端已断开则按取消返回，否则只补齐 SSE 终止空行
+			if ctxErr := chatClientAbortError(c, nil); ctxErr != nil {
+				progress.Finish("canceled")
+				return nil, ctxErr
+			}
 			flushCompletePassthroughRemainder(c, flusher, remainder, writtenTail, eventHasData)
 			break
 		}
@@ -163,6 +177,59 @@ func lastBytes(s string, n int) string {
 	return s[len(s)-n:]
 }
 
+// chatClientAbortError 判断客户端是否已断开/写回失败，并返回可被 failover 层识别为“取消”的错误：
+//   - 请求上下文已取消（客户端断开时 net/http 会取消它）：直接返回 context.Canceled；
+//   - 仅写客户端失败（对端已关闭但服务端尚未感知）：返回原始写错误，
+//     failover 层通过 isClientWriteDisconnect（write EPIPE/ECONNRESET）识别为取消。
+//
+// 两者都不计入渠道失败，也不补写 [DONE]。客户端仍在线时返回 nil。
+func chatClientAbortError(c *gin.Context, writeErr error) error {
+	if c != nil && c.Request != nil {
+		if ctxErr := c.Request.Context().Err(); ctxErr != nil {
+			return ctxErr
+		}
+	}
+	return writeErr
+}
+
+// chatStreamReadError 归类提交后的上游读错误：客户端已断开时按取消返回，
+// 否则原样返回，由 failover 层按渠道故障记录（不透明重放另一上游，也不补写终态）。
+func chatStreamReadError(c *gin.Context, readErr error) error {
+	if ctxErr := chatClientAbortError(c, nil); ctxErr != nil {
+		return ctxErr
+	}
+	return readErr
+}
+
+// chatStreamStallError 提交后断流：客户端已断开时按取消返回，否则返回 ErrStreamPostCommitStalled。
+func chatStreamStallError(c *gin.Context, progress *common.StreamProgressLogger) error {
+	if ctxErr := chatClientAbortError(c, nil); ctxErr != nil {
+		progress.Finish("canceled")
+		return ctxErr
+	}
+	progress.Finish("stalled")
+	return common.ErrStreamPostCommitStalled
+}
+
+// chatUsageFromResponsesEvent 从 Responses 事件（如 response.completed）的 response.usage 提取用量。
+// Responses 的用量嵌在 response 对象内，而不是事件顶层。
+func chatUsageFromResponsesEvent(event map[string]interface{}) *types.Usage {
+	response, ok := event["response"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	usage, ok := response["usage"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	inputTokens, _ := usage["input_tokens"].(float64)
+	outputTokens, _ := usage["output_tokens"].(float64)
+	return &types.Usage{
+		InputTokens:  int(inputTokens),
+		OutputTokens: int(outputTokens),
+	}
+}
+
 func readChunkWithTimeout(resp *http.Response, buf []byte, timeout time.Duration) (int, error, bool) {
 	type timeoutReader interface {
 		ReadWithTimeout(p []byte, timeout time.Duration) (int, error, bool)
@@ -203,13 +270,11 @@ func streamClaudeToChat(
 		} else {
 			remaining := inactivityTimeout - time.Since(lastActivity)
 			if remaining <= 0 {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			n, err, timedOut := readChunkWithTimeout(resp, buf, remaining)
 			if timedOut {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			readErr = err
 			if n > 0 {
@@ -230,14 +295,30 @@ func streamClaudeToChat(
 			remainder = lines[len(lines)-1]
 			lines = lines[:len(lines)-1]
 			for _, line := range lines {
-				processClaudeChatStreamLine(c, flusher, model, line, &totalUsage, &doneSent)
+				if writeErr := processClaudeChatStreamLine(c, flusher, model, line, &totalUsage, &doneSent); writeErr != nil {
+					// 客户端断开或写回失败：停止读取上游，不补 [DONE]，按取消记录
+					progress.Finish("canceled")
+					return nil, chatClientAbortError(c, writeErr)
+				}
 			}
 		}
 
 		if readErr != nil {
+			// 真实读错误（非 io.EOF）：上游流被截断，不补 [DONE]、不记成功
+			if !errors.Is(readErr, io.EOF) {
+				progress.Finish("error")
+				return nil, chatStreamReadError(c, readErr)
+			}
 			if remainder != "" {
-				processClaudeChatStreamLine(c, flusher, model, remainder, &totalUsage, &doneSent)
+				if writeErr := processClaudeChatStreamLine(c, flusher, model, remainder, &totalUsage, &doneSent); writeErr != nil {
+					progress.Finish("canceled")
+					return nil, chatClientAbortError(c, writeErr)
+				}
 				remainder = ""
+			}
+			if ctxErr := chatClientAbortError(c, nil); ctxErr != nil {
+				progress.Finish("canceled")
+				return nil, ctxErr
 			}
 			break
 		}
@@ -383,13 +464,9 @@ func flushResponsesSSEEvent(
 		writeChatSSEChunk(c, flusher, toolChunk)
 
 	case "response.completed":
-		if usage, ok := event["usage"].(map[string]interface{}); ok {
-			inputTokens, _ := usage["input_tokens"].(float64)
-			outputTokens, _ := usage["output_tokens"].(float64)
-			*totalUsage = &types.Usage{
-				InputTokens:  int(inputTokens),
-				OutputTokens: int(outputTokens),
-			}
+		// 提取 usage：Responses 用量在 response.usage，不在事件顶层
+		if usage := chatUsageFromResponsesEvent(event); usage != nil {
+			*totalUsage = usage
 		}
 		finishReason := "stop"
 		if *currentToolCallID != "" {
@@ -458,13 +535,11 @@ func streamResponsesToChat(
 		} else {
 			remaining := inactivityTimeout - time.Since(lastActivity)
 			if remaining <= 0 {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			n, err, timedOut := readChunkWithTimeout(resp, buf, remaining)
 			if timedOut {
-				progress.Finish("stalled")
-				return nil, common.ErrStreamPostCommitStalled
+				return nil, chatStreamStallError(c, progress)
 			}
 			readErr = err
 			if n > 0 {
@@ -608,14 +683,9 @@ func streamResponsesToChat(
 					writeChatSSEChunk(c, flusher, toolChunk)
 
 				case "response.completed":
-					// 提取 usage
-					if usage, ok := event["usage"].(map[string]interface{}); ok {
-						inputTokens, _ := usage["input_tokens"].(float64)
-						outputTokens, _ := usage["output_tokens"].(float64)
-						totalUsage = &types.Usage{
-							InputTokens:  int(inputTokens),
-							OutputTokens: int(outputTokens),
-						}
+					// 提取 usage：Responses 用量在 response.usage，不在事件顶层
+					if usage := chatUsageFromResponsesEvent(event); usage != nil {
+						totalUsage = usage
 					}
 					// 最终 chunk: 设置 finish_reason
 					finishReason := "stop"
@@ -639,9 +709,15 @@ func streamResponsesToChat(
 							"finish_reason": finishReason,
 						}},
 					}
-					writeChatSSEChunk(c, flusher, finalChunk)
+					if err := writeChatSSEChunk(c, flusher, finalChunk); err != nil {
+						progress.Finish("canceled")
+						return nil, chatClientAbortError(c, err)
+					}
 					// 发送 [DONE]
-					fmt.Fprintf(c.Writer, "data: [DONE]\n\n")
+					if _, err := fmt.Fprintf(c.Writer, "data: [DONE]\n\n"); err != nil {
+						progress.Finish("canceled")
+						return nil, chatClientAbortError(c, err)
+					}
 					if flusher != nil {
 						flusher.Flush()
 					}
@@ -651,8 +727,15 @@ func streamResponsesToChat(
 		}
 
 		if readErr != nil {
-			if remainder != "" {
-				// 处理剩余数据（忽略不完整的行）
+			// 真实读错误（非 io.EOF）：上游流被截断，不补 [DONE]、不记成功
+			if !errors.Is(readErr, io.EOF) {
+				progress.Finish("error")
+				return nil, chatStreamReadError(c, readErr)
+			}
+			// 正常 EOF：客户端已断开则按取消返回，不补 [DONE]
+			if ctxErr := chatClientAbortError(c, nil); ctxErr != nil {
+				progress.Finish("canceled")
+				return nil, ctxErr
 			}
 			break
 		}
@@ -669,32 +752,39 @@ func streamResponsesToChat(
 	return totalUsage, nil
 }
 
-// writeChatSSEChunk 将 Chat chunk 写为 SSE 格式并 flush。
-func writeChatSSEChunk(c *gin.Context, flusher http.Flusher, chunk map[string]interface{}) {
+// writeChatSSEChunk 将 Chat chunk 写为 SSE 格式并 flush，返回写给客户端的错误。
+func writeChatSSEChunk(c *gin.Context, flusher http.Flusher, chunk map[string]interface{}) error {
 	chunkBytes, _ := json.Marshal(chunk)
-	fmt.Fprintf(c.Writer, "data: %s\n\n", string(chunkBytes))
+	if _, err := fmt.Fprintf(c.Writer, "data: %s\n\n", string(chunkBytes)); err != nil {
+		return err
+	}
 	if flusher != nil {
 		flusher.Flush()
 	}
+	return nil
 }
 
-func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model string, line string, totalUsage **types.Usage, doneSent *bool) {
+// processClaudeChatStreamLine 处理单行 Claude SSE 并写出对应的 Chat chunk，
+// 返回写给客户端的错误（客户端断开/写回失败）。
+func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model string, line string, totalUsage **types.Usage, doneSent *bool) error {
 	if !strings.HasPrefix(line, "data: ") {
-		return
+		return nil
 	}
 	jsonData := strings.TrimPrefix(line, "data: ")
 	if jsonData == "[DONE]" {
-		fmt.Fprintf(c.Writer, "data: [DONE]\n\n")
+		if _, err := fmt.Fprintf(c.Writer, "data: [DONE]\n\n"); err != nil {
+			return err
+		}
 		if flusher != nil {
 			flusher.Flush()
 		}
 		*doneSent = true
-		return
+		return nil
 	}
 
 	var event map[string]interface{}
 	if err := json.Unmarshal([]byte(jsonData), &event); err != nil {
-		return
+		return nil
 	}
 
 	eventType, _ := event["type"].(string)
@@ -702,16 +792,16 @@ func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model str
 	case "content_block_delta":
 		delta, ok := event["delta"].(map[string]interface{})
 		if !ok {
-			return
+			return nil
 		}
 		deltaType, _ := delta["type"].(string)
 		switch deltaType {
 		case "thinking_delta":
 			thinking, _ := delta["thinking"].(string)
 			if thinking == "" {
-				return
+				return nil
 			}
-			chatChunk := map[string]interface{}{
+			return writeChatSSEChunk(c, flusher, map[string]interface{}{
 				"id":      "chatcmpl-claude",
 				"object":  "chat.completion.chunk",
 				"created": time.Now().Unix(),
@@ -723,15 +813,10 @@ func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model str
 					},
 					"finish_reason": nil,
 				}},
-			}
-			chunkBytes, _ := json.Marshal(chatChunk)
-			fmt.Fprintf(c.Writer, "data: %s\n\n", string(chunkBytes))
-			if flusher != nil {
-				flusher.Flush()
-			}
+			})
 		case "text_delta":
 			text, _ := delta["text"].(string)
-			chatChunk := map[string]interface{}{
+			return writeChatSSEChunk(c, flusher, map[string]interface{}{
 				"id":      "chatcmpl-claude",
 				"object":  "chat.completion.chunk",
 				"created": time.Now().Unix(),
@@ -743,12 +828,7 @@ func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model str
 					},
 					"finish_reason": nil,
 				}},
-			}
-			chunkBytes, _ := json.Marshal(chatChunk)
-			fmt.Fprintf(c.Writer, "data: %s\n\n", string(chunkBytes))
-			if flusher != nil {
-				flusher.Flush()
-			}
+			})
 		}
 	case "message_delta":
 		stopChunk := map[string]interface{}{
@@ -772,11 +852,7 @@ func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model str
 				"total_tokens":      int(inputTokens + outputTokens),
 			}
 		}
-		chunkBytes, _ := json.Marshal(stopChunk)
-		fmt.Fprintf(c.Writer, "data: %s\n\n", string(chunkBytes))
-		if flusher != nil {
-			flusher.Flush()
-		}
+		return writeChatSSEChunk(c, flusher, stopChunk)
 	case "message_start":
 		if msg, ok := event["message"].(map[string]interface{}); ok {
 			if usage, ok := msg["usage"].(map[string]interface{}); ok {
@@ -785,6 +861,7 @@ func processClaudeChatStreamLine(c *gin.Context, flusher http.Flusher, model str
 			}
 		}
 	}
+	return nil
 }
 
 // chatErrorResponse 返回 OpenAI 格式的错误响应

@@ -761,7 +761,7 @@ func TryUpstreamWithAllKeys(
 					failedKeys[apiKey] = true
 					isBalanceError := blErr.Reason == "insufficient_balance"
 					if !isBalanceError || upstream.IsAutoBlacklistBalanceEnabled() {
-						if blacklistErr := cfgManager.BlacklistKey(apiType, channelIndex, apiKey, blErr.Reason, blErr.Message); blacklistErr != nil {
+						if blacklistErr := cfgManager.BlacklistKey(apiType, channelIndex, apiKey, blErr.Reason, blErr.Message, config.RequestChannelSnapshot(channelIndex, upstream)); blacklistErr != nil {
 							RequestLogf(c, "[%s-Blacklist] 拉黑 Key 失败: %v", apiType, blacklistErr)
 						} else {
 							excludedAcrossURLs[apiKey] = true
@@ -820,6 +820,11 @@ func TryUpstreamWithAllKeys(
 
 func shouldRetryShortEmptyResponse(kind scheduler.ChannelKind, err error) bool {
 	if kind != scheduler.ChannelKindMessages {
+		return false
+	}
+	// 上游明确返回了错误对象：同一 Key 立即重试只会得到同样的错误，直接换 Key/渠道
+	var streamDataErr *UpstreamStreamDataError
+	if errors.As(err, &streamDataErr) {
 		return false
 	}
 	return errors.Is(err, ErrEmptyStreamResponse) || errors.Is(err, ErrEmptyNonStreamResponse)

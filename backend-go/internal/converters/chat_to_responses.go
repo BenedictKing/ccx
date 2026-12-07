@@ -988,6 +988,28 @@ func SynthesizeResponsesIncomplete(sequenceNumber int, responseID, reason string
 	return emitResponsesEvent("response.incomplete", payload)
 }
 
+// SynthesizeResponsesFailed 在已向客户端写出数据后，上游读错误中断或上游返回错误事件时
+// 合成 response.failed 终态事件，替代“补发 response.completed”的成功假象。
+// code/message 描述失败原因（为空时回退为 server_error / 通用说明）。
+// sequenceNumber 由调用方保证单调递增。
+func SynthesizeResponsesFailed(sequenceNumber int, responseID, code, message string) string {
+	if responseID == "" {
+		responseID = fmt.Sprintf("resp_%d", time.Now().UnixNano())
+	}
+	if strings.TrimSpace(code) == "" {
+		code = "server_error"
+	}
+	if strings.TrimSpace(message) == "" {
+		message = "upstream stream failed"
+	}
+	payload := `{"type":"response.failed","sequence_number":0,"response":{"id":"","object":"response","created_at":0,"status":"failed","background":false,"error":{"code":"","message":""},"incomplete_details":null,"output":[],"usage":null}}`
+	payload, _ = sjson.Set(payload, "sequence_number", sequenceNumber)
+	payload, _ = sjson.Set(payload, "response.id", responseID)
+	payload, _ = sjson.Set(payload, "response.error.code", code)
+	payload, _ = sjson.Set(payload, "response.error.message", message)
+	return emitResponsesEvent("response.failed", payload)
+}
+
 // SynthesizeResponsesCompleted 在流异常结束（上游未发送终止符）时合成 response.completed 事件。
 // 根据 upstreamType 从 converterState 中提取已累积的状态来构建完整的完成事件。
 // lastSeq 用于在无法从 converter state 获取序列号时，确保生成的事件序列号单调递增。

@@ -902,6 +902,11 @@ func HandleAllChannelsFailed(c *gin.Context, fuzzyMode bool, lastFailoverError *
 			c.JSON(status, gin.H{"error": string(lastFailoverError.Body)})
 		}
 	} else {
+		// Messages 入口：所有候选都因上游流内错误对象失败时，以 Claude 风格错误体
+		// 返回最后一次上游原始错误，而不是丢失原文的“所有渠道都不可用”。
+		if strings.EqualFold(apiType, "Messages") && respondMessagesUpstreamStreamError(c, 503, lastError) {
+			return
+		}
 		errMsg := "所有渠道都不可用"
 		if lastError != nil {
 			errMsg = lastError.Error()
@@ -911,6 +916,24 @@ func HandleAllChannelsFailed(c *gin.Context, fuzzyMode bool, lastFailoverError *
 			"details": errMsg,
 		})
 	}
+}
+
+// respondMessagesUpstreamStreamError 以 Claude 风格错误体写回上游流内错误的原始 type/message。
+// lastError 不携带上游流内错误（拉黑类、请求侧拒绝或可 failover 的流内错误对象）时返回 false，
+// 由调用方沿用既有错误体。
+func respondMessagesUpstreamStreamError(c *gin.Context, status int, lastError error) bool {
+	errType, message, ok := upstreamStreamErrorDetail(lastError)
+	if !ok {
+		return false
+	}
+	c.JSON(status, gin.H{
+		"type": "error",
+		"error": gin.H{
+			"type":    errType,
+			"message": message,
+		},
+	})
+	return true
 }
 
 // HandleAllKeysFailed 处理所有密钥都失败的情况（单渠道模式）
@@ -943,6 +966,9 @@ func HandleAllKeysFailed(c *gin.Context, fuzzyMode bool, lastFailoverError *Fail
 			c.JSON(status, gin.H{"error": string(lastFailoverError.Body)})
 		}
 	} else {
+		if strings.EqualFold(apiType, "Messages") && respondMessagesUpstreamStreamError(c, 500, lastError) {
+			return
+		}
 		errMsg := "未知错误"
 		if lastError != nil {
 			errMsg = lastError.Error()
