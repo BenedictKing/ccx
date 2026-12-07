@@ -497,7 +497,7 @@ func ConvertGeminiStreamToResponses(ctx context.Context, modelName string, origi
 			// 处理工具调用
 			if functionCall := part.Get("functionCall"); functionCall.Exists() {
 				name := functionCall.Get("name").String()
-				args := functionCall.Get("args").Value()
+				args := gjsonValue(functionCall.Get("args"))
 
 				// 使用函数名作为 call_id,与 function_call_output 的 name 字段保持一致
 				argsJSON, _ := JSONMarshal(args)

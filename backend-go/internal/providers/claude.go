@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
+	"github.com/BenedictKing/ccx/internal/converters"
 	"github.com/BenedictKing/ccx/internal/thinkingcache"
 	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -597,7 +598,7 @@ func transformRequestMap(reqMap map[string]interface{}, transform func([]byte) [
 	}
 	normalizedBytes := transform(marshaledReq)
 	var normalized map[string]interface{}
-	if json.Unmarshal(normalizedBytes, &normalized) != nil {
+	if converters.UnmarshalJSONPreserveNumbers(normalizedBytes, &normalized) != nil {
 		return nil
 	}
 	return normalized

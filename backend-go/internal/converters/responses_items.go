@@ -4,7 +4,6 @@ package converters
 // 约定内部优先使用 function_call / function_call_output；legacy tool_* 仅通过兼容路径进入。
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -97,7 +96,7 @@ func parseFunctionCallArguments(arguments string) interface{} {
 	}
 
 	var parsed interface{}
-	if err := json.Unmarshal([]byte(arguments), &parsed); err == nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(arguments), &parsed); err == nil {
 		return parsed
 	}
 

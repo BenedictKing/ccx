@@ -783,22 +783,22 @@ func (st *chatToResponsesState) generateCompletedEvents(originalRequestRawJSON [
 			completed, _ = sjson.Set(completed, "response.previous_response_id", v.String())
 		}
 		if v := req.Get("reasoning"); v.Exists() {
-			completed, _ = sjson.Set(completed, "response.reasoning", v.Value())
+			completed, _ = sjson.Set(completed, "response.reasoning", gjsonValue(v))
 		}
 		if v := req.Get("temperature"); v.Exists() {
 			completed, _ = sjson.Set(completed, "response.temperature", v.Float())
 		}
 		if v := req.Get("tool_choice"); v.Exists() {
-			completed, _ = sjson.Set(completed, "response.tool_choice", v.Value())
+			completed, _ = sjson.Set(completed, "response.tool_choice", gjsonValue(v))
 		}
 		if v := req.Get("tools"); v.Exists() {
-			completed, _ = sjson.Set(completed, "response.tools", v.Value())
+			completed, _ = sjson.Set(completed, "response.tools", gjsonValue(v))
 		}
 		if v := req.Get("top_p"); v.Exists() {
 			completed, _ = sjson.Set(completed, "response.top_p", v.Float())
 		}
 		if v := req.Get("metadata"); v.Exists() {
-			completed, _ = sjson.Set(completed, "response.metadata", v.Value())
+			completed, _ = sjson.Set(completed, "response.metadata", gjsonValue(v))
 		}
 	}
 
@@ -1097,22 +1097,22 @@ func ConvertOpenAIChatToResponsesNonStream(_ context.Context, _ string, original
 			out, _ = sjson.Set(out, "previous_response_id", v.String())
 		}
 		if v := req.Get("reasoning"); v.Exists() {
-			out, _ = sjson.Set(out, "reasoning", v.Value())
+			out, _ = sjson.Set(out, "reasoning", gjsonValue(v))
 		}
 		if v := req.Get("temperature"); v.Exists() {
 			out, _ = sjson.Set(out, "temperature", v.Float())
 		}
 		if v := req.Get("tool_choice"); v.Exists() {
-			out, _ = sjson.Set(out, "tool_choice", v.Value())
+			out, _ = sjson.Set(out, "tool_choice", gjsonValue(v))
 		}
 		if v := req.Get("tools"); v.Exists() {
-			out, _ = sjson.Set(out, "tools", v.Value())
+			out, _ = sjson.Set(out, "tools", gjsonValue(v))
 		}
 		if v := req.Get("top_p"); v.Exists() {
 			out, _ = sjson.Set(out, "top_p", v.Float())
 		}
 		if v := req.Get("metadata"); v.Exists() {
-			out, _ = sjson.Set(out, "metadata", v.Value())
+			out, _ = sjson.Set(out, "metadata", gjsonValue(v))
 		}
 	}
 

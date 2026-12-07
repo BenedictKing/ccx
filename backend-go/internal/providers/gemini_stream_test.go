@@ -2,9 +2,11 @@ package providers
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 func collectStreamEvents(ch <-chan string) []string {
@@ -256,5 +258,73 @@ func TestGeminiHandleStreamResponse_FunctionCallMapsStopReasonToToolUse(t *testi
 	}
 	if strings.HasPrefix(toolUseID, "toolu_") {
 		t.Fatalf("expected Gemini functionCall tool_use id not to use toolu_ prefix, got %q", toolUseID)
+	}
+}
+
+// 回归：Gemini 上游在 HTTP 200 的 SSE 流内返回 {"error":{...}} 时，
+// 改前被当作没有 candidates 的普通 chunk 跳过：预检判成空响应，
+// 或在首块内容之后被当作正常结束并合成 message_stop。
+func TestGeminiHandleStreamResponse_InBandErrorObject(t *testing.T) {
+	cases := []struct {
+		name      string
+		errorJSON string
+	}{
+		{
+			name:      "认证错误",
+			errorJSON: `{"error":{"code":401,"message":"API key not valid. Please pass a valid API key.","status":"UNAUTHENTICATED"}}`,
+		},
+		{
+			name:      "配额错误",
+			errorJSON: `{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}`,
+		},
+		{
+			name:      "普通 5xx",
+			errorJSON: `{"error":{"code":503,"message":"The service is currently unavailable.","status":"UNAVAILABLE"}}`,
+		},
+	}
+	prefixes := []struct {
+		name  string
+		chunk string
+	}{
+		{name: "首块之前出错", chunk: ""},
+		{name: "首块内容之后出错", chunk: `data: {"candidates":[{"content":{"parts":[{"text":"partial answer"}]}}]}` + "\n\n"},
+	}
+	for _, tc := range cases {
+		for _, prefix := range prefixes {
+			t.Run(tc.name+"/"+prefix.name, func(t *testing.T) {
+				body := prefix.chunk + "data: " + tc.errorJSON + "\n\n"
+				provider := &GeminiProvider{}
+				eventChan, errChan, err := provider.HandleStreamResponse(io.NopCloser(strings.NewReader(body)))
+				if err != nil {
+					t.Fatalf("HandleStreamResponse returned error: %v", err)
+				}
+
+				events := collectStreamEvents(eventChan)
+				var streamErr error
+				select {
+				case streamErr = <-errChan:
+				case <-time.After(2 * time.Second):
+					t.Fatalf("流内错误对象必须经 errChan 上报, events=%v", events)
+				}
+				var inBand *UpstreamStreamError
+				if !errors.As(streamErr, &inBand) {
+					t.Fatalf("错误类型 = %T (%v)，期望 *UpstreamStreamError", streamErr, streamErr)
+				}
+				if inBand.RawJSON != tc.errorJSON {
+					t.Fatalf("RawJSON = %q，期望保留原始 data JSON %q", inBand.RawJSON, tc.errorJSON)
+				}
+
+				joined := strings.Join(events, "")
+				if strings.Contains(joined, "message_stop") || strings.Contains(joined, "message_delta") {
+					t.Fatalf("流内错误之后不得合成正常结束事件, events=%v", events)
+				}
+				if prefix.chunk == "" && len(events) != 0 {
+					t.Fatalf("首块之前出错时不应产生任何事件, events=%v", events)
+				}
+				if prefix.chunk != "" && !strings.Contains(joined, "partial answer") {
+					t.Fatalf("出错前已收到的内容必须保留, events=%v", events)
+				}
+			})
+		}
 	}
 }

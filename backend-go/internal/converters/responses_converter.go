@@ -1,7 +1,6 @@
 package converters
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -1070,32 +1069,21 @@ func OpenAICompletionsResponseToResponses(completionsResp map[string]interface{}
 	}, nil
 }
 
-// JSONToMap 将 JSON 字节转为 map
+// JSONToMap 将 JSON 字节转为 map，并保留接口字段中的数字精度。
 func JSONToMap(data []byte) (map[string]interface{}, error) {
 	var result map[string]interface{}
-	err := json.Unmarshal(data, &result)
+	err := UnmarshalJSONPreserveNumbers(data, &result)
 	return result, err
 }
 
-// getIntFromMap 从 map 中安全提取整数值
-// 支持 float64（JSON 反序列化）和 int/int64（内部构造）两种类型
+// getIntFromMap 从 map 中安全提取整数值。
+// JSONInt 同时支持 UseNumber 解码结果和内部构造的数字类型。
 func getIntFromMap(m map[string]interface{}, key string) (int, bool) {
-	v, exists := m[key]
+	value, exists := m[key]
 	if !exists {
 		return 0, false
 	}
-	switch val := v.(type) {
-	case float64:
-		return int(val), true
-	case int:
-		return val, true
-	case int64:
-		return int(val), true
-	case int32:
-		return int(val), true
-	default:
-		return 0, false
-	}
+	return JSONInt(value)
 }
 
 func effectiveCacheCreationTokensInt(cacheCreation, cacheCreation5m, cacheCreation1h int) int {

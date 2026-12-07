@@ -857,3 +857,15 @@ func TestShouldRetryWithNextKey_LocalGatewayModeration(t *testing.T) {
 		})
 	}
 }
+
+// Gemini 对无效 API Key 返回 400 INVALID_ARGUMENT + 固定文案，没有 type/认证类 code，
+// 流式与非流式都只能靠文案识别为认证错误。
+func TestShouldBlacklistKey_GeminiInvalidAPIKeyMessage(t *testing.T) {
+	body := []byte(`{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}`)
+	for _, status := range []int{0, 400} {
+		got := ShouldBlacklistKey(status, body)
+		if !got.ShouldBlacklist || got.Reason != "authentication_error" {
+			t.Fatalf("status=%d: ShouldBlacklistKey = %+v，期望 authentication_error", status, got)
+		}
+	}
+}

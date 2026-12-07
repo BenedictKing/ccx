@@ -48,7 +48,7 @@
 
 - 限流水位达到 50% 进入软跳过；降到 30% 以下并持续 5 分钟后恢复。文本请求可在普通文本池压力达到当前阈值时保留视觉渠道，避免占满图片能力。
 - 不提供按当前配置模拟选择的诊断入口；调度原因与跳过轨迹只从真实请求观测读取（渠道日志详情的调度原因，及复制日志导出的调度轨迹字段），不能用当前配置重放冒充历史。
-- 模型 fallback 策略按用户顺序逐目标执行；显式 `X-Channel` 或加密来源保护会禁用普通模型候选链，防止重试改发其他模型。
+- 模型 fallback 策略按用户顺序逐目标执行；显式 `X-Channel` 或加密来源保护会禁用普通模型候选链，防止重试改发其他模型。加密来源保护对主对话与子代理同样生效：Responses 请求体带 `encrypted_content` 或 `previous_response_id` 时，只以原请求模型在渠道、地址、Key 之间 failover，不进入该模型配置的回退目标（密文只能由原上游解密，换模型必然失败）。不带这两类续轮字段的普通请求仍按候选链执行。
 
 ## 4. 重试、熔断与限速运行逻辑
 
@@ -101,6 +101,7 @@
 | priority、Promotion、亲和      | 数字小者先选；Promotion 只影响普通池；普通亲和可被更优健康渠道覆盖。  |
 | 手动 Resume 与 Promotion       | Resume 只恢复可自动恢复原因的拉黑 Key；人工暂停的渠道点促销不恢复 Key、不改状态并给出提示，熔断 open 的渠道先 Resume 再促销。 |
 | 显式模型 fallback              | 主模型穷尽后才到备用；所有尝试共享次数/时间，第三把超限 Key 不发送。  |
+| 加密续轮与显式模型 fallback      | Responses 请求带 `encrypted_content` 或 `previous_response_id` 时不进入回退目标，只以原模型在渠道/Key 间 failover（主对话与子代理一致）；无续轮字段的请求候选链照常。 |
 | 同渠换 Key/URL 与跨渠道        | 每次正文按当前尝试独立构造，渠道身份、尝试数和失败原因记录准确。      |
 | 熔断与关闭开关                 | open→half-open→closed/open 正确；关闭自动熔断后鉴权/余额/限速仍拦截。 |
 | 限流水位与响应头               | 50%/30%+5 分钟状态正确，冷却不缩短且最长 1 小时，取消排队及时退出。   |
@@ -115,7 +116,7 @@
 
 - 候选过滤与选择：`backend-go/internal/scheduler/select.go`及 `channel_scheduler_test.go`。
 - 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。网关循环、检查点和延迟 tick 回归见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`。恢复后仅 open 的 Key 转 half-open 见 `transitions/recovery.go`、`transitions/recovery_test.go` 及 `metrics` 的 `MoveKeyToHalfOpenIfOpen`。
-- 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。
+- 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。加密续轮关闭模型候选链见 `common/multi_channel_failover.go` 的 `HandleMultiChannelFailoverWithSelectionFilter`（`preserveTraceAffinity` 成立即不采用回退策略，判定入口 `common/responses_affinity.go`）；回归 `common/model_fallback_test.go` 的 `TestResponsesEncryptedContinuationDisablesModelFallbackChain`（主对话带 `encrypted_content` / `previous_response_id` 只尝试原模型，无续轮字段时候选链照常）。仅用本地假渠道验证，未在真实 Codex 客户端复测。
 - 熔断：`metrics/channel_metrics_circuit.go`、`channel_metrics_circuit_breaker_test.go`。
 - 渠道级手动 Resume：`config/channel_resume.go` 的 `ResumeChannelKeys`，由 `handlers/channel_metrics_handler.go` 的 `ResumeChannel` 调用；Promotion 只写促销期见 `config/channel_orchestration.go` 的 `setChannelPromotion`，不恢复 Key 的回归见 `config_channel_orchestration_test.go`。Web 编排区分人工暂停与熔断的回归见 `frontend/src/components/ChannelOrchestration.test.ts`，Desktop 见 `desktop/frontend/src/components/console/ChannelManager.test.ts`；仅做组件测试，未在真实界面目测。
 - 主动限速：`ratelimit/limiter.go`、`hints.go`、`keypool/keyconfig.go`及包内测试。Messages 假上游覆盖按 Key 独立计数、共享配额组、已有与新对话分流。原生 Responses WebSocket 和上游 compact 的独立传输路径不在此规则内。智谱 429/1308 的出站次数、共享配额组和 5xx 渠道退避见 `upstream_failover_test.go` 的本地假上游测试；未再次请求真实上游。

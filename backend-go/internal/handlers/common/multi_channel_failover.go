@@ -141,7 +141,8 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 	targets := []string{model}
 	policy := channelScheduler.ModelFallbackPolicy(kind, model, c.Param("routePrefix"), cfg)
 	// 加密续轮必须固定成功来源的实际模型，不走普通模型候选链。
-	if (subagentPolicyActive && preserveTraceAffinity) || c.GetHeader("X-Channel") != "" {
+	// 主对话与子代理同样适用：密文只能由原上游解密，换到回退目标必然失败。
+	if preserveTraceAffinity || c.GetHeader("X-Channel") != "" {
 		policy = nil
 	}
 	if policy != nil {

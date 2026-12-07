@@ -16,7 +16,7 @@ func buildCodexToolContextFromRequest(originalRequestRawJSON []byte) CodexToolCo
 	if tools := req.Get("tools"); tools.Exists() && tools.IsArray() {
 		rawTools := make([]interface{}, 0, len(tools.Array()))
 		for _, t := range tools.Array() {
-			rawTools = append(rawTools, t.Value())
+			rawTools = append(rawTools, gjsonValue(t))
 		}
 		return BuildCodexToolContextFromRaw(rawTools)
 	}

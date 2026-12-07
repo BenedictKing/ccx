@@ -248,3 +248,66 @@ func TestBuildStreamErrorEventKeepsUpstreamDetail(t *testing.T) {
 		t.Fatalf("断流错误应保持 stream_error 类型, got %s", got)
 	}
 }
+
+// Gemini 错误对象没有 type 字段，只有数值 code 与 status：按 status 归入同一词汇表。
+// 改前 UNAUTHENTICATED / PERMISSION_DENIED 在文案未命中时不会拉黑 Key，最终错误体 type 退化为数值 code。
+func TestClassifyUpstreamStreamDataError_GeminiStatus(t *testing.T) {
+	tests := []struct {
+		name      string
+		rawJSON   string
+		wantBlack string
+		wantType  string
+	}{
+		{
+			name:      "UNAUTHENTICATED 按认证类拉黑",
+			rawJSON:   `{"error":{"code":401,"message":"Request had invalid authentication credentials.","status":"UNAUTHENTICATED"}}`,
+			wantBlack: "authentication_error",
+			wantType:  "authentication_error",
+		},
+		{
+			name:      "PERMISSION_DENIED 按权限类拉黑",
+			rawJSON:   `{"error":{"code":403,"message":"The caller does not have permission","status":"PERMISSION_DENIED"}}`,
+			wantBlack: "permission_error",
+			wantType:  "permission_error",
+		},
+		{
+			name:      "RESOURCE_EXHAUSTED 的配额文案按余额类拉黑",
+			rawJSON:   `{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}`,
+			wantBlack: "insufficient_balance",
+			wantType:  "insufficient_balance",
+		},
+		{
+			name:     "INVALID_ARGUMENT 不按状态名终态，仍可 failover",
+			rawJSON:  `{"error":{"code":400,"message":"Request contains an invalid argument.","status":"INVALID_ARGUMENT"}}`,
+			wantType: "INVALID_ARGUMENT",
+		},
+		{
+			name:     "UNAVAILABLE 可 failover，错误体 type 使用 status",
+			rawJSON:  `{"error":{"code":503,"message":"The service is currently unavailable.","status":"UNAVAILABLE"}}`,
+			wantType: "UNAVAILABLE",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ClassifyUpstreamStreamDataError(providers.NewUpstreamStreamError(tt.rawJSON))
+			if tt.wantBlack != "" {
+				var blErr *ErrBlacklistKey
+				if !errors.As(got, &blErr) || blErr.Reason != tt.wantBlack {
+					t.Fatalf("got %#v, want ErrBlacklistKey(%s)", got, tt.wantBlack)
+				}
+			} else {
+				var dataErr *UpstreamStreamDataError
+				if !errors.As(got, &dataErr) || !errors.Is(got, ErrEmptyStreamResponse) {
+					t.Fatalf("got %#v, want 可 failover 的 UpstreamStreamDataError", got)
+				}
+			}
+			errType, message, ok := upstreamStreamErrorDetail(got)
+			if !ok || errType != tt.wantType {
+				t.Fatalf("upstreamStreamErrorDetail type = %q (ok=%v)，期望 %q", errType, ok, tt.wantType)
+			}
+			if message == "" || strings.HasPrefix(message, "{") {
+				t.Fatalf("错误体 message 应为上游原始 message，got %q", message)
+			}
+		})
+	}
+}

@@ -878,6 +878,11 @@ func chatErrorResponse(c *gin.Context, statusCode int, message string, code stri
 // handleAllChannelsFailed 处理所有渠道失败的情况
 func handleAllChannelsFailed(c *gin.Context, failoverErr *common.FailoverError, lastError error) {
 	if failoverErr != nil {
+		// 跨协议上游：按入口协议包装错误体；原生路径原样透传上游正文
+		if wrapped, ok := failoverErr.ClientBody(failoverErr.Status); ok {
+			c.Data(failoverErr.Status, "application/json", wrapped)
+			return
+		}
 		c.Data(failoverErr.Status, "application/json", failoverErr.Body)
 		return
 	}
@@ -893,6 +898,11 @@ func handleAllChannelsFailed(c *gin.Context, failoverErr *common.FailoverError, 
 // handleAllKeysFailed 处理所有 Key 失败的情况
 func handleAllKeysFailed(c *gin.Context, failoverErr *common.FailoverError, lastError error) {
 	if failoverErr != nil {
+		// 跨协议上游：按入口协议包装错误体；原生路径原样透传上游正文
+		if wrapped, ok := failoverErr.ClientBody(failoverErr.Status); ok {
+			c.Data(failoverErr.Status, "application/json", wrapped)
+			return
+		}
 		c.Data(failoverErr.Status, "application/json", failoverErr.Body)
 		return
 	}

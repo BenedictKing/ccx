@@ -3,6 +3,8 @@ package providers
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/BenedictKing/ccx/internal/converters"
 )
 
 // sanitizeClaudeToolInput 用于修复上游模型偶发输出的“可选字段空字符串”问题。
@@ -31,7 +33,7 @@ func sanitizeClaudeToolArgsJSON(toolName string, argsJSON string) string {
 	}
 
 	var input interface{}
-	if err := json.Unmarshal([]byte(argsJSON), &input); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers([]byte(argsJSON), &input); err != nil {
 		return argsJSON
 	}
 

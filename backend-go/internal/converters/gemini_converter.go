@@ -606,7 +606,7 @@ func JSONMarshal(v interface{}) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-// JSONUnmarshal JSON 反序列化包装函数
+// JSONUnmarshal JSON 反序列化包装函数，保留接口字段中的数字精度。
 func JSONUnmarshal(data []byte, v interface{}) error {
-	return json.Unmarshal(data, v)
+	return UnmarshalJSONPreserveNumbers(data, v)
 }
