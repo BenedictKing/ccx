@@ -302,3 +302,78 @@ func TestResolveSubagentRoutingAppliesOnlyToExactPoolRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestSubagentRoutingRevisionIgnoresRuntimeOnlyFields(t *testing.T) {
+	base := Config{ResponsesUpstream: []UpstreamConfig{{Name: "a", ChannelUID: "uid-a", Status: "active", APIKeys: []string{"k1"}}}}
+	revision := SubagentRoutingRevision(base, "responses")
+
+	runtime := base.deepCopy()
+	runtime.ResponsesUpstream[0].APIKeys = []string{"k1", "k2"}
+	runtime.ResponsesUpstream[0].BaseURL = "https://changed.example"
+	if got := SubagentRoutingRevision(runtime, "responses"); got != revision {
+		t.Fatal("Key/地址等与子代理视图无关的字段不应改变 revision")
+	}
+	for name, mutate := range map[string]func(*UpstreamConfig){
+		"name":     func(u *UpstreamConfig) { u.Name = "renamed" },
+		"status":   func(u *UpstreamConfig) { u.Status = "disabled" },
+		"priority": func(u *UpstreamConfig) { u.Priority = 9 },
+		"group":    func(u *UpstreamConfig) { u.SiteGroup = "vip" },
+	} {
+		changed := base.deepCopy()
+		mutate(&changed.ResponsesUpstream[0])
+		if SubagentRoutingRevision(changed, "responses") == revision {
+			t.Fatalf("%s 变化应改变 revision", name)
+		}
+	}
+}
+
+func TestSubagentRoutingSavePreservesStandbyEntries(t *testing.T) {
+	cm := newSubagentRoutingTestManager(t, Config{ResponsesUpstream: []UpstreamConfig{
+		{Name: "a", ChannelUID: "uid-a", Status: "active", APIKeys: []string{"k"}},
+		{Name: "standby", ChannelUID: "uid-s", Status: "active", APIKeys: []string{"k"}},
+		{Name: "b", ChannelUID: "uid-b", Status: "active", APIKeys: []string{"k"}},
+	}})
+	view, err := cm.GetSubagentRouting("responses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err = cm.UpdateSubagentRouting("responses", view.Revision, SubagentRoutingPolicy{Channels: []SubagentRoutingChannel{
+		{ChannelUID: "uid-a", Enabled: true}, {ChannelUID: "uid-s", Enabled: false}, {ChannelUID: "uid-b", Enabled: true},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cm.SetResponsesChannelStatus(1, "disabled"); err != nil {
+		t.Fatal(err)
+	}
+	view, err = cm.GetSubagentRouting("responses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 面板只提交可见渠道并交换顺序；备用池条目保留原参与状态与相对位置。
+	if _, err := cm.UpdateSubagentRouting("responses", view.Revision, SubagentRoutingPolicy{Channels: []SubagentRoutingChannel{
+		{ChannelUID: "uid-b", Enabled: true}, {ChannelUID: "uid-a", Enabled: true},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	policy, _ := SubagentRoutingForConfig(cm.GetConfig(), "responses")
+	want := []SubagentRoutingChannel{{ChannelUID: "uid-b", Enabled: true}, {ChannelUID: "uid-s", Enabled: false}, {ChannelUID: "uid-a", Enabled: true}}
+	if len(policy.Channels) != len(want) {
+		t.Fatalf("unexpected policy: %+v", policy.Channels)
+	}
+	for i := range want {
+		if policy.Channels[i] != want[i] {
+			t.Fatalf("unexpected policy: %+v", policy.Channels)
+		}
+	}
+	if err := cm.SetResponsesChannelStatus(1, "active"); err != nil {
+		t.Fatal(err)
+	}
+	view, err = cm.GetSubagentRouting("responses")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Channels) != 3 || view.Channels[1].ChannelUID != "uid-s" || view.Channels[1].Enabled {
+		t.Fatalf("移出备用池后应沿用原设置: %+v", view.Channels)
+	}
+}

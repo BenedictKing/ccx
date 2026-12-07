@@ -23,17 +23,19 @@
 - 与普通请求列表一致采用自动保存：拖拽调整顺序结束、切换参与开关后立即以当前 revision 写回完整可见策略，不提供保存/取消按钮与离开确认；Web 序列标题旁提示“拖拽调整优先级，自动保存”，保存中显示进度。
 - 策略未激活时额外显示“启用”按钮，可不做任何调整直接激活当前草稿；任一自动保存也会激活策略。
 - 未启用任何渠道时显示警示但允许保存；无渠道时展示空态。
-- 首次加载显示骨架；错误可关闭；保存期间锁定开关、拖拽与重新加载，防止并发提交。
+- 首次加载显示骨架；Web/Desktop 错误均可关闭；保存期间锁定开关、拖拽与重新加载，防止并发提交。
 - 自动保存失败时回滚到最近一次服务端视图并提示错误；过期 revision（409）先读回最新配置再提示用户重新调整。
 - 搜索时禁止拖拽，避免可见子集覆盖完整顺序；Web/Desktop 提供键盘可操作的参与开关，窄屏不依赖横向表格。
-- 后台刷新在无保存进行时直接采用服务端视图；保存发起后到达的旧刷新结果被丢弃。
+- 后台刷新：Web/Desktop 仅在当前协议渠道列表中影响子代理视图的字段（UID、名称、服务类型、状态、优先级、分组、倍率）变化时重新读取，dashboard 轮询本身不触发读取；拖拽进行中、保存中或已有读取进行时跳过，无保存进行时直接采用服务端视图；保存发起后到达的旧刷新结果被丢弃。
 
 配置形如 `subagentRouting[protocol].channels[{channelUid,enabled}]`（有序）。策略不存在表示未激活并兼容旧行为；首次自动保存或点击“启用”后才激活。
 
 管理接口为 `GET/PUT /api/{type}/channels/subagent-routing`：
 
 - GET 返回策略、可见渠道和 revision，不返回真实 Key。
+- revision 只覆盖影响子代理视图与校验的内容：本协议各渠道的 UID、名称、服务类型、状态、优先级、分组与倍率（保持渠道顺序），以及策略与激活状态。Key、促销、价格快照等运行时写盘不改变 revision，避免自动保存无故 409。
 - PUT 校验 revision、UID 属于本协议且互不重复；过期 revision 返回 409，不能覆盖他人修改。
+- 已激活策略中属于备用池、且未出现在本次 PUT 的条目由服务端保留原参与状态与相对位置（可见条目按提交顺序依次填入原可见位置，新提交的条目追加在末尾）；渠道移出备用池后沿用原设置，不重置为参与。
 - 保存以配置锁内副本完成校验和写盘，成功后返回服务端真实视图；新增渠道默认参与，删除渠道清理引用。
 - 已退役的 `subagentRouting[protocol].model` 与渠道级 `subagentModel` 字段：配置加载时忽略并记录 `[Config-Subagent]` 警告，下次写盘不再输出；管理接口收到这些字段时静默忽略。旧驾驶舱及 override API 不再提供。
 
@@ -72,10 +74,11 @@
 - 获取 provider 和转换请求不创建会话管理器或启动后台任务。无本地历史的首轮可直接转换，原生续轮将 ID 交给上游。跨协议续轮需要本地历史时，未注入管理器与未命中 ID 均返回既有的查找失败。普通 Responses 请求的 `store:false` 跳过本轮会话回写。
 - 流式路径收集 input/output items，包括完整 `encrypted_content`；即使客户端中途断连也按实现完成必要会话回写，读取会话返回深拷贝。
 - 原生续轮保留 `previous_response_id`；跨协议或本地 compact 才从快照重建/压缩历史，辅助调用关联原请求但不重复计为默认业务请求。
+- `/v1/responses/compact` 与 Responses HTTP 使用同一会话标识、角色识别和子代理策略：精确子代理与旁路角色进入子代理池，池耗尽时退回普通池；请求体含 `encrypted_content` 或 `previous_response_id` 时按来源保护选渠道，子代理不退回普通池。compact 成功只按路由角色写 Trace 亲和与会话活跃信息，不写入或覆盖成功来源；原生 compact 发送原始请求体，固定来源时仅固定渠道与 BaseURL。
 
 ### 成功来源与 Trace 亲和
 
-- 成功来源记录渠道 UID、调用时 index/name、请求模型、实际模型、BaseURL 和 serviceType；旧记录允许缺新增字段。
+- 成功来源记录渠道 UID、调用时 index/name、请求模型、实际模型、BaseURL 和 serviceType；旧记录允许缺新增字段。成功来源按路由角色隔离（主对话 / subagent / security_monitor / session_naming，`main` 与空角色共用主对话来源），只由带实际模型的成功记录写入完整字段；会话追踪（含 compact）仅在来源渠道变化时写入基础条目（index/名称），同一渠道保留已有完整记录，不得降级为缺少 UID/模型的条目。
 - `conversation_state.json` 持久保存会话标识、标题/最近用户消息、recap、状态和成功来源；默认闲置 1 小时标记 idle、24 小时过期，停止时 flush。
 - 普通 Trace 亲和保存在内存，默认 30 分钟无活动过期；按路由角色隔离（主对话 / subagent / security_monitor / session_naming，`main` 与空角色共用主对话亲和），上下文桶也隔离，避免大上下文来源污染小请求。
 - 子代理加密续轮按成功记录固定渠道 UID、实际模型和记录的 BaseURL，HTTP 与 WebSocket 重连共用此规则。首轮若退回普通池，续轮仍固定到该普通池来源，无需该渠道参与子代理池。来源被关闭、当前适用的池策略不再允许或兼容性无法证明时明确失败，不跨渠道发送密文、不降为普通文本、不静默改发其他模型。
@@ -93,7 +96,7 @@
 - 首次保存才激活新策略。加载失败不得提交空策略；自动保存失败回滚到服务端视图，过期 revision 自动重新加载后由用户重新调整。
 - 新增渠道默认参与子代理序列；普通渠道改名、重排、复制和 Key 变更不得改变子代理 UID 序列。
 - 普通 `suspended`、Key 禁用、熔断和限速仍是共享硬限制；子代理参与开关与普通请求开关独立，但不能绕过普通请求的备用池状态。
-- 普通请求中设为 `disabled` 的备用池渠道不出现在子代理列表，也不属于子代理候选集合；迁移草稿、激活策略、保存视图和调度候选必须使用同一过滤规则，面板保存只写回可见渠道。
+- 普通请求中设为 `disabled` 的备用池渠道不出现在子代理列表，也不属于子代理候选集合；迁移草稿、激活策略、保存视图和调度候选必须使用同一过滤规则，面板保存只写回可见渠道，服务端保留已激活策略中备用池条目的参与状态与相对位置。
 - 策略修改后新任务使用新配置；已有加密续轮仍须满足来源兼容。不得通过删除会话、密文或成功来源来“修复”无候选。
 - 驾驶舱页面、导航、会话级人工排序及 `/api/conversations` 已删除；保留 conversation tracker 仅用于日志关联、成功来源和加密续聊，不代表人工驾驶舱仍存在。
 - `conversation_state.json` 含最近消息/标题等敏感元数据，`thinking_cache.db` 含思考或加密推理快照，文件权限、备份和删除必须与业务数据同级处理。
@@ -134,3 +137,5 @@
 - 2026-12-04 验证：两端 `vue-tsc`、生产构建和定向组件测试通过，Desktop 全量 vitest 178 项通过；Web 全量 vitest 452/453 项通过，唯一失败为本任务未修改的 `edit-channel/ModelMappingSection.test.ts` 按钮 `disabled` 属性断言。改动文件 ESLint 0 error，保留 `ChannelOrchestration.vue` 既有 3 个未使用变量 warning。真实浏览器核对 Claude 子代理页桌面与 390px 窄屏的活动柱、实时刷新和无横向溢出，并核对普通请求页共享组件未回归；未验证原生 Wails 窗口或真实上游请求。
 - 2026-12-04 实现差异（子代理活动柱过滤）：`RequestRecord` 新增内存字段 `Subagent`，`upstream_failover.go` 在建连计数时按 `ccxSubagentRoutingApplied` 标记；dashboard 对文本协议额外返回 `subagentRecentActivity`（`metrics.GetSubagentRecentActivityMultiURL`），Web `ChannelsView.vue` 与 Desktop `ChannelManager.vue` 改为向子代理面板传入该字段。
 - 2026-12-04 验证（子代理活动柱过滤）：`go vet` 与 `go test ./internal/metrics/ ./internal/handlers/...` 通过（新增 `TestGetSubagentRecentActivityMultiURL_OnlyCountsSubagentRequests`），两端 `vue-tsc` 通过，Desktop `ChannelManager.test.ts` 新增子代理面板活动来源断言并通过，Web `SubagentRoutingPanel` 与 store 测试通过；未在真实浏览器或真实上游中验证。
+- 2026-12-07 实现差异（状态树审查修复）：`responses/compact.go` 改用与主入口相同的会话标识与角色识别，多渠道 compact 经 `SelectChannelWithOptions` 应用子代理池、普通池退回与加密来源保护，按路由角色写 Trace 亲和；`conversation/tracker.go` 成功来源按四类路由角色隔离，同渠道追踪不再降级完整来源；`config/subagent_routing.go` 的 revision 改为只投影视图相关字段，保存时保留备用池条目的参与状态与相对位置；Web/Desktop 面板后台刷新改为按渠道字段签名触发并在拖拽时跳过，Desktop 新增后台刷新、可关闭错误与 409 读回后的序号校验。
+- 2026-12-07 验证：`go vet ./...`、`go test ./...` 通过（新增 `config/subagent_routing_test.go` 的 revision 与备用池保留用例、`conversation/successful_channel_test.go` 的同渠道保留与旁路角色隔离用例、`responses/compact_subagent_test.go`）；Web 全量 vitest 462 项、Desktop 全量 vitest 188 项、两端 `vue-tsc` 与 Web 生产构建通过，Web 改动文件 ESLint 0 error（Desktop 前端无 ESLint 配置）。未在真实浏览器、Wails 窗口或真实 Codex 子代理 compact 中验证。

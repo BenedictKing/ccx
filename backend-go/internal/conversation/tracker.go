@@ -207,7 +207,12 @@ func (ct *ConversationTracker) TrackWithStatusAndMessages(kind, userID, model st
 		if conv.SuccessfulChannels == nil {
 			conv.SuccessfulChannels = make(map[string]SuccessfulChannel)
 		}
-		conv.SuccessfulChannels[affinityRole(agentRole)] = SuccessfulChannel{ChannelEntry: ChannelEntry{ChannelIndex: channelIndex, ChannelName: channelName}}
+		// 同一渠道保留 RecordSuccessfulChannel 写入的完整来源（UID/实际模型/BaseURL），
+		// 避免 compact 等只追踪会话的调用把它降级为缺字段条目，导致加密续轮无法固定来源。
+		role := affinityRole(agentRole)
+		if previous, ok := conv.SuccessfulChannels[role]; !ok || previous.ChannelName != channelName {
+			conv.SuccessfulChannels[role] = SuccessfulChannel{ChannelEntry: ChannelEntry{ChannelIndex: channelIndex, ChannelName: channelName}}
+		}
 	}
 
 	// 角色观测：subagent 单独累计，主对话记录主渠道
@@ -435,9 +440,10 @@ func (ct *ConversationTracker) RecordSuccessfulChannel(kind, userID, agentRole s
 	ct.dirty = true
 }
 
+// affinityRole 与 Trace 亲和一致按路由角色隔离成功来源；main 与空角色共用主对话来源。
 func affinityRole(agentRole string) string {
-	if agentRole == "subagent" {
-		return "subagent"
+	if types.UsesSubagentPool(agentRole) {
+		return agentRole
 	}
 	return "main"
 }

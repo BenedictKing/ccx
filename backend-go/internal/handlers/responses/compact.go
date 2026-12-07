@@ -69,13 +69,15 @@ func CompactHandler(
 			return
 		}
 
-		// 提取对话标识用于 Trace 亲和性
-		userID := common.ExtractConversationID(c, bodyBytes)
+		// 与 Responses 主入口使用同一会话标识和角色识别，保证亲和与成功来源可互相读取。
+		userID := utils.ExtractUnifiedSessionID(c, common.NormalizeMetadataUserID(bodyBytes))
+		agentCtx := utils.ExtractAgentContext(c, bodyBytes)
+		c.Set("agentContext", agentCtx)
 		var compactReq types.ResponsesRequest
 		if len(bodyBytes) > 0 {
 			_ = json.Unmarshal(bodyBytes, &compactReq)
 		}
-		common.SetRequestLogContext(c, userID, countResponsesUserMessages(compactReq.Input))
+		common.SetRequestLogContextWithAgent(c, userID, countResponsesUserMessages(compactReq.Input), agentCtx)
 
 		// 检查是否为多渠道模式
 		isMultiChannel := common.ShouldUseMultiChannel(c, channelScheduler, scheduler.ChannelKindResponses)
@@ -177,40 +179,76 @@ func handleMultiChannelCompact(
 	userID string,
 ) {
 	failedChannels := make(map[int]bool)
-	maxAttempts := channelScheduler.GetActiveChannelCount(scheduler.ChannelKindResponses)
 	var lastErr *compactError
 	var selectionErr error
 	requestModel := extractCompactRequestModel(bodyBytes)
 	channelLogStore := channelScheduler.GetChannelLogStore(scheduler.ChannelKindResponses)
 
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		selection, err := channelScheduler.SelectChannel(c.Request.Context(), userID, failedChannels, scheduler.ChannelKindResponses, requestModel, c.Param("routePrefix"), c.GetHeader("X-Channel"))
-		if err != nil {
-			selectionErr = err
-			break
+	agentCtx := common.AgentContextFromGin(c)
+	agentRole, agentConfidence := "", ""
+	if agentCtx != nil {
+		agentRole, agentConfidence = agentCtx.RoutingRole(), agentCtx.Confidence
+	}
+	// compact 与普通 Responses 请求共用子代理策略和加密来源保护，避免越出子代理池或跨上游重放密文。
+	cfg := channelScheduler.ConfigSnapshot()
+	preserveTraceAffinity := common.RequiresResponsesSourceAffinity(bodyBytes)
+	subagentRouting, applySubagentRouting := config.ResolveSubagentRouting(cfg, string(scheduler.ChannelKindResponses), agentRole, agentConfidence)
+	phases := []bool{applySubagentRouting}
+	if common.SubagentPoolFallbackAllowed(c, subagentRouting, applySubagentRouting, preserveTraceAffinity) {
+		phases = append(phases, false)
+	}
+
+	for phaseIndex, applyPhase := range phases {
+		if phaseIndex > 0 {
+			common.RequestLogf(c, "[Compact-SubagentFallback] 子代理渠道池无可用渠道或均已失败，按普通请求改用普通渠道池")
 		}
-
-		upstream := selection.Upstream
-		channelIndex := selection.ChannelIndex
-
-		// 每个渠道尝试所有 key
-		success, successKey, compactErr := tryCompactChannelWithAllKeys(c, upstream, channelIndex, requestModel, cfgManager, channelScheduler, channelLogStore, bodyBytes, envCfg, sessionManager)
-		if success {
-			// 只有真正成功的请求才设置 Trace 亲和
-			if successKey != "" {
-				channelScheduler.SetTraceAffinity(userID, channelIndex, scheduler.ChannelKindResponses)
-				channelName := ""
-				if upstream != nil {
-					channelName = upstream.Name
-				}
-				channelScheduler.TrackConversation(scheduler.ChannelKindResponses, userID, requestModel, channelIndex, channelName, "", "", 0, "", common.AgentContextFromGin(c))
+		common.SetSubagentRoutingContext(c, applyPhase, applySubagentRouting && !applyPhase)
+		maxAttempts := channelScheduler.GetActiveChannelCount(scheduler.ChannelKindResponses, cfg)
+		if applyPhase && subagentRouting != nil {
+			maxAttempts = max(len(subagentRouting.Channels), 1)
+		}
+		for attempt := 0; attempt < maxAttempts; attempt++ {
+			selection, err := channelScheduler.SelectChannelWithOptions(c.Request.Context(), scheduler.SelectionOptions{
+				UserID:                userID,
+				FailedChannels:        failedChannels,
+				Kind:                  scheduler.ChannelKindResponses,
+				Model:                 requestModel,
+				RoutePrefix:           c.Param("routePrefix"),
+				ChannelName:           c.GetHeader("X-Channel"),
+				PreserveTraceAffinity: preserveTraceAffinity,
+				AgentRole:             agentRole,
+				AgentConfidence:       agentConfidence,
+				SubagentRouting:       subagentRouting,
+				ApplySubagentRouting:  applyPhase,
+				ConfigSnapshot:        &cfg,
+			})
+			if err != nil {
+				selectionErr = err
+				break
 			}
-			return
-		}
 
-		failedChannels[channelIndex] = true
-		if compactErr != nil {
-			lastErr = compactErr
+			upstream := selection.Upstream
+			channelIndex := selection.ChannelIndex
+
+			// 每个渠道尝试所有 key
+			success, successKey, compactErr := tryCompactChannelWithAllKeys(c, upstream, channelIndex, requestModel, cfgManager, channelScheduler, channelLogStore, bodyBytes, envCfg, sessionManager)
+			if success {
+				// 只有真正成功的请求才按路由角色设置 Trace 亲和；compact 不写成功来源。
+				if successKey != "" {
+					channelScheduler.SetTraceAffinityForRequirement(userID, channelIndex, scheduler.ChannelKindResponses, agentRole, nil)
+					channelName := ""
+					if upstream != nil {
+						channelName = upstream.Name
+					}
+					channelScheduler.TrackConversation(scheduler.ChannelKindResponses, userID, requestModel, channelIndex, channelName, "", "", 0, agentRole, agentCtx)
+				}
+				return
+			}
+
+			failedChannels[channelIndex] = true
+			if compactErr != nil {
+				lastErr = compactErr
+			}
 		}
 	}
 

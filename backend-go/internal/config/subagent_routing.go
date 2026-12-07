@@ -118,13 +118,36 @@ func ResolveSubagentRouting(cfg Config, protocol, agentRole, confidence string) 
 	return policy, types.UsesSubagentPool(agentRole) && confidence == "exact"
 }
 
+// subagentRevisionChannel 只投影影响子代理视图与校验的渠道字段；
+// Key、促销、价格快照等运行时写盘不应让自动保存无故 409。
+type subagentRevisionChannel struct {
+	ChannelUID      string   `json:"channelUid"`
+	Name            string   `json:"name"`
+	ServiceType     string   `json:"serviceType"`
+	Status          string   `json:"status"`
+	EffectiveState  string   `json:"effectiveState"`
+	Priority        int      `json:"priority"`
+	SiteGroup       string   `json:"siteGroup,omitempty"`
+	GroupMultiplier *float64 `json:"groupMultiplier,omitempty"`
+}
+
 func SubagentRoutingRevision(cfg Config, protocol string) string {
 	policy, activated := SubagentRoutingForConfig(cfg, protocol)
+	upstreams := UpstreamsForProtocol(cfg, protocol)
+	channels := make([]subagentRevisionChannel, 0, len(upstreams))
+	for i := range upstreams {
+		upstream := &upstreams[i]
+		channels = append(channels, subagentRevisionChannel{
+			ChannelUID: upstream.ChannelUID, Name: upstream.Name, ServiceType: upstream.ServiceType,
+			Status: GetChannelStatus(upstream), EffectiveState: GetChannelEffectiveState(upstream),
+			Priority: GetChannelPriority(upstream, i), SiteGroup: upstream.SiteGroup, GroupMultiplier: upstream.GroupMultiplier,
+		})
+	}
 	data, _ := json.Marshal(struct {
-		Upstreams []UpstreamConfig       `json:"upstreams"`
-		Policy    *SubagentRoutingPolicy `json:"policy"`
-		Activated bool                   `json:"activated"`
-	}{UpstreamsForProtocol(cfg, protocol), policy, activated})
+		Channels  []subagentRevisionChannel `json:"channels"`
+		Policy    *SubagentRoutingPolicy    `json:"policy"`
+		Activated bool                      `json:"activated"`
+	}{channels, policy, activated})
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
@@ -222,7 +245,7 @@ func (cm *ConfigManager) UpdateSubagentRouting(protocol, revision string, policy
 		seen[uid] = struct{}{}
 		policy.Channels[i].ChannelUID = uid
 	}
-	policy.Channels = append([]SubagentRoutingChannel(nil), policy.Channels...)
+	policy.Channels = preserveHiddenSubagentChannels(cm.config, protocol, append([]SubagentRoutingChannel(nil), policy.Channels...))
 	next := cm.config.deepCopy()
 	if next.SubagentRouting == nil {
 		next.SubagentRouting = make(map[string]SubagentRoutingPolicy)
@@ -232,6 +255,38 @@ func (cm *ConfigManager) UpdateSubagentRouting(protocol, revision string, policy
 		return SubagentRoutingView{}, err
 	}
 	return BuildSubagentRoutingView(cm.config, protocol)
+}
+
+// preserveHiddenSubagentChannels 保留已激活策略中未提交的备用池条目及其相对位置：
+// 面板只提交可见渠道，其余原位置按提交顺序依次填入，多出的提交条目追加在末尾。
+func preserveHiddenSubagentChannels(cfg Config, protocol string, submitted []SubagentRoutingChannel) []SubagentRoutingChannel {
+	previous, activated := SubagentRoutingForConfig(cfg, protocol)
+	if !activated {
+		return submitted
+	}
+	hidden := make(map[string]struct{})
+	upstreams := UpstreamsForProtocol(cfg, protocol)
+	for i := range upstreams {
+		if GetChannelStatus(&upstreams[i]) == "disabled" {
+			hidden[upstreams[i].ChannelUID] = struct{}{}
+		}
+	}
+	for _, entry := range submitted {
+		delete(hidden, entry.ChannelUID)
+	}
+	merged := make([]SubagentRoutingChannel, 0, len(previous.Channels)+len(submitted))
+	next := 0
+	for _, entry := range previous.Channels {
+		if _, ok := hidden[entry.ChannelUID]; ok {
+			merged = append(merged, entry)
+			continue
+		}
+		if next < len(submitted) {
+			merged = append(merged, submitted[next])
+			next++
+		}
+	}
+	return append(merged, submitted[next:]...)
 }
 
 func appendSubagentChannelLocked(cfg *Config, protocol, uid string) {
