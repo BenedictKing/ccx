@@ -1,4 +1,5 @@
 import { ref, computed, watch } from 'vue'
+import { useStatus } from '@/composables/useStatus'
 import { useDesktopActivity } from '@/composables/useDesktopActivity'
 import { isChannelIdentityConflict, useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
@@ -57,6 +58,8 @@ const dashboardCache = ref<Record<ChannelType, DashboardCache>>({
 })
 
 const isPingingAll = ref(false)
+const pingingChannels = ref(new Set<string | number>())
+const pingError = ref('')
 const refreshError = ref('')
 
 // 渠道列表按协议记录首次加载状态，区分四种呈现：
@@ -75,9 +78,11 @@ const incompletePlacement = ref<Partial<Record<ChannelType, string>>>({})
 const readsByType: Partial<Record<ChannelType, Promise<string | undefined>>> = {}
 let pingVisit = 0
 
-watch([activeTab, useDesktopActivity().isConsoleChannelsActive], () => {
+watch([activeTab, useDesktopActivity().isConsoleChannelsActive, () => useStatus().status.value.running], () => {
   pingVisit++
   isPingingAll.value = false
+  pingingChannels.value.clear()
+  pingError.value = ''
   refreshError.value = ''
 }, { flush: 'sync' })
 
@@ -188,14 +193,14 @@ export type SaveChannelResult =
 async function saveChannel(
   payload: Omit<Channel, 'index' | 'latency' | 'status'>,
   editingIndex: number | null,
-  options?: { isQuickAdd?: boolean; expectedChannelUid?: string },
+  options?: { isQuickAdd?: boolean; expectedChannelUid?: string; editPatch?: Partial<Channel> },
   channelType: ChannelType = activeTab.value,
 ): Promise<SaveChannelResult> {
   const typeApi = getChannelTypeApi(channelType)
   if (editingIndex !== null) {
     // 编辑弹窗打开期间列表仍会刷新，身份必须用打开时的渠道 UID，不能在保存时按下标重新查找。
     try {
-      await typeApi.updateChannel(editingIndex, payload, options?.expectedChannelUid)
+      await typeApi.updateChannel(editingIndex, options?.editPatch ?? payload, options?.expectedChannelUid)
     } catch (err) {
       if (!isChannelIdentityConflict(err)) throw err
       await refreshChannelsAfterConflict(channelType)
@@ -253,29 +258,42 @@ function firstDashboard(tab: ChannelType, visit: number) {
   })
 }
 
-async function pingChannel(channelId: number) {
+async function pingChannel(channelId: number, channelUID?: string) {
   const visit = pingVisit
   const tab = activeTab.value
-  const first = firstDashboard(tab, visit)
-  if (first) await first
-  if (visit !== pingVisit) return
-
-  const target = captureChannelPingTargets(channelsByType.value[tab].channels).get(channelId)
-  if (!target) return
-  const result = await getChannelTypeApi(tab).pingChannel(channelId)
-  if (visit !== pingVisit) return
-  const current = uniqueChannelsByIdentity(channelsByType.value[tab].channels)
-  const channel = resolveChannelPingTarget(current, target, channelId, result)
-  if (!channel) return
-  applyPingResult(channel, result, Date.now())
-  return result
+  const key = channelUID || channelId
+  if (isPingingAll.value || pingingChannels.value.has(key)) return
+  pingingChannels.value.add(key)
+  pingError.value = ''
+  try {
+    const first = firstDashboard(tab, visit)
+    if (first) await first
+    if (visit !== pingVisit) return
+    const target = captureChannelPingTargets(channelsByType.value[tab].channels).get(channelId)
+    if (!target || (channelUID && target.identity !== `uid:${channelUID}`)) return
+    const result = await getChannelTypeApi(tab).pingChannel(channelId)
+    if (visit !== pingVisit) return
+    const current = uniqueChannelsByIdentity(channelsByType.value[tab].channels)
+    const channel = resolveChannelPingTarget(current, target, channelId, result)
+    if (!channel) return
+    applyPingResult(channel, result, Date.now())
+    return result
+  } catch (error) {
+    if (visit === pingVisit) {
+      pingError.value = error instanceof Error ? error.message : String(error)
+      throw error
+    }
+  } finally {
+    if (visit === pingVisit) pingingChannels.value.delete(key)
+  }
 }
 
 async function pingAllChannels() {
-  if (isPingingAll.value) return
+  if (isPingingAll.value || pingingChannels.value.size) return
   const visit = pingVisit
   const tab = activeTab.value
   isPingingAll.value = true
+  pingError.value = ''
   try {
     const first = firstDashboard(tab, visit)
     if (first) await first
@@ -292,6 +310,11 @@ async function pingAllChannels() {
       if (!target) continue
       const channel = resolveChannelPingTarget(current, target, result.id, result)
       if (channel) applyPingResult(channel, result, now)
+    }
+  } catch (error) {
+    if (visit === pingVisit) {
+      pingError.value = error instanceof Error ? error.message : String(error)
+      throw error
     }
   } finally {
     if (visit === pingVisit) isPingingAll.value = false
@@ -367,6 +390,8 @@ export function useConsoleChannels() {
     channelsByType,
     dashboardCache,
     isPingingAll,
+    pingingChannels,
+    pingError,
     refreshError,
     listStatusByType,
     incompletePlacement,

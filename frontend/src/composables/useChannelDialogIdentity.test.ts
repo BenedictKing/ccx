@@ -230,7 +230,9 @@ it('同 UID 的绑定和解绑读回只更新已提交字段，保留编辑草�
   await editor.handleSubmit()
   expect(save).toHaveBeenLastCalledWith('save', expect.objectContaining({
     name: '草稿名', apiKeys: [key, 'draft-key'], apiKeyConfigs: [expect.objectContaining(binding)],
-  }), { sourceChannel: source })
+  }), { sourceChannel: source, editPatch: expect.objectContaining({
+    name: '草稿名', apiKeys: [key, 'draft-key'], apiKeyConfigs: [expect.objectContaining({ key, weight: 4 })],
+  }) })
   await app.refreshChannels()
   expect(source.siteAccountUid).toBeUndefined()
   expect(source.siteGroup).toBeUndefined()

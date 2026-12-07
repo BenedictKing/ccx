@@ -15,10 +15,10 @@ func TestChannelAddIsolatesLegacyUIDs(t *testing.T) {
 		protocol string
 		add      func(*ConfigManager, UpstreamConfig) error
 	}{
-		{"messages", (*ConfigManager).AddUpstream},
-		{"responses", (*ConfigManager).AddResponsesUpstream},
-		{"chat", (*ConfigManager).AddChatUpstream},
-		{"gemini", (*ConfigManager).AddGeminiUpstream},
+		{"messages", func(cm *ConfigManager, u UpstreamConfig) error { return cm.AddUpstream(u) }},
+		{"responses", func(cm *ConfigManager, u UpstreamConfig) error { return cm.AddResponsesUpstream(u) }},
+		{"chat", func(cm *ConfigManager, u UpstreamConfig) error { return cm.AddChatUpstream(u) }},
+		{"gemini", func(cm *ConfigManager, u UpstreamConfig) error { return cm.AddGeminiUpstream(u) }},
 		{"images", (*ConfigManager).AddImagesUpstream},
 		{"vectors", (*ConfigManager).AddVectorsUpstream},
 	} {

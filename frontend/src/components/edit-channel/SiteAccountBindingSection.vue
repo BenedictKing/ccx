@@ -87,7 +87,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '../../i18n'
-import api from '../../services/api'
+import api, { isChannelIdentityConflict } from '../../services/api'
 import type { Channel, SiteAccount, SiteGroupPreview, SiteRemoteKey } from '../../services/api-types'
 import { maskApiKey } from '../../utils/apiKeyMask'
 import { formatSiteGroupLabel } from '../../utils/groupMultiplier'
@@ -221,18 +221,22 @@ async function loadRemote() {
 }
 
 async function submit() {
+  if (saving.value) return
+  const { channel, channelType, apiKey, mode } = props
+  const group = selectedGroup.value
+  const tokenId = remoteTokenId.value
   saving.value = true
   message.value = ''
   try {
     const account = await ensureAccount()
-    const request = { accountUid: account.uid, apiKey: props.apiKey, group: selectedGroup.value, remoteTokenId: remoteTokenId.value }
-    if (props.mode === 'bind') {
-      await api.bindSiteKey(props.channelType, props.channel.index, request)
+    const request = { accountUid: account.uid, apiKey, group, remoteTokenId: tokenId }
+    if (mode === 'bind') {
+      await api.bindSiteKey(channelType, channel.index, request, channel.channelUid)
     } else {
-      await api.copySiteChannelGroup(props.channelType, props.channel.index, request)
+      await api.copySiteChannelGroup(channelType, channel.index, request, channel.channelUid)
     }
     messageType.value = 'success'
-    message.value = t(props.mode === 'bind' ? 'channelEditor.accountBinding.bound' : 'channelEditor.accountBinding.copied')
+    message.value = t(mode === 'bind' ? 'channelEditor.accountBinding.bound' : 'channelEditor.accountBinding.copied')
     emit('updated')
     emit('update:show', false)
   } catch (error) {
@@ -243,10 +247,12 @@ async function submit() {
 }
 
 async function unbind() {
+  if (saving.value) return
+  const { channel, channelType, apiKey } = props
   saving.value = true
   message.value = ''
   try {
-    await api.unbindSiteKey(props.channelType, props.channel.index, props.apiKey)
+    await api.unbindSiteKey(channelType, channel.index, apiKey, channel.channelUid)
     emit('updated')
     emit('update:show', false)
   } catch (error) {
@@ -258,6 +264,11 @@ async function unbind() {
 
 function showError(error: unknown) {
   messageType.value = 'error'
+  if (isChannelIdentityConflict(error)) {
+    emit('updated')
+    message.value = t('toast.channelListChanged')
+    return
+  }
   message.value = error instanceof Error ? error.message : String(error)
 }
 </script>

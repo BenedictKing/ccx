@@ -29,6 +29,8 @@ import {
   Edit3,
   ExternalLink,
   GripVertical,
+  Gauge,
+  Loader2,
   History,
   Key,
   MoreVertical,
@@ -53,6 +55,8 @@ const props = withDefaults(defineProps<{
   supportsCapability?: boolean
   canMoveTop?: boolean
   canMoveBottom?: boolean
+  canPing?: boolean
+  pinging?: boolean
 }>(), {
   priority: 0,
   inactive: false,
@@ -75,6 +79,7 @@ const emit = defineEmits<{
   disable: []
   enable: []
   toggle: []
+  ping: []
 }>()
 
 const { t } = useLanguage()
@@ -383,6 +388,23 @@ function handleCardClick(event: MouseEvent) {
       <div class="truncate font-mono text-[11px] text-muted-foreground" :title="baseUrlText">
         {{ baseUrlText }}
       </div>
+      <button
+        type="button"
+        class="inline-flex max-w-full items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-primary disabled:opacity-60"
+        :class="{ 'text-destructive': channel.latency === null && !pinging }"
+        :title="t('channelPing.single')"
+        :aria-label="t('channelPing.single') + ' ' + channel.name"
+        :aria-busy="pinging"
+        :disabled="!canPing || pinging"
+        @click.stop="emit('ping')"
+      >
+        <Loader2 v-if="pinging" class="h-3 w-3 shrink-0 animate-spin" />
+        <Gauge v-else class="h-3 w-3 shrink-0" />
+        <span aria-live="polite" class="truncate">
+          {{ pinging ? t('channelPing.running') : channel.latency === null ? t('channelPing.failed') :
+            channel.latency === undefined ? t('channelPing.single') : t('channelPing.milliseconds', { value: String(channel.latency) }) }}
+        </span>
+      </button>
       <div v-if="channel.description" class="truncate text-[11px] text-muted-foreground" :title="channel.description">
         {{ channel.description }}
       </div>

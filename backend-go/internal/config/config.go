@@ -61,10 +61,11 @@ type UpstreamConfig struct {
 	// Images 响应兼容：当客户端请求 b64_json 而上游只返回 URL 时，下载并转换为 b64_json（默认 false）
 	ConvertImageURLToB64JSON bool `json:"convertImageUrlToB64Json,omitempty"`
 	// 多渠道调度相关字段
-	Priority       int        `json:"priority"`                 // 渠道优先级（数字越小优先级越高，默认按索引）
-	Status         string     `json:"status"`                   // 渠道状态：active（正常）, suspended（暂停）, disabled（备用池）
-	PromotionUntil *time.Time `json:"promotionUntil,omitempty"` // 促销期截止时间，在此期间内优先使用此渠道（忽略trace亲和）
-	LowQuality     bool       `json:"lowQuality,omitempty"`     // 低质量渠道标记：启用后强制本地估算 token，偏差>5%时使用本地值
+	Priority          int        `json:"priority"`                    // 渠道优先级（数字越小优先级越高，默认按索引）
+	Status            string     `json:"status"`                      // 渠道状态：active（正常）, suspended（暂停）, disabled（备用池）
+	ManuallySuspended bool       `json:"manuallySuspended,omitempty"` // 保留人工暂停意图，定时恢复 Key 不激活该渠道
+	PromotionUntil    *time.Time `json:"promotionUntil,omitempty"`    // 促销期截止时间，在此期间内优先使用此渠道（忽略trace亲和）
+	LowQuality        bool       `json:"lowQuality,omitempty"`        // 低质量渠道标记：启用后强制本地估算 token，偏差>5%时使用本地值
 	// 自动拉黑开关
 	AutoBlacklistBalance   *bool `json:"autoBlacklistBalance,omitempty"`   // 余额不足时自动拉黑 Key（默认 true）
 	CircuitBreakerDisabled bool  `json:"circuitBreakerDisabled,omitempty"` // 禁用此渠道的自动熔断；不影响鉴权/余额拉黑与限速 cooldown
@@ -122,6 +123,7 @@ type APIKeyConfig struct {
 	QuotaGroup               string   `json:"quotaGroup,omitempty"`
 	SourceAccountUID         string   `json:"sourceAccountUid,omitempty"`
 	SourceRemoteTokenID      int      `json:"sourceRemoteTokenId,omitempty"`
+	SiteDetached             bool     `json:"siteDetached,omitempty"`
 	RemoteStatus             string   `json:"remoteStatus,omitempty"` // 远端明确停用/过期/分组缺失；空表示未发现限制
 	RateLimitRPM             int      `json:"rateLimitRpm,omitempty"`
 	RateLimitWindowMinutes   int      `json:"rateLimitWindowMinutes,omitempty"` // 滑动窗口时长（秒；JSON 字段名保留为兼容旧配置）
@@ -312,7 +314,7 @@ func NormalizeAPIKeyConfigsForView(upstream UpstreamConfig) []APIKeyConfig {
 
 // IsAPIKeyConfigEffective 判断 key 配置是否包含有效运行时语义，避免 view 层把默认空白配置一并返回。
 func IsAPIKeyConfigEffective(cfg APIKeyConfig) bool {
-	if cfg.Enabled != nil {
+	if cfg.Enabled != nil || cfg.SiteDetached {
 		return true
 	}
 	if strings.TrimSpace(cfg.Name) != "" || strings.TrimSpace(cfg.QuotaGroup) != "" {
@@ -484,6 +486,8 @@ type UpstreamUpdate struct {
 	BaseURLs                      []string                           `json:"baseUrls"`
 	APIKeys                       []string                           `json:"apiKeys"`
 	BaseAPIKeys                   []string                           `json:"baseApiKeys"` // 可选：编辑表单打开时的可用 Key 快照，用于三方合并，见 mergeSubmittedAPIKeys
+	BaseAPIKeyConfigs             []APIKeyConfig                     `json:"baseApiKeyConfigs"`
+	PreserveKeySiteState          bool                               `json:"-"` // 管理端编辑不能作为站点状态的写入者
 	APIKeyConfigs                 []APIKeyConfig                     `json:"apiKeyConfigs"`
 	Description                   *string                            `json:"description"`
 	Website                       *string                            `json:"website"`

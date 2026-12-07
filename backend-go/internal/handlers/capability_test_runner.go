@@ -68,9 +68,9 @@ func runCapabilityTestJob(ctx context.Context, jobID, channelKind string, channe
 	// 检查是否在 queued 期间已被取消
 	if ctx.Err() != nil {
 		if lookupKey != "" {
-			capabilityJobs.clearLookupKey(lookupKey)
+			capabilityJobs.clearLookupKey(lookupKey, jobID)
 		}
-		capabilityJobs.clearLookupKey(executionKey)
+		capabilityJobs.clearLookupKey(executionKey, jobID)
 		return
 	}
 
@@ -90,9 +90,9 @@ func runCapabilityTestJob(ctx context.Context, jobID, channelKind string, channe
 	if updatedJob != nil && updatedJob.Lifecycle == CapabilityLifecycleCancelled {
 		log.Printf("[CapabilityTest-Job] 任务 %s 在 queued 期间已被取消，跳过执行", jobID)
 		if lookupKey != "" {
-			capabilityJobs.clearLookupKey(lookupKey)
+			capabilityJobs.clearLookupKey(lookupKey, jobID)
 		}
-		capabilityJobs.clearLookupKey(executionKey)
+		capabilityJobs.clearLookupKey(executionKey, jobID)
 		return
 	}
 
@@ -296,10 +296,10 @@ func runCapabilityTestJob(ctx context.Context, jobID, channelKind string, channe
 
 	// 取消时保留 lookupKey，允许后续恢复进度
 	if lookupKey != "" && ctx.Err() == nil {
-		capabilityJobs.clearLookupKey(lookupKey)
+		capabilityJobs.clearLookupKey(lookupKey, jobID)
 	}
 	if ctx.Err() == nil {
-		capabilityJobs.clearLookupKey(executionKey)
+		capabilityJobs.clearLookupKey(executionKey, jobID)
 	}
 
 	log.Printf("[CapabilityTest-Job] 能力测试任务 %s 完成，渠道 %s，兼容协议: %v，总耗时: %dms", jobID, channel.Name, compatible, totalDuration)

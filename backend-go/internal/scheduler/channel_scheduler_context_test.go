@@ -525,7 +525,7 @@ func TestTraceAffinityUsesContextBuckets(t *testing.T) {
 
 	largeReq := &ContextRequirement{InputTokens: 491808, OutputTokens: 8192, RequiredTokens: 500000}
 	smallReq := &ContextRequirement{InputTokens: 41808, OutputTokens: 8192, RequiredTokens: 50000}
-	scheduler.SetTraceAffinityForRequirement("user-bucket", 1, ChannelKindMessages, "", largeReq)
+	scheduler.SetTraceAffinityForRequirement("user-bucket", scheduler.ConfigSnapshot().Upstream[1].ChannelUID, ChannelKindMessages, "", largeReq)
 
 	result, err := scheduler.SelectChannelWithOptions(context.Background(), SelectionOptions{
 		UserID:             "user-bucket",

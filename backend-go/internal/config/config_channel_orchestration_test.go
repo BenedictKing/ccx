@@ -156,6 +156,7 @@ func TestChannelOrchestrationSaveAndRetry(t *testing.T) {
 						wantChannels[2].Priority, wantChannels[0].Priority = 1, 2
 					case "suspend":
 						wantChannels[0].Status, wantChannels[0].PromotionUntil = "suspended", nil
+						wantChannels[0].ManuallySuspended = true
 						wantLeader, wantLogs = -1, 2
 					case "disable":
 						wantChannels[0].Status, wantLeader = "disabled", -1

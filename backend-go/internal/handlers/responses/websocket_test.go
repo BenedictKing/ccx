@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -266,7 +267,12 @@ func newResponsesWebSocketTestRouter(t *testing.T, upstream config.UpstreamConfi
 
 func newTrackedResponsesWebSocketTestRouter(t *testing.T, upstream config.UpstreamConfig, tracker *WebSocketConnectionTracker, stores ...*metrics.RoutingStore) *gin.Engine {
 	t.Helper()
-	cfgManager := setupResponsesTestConfigManager(t, []config.UpstreamConfig{upstream})
+	return newResponsesWebSocketTestRouterWithChannels(t, []config.UpstreamConfig{upstream}, tracker, stores...)
+}
+
+func newResponsesWebSocketTestRouterWithChannels(t *testing.T, upstreams []config.UpstreamConfig, tracker *WebSocketConnectionTracker, stores ...*metrics.RoutingStore) *gin.Engine {
+	t.Helper()
+	cfgManager := setupResponsesTestConfigManager(t, upstreams)
 	newMetrics := func() *metrics.MetricsManager {
 		manager := metrics.NewMetricsManager()
 		t.Cleanup(manager.Stop)
@@ -317,4 +323,106 @@ func readWebSocketJSONUntilType(t *testing.T, conn *websocket.Conn, wantType str
 	}
 	t.Fatalf("websocket event type %q not received", wantType)
 	return nil
+}
+
+func TestResponsesWebSocketHandshakeFailover(t *testing.T) {
+	for _, scenario := range []string{"key", "address", "channel", "terminal-handshake", "failed-after-upgrade"} {
+		t.Run(scenario, func(t *testing.T) {
+			var calls atomic.Int32
+			var fallbackCalls atomic.Int32
+			serveSuccess := func(w http.ResponseWriter, r *http.Request) {
+				upgrader := websocket.Upgrader{}
+				upstream, err := upgrader.Upgrade(w, r, nil)
+				if err != nil {
+					t.Errorf("upgrade: %v", err)
+					return
+				}
+				defer upstream.Close()
+				if _, _, err := upstream.ReadMessage(); err != nil {
+					return
+				}
+				if scenario != "failed-after-upgrade" {
+					_ = upstream.WriteJSON(map[string]any{"type": "response.completed", "response": map[string]any{"id": "test-response", "status": "completed"}})
+				}
+			}
+			first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				switch {
+				case scenario == "terminal-handshake":
+					w.WriteHeader(400)
+					_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"fixture"}}`)
+				case scenario == "failed-after-upgrade" || scenario == "key" && r.Header.Get("Authorization") == "Bearer key-good":
+					serveSuccess(w, r)
+				case scenario == "key":
+					w.WriteHeader(401)
+				default:
+					w.WriteHeader(503)
+				}
+			}))
+			defer first.Close()
+			second := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fallbackCalls.Add(1)
+				serveSuccess(w, r)
+			}))
+			defer second.Close()
+			channel := config.UpstreamConfig{Name: "first", BaseURL: first.URL, APIKeys: []string{"key-first"}, ServiceType: "responses", Status: "active", Priority: 1}
+			channels := []config.UpstreamConfig{channel}
+			switch scenario {
+			case "key":
+				channel.APIKeys = append(channel.APIKeys, "key-good")
+				channels[0] = channel
+			case "address":
+				channels[0].BaseURLs = []string{first.URL, second.URL}
+			default:
+				channels = append(channels, config.UpstreamConfig{Name: "backup", BaseURL: second.URL, APIKeys: []string{"key-backup"}, ServiceType: "responses", Status: "active", Priority: 2})
+			}
+			store, _ := metrics.NewRoutingStore(nil)
+			defer store.Close()
+			router := newResponsesWebSocketTestRouterWithChannels(t, channels, NewWebSocketConnectionTracker(), store)
+			server := httptest.NewServer(router)
+			defer server.Close()
+			ws, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", http.Header{"x-api-key": []string{"secret-key"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ws.Close()
+			if err := ws.WriteJSON(map[string]string{"type": "response.create", "model": "fixture", "input": "hello"}); err != nil {
+				t.Fatal(err)
+			}
+			if scenario == "terminal-handshake" {
+				if event := readWebSocketJSON(t, ws); event["type"] != "error" {
+					t.Fatalf("expected final error: %v", event)
+				}
+			} else if scenario == "failed-after-upgrade" {
+				_ = ws.SetReadDeadline(time.Now().Add(time.Second))
+				if _, _, err := ws.ReadMessage(); err == nil {
+					t.Fatal("expected the opened socket to close without replay")
+				}
+			} else {
+				_ = readWebSocketJSONUntilType(t, ws, "response.completed")
+			}
+			if scenario == "key" && calls.Load() != 2 ||
+				(scenario == "address" || scenario == "channel") && (calls.Load() != 1 || fallbackCalls.Load() != 1) ||
+				(scenario == "terminal-handshake" || scenario == "failed-after-upgrade") && (calls.Load() != 1 || fallbackCalls.Load() != 0) {
+				t.Fatalf("unexpected handshake counts: first=%d backup=%d", calls.Load(), fallbackCalls.Load())
+			}
+			if scenario == "key" || scenario == "address" || scenario == "channel" {
+				deadline := time.Now().Add(time.Second)
+				for {
+					records, _ := store.Snapshot("responses", time.Now().Add(-time.Hour), time.Now().Add(time.Second))
+					if len(records) == 1 && records[0].Status == metrics.RoutingStatusSuccess {
+						a := records[0].Attempts
+						if len(a) != 2 || a[0].Status != metrics.RoutingStatusFailed || a[1].Status != metrics.RoutingStatusSuccess {
+							t.Fatalf("wrong attempt states: %+v", a)
+						}
+						break
+					}
+					if !time.Now().Before(deadline) {
+						t.Fatalf("missing successful turn: %+v", records)
+					}
+					time.Sleep(time.Millisecond)
+				}
+			}
+		})
+	}
 }

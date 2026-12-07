@@ -431,16 +431,34 @@ func recordProvisionedKey(store *AccountStore, account SiteAccount, protocol str
 	})
 }
 
-// matchesAccountChannel 旧渠道只凭确切的 Key 指纹接管，不凭可重名的展示名称。
-func matchesAccountChannel(channel config.UpstreamConfig, account SiteAccount, group, fingerprint string) bool {
-	for _, cfg := range channel.APIKeyConfigs {
-		if cfg.SourceAccountUID == account.UID && keyFingerprint(cfg.Key) == fingerprint {
-			return true
+// Explicit ownership (including detach) wins over legacy URL/fingerprint matching.
+func matchesAccountChannel(channel config.UpstreamConfig, account SiteAccount, group, fingerprint string, tokenID ...int) bool {
+	matchesConfig := func(cfg config.APIKeyConfig) (matched, explicit bool) {
+		if cfg.SiteDetached {
+			return false, true
 		}
+		if cfg.SourceAccountUID == "" {
+			return false, false
+		}
+		return cfg.SourceAccountUID == account.UID &&
+			(len(tokenID) == 0 || cfg.SourceRemoteTokenID == 0 || cfg.SourceRemoteTokenID == tokenID[0]), true
 	}
-	for _, disabled := range channel.DisabledAPIKeys {
-		if disabled.Config != nil && disabled.Config.SourceAccountUID == account.UID && keyFingerprint(disabled.Key) == fingerprint {
-			return true
+	if fingerprint != "" {
+		for _, cfg := range channel.APIKeyConfigs {
+			if keyFingerprint(cfg.Key) == fingerprint {
+				if matched, explicit := matchesConfig(cfg); explicit {
+					return matched
+				}
+				break
+			}
+		}
+		for _, disabled := range channel.DisabledAPIKeys {
+			if disabled.Config != nil && keyFingerprint(disabled.Key) == fingerprint {
+				if matched, explicit := matchesConfig(*disabled.Config); explicit {
+					return matched
+				}
+				break
+			}
 		}
 	}
 	if channel.SiteAccountUID != "" {
@@ -495,16 +513,16 @@ func protocolChannels(cfgManager *config.ConfigManager, apiType string) []config
 	}
 }
 
-func updateProtocolChannel(cfgManager *config.ConfigManager, apiType string, index int, updates config.UpstreamUpdate) (bool, error) {
+func updateProtocolChannel(cfgManager *config.ConfigManager, apiType string, index int, updates config.UpstreamUpdate, expectedUID ...string) (bool, error) {
 	switch apiType {
 	case "Messages":
-		return cfgManager.UpdateUpstream(index, updates)
+		return cfgManager.UpdateUpstream(index, updates, expectedUID...)
 	case "Chat":
-		return cfgManager.UpdateChatUpstream(index, updates)
+		return cfgManager.UpdateChatUpstream(index, updates, expectedUID...)
 	case "Responses":
-		return cfgManager.UpdateResponsesUpstream(index, updates)
+		return cfgManager.UpdateResponsesUpstream(index, updates, expectedUID...)
 	case "Gemini":
-		return cfgManager.UpdateGeminiUpstream(index, updates)
+		return cfgManager.UpdateGeminiUpstream(index, updates, expectedUID...)
 	default:
 		return false, fmt.Errorf("不支持的 apiType: %s", apiType)
 	}

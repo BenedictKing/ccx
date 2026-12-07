@@ -6,6 +6,7 @@ import (
 	"log"
 	"math"
 	"reflect"
+	"strings"
 )
 
 // OptionalMultiplier 区分未提交、恢复默认倍率(null)和免费(0)。
@@ -54,6 +55,17 @@ func cloneGroupMultiplier(value *float64) *float64 {
 	}
 	v := *value
 	return &v
+}
+
+// DetachSite clears the remote ownership while keeping the local Key settings.
+func (cfg *APIKeyConfig) DetachSite(accountUID string) {
+	cfg.SiteDetached = true
+	cfg.SourceAccountUID = ""
+	cfg.SourceRemoteTokenID = 0
+	cfg.RemoteStatus = ""
+	if accountUID != "" && strings.HasPrefix(cfg.QuotaGroup, accountUID+"/") {
+		cfg.QuotaGroup = ""
+	}
 }
 
 func validateSiteChannelIdentity(upstream UpstreamConfig, updates UpstreamUpdate) error {

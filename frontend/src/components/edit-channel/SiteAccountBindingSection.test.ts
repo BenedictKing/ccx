@@ -8,7 +8,7 @@ import api from '../../services/api'
 import type { Channel } from '../../services/api-types'
 
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('../../services/api', () => ({ default: {
+vi.mock('../../services/api', () => ({ isChannelIdentityConflict: () => false, default: {
   listSiteAccounts: vi.fn(), upsertSiteAccount: vi.fn(), getSiteAccountGroups: vi.fn(), getSiteAccountKeys: vi.fn(),
   bindSiteKey: vi.fn(), unbindSiteKey: vi.fn(), copySiteChannelGroup: vi.fn(),
 } }))
@@ -66,7 +66,7 @@ describe('Key 账号绑定与按分组创建渠道', () => {
     await setField(wrapper, 'channelEditor.accountBinding.remoteKey', 7)
     await click(wrapper, 'channelEditor.accountBinding.confirmBind')
     expect(api.upsertSiteAccount).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'management-token', credentialMode: 'management', baseUrl: channel.baseUrl }))
-    expect(api.bindSiteKey).toHaveBeenCalledWith('chat', 2, { accountUid: 'account-1', apiKey: 'sk-key', group: 'default', remoteTokenId: 7 })
+    expect(api.bindSiteKey).toHaveBeenCalledWith('chat', 2, { accountUid: 'account-1', apiKey: 'sk-key', group: 'default', remoteTokenId: 7 }, channel.channelUid)
     expect(wrapper.emitted('updated')).toHaveLength(1)
   })
 
@@ -87,7 +87,7 @@ describe('Key 账号绑定与按分组创建渠道', () => {
     expect(group?.props('modelValue')).toBe('vip')
     expect(wrapper.findAll('button').some(item => item.text() === 'channelEditor.accountBinding.unbindKey')).toBe(false)
     await click(wrapper, 'channelEditor.accountBinding.createCopy')
-    expect(api.copySiteChannelGroup).toHaveBeenCalledWith('chat', 2, { accountUid: 'account-1', apiKey: 'sk-key', group: 'vip', remoteTokenId: 0 })
+    expect(api.copySiteChannelGroup).toHaveBeenCalledWith('chat', 2, { accountUid: 'account-1', apiKey: 'sk-key', group: 'vip', remoteTokenId: 0 }, channel.channelUid)
     expect(api.bindSiteKey).not.toHaveBeenCalled()
   })
 
@@ -96,6 +96,6 @@ describe('Key 账号绑定与按分组创建渠道', () => {
     const wrapper = renderSection()
     await wrapper.setProps({ channel: boundChannel })
     await click(wrapper, 'channelEditor.accountBinding.unbindKey')
-    expect(api.unbindSiteKey).toHaveBeenCalledWith('chat', 2, 'sk-key')
+    expect(api.unbindSiteKey).toHaveBeenCalledWith('chat', 2, 'sk-key', channel.channelUid)
   })
 })

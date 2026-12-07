@@ -65,7 +65,7 @@ func (cm *ConfigManager) restoreChannelKeys(apiType string, index int, observed 
 	if len(restoredModels) > 0 {
 		channel.DisabledKeyModels = remaining
 	}
-	// 旧配置没有挂起来源。扫描和提交时均须是无 Key 挂起，避免覆盖期间发生的人工暂停。
+	// 旧配置沿用无 Key 挂起时的自动激活；新记录的人工暂停不能由 Key 恢复解除。
 	activate := keylessSuspension(&observed) && keylessSuspension(current) && len(restoredKeys) > 0
 	if activate {
 		channel.Status = "active"
@@ -84,7 +84,7 @@ func (cm *ConfigManager) restoreChannelKeys(apiType string, index int, observed 
 }
 
 func keylessSuspension(channel *UpstreamConfig) bool {
-	return channel.Status == "suspended" && len(channel.APIKeys) == 0
+	return channel.Status == "suspended" && !channel.ManuallySuspended && len(channel.APIKeys) == 0
 }
 
 func (dk DisabledKeyInfo) dueForScheduledRecovery(now time.Time) bool {

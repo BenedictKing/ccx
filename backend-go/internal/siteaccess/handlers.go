@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/internal/channeladmin"
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/upstreamprobe"
 	"github.com/gin-gonic/gin"
@@ -190,7 +191,7 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 	group.POST("/accounts/:uid/reconcile", func(c *gin.Context) {
 		actions, err := ReconcileAccount(c.Request.Context(), deps.Store, deps.CfgManager, adapter, c.Param("uid"))
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "actions": actions})
 			return
 		}
 		if actions == nil {
@@ -231,11 +232,15 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		req.ChannelIndex = index
+		req.ExpectedUID = channeladmin.ExpectedChannelUID(c)
 		var err error
 		if strings.TrimSpace(req.AccountUID) == "" {
 			err = UnbindExistingChannel(deps.CfgManager, req)
 		} else {
 			err = BindExistingChannel(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req)
+		}
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
 		}
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -256,7 +261,12 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		req.Protocol, req.ChannelIndex = c.Param("protocol"), index
-		if err := BindExistingKey(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req); err != nil {
+		req.ExpectedUID = channeladmin.ExpectedChannelUID(c)
+		err = BindExistingKey(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
+		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -275,7 +285,12 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		req.Protocol, req.ChannelIndex = c.Param("protocol"), index
-		if err := UnbindExistingKey(deps.Store, deps.CfgManager, req); err != nil {
+		req.ExpectedUID = channeladmin.ExpectedChannelUID(c)
+		err = UnbindExistingKey(deps.Store, deps.CfgManager, req)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
+		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -294,7 +309,11 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		req.Protocol, req.ChannelIndex = c.Param("protocol"), index
+		req.ExpectedUID = channeladmin.ExpectedChannelUID(c)
 		result, err := CopyChannelToGroup(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req)
+		if channeladmin.RejectChannelUIDConflict(c, err) {
+			return
+		}
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return

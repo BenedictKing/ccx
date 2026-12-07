@@ -73,6 +73,7 @@ func UpdateUpstream(cfgManager *config.ConfigManager, sch *scheduler.ChannelSche
 			c.JSON(400, gin.H{"error": "Invalid request body"})
 			return
 		}
+		updates.PreserveKeySiteState = true
 
 		oldName := ""
 		if updates.Name != nil {

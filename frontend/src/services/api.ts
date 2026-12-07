@@ -755,16 +755,16 @@ export class ApiService {
     return this.request(`/siteaccess/accounts/${uid}/balance`)
   }
 
-  async bindSiteKey(protocol: string, index: number, req: { accountUid: string; apiKey: string; group: string; remoteTokenId: number }): Promise<void> {
-    await this.request(`/siteaccess/channels/${protocol}/${index}/key-binding`, { method: 'PUT', body: JSON.stringify(req) })
+  async bindSiteKey(protocol: string, index: number, req: { accountUid: string; apiKey: string; group: string; remoteTokenId: number }, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/siteaccess/channels/${protocol}/${index}/key-binding`, expectedChannelUid), { method: 'PUT', body: JSON.stringify(req) })
   }
 
-  async unbindSiteKey(protocol: string, index: number, apiKey: string): Promise<void> {
-    await this.request(`/siteaccess/channels/${protocol}/${index}/key-unbinding`, { method: 'POST', body: JSON.stringify({ apiKey }) })
+  async unbindSiteKey(protocol: string, index: number, apiKey: string, expectedChannelUid?: string): Promise<void> {
+    await this.request(withChannelIdentity(`/siteaccess/channels/${protocol}/${index}/key-unbinding`, expectedChannelUid), { method: 'POST', body: JSON.stringify({ apiKey }) })
   }
 
-  async copySiteChannelGroup(protocol: string, index: number, req: { accountUid: string; apiKey: string; group: string; remoteTokenId: number }): Promise<import('./api-types').SiteChannelGroupCopyResult> {
-    return this.request(`/siteaccess/channels/${protocol}/${index}/group-copy`, { method: 'POST', body: JSON.stringify(req) })
+  async copySiteChannelGroup(protocol: string, index: number, req: { accountUid: string; apiKey: string; group: string; remoteTokenId: number }, expectedChannelUid?: string): Promise<import('./api-types').SiteChannelGroupCopyResult> {
+    return this.request(withChannelIdentity(`/siteaccess/channels/${protocol}/${index}/group-copy`, expectedChannelUid), { method: 'POST', body: JSON.stringify(req) })
   }
 
 }

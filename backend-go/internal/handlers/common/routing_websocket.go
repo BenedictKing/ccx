@@ -104,6 +104,24 @@ func (o *SocketRoutingObserver) Sending(turn *SocketRoutingTurn, body []byte, up
 	}
 	turn.secrets = append([]string{turn.apiKey}, o.secrets...)
 }
+
+// HandshakeFailed records a failed dial while keeping the logical turn open for another candidate.
+func (o *SocketRoutingObserver) HandshakeFailed(turn *SocketRoutingTurn, code int, cancelled bool) {
+	if turn == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.store != nil && turn.attemptID != "" {
+		status := metrics.RoutingStatusFailed
+		if cancelled {
+			status = metrics.RoutingStatusCancelled
+		}
+		o.store.FinishAttempt(turn.id, turn.attemptID, status, code, &metrics.RoutingAttemptDetails{})
+	}
+	turn.attemptID = ""
+}
+
 func (o *SocketRoutingObserver) finishLocked(turn *SocketRoutingTurn, status string, code int) {
 	if o.store != nil && turn.attemptID != "" {
 		if turn.details == nil {

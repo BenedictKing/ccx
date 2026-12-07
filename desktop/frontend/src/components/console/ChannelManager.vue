@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Plus, Search, Layers, Archive, Loader2, ShieldCheck, ShieldOff, Zap, ChevronDown, BarChart3, X } from 'lucide-vue-next'
+import { Plus, Search, Layers, Archive, Loader2, ShieldCheck, ShieldOff, Zap, ChevronDown, BarChart3, Gauge, X } from 'lucide-vue-next'
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useDesktopActivity } from '@/composables/useDesktopActivity'
@@ -38,6 +38,11 @@ const {
   channelsByType,
   dashboardCache,
   refreshError,
+  isPingingAll,
+  pingingChannels,
+  pingError,
+  pingChannel,
+  pingAllChannels,
   listStatusByType,
   refreshChannels,
   deleteChannel,
@@ -55,6 +60,14 @@ const channels = computed(() => channelsByType.value[props.type]?.channels || []
 const metrics = computed(() => dashboardCache.value[props.type]?.metrics || [])
 const activity = computed(() => dashboardCache.value[props.type]?.recentActivity || [])
 const subagentActivity = computed(() => dashboardCache.value[props.type]?.subagentRecentActivity || [])
+function handlePing(channel: Channel) {
+  void pingChannel(channel.index, channel.channelUid).catch(() => { /* pingError is scoped to this page visit. */ })
+}
+
+function handlePingAll() {
+  void pingAllChannels().catch(() => { /* pingError is scoped to this page visit. */ })
+}
+
 const supportsCapability = computed(() => props.type !== 'images' && props.type !== 'vectors')
 const supportsSubagentRouting = computed(() => ['messages', 'chat', 'responses', 'gemini'].includes(props.type))
 
@@ -565,6 +578,10 @@ onBeforeUnmount(() => {
       </template>
     </Alert>
 
+    <Alert v-if="pingError" variant="destructive" class="shrink-0" role="status">
+      <p class="text-sm">{{ t('channelPing.requestFailed', { message: pingError }) }}</p>
+    </Alert>
+
     <!-- 后台刷新失败：已加载的列表或空态保持可见，只提示刷新失败 -->
     <Alert v-if="hasLoaded && refreshError" variant="destructive" class="shrink-0">
       <p class="text-sm">{{ t('orchestration.refreshChannelsFailed', { message: refreshError }) }}</p>
@@ -590,7 +607,6 @@ onBeforeUnmount(() => {
             <X class="h-3.5 w-3.5" />
           </button>
         </div>
-        <!-- 批量测速按钮：桌面端暂不展示，放不下 -->
         <Button size="sm" @click="handleAdd">
           <Plus class="h-3.5 w-3.5" />
           {{ t('app.actions.addChannel') }}
@@ -614,6 +630,20 @@ onBeforeUnmount(() => {
           >{{ t('subagentRouting.subagentTab') }}</button>
         </div>
         <div class="flex-1" />
+        <Button
+          v-if="channelMode === 'regular'"
+          size="sm"
+          variant="outline"
+          class="h-7 text-xs"
+          data-testid="ping-all-channels"
+          :disabled="!status.running || !channels.length || isPingingAll || !!pingingChannels?.size"
+          :aria-busy="isPingingAll"
+          @click="handlePingAll"
+        >
+          <Loader2 v-if="isPingingAll" class="h-3 w-3 animate-spin" />
+          <Gauge v-else class="h-3 w-3" />
+          {{ t('channelPing.all') }}
+        </Button>
         <Button
           size="sm"
           variant="outline"
@@ -738,6 +768,9 @@ onBeforeUnmount(() => {
               :activity="activityMap.get(channel.index)"
               :priority="index + 1"
               :supports-capability="supportsCapability"
+              :pinging="isPingingAll || pingingChannels?.has(channel.channelUid || channel.index)"
+              :can-ping="status.running"
+              @ping="handlePing(channel)"
               :can-move-top="!isFirstOrderedActiveChannel(channel)"
               :can-move-bottom="!isLastOrderedActiveChannel(channel)"
               :expanded="expandedChannelId === channel.index"
@@ -786,6 +819,9 @@ onBeforeUnmount(() => {
             :activity="activityMap.get(channel.index)"
             :priority="index + 1"
             :supports-capability="supportsCapability"
+            :pinging="isPingingAll || pingingChannels?.has(channel.channelUid || channel.index)"
+            :can-ping="status.running"
+            @ping="handlePing(channel)"
             inactive
             @edit="handleEdit(channel)"
             @delete="handleDelete(channel)"

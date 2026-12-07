@@ -71,6 +71,7 @@ func UpdateUpstream(cfgManager *config.ConfigManager, sch *scheduler.ChannelSche
 			c.JSON(400, gin.H{"error": err.Error()})
 			return
 		}
+		updates.PreserveKeySiteState = true
 
 		oldName := ""
 		if updates.Name != nil {

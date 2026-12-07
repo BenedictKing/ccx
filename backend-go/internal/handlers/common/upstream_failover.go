@@ -425,7 +425,7 @@ func TryUpstreamWithAllKeys(
 			}
 			req = WithRequestLogContext(req, c)
 			budget := requestRetryBudget(c)
-			if err := budget.consume(); err != nil {
+			if err := budget.Consume(); err != nil {
 				return false, "", 0, lastFailoverError, nil, err
 			}
 			originalReasoningEffort := extractReasoningEffortForLog(requestBody)

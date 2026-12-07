@@ -1,3 +1,4 @@
+import { channelEditPatch, stableStringify } from "../../../shared/channel-edit-patch"
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
@@ -49,7 +50,7 @@ export interface EditChannelModalProps {
 
 export type EditChannelModalEmits = {
   'update:show': [value: boolean]
-  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { sourceChannel: Channel }]
+  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { sourceChannel: Channel; editPatch?: Partial<Channel> }]
   error: [message: string]
   success: [message: string]
   updated: []
@@ -70,22 +71,6 @@ interface ChannelDiscoverySession {
 }
 
 const channelDiscoverySessions = new Map<string, ChannelDiscoverySession>()
-
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(item => stableStringify(item)).join(',')}]`
-  }
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    return `{${Object.keys(record)
-      .sort()
-      .filter(key => record[key] !== undefined)
-      .map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-      .join(',')}}`
-  }
-  const serialized = JSON.stringify(value)
-  return serialized === undefined ? 'null' : serialized
-}
 
 export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: EditChannelModalEmit) {
   const { t } = useI18n()
@@ -918,6 +903,9 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       ? channel.baseUrls
       : (channel.baseUrl ? [channel.baseUrl] : [])
     baseUrlsText.value = rawUrls.join('\n')
+    const urls = syncBaseUrlsFormState(baseUrlsText.value, form.serviceType)
+    form.baseUrl = urls.baseUrl
+    form.baseUrls = urls.baseUrls
 
     // 直接存储原始密钥，不需要映射关系
     form.apiKeys = [...channel.apiKeys]
@@ -999,11 +987,8 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       })
     }
 
-    // 等首轮表单派生状态同步后再记基线，避免自动补全被误判为用户改动。
-    initialSubmitSnapshot.value = ''
-    nextTick(() => {
-      if (props.show && props.channel === channel) initialSubmitSnapshot.value = currentSubmitSnapshot()
-    })
+    syncModelMappingToForm()
+    initialSubmitSnapshot.value = currentSubmitSnapshot()
   }
 
   const {
@@ -1160,7 +1145,10 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
       const channelData = buildSubmitPayload()
 
-      emit('save', channelData, source ? { sourceChannel: source } : undefined)
+      const editPatch = source && initialSubmitSnapshot.value
+        ? channelEditPatch(channelData, JSON.parse(initialSubmitSnapshot.value).payload as typeof channelData)
+        : undefined
+      emit('save', channelData, source ? { sourceChannel: source, editPatch } : undefined)
       // 父级同步置位在途标志，但 saving prop 要到下一次渲染才传回；等一拍避免按钮 loading 闪烁。
       await nextTick()
     } finally {

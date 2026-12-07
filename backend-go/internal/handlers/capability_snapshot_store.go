@@ -448,14 +448,22 @@ func capabilityJobMatchesChannel(job *CapabilityTestJob, channel *config.Upstrea
 	if job.ChannelKind != channelKind {
 		return false
 	}
-	if job.ChannelID == channelID {
-		return true
-	}
 	if channel == nil {
-		return false
+		// 原渠道删除且下标尚未被占用时，允许读取或取消原任务。
+		return job.ChannelID == channelID
+	}
+	if job.ChannelUID != "" {
+		if channel.ChannelUID == job.ChannelUID {
+			return true
+		}
+		_, attached := job.channelAliases[channel.ChannelUID]
+		return attached && job.IdentityKey == resolveCapabilityIdentityKey(channel)
 	}
 	identityKey := resolveCapabilityIdentityKey(channel)
-	return identityKey != "" && job.IdentityKey == identityKey
+	if job.IdentityKey != "" {
+		return job.IdentityKey == identityKey
+	}
+	return job.ChannelID == channelID
 }
 
 func filterSameSourceVirtualProtocols(tests []CapabilityProtocolJobResult, preserveProtocol string) []CapabilityProtocolJobResult {

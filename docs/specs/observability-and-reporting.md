@@ -16,6 +16,8 @@
 
 ## 2. 页面与交互契约
 
+Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠道日志和 Key 趋势。使用模型去向、持久化请求历史、Key 运维、运行诊断和 CSV 导出时，从 Desktop 打开 Web 管理界面。
+
 - **全局统计**：协议页共享时间范围和刷新状态，展示请求、成功率、延迟、Token、缓存和费用趋势；局部模型去向筛选不得改变原趋势。
 - **模型去向**：位于全局统计内，采用“请求模型 → 渠道 → 实际发送模型”三列流向；支持三维筛选、成功请求去向/全部上游尝试、路径下钻和请求详情。窄屏使用路径卡片和全屏详情，不以横向表格替代。
 - **渠道日志**：展示生命周期、状态码、来源、BaseURL、脱敏 Key、原模型/实际模型、重试和耗时；Images 额外显示 operation，缓存与 TPS 等字段按实际记录展示；调度轨迹（`selectionTraceSummary`：阶段计数、跳过的候选及原因、最终选中项）不在界面展示，只随“复制日志”导出的 JSON 提供。列表行以“时间/状态 · 流式 · Token · 费用 · 耗时”五栏摘要呈现：流式栏显示客户端请求为流/非流及 TPS；Token 栏显示输入/输出与缓存读写，读取以 `R`（info 色）、写入以 `W`（accent 色）标签前缀区分；费用栏为按当前模型价格与渠道分组倍率在查询时估算的 USD，无定价或无 usage 时显示占位；耗时栏显示首字与总耗时并按首字延迟着色。未记录流式标识的旧日志不得猜测流/非流。
@@ -61,7 +63,7 @@
 
 - `GET /api/reports/usage/channels` 只返回报表渠道 ID、名称和协议，不返回凭证或上游地址。
 - `GET /api/reports/usage.csv` 需要 SQLite，参数为 YYYY-MM 月份、all/单渠道及 hour/day。分日/分时的时区由 `timezone` 参数（IANA 时区名）决定：显式传入时按该时区划分日历边界，缺省或为空时取服务进程 `time.Local`。月份默认取实际时区的当前月份，CSV 的桶开始时间带该时区实际偏移，timezone 列报告实际使用的时区名（缺省且进程未设置 `TZ` 时为 `Local`）；未来月份及非法参数返回 400。服务必须能加载 IANA 时区数据库：后端二进制在 `main.go` 嵌入 `time/tzdata`，不依赖系统 zoneinfo（Windows Desktop 与精简容器同样可用；Docker 镜像另装 `tzdata`），无法识别的时区名按非法参数处理。
-- 长期趋势（超过 24 小时的 SQLite 聚合）的 24 小时粒度与 CSV 使用同一套时区口径：全局统计 `/api/{type}/global/stats/history`、渠道指标 `/api/{type}/channels/metrics/history`、Key 指标 `/api/{type}/channels/{id}/keys/metrics/history` 都解析 `timezone`，缺省同样为服务进程 `time.Local`，非法时区名一律返回 400「无效的时区」。日桶起点是该时区当日零点，覆盖非整点时区与夏令时切换日（23/25 小时的一天仍是一个日桶）；其他粒度仍按固定秒数对齐，不受 `timezone` 影响。Web/Desktop 前端在趋势与导出请求中携带浏览器时区（`Intl.DateTimeFormat().resolvedOptions().timeZone`），未携带时按上述缺省口径。
+- 长期趋势（超过 24 小时的 SQLite 聚合）的 24 小时粒度与 CSV 使用同一套时区口径：全局统计 `/api/{type}/global/stats/history`、渠道指标 `/api/{type}/channels/metrics/history`、Key 指标 `/api/{type}/channels/{id}/keys/metrics/history` 都解析 `timezone`，缺省同样为服务进程 `time.Local`，非法时区名一律返回 400「无效的时区」。日桶起点是该时区当日零点，覆盖非整点时区与夏令时切换日（23/25 小时的一天仍是一个日桶）；其他粒度仍按固定秒数对齐，不受 `timezone` 影响。Web 的趋势、导出请求与 Desktop 的趋势请求携带客户端时区（`Intl.DateTimeFormat().resolvedOptions().timeZone`），未携带时按上述缺省口径。
 - 24 小时粒度先按 15 分钟预聚合再合并为请求时区的日历日，渠道/Key 趋势的补零序列同样按该时区的日历日期逐日推进，遇到午夜被夏令时跳过时以当天第一个有效时刻作为日桶起点；不得按 86400 秒 UTC 对齐步进，否则真实日桶与补零序列错位，趋势只剩零值。
 - CSV 带 UTF-8 BOM，包含桶开始时间、协议、渠道、模型、请求/成功/失败、Token、缓存、平均 RPM/TPM、估算 USD 和 attribution。
 - 渠道归属按协议+指标身份匹配：唯一匹配为 matched，多渠道共享身份为 shared，无法归属为 unattributed；选择单渠道时不把共享/未知记录强行归入。

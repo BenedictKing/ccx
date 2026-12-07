@@ -30,7 +30,7 @@ func TestCapabilityTestRuntimeShutdownCancelsWorkersAndStopsQueues(t *testing.T)
 		t.Fatalf("占用首个发送时隙失败: %v", err)
 	}
 	workerResult := make(chan error, 1)
-	capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+	capabilityJobs.start(job.JobID, nil, func(ctx context.Context) {
 		workerResult <- dispatcher.AcquireSendSlot(ctx, time.Hour)
 	})
 
@@ -85,7 +85,7 @@ func TestCapabilityTestRuntimeShutdownStopsQueuesAfterWorkerDeadline(t *testing.
 	job := newCapabilityTestJob(0, "slow-shutdown", "messages", "claude", nil, time.Second, 10)
 	capabilityJobs.create(job)
 	started := make(chan struct{})
-	capabilityJobs.start(job.JobID, false, func(context.Context) {
+	capabilityJobs.start(job.JobID, nil, func(context.Context) {
 		close(started)
 		<-releaseWorker
 	})
@@ -120,7 +120,7 @@ func TestCapabilityWorkerRegistersCancellationBeforeLaunch(t *testing.T) {
 	job := newCapabilityTestJob(0, "worker", "messages", "claude", nil, time.Second, 10)
 	capabilityJobs.create(job)
 	started := make(chan context.Context, 1)
-	capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+	capabilityJobs.start(job.JobID, nil, func(ctx context.Context) {
 		started <- ctx
 		<-ctx.Done()
 	})
@@ -151,7 +151,7 @@ func TestCapabilityWorkerRespectsQueuedCancellation(t *testing.T) {
 	job.Lifecycle = CapabilityLifecycleCancelled
 	capabilityJobs.create(job)
 	started := make(chan error, 1)
-	capabilityJobs.start(job.JobID, false, func(ctx context.Context) { started <- ctx.Err() })
+	capabilityJobs.start(job.JobID, nil, func(ctx context.Context) { started <- ctx.Err() })
 	select {
 	case err := <-started:
 		if err != context.Canceled {
@@ -162,20 +162,18 @@ func TestCapabilityWorkerRespectsQueuedCancellation(t *testing.T) {
 	}
 }
 
-func TestCapabilityRetryDoesNotReplaceMainCancellation(t *testing.T) {
+func TestCapabilityWorkerRejectsOverlappingExecution(t *testing.T) {
 	resetCapabilityTestState(t)
 	job := newCapabilityTestJob(0, "retry", "messages", "claude", nil, time.Second, 10)
 	capabilityJobs.create(job)
 	mainStopped := make(chan struct{})
-	capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+	capabilityJobs.start(job.JobID, nil, func(ctx context.Context) {
 		<-ctx.Done()
 		close(mainStopped)
 	})
-	retryStarted := make(chan context.Context, 1)
-	capabilityJobs.start(job.JobID, true, func(ctx context.Context) {
-		retryStarted <- ctx
-		<-ctx.Done()
-	})
+	if status, _ := capabilityJobs.start(job.JobID, nil, func(context.Context) {}); status != 409 {
+		t.Fatalf("second worker entered same task: status=%d", status)
+	}
 	cancel, ok := capabilityJobs.getCancelFunc(job.JobID)
 	if !ok {
 		t.Fatal("main cancellation missing")
@@ -186,14 +184,5 @@ func TestCapabilityRetryDoesNotReplaceMainCancellation(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("retry replaced main cancellation")
 	}
-	select {
-	case ctx := <-retryStarted:
-		if ctx.Err() != nil {
-			t.Fatalf("main cancellation unexpectedly cancelled independent retry: %v", ctx.Err())
-		}
-	case <-time.After(time.Second):
-		t.Fatal("retry did not start")
-	}
-	// 清理必须同时取消并等待独立重试，不得留到下一个用例。
-	cancelAndWaitCapabilityWorkers(t, capabilityJobs)
+
 }

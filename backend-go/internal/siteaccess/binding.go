@@ -12,10 +12,11 @@ import (
 
 // ChannelBindingRequest 将已有渠道绑定到已接入账号，不改写渠道中的 Key。
 type ChannelBindingRequest struct {
-	AccountUID   string `json:"accountUid"`
-	Protocol     string `json:"protocol"`
-	ChannelIndex int    `json:"channelIndex"`
-	Group        string `json:"group"`
+	AccountUID   string   `json:"accountUid"`
+	ExpectedUID  []string `json:"-"`
+	Protocol     string   `json:"protocol"`
+	ChannelIndex int      `json:"channelIndex"`
+	Group        string   `json:"group"`
 }
 
 // BindExistingChannel 校验站点、协议、分组和 Key 指纹后建立账号归属。
@@ -33,11 +34,10 @@ func BindExistingChannel(ctx context.Context, store *AccountStore, cfgManager *c
 	if err != nil || !found {
 		return fmt.Errorf("账号不存在")
 	}
-	channels := protocolChannels(cfgManager, apiType)
-	if req.ChannelIndex < 0 || req.ChannelIndex >= len(channels) {
-		return fmt.Errorf("渠道不存在")
+	channel, err := bindingChannel(cfgManager, apiType, req.ChannelIndex, req.ExpectedUID)
+	if err != nil {
+		return err
 	}
-	channel := channels[req.ChannelIndex]
 	if channel.SiteAccountUID != "" && channel.SiteAccountUID != account.UID {
 		return fmt.Errorf("渠道已绑定其他账号，请先解绑")
 	}
@@ -91,7 +91,7 @@ func BindExistingChannel(ctx context.Context, store *AccountStore, cfgManager *c
 		updates.GroupMultiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
 		updates.APIKeyConfigs = upsertBoundKeyConfig(configs, matchedKey, account, *meta)
 	}
-	if _, err := updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates); err != nil {
+	if _, err := updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates, channel.ChannelUID); err != nil {
 		return err
 	}
 	RecordConfigured(store, account.UID, req.Protocol, req.Group)
@@ -104,6 +104,7 @@ func upsertBoundKeyConfig(configs []config.APIKeyConfig, key string, account Sit
 			continue
 		}
 		configs[i].QuotaGroup = account.UID + "/" + meta.Group
+		configs[i].SiteDetached = false
 		configs[i].SourceAccountUID = account.UID
 		configs[i].SourceRemoteTokenID = meta.TokenID
 		configs[i].RemoteStatus = ""
@@ -121,41 +122,55 @@ func UnbindExistingChannel(cfgManager *config.ConfigManager, req ChannelBindingR
 	if err != nil {
 		return err
 	}
-	channels := protocolChannels(cfgManager, apiType)
-	if req.ChannelIndex < 0 || req.ChannelIndex >= len(channels) {
-		return fmt.Errorf("渠道不存在")
+	channel, err := bindingChannel(cfgManager, apiType, req.ChannelIndex, req.ExpectedUID)
+	if err != nil {
+		return err
 	}
-	channel := channels[req.ChannelIndex]
 	if channel.SiteAccountUID == "" {
 		return nil
 	}
 	empty := ""
 	configs := append([]config.APIKeyConfig(nil), channel.APIKeyConfigs...)
 	for i := range configs {
-		if configs[i].SourceAccountUID != channel.SiteAccountUID {
+		if configs[i].SourceAccountUID == "" || configs[i].SourceAccountUID == channel.SiteAccountUID {
+			configs[i].DetachSite(channel.SiteAccountUID)
+		}
+	}
+	for _, disabled := range channel.DisabledAPIKeys {
+		if disabled.Config != nil && disabled.Config.SourceAccountUID != "" && disabled.Config.SourceAccountUID != channel.SiteAccountUID {
 			continue
 		}
-		configs[i].SourceAccountUID = ""
-		configs[i].SourceRemoteTokenID = 0
-		configs[i].RemoteStatus = ""
-		if configs[i].QuotaGroup == channel.SiteAccountUID+"/"+channel.SiteGroup {
-			configs[i].QuotaGroup = ""
+		found := false
+		for i := range configs {
+			if configs[i].Key == disabled.Key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			detached := config.APIKeyConfig{Key: disabled.Key}
+			if disabled.Config != nil {
+				detached = *disabled.Config
+			}
+			detached.DetachSite(channel.SiteAccountUID)
+			configs = append(configs, detached)
 		}
 	}
 	_, err = updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, config.UpstreamUpdate{
 		SiteAccountUID: &empty, SiteGroup: &empty, APIKeyConfigs: configs, ExpectedSiteSnapshot: &channel,
-	})
+	}, channel.ChannelUID)
 	return err
 }
 
 // KeyBindingRequest 绑定渠道中的单个 Key 到远端账号令牌。
 type KeyBindingRequest struct {
-	AccountUID    string `json:"accountUid"`
-	Protocol      string `json:"protocol"`
-	ChannelIndex  int    `json:"channelIndex"`
-	APIKey        string `json:"apiKey"`
-	Group         string `json:"group"`
-	RemoteTokenID int    `json:"remoteTokenId"`
+	AccountUID    string   `json:"accountUid"`
+	ExpectedUID   []string `json:"-"`
+	Protocol      string   `json:"protocol"`
+	ChannelIndex  int      `json:"channelIndex"`
+	APIKey        string   `json:"apiKey"`
+	Group         string   `json:"group"`
+	RemoteTokenID int      `json:"remoteTokenId"`
 }
 
 // ChannelGroupCopyRequest 以现有渠道为模板创建指定账号分组的独立副本。
@@ -183,7 +198,7 @@ func BindExistingKey(ctx context.Context, store *AccountStore, cfgManager *confi
 	if err != nil {
 		return err
 	}
-	account, channel, _, err := bindingContext(store, cfgManager, apiType, req.AccountUID, req.ChannelIndex, req.APIKey)
+	account, channel, _, err := bindingContext(store, cfgManager, apiType, req.AccountUID, req.ChannelIndex, req.APIKey, req.ExpectedUID)
 	if err != nil {
 		return err
 	}
@@ -226,7 +241,7 @@ func BindExistingKey(ctx context.Context, store *AccountStore, cfgManager *confi
 	if channel.SiteAccountUID == "" || channel.SiteAccountUID == account.UID {
 		updates.GroupMultiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
 	}
-	if _, err := updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates); err != nil {
+	if _, err := updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates, channel.ChannelUID); err != nil {
 		return err
 	}
 	if err := rememberBoundKey(store, account.UID, meta); err != nil {
@@ -244,11 +259,10 @@ func UnbindExistingKey(store *AccountStore, cfgManager *config.ConfigManager, re
 	if err != nil {
 		return err
 	}
-	channels := protocolChannels(cfgManager, apiType)
-	if req.ChannelIndex < 0 || req.ChannelIndex >= len(channels) {
-		return fmt.Errorf("渠道不存在")
+	channel, err := bindingChannel(cfgManager, apiType, req.ChannelIndex, req.ExpectedUID)
+	if err != nil {
+		return err
 	}
-	channel := channels[req.ChannelIndex]
 	configs := append([]config.APIKeyConfig(nil), channel.APIKeyConfigs...)
 	sourceAccount := ""
 	found := false
@@ -258,12 +272,7 @@ func UnbindExistingKey(store *AccountStore, cfgManager *config.ConfigManager, re
 		}
 		found = true
 		sourceAccount = configs[i].SourceAccountUID
-		configs[i].SourceAccountUID = ""
-		configs[i].SourceRemoteTokenID = 0
-		configs[i].RemoteStatus = ""
-		if strings.HasPrefix(configs[i].QuotaGroup, sourceAccount+"/") {
-			configs[i].QuotaGroup = ""
-		}
+		configs[i].DetachSite(sourceAccount)
 	}
 	if !found {
 		return nil
@@ -283,7 +292,7 @@ func UnbindExistingKey(store *AccountStore, cfgManager *config.ConfigManager, re
 			break
 		}
 	}
-	if _, err = updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates); err != nil {
+	if _, err = updateProtocolChannel(cfgManager, apiType, req.ChannelIndex, updates, channel.ChannelUID); err != nil {
 		return err
 	}
 	fingerprint := keyFingerprint(req.APIKey)
@@ -323,7 +332,7 @@ func CopyChannelToGroup(ctx context.Context, store *AccountStore, cfgManager *co
 	if err != nil {
 		return nil, err
 	}
-	account, channel, _, err := bindingContext(store, cfgManager, apiType, req.AccountUID, req.ChannelIndex, req.APIKey)
+	account, channel, _, err := bindingContext(store, cfgManager, apiType, req.AccountUID, req.ChannelIndex, req.APIKey, req.ExpectedUID)
 	if err != nil {
 		return nil, err
 	}
@@ -411,6 +420,7 @@ func CopyChannelToGroup(ctx context.Context, store *AccountStore, cfgManager *co
 	clone.DisabledGroupModels = nil
 	clone.PromotionUntil = nil
 	clone.Status = "active"
+	clone.ManuallySuspended = false
 	meta := ProvisionedKeyMeta{Name: finalName, Group: req.Group, TokenID: tokenID, Protocol: req.Protocol, KeyFingerprint: keyFingerprint(plain), Imported: req.RemoteTokenID > 0}
 	keyConfig := config.APIKeyConfig{Key: plain}
 	for _, cfg := range channel.APIKeyConfigs {
@@ -423,10 +433,10 @@ func CopyChannelToGroup(ctx context.Context, store *AccountStore, cfgManager *co
 	}
 	keyConfig.RemoteStatus = ""
 	clone.APIKeyConfigs = upsertBoundKeyConfig([]config.APIKeyConfig{keyConfig}, plain, account, meta)
-	if err := addProtocolChannel(cfgManager, apiType, *clone); err != nil {
+	if err := addProtocolChannel(cfgManager, apiType, *clone, config.ChannelSource{Index: req.ChannelIndex, UID: channel.ChannelUID}); err != nil {
 		if !reused {
 			if deleteErr := site.DeleteToken(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, tokenID); deleteErr != nil {
-				return nil, fmt.Errorf("创建渠道副本失败: %v；新建远端 Key 回收失败: %v", err, deleteErr)
+				return nil, fmt.Errorf("创建渠道副本失败: %w；新建远端 Key 回收失败: %v", err, deleteErr)
 			}
 		}
 		return nil, err
@@ -438,16 +448,15 @@ func CopyChannelToGroup(ctx context.Context, store *AccountStore, cfgManager *co
 	return &ChannelGroupCopyResult{ChannelIndex: 0, ChannelName: clone.Name, AccountUID: account.UID, Group: req.Group}, nil
 }
 
-func bindingContext(store *AccountStore, cfgManager *config.ConfigManager, apiType, accountUID string, channelIndex int, apiKey string) (SiteAccount, config.UpstreamConfig, int, error) {
+func bindingContext(store *AccountStore, cfgManager *config.ConfigManager, apiType, accountUID string, channelIndex int, apiKey string, expectedUID []string) (SiteAccount, config.UpstreamConfig, int, error) {
 	account, found, err := store.Get(accountUID)
 	if err != nil || !found {
 		return SiteAccount{}, config.UpstreamConfig{}, 0, fmt.Errorf("账号不存在")
 	}
-	channels := protocolChannels(cfgManager, apiType)
-	if channelIndex < 0 || channelIndex >= len(channels) {
-		return SiteAccount{}, config.UpstreamConfig{}, 0, fmt.Errorf("渠道不存在")
+	channel, err := bindingChannel(cfgManager, apiType, channelIndex, expectedUID)
+	if err != nil {
+		return SiteAccount{}, config.UpstreamConfig{}, 0, err
 	}
-	channel := channels[channelIndex]
 	if NormalizeSiteURL(channel.BaseURL) != account.BaseURL {
 		return SiteAccount{}, config.UpstreamConfig{}, 0, fmt.Errorf("渠道站点地址与账号不一致")
 	}
@@ -457,6 +466,18 @@ func bindingContext(store *AccountStore, cfgManager *config.ConfigManager, apiTy
 		}
 	}
 	return SiteAccount{}, config.UpstreamConfig{}, 0, fmt.Errorf("当前渠道中不存在该 Key")
+}
+
+func bindingChannel(cfgManager *config.ConfigManager, apiType string, index int, expectedUID []string) (config.UpstreamConfig, error) {
+	channels := protocolChannels(cfgManager, apiType)
+	if len(expectedUID) != 0 && (index < 0 || index >= len(channels) ||
+		expectedUID[0] == "" || channels[index].ChannelUID != expectedUID[0]) {
+		return config.UpstreamConfig{}, config.ErrChannelUIDConflict
+	}
+	if index < 0 || index >= len(channels) {
+		return config.UpstreamConfig{}, fmt.Errorf("渠道不存在")
+	}
+	return channels[index], nil
 }
 
 func remoteTokenPlaintext(ctx context.Context, site siteAdapter, account SiteAccount, accessToken string, tokenID int) (NewApiToken, string, error) {
@@ -547,16 +568,16 @@ func uniqueChannelCopyName(channels []config.UpstreamConfig, original, group str
 	}
 }
 
-func addProtocolChannel(cfgManager *config.ConfigManager, apiType string, channel config.UpstreamConfig) error {
+func addProtocolChannel(cfgManager *config.ConfigManager, apiType string, channel config.UpstreamConfig, source ...config.ChannelSource) error {
 	switch apiType {
 	case "Messages":
-		return cfgManager.AddUpstream(channel)
+		return cfgManager.AddUpstream(channel, source...)
 	case "Chat":
-		return cfgManager.AddChatUpstream(channel)
+		return cfgManager.AddChatUpstream(channel, source...)
 	case "Responses":
-		return cfgManager.AddResponsesUpstream(channel)
+		return cfgManager.AddResponsesUpstream(channel, source...)
 	case "Gemini":
-		return cfgManager.AddGeminiUpstream(channel)
+		return cfgManager.AddGeminiUpstream(channel, source...)
 	default:
 		return fmt.Errorf("不支持的 apiType: %s", apiType)
 	}

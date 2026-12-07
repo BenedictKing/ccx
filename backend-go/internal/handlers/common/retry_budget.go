@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -11,17 +12,35 @@ import (
 
 const retryBudgetContextKey = "ccxRetryBudget"
 
-type retryBudget struct {
+type RetryBudget struct {
 	remaining int
 	deadline  time.Time
 }
 
-func requestRetryBudget(c *gin.Context) *retryBudget {
+func NewRetryBudget(policy config.ModelFallbackPolicy) *RetryBudget {
+	attempts, seconds := policy.MaxAttempts, policy.MaxWaitSeconds
+	if attempts <= 0 || attempts > 30 {
+		attempts = 6
+	}
+	if seconds <= 0 || seconds > 300 {
+		seconds = 90
+	}
+	return &RetryBudget{remaining: attempts, deadline: time.Now().Add(time.Duration(seconds) * time.Second)}
+}
+
+func (b *RetryBudget) AttemptContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if b == nil {
+		return ctx, func() {}
+	}
+	return context.WithDeadline(ctx, b.deadline)
+}
+
+func requestRetryBudget(c *gin.Context) *RetryBudget {
 	v, _ := c.Get(retryBudgetContextKey)
-	b, _ := v.(*retryBudget)
+	b, _ := v.(*RetryBudget)
 	return b
 }
-func (b *retryBudget) consume() error {
+func (b *RetryBudget) Consume() error {
 	if b == nil {
 		return nil
 	}

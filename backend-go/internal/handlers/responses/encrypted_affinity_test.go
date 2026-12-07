@@ -89,7 +89,7 @@ func TestResponsesEncryptedContinuationKeepsSuccessfulChannelAndCanFailover(t *t
 	}
 	// 重新建立备用亲和，验证它故障时仍可切换渠道。
 	requirement := common.BuildResponsesContextRequirement([]byte(`{"model":"gpt-6.1-sol","input":`+encryptedInput+`}`), cm.GetConfig().ContextRouting)
-	s.SetTraceAffinityForRequirement("encrypted-session", 1, scheduler.ChannelKindResponses, "", requirement)
+	s.SetTraceAffinityForRequirement("encrypted-session", s.ConfigSnapshot().ResponsesUpstream[1].ChannelUID, scheduler.ChannelKindResponses, "", requirement)
 	affinityUnavailable.Store(true)
 	request(encryptedInput)
 	if primaryCalls.Load() != 3 || affinityCalls.Load() != 3 {
@@ -112,7 +112,7 @@ func TestResponsesWebSocketEncryptedContinuationPreservesAffinity(t *testing.T) 
 		}
 		payload := []byte(`{"type":"response.create","model":"gpt-6.1-sol","input":` + input + `}`)
 		requirement := common.BuildResponsesContextRequirement(payload, cm.GetConfig().ContextRouting)
-		s.SetTraceAffinityForRequirement("ws-session", 1, scheduler.ChannelKindResponses, "", requirement)
+		s.SetTraceAffinityForRequirement("ws-session", s.ConfigSnapshot().ResponsesUpstream[1].ChannelUID, scheduler.ChannelKindResponses, "", requirement)
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
 		c.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
 		c.Request.Header.Set("Session_id", "ws-session")

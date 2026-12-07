@@ -19,6 +19,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/copilot"
 	"github.com/BenedictKing/ccx/internal/handlers/common"
+	"github.com/BenedictKing/ccx/internal/keypool"
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/middleware"
 	"github.com/BenedictKing/ccx/internal/providers"
@@ -104,7 +105,11 @@ func WebSocketHandler(
 				continue
 			}
 
-			selection, err := selectResponsesWebSocketChannel(c, cfgManager, channelScheduler, payload)
+			route, err := newResponsesWebSocketRoute(c, cfgManager, channelScheduler, payload)
+			var selection *scheduler.SelectionResult
+			if err == nil {
+				selection, err = route.selectNext(false)
+			}
 			if err != nil {
 				observer := common.NewSocketRoutingObserver(c)
 				observer.Begin(payload)
@@ -113,7 +118,7 @@ func WebSocketHandler(
 				return
 			}
 			if selection != nil && selection.Upstream != nil && (selection.Upstream.ServiceType == "responses" || selection.Upstream.ServiceType == "copilot") {
-				if err := serveNativeResponsesWebSocket(c, cancel, conn, cfgManager, sessionManager, channelScheduler, selection, payload); err != nil {
+				if err := serveNativeResponsesWebSocket(c, cancel, conn, sessionManager, channelScheduler, route, selection, payload); err != nil {
 					if ctx.Err() != nil {
 						return
 					}
@@ -201,71 +206,96 @@ func normalizeNativeWebSocketResponseCreatePayload(payload []byte) ([]byte, erro
 	return body, nil
 }
 
-func selectResponsesWebSocketChannel(
-	c *gin.Context,
-	cfgManager *config.ConfigManager,
-	channelScheduler *scheduler.ChannelScheduler,
-	payload []byte,
-) (*scheduler.SelectionResult, error) {
+func selectResponsesWebSocketChannel(c *gin.Context, cfgManager *config.ConfigManager, channelScheduler *scheduler.ChannelScheduler, payload []byte) (*scheduler.SelectionResult, error) {
+	route, err := newResponsesWebSocketRoute(c, cfgManager, channelScheduler, payload)
+	if err != nil {
+		return nil, err
+	}
+	return route.selectNext(false)
+}
+
+type responsesWebSocketRoute struct {
+	context              *gin.Context
+	scheduler            *scheduler.ChannelScheduler
+	options              scheduler.SelectionOptions
+	baseRequirement      *scheduler.ContextRequirement
+	subagent             bool
+	allowRegularFallback bool
+	budget               *common.RetryBudget
+	fuzzyMode            bool
+}
+
+func newResponsesWebSocketRoute(c *gin.Context, cfgManager *config.ConfigManager, channelScheduler *scheduler.ChannelScheduler, payload []byte) (*responsesWebSocketRoute, error) {
 	if cfgManager == nil || channelScheduler == nil {
 		return nil, errors.New("Responses WebSocket 渠道调度器未初始化")
 	}
-
 	req, err := parseWebSocketResponseCreatePayload(payload)
 	if err != nil {
 		return nil, err
 	}
 	model, _ := req["model"].(string)
-	affinityBody := common.NormalizeMetadataUserID(payload)
-	userID := utils.ExtractUnifiedSessionID(c, affinityBody)
+	userID := utils.ExtractUnifiedSessionID(c, common.NormalizeMetadataUserID(payload))
 	agentCtx := utils.ExtractAgentContext(c, payload)
-	agentRole := ""
-	agentConfidence := ""
+	var role, confidence string
 	if agentCtx != nil {
-		agentRole = agentCtx.RoutingRole()
-		agentConfidence = agentCtx.Confidence
+		role, confidence = agentCtx.RoutingRole(), agentCtx.Confidence
 		c.Set("agentContext", agentCtx)
 	}
 	common.SetRequestLogContextWithAgent(c, userID, countResponsesUserMessages(req["input"]), agentCtx)
 	cfg := cfgManager.GetConfig()
-	subagentRouting, applySubagentRouting := config.ResolveSubagentRouting(cfg, "responses", agentRole, agentConfidence)
-	preserveTraceAffinity := common.RequiresResponsesSourceAffinity(payload)
-	baseRequirement := common.BuildResponsesContextRequirement(payload, cfg.ContextRouting)
-	common.ApplyAgentModelProfile(baseRequirement, model, cfg)
+	subagentPolicy, subagent := config.ResolveSubagentRouting(cfg, "responses", role, confidence)
+	preserveSource := common.RequiresResponsesSourceAffinity(payload)
+	requirement := common.BuildResponsesContextRequirement(payload, cfg.ContextRouting)
+	common.ApplyAgentModelProfile(requirement, model, cfg)
+	options := scheduler.SelectionOptions{
+		UserID: userID, Kind: scheduler.ChannelKindResponses, Model: model,
+		FailedChannels: make(map[int]bool), RoutePrefix: c.Param("routePrefix"), ChannelName: c.GetHeader("X-Channel"),
+		PreserveTraceAffinity: preserveSource, AgentRole: role, AgentConfidence: confidence,
+		SubagentRouting: subagentPolicy, ApplySubagentRouting: subagent, ConfigSnapshot: &cfg,
+	}
+	var budget *common.RetryBudget
+	// An explicitly configured policy also bounds dialing across URLs, Keys and channels.
+	if policy := channelScheduler.ModelFallbackPolicy(options.Kind, model, options.RoutePrefix, cfg); policy != nil {
+		budget = common.NewRetryBudget(*policy)
+	}
+	return &responsesWebSocketRoute{
+		context: c, scheduler: channelScheduler, options: options, baseRequirement: requirement, subagent: subagent,
+		allowRegularFallback: common.SubagentPoolFallbackAllowed(c, subagentPolicy, subagent, preserveSource),
+		budget:               budget, fuzzyMode: cfg.FuzzyModeEnabled,
+	}, nil
+}
 
-	selectWith := func(apply bool) (*scheduler.SelectionResult, error) {
-		common.SetSubagentRoutingContext(c, apply, applySubagentRouting && !apply)
-		var contextRequirement *scheduler.ContextRequirement
-		if baseRequirement != nil {
-			requirement := *baseRequirement
-			contextRequirement = &requirement
+func (route *responsesWebSocketRoute) selectNext(nativeOnly bool) (*scheduler.SelectionResult, error) {
+	for {
+		options := route.options
+		common.SetSubagentRoutingContext(route.context, options.ApplySubagentRouting, route.subagent && !options.ApplySubagentRouting)
+		if route.baseRequirement != nil {
+			requirement := *route.baseRequirement
+			options.ContextRequirement = &requirement
 		}
-		return channelScheduler.SelectChannelWithOptions(c.Request.Context(), scheduler.SelectionOptions{
-			UserID:                userID,
-			Kind:                  scheduler.ChannelKindResponses,
-			Model:                 model,
-			RoutePrefix:           c.Param("routePrefix"),
-			ChannelName:           c.GetHeader("X-Channel"),
-			ContextRequirement:    contextRequirement,
-			PreserveTraceAffinity: preserveTraceAffinity,
-			AgentRole:             agentRole,
-			AgentConfidence:       agentConfidence,
-			SubagentRouting:       subagentRouting,
-			ApplySubagentRouting:  apply,
-			ConfigSnapshot:        &cfg,
-		})
+		if nativeOnly {
+			options.CandidateFilter = func(channels []scheduler.ChannelInfo, getUpstream func(scheduler.ChannelInfo) *config.UpstreamConfig, _ func(scheduler.ChannelInfo, *config.UpstreamConfig) bool) ([]scheduler.ChannelInfo, error) {
+				var native []scheduler.ChannelInfo
+				for _, ch := range channels {
+					if upstream := getUpstream(ch); upstream != nil && (upstream.ServiceType == "responses" || upstream.ServiceType == "copilot") {
+						native = append(native, ch)
+					}
+				}
+				return native, nil
+			}
+		}
+		selection, err := route.scheduler.SelectChannelWithOptions(route.context.Request.Context(), options)
+		if err == nil {
+			if selection.ContinuesRegularPoolFallback {
+				common.SetSubagentRoutingContext(route.context, false, true)
+			}
+			return selection, nil
+		}
+		if !options.ApplySubagentRouting || !route.allowRegularFallback {
+			return nil, err
+		}
+		route.options.ApplySubagentRouting = false
 	}
-
-	selection, err := selectWith(applySubagentRouting)
-	if err == nil && selection.ContinuesRegularPoolFallback {
-		common.SetSubagentRoutingContext(c, false, true)
-	}
-	// 原生 WebSocket 只选一次渠道：子代理池选不出时按普通请求退回普通池
-	if err != nil && common.SubagentPoolFallbackAllowed(c, subagentRouting, applySubagentRouting, preserveTraceAffinity) {
-		common.RequestLogf(c, "[Responses-WS-SubagentFallback] 子代理渠道池无可用渠道，按普通请求改用普通渠道池: %v", err)
-		return selectWith(false)
-	}
-	return selection, err
 }
 
 func serveResponsesWebSocketBridgeLoop(
@@ -323,9 +353,9 @@ func serveNativeResponsesWebSocket(
 	c *gin.Context,
 	cancel context.CancelFunc,
 	clientConn *websocket.Conn,
-	cfgManager *config.ConfigManager,
 	sessionManager *session.SessionManager,
 	channelScheduler *scheduler.ChannelScheduler,
+	route *responsesWebSocketRoute,
 	selection *scheduler.SelectionResult,
 	firstPayload []byte,
 ) error {
@@ -348,47 +378,32 @@ func serveNativeResponsesWebSocket(
 			observer.Close(metrics.RoutingStatusFailed)
 		}
 	}()
-	upstream := selection.Upstream
-	if upstream == nil {
-		return errors.New("Responses WebSocket 未选择到上游渠道")
-	}
-	if len(upstream.APIKeys) == 0 {
-		return fmt.Errorf("Responses 渠道 %q 未配置 API 密钥", upstream.Name)
-	}
-
-	upstreamCopy := upstream.Clone()
-	baseURL = selectResponsesWebSocketBaseURL(channelScheduler, selection.ChannelIndex, upstreamCopy)
-	if baseURL != "" {
-		upstreamCopy.BaseURL = baseURL
-	}
-	apiKey, err := cfgManager.GetNextResponsesAPIKey(upstreamCopy, nil)
-	if err != nil {
-		return err
-	}
-
-	firstUpstream, firstDecision := common.PinSocketModelMapping(upstreamCopy, firstPayload)
-	firstRequest, err := buildNativeResponsesWebSocketRequest(c, firstUpstream, apiKey, firstPayload, sessionManager)
-	if err != nil {
-		return err
-	}
-	dialer, err := newResponsesWebSocketDialer(c.Request.Context(), upstreamCopy)
-	if err != nil {
-		return err
-	}
-
-	observer.Sending(firstTurn, firstRequest.Body, firstUpstream, selection.Reason, firstDecision, apiKey, firstRequest.Header.Get("Authorization"), firstRequest.Header.Get("x-api-key"))
-	upstreamConn, resp, err := dialer.DialContext(c.Request.Context(), firstRequest.URL, firstRequest.Header)
-	if err != nil {
-		if resp != nil {
-			return fmt.Errorf("上游 WebSocket 握手失败: HTTP %d", resp.StatusCode)
+	var upstreamConn *websocket.Conn
+	var upstreamCopy *config.UpstreamConfig
+	var firstRequest *nativeResponsesWebSocketRequest
+	var apiKey string
+	var err error
+	for {
+		var stop bool
+		upstreamConn, upstreamCopy, firstRequest, apiKey, stop, err = dialNativeResponsesChannel(
+			c, sessionManager, channelScheduler, route, selection, firstPayload, observer, firstTurn,
+		)
+		if err == nil {
+			break
 		}
-		return err
+		if stop || c.Request.Context().Err() != nil {
+			return err
+		}
+		route.options.FailedChannels[selection.ChannelIndex] = true
+		next, selectionErr := route.selectNext(true)
+		if selectionErr != nil {
+			return err
+		}
+		selection = next
 	}
+	baseURL = upstreamCopy.BaseURL
 	defer upstreamConn.Close()
 	upstreamConn.SetReadLimit(responsesWebSocketReadLimit)
-	if baseURL != "" {
-		channelScheduler.MarkURLSuccess(scheduler.ChannelKindResponses, selection.ChannelIndex, baseURL)
-	}
 
 	if err := writeWebSocketText(upstreamConn, firstRequest.Body); err != nil {
 		return err
@@ -422,23 +437,111 @@ func serveNativeResponsesWebSocket(
 	return nil
 }
 
-func selectResponsesWebSocketBaseURL(
-	channelScheduler *scheduler.ChannelScheduler,
-	channelIndex int,
-	upstream *config.UpstreamConfig,
-) string {
-	if upstream == nil || channelScheduler == nil {
-		return ""
+func dialNativeResponsesChannel(
+	c *gin.Context, sessions *session.SessionManager,
+	channels *scheduler.ChannelScheduler, route *responsesWebSocketRoute, selection *scheduler.SelectionResult,
+	payload []byte, observer *common.SocketRoutingObserver, turn *common.SocketRoutingTurn,
+) (*websocket.Conn, *config.UpstreamConfig, *nativeResponsesWebSocketRequest, string, bool, error) {
+	const kind = scheduler.ChannelKindResponses
+	upstream := selection.Upstream
+	urls := channels.GetSortedURLsForChannel(kind, selection.ChannelIndex, upstream.GetAllBaseURLs())
+	manager := channels.GetResponsesMetricsManager()
+	service := scheduler.NormalizedMetricsServiceType(kind, upstream.ServiceType)
+	blockedKeys := make(map[string]bool)
+	var lastErr error
+	for _, candidate := range urls {
+		attempt := upstream.Clone()
+		attempt.BaseURL = candidate.URL
+		actualModel := config.RedirectModel(route.options.Model, upstream)
+		for _, candidateKey := range keypool.CandidatesForModel(attempt, blockedKeys, actualModel) {
+			apiKey := candidateKey.APIKey
+			if _, load, cooling := channels.CredentialRateLimitLoad(kind, attempt, candidateKey, time.Now()); cooling || load >= 1 {
+				continue
+			}
+			probe := false
+			if !attempt.CircuitBreakerDisabled {
+				switch manager.GetKeyCircuitState(candidate.URL, apiKey, service) {
+				case metrics.CircuitStateOpen:
+					continue
+				case metrics.CircuitStateHalfOpen:
+					probe = manager.TryAcquireProbe(candidate.URL, apiKey, service)
+					if !probe {
+						continue
+					}
+				}
+			}
+			conn, request, stop, blocked, err := dialNativeResponsesAttempt(
+				c, attempt, selection, payload, apiKey, sessions, route, observer, turn,
+			)
+			if probe {
+				manager.ReleaseProbe(candidate.URL, apiKey, service)
+			}
+			if err == nil {
+				channels.MarkURLSuccess(kind, selection.ChannelIndex, candidate.URL)
+				return conn, attempt, request, apiKey, false, nil
+			}
+			lastErr = err
+			if stop {
+				return nil, nil, nil, "", true, err
+			}
+			if blocked {
+				blockedKeys[apiKey] = true
+			}
+		}
 	}
-	baseURLs := upstream.GetAllBaseURLs()
-	if len(baseURLs) == 0 {
-		return ""
+	if lastErr == nil {
+		lastErr = fmt.Errorf("Responses 渠道 %q 没有可用的 WebSocket 凭证", upstream.Name)
 	}
-	urls := channelScheduler.GetSortedURLsForChannel(scheduler.ChannelKindResponses, channelIndex, baseURLs)
-	if len(urls) == 0 {
-		return baseURLs[0]
+	return nil, nil, nil, "", false, lastErr
+}
+
+func dialNativeResponsesAttempt(
+	c *gin.Context, upstream *config.UpstreamConfig, selection *scheduler.SelectionResult,
+	payload []byte, apiKey string, sessions *session.SessionManager, route *responsesWebSocketRoute,
+	observer *common.SocketRoutingObserver, turn *common.SocketRoutingTurn,
+) (*websocket.Conn, *nativeResponsesWebSocketRequest, bool, bool, error) {
+	firstUpstream, decision := common.PinSocketModelMapping(upstream, payload)
+	request, err := buildNativeResponsesWebSocketRequest(c, firstUpstream, apiKey, payload, sessions)
+	if err != nil {
+		// Copilot's HTTP-only models retain the existing bridge path.
+		return nil, nil, true, false, err
 	}
-	return urls[0].URL
+	dialer, err := newResponsesWebSocketDialer(c.Request.Context(), upstream)
+	if err != nil {
+		return nil, nil, false, false, err
+	}
+	if err := route.budget.Consume(); err != nil {
+		return nil, nil, true, false, err
+	}
+	ctx, cancel := route.budget.AttemptContext(c.Request.Context())
+	defer cancel()
+
+	observer.Sending(turn, request.Body, firstUpstream, selection.Reason, decision, apiKey, request.Header.Get("Authorization"), request.Header.Get("x-api-key"))
+	conn, response, err := dialer.DialContext(ctx, request.URL, request.Header)
+	if err == nil {
+		return conn, request, false, false, nil
+	}
+	code := 0
+	var body []byte
+	if response != nil {
+		code = response.StatusCode
+		if response.Body != nil {
+			body, _ = io.ReadAll(io.LimitReader(response.Body, 4096))
+			_ = response.Body.Close()
+		}
+		err = fmt.Errorf("上游 WebSocket 握手失败: HTTP %d", code)
+	}
+	cancelled := c.Request.Context().Err() != nil
+	observer.HandshakeFailed(turn, code, cancelled)
+	if cancelled {
+		return nil, nil, true, false, err
+	}
+	if code == 0 {
+		route.scheduler.MarkURLFailure(scheduler.ChannelKindResponses, selection.ChannelIndex, upstream.BaseURL)
+		return nil, nil, false, false, err
+	}
+	retry, _ := common.ShouldRetryWithNextKeyWithLogTag(code, body, route.fuzzyMode, "Responses", "Responses-WS")
+	return nil, nil, !retry, code == http.StatusUnauthorized || code == http.StatusForbidden, err
 }
 
 func buildNativeResponsesWebSocketRequest(

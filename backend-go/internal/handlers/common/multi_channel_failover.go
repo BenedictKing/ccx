@@ -2,7 +2,6 @@ package common
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/BenedictKing/ccx/internal/scheduler"
@@ -147,14 +146,7 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 	}
 	if policy != nil {
 		targets = policy.Models
-		attempts, seconds := policy.MaxAttempts, policy.MaxWaitSeconds
-		if attempts <= 0 || attempts > 30 {
-			attempts = 6
-		}
-		if seconds <= 0 || seconds > 300 {
-			seconds = 90
-		}
-		c.Set(retryBudgetContextKey, &retryBudget{remaining: attempts, deadline: time.Now().Add(time.Duration(seconds) * time.Second)})
+		c.Set(retryBudgetContextKey, NewRetryBudget(*policy))
 	}
 	var baseRequirement scheduler.ContextRequirement
 	if contextRequirement != nil {
@@ -260,9 +252,9 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 					// 只有真正成功的普通请求才设置 Trace 亲和并追踪对话；title 请求没有用户消息，不污染卡片状态。
 					if result.SuccessKey != "" && (lastUserMsgStr != "" || userMsgCountInt > 0) {
 						// 含图请求成功不写普通 Trace 亲和，避免一次视觉请求覆盖文本亲和
-						if kind == scheduler.ChannelKindImages || !HasImageContentCached(c) {
+						if upstream != nil && (kind == scheduler.ChannelKindImages || !HasImageContentCached(c)) {
 							// 角色已纳入 key 生成，支持多角色隔离亲和
-							channelScheduler.SetTraceAffinityForRequirement(userID, channelIndex, kind, agentRole, contextRequirement)
+							channelScheduler.SetTraceAffinityForRequirement(userID, upstream.ChannelUID, kind, agentRole, contextRequirement)
 						}
 						channelName := ""
 						if upstream != nil {

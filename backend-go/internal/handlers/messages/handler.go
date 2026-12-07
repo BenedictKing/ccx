@@ -353,7 +353,7 @@ func handleSingleChannel(
 			if agentCtx != nil {
 				agentRole = agentCtx.RoutingRole()
 			}
-			channelScheduler.SetTraceAffinityForRequirement(userID, channelIndex, scheduler.ChannelKindMessages, agentRole, contextRequirement)
+			channelScheduler.SetTraceAffinityForRequirement(userID, upstream.ChannelUID, scheduler.ChannelKindMessages, agentRole, contextRequirement)
 			channelScheduler.TrackConversationWithMessages(scheduler.ChannelKindMessages, userID, claudeReq.Model, channelIndex, upstream.Name, "", lastUserMessage, lastUserMessages, userMessageCount, agentRole, agentCtx)
 			if envCfg.ShouldLog("debug") {
 				common.RequestLogf(c, "[Messages-Conversation-Debug] 已追踪单渠道对话: user=%s, model=%s, channel=%d, userMessages=%d, hasFallbackTitle=%t",

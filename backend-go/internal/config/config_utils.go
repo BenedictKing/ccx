@@ -535,7 +535,7 @@ func applySingleKeyReplacementTransition(upstream *UpstreamConfig, newKeys []str
 		return false
 	}
 	if len(upstream.APIKeys) == 1 && len(newKeys) == 1 && upstream.APIKeys[0] != newKeys[0] {
-		if upstream.Status == "suspended" {
+		if upstream.Status == "suspended" && !upstream.ManuallySuspended {
 			upstream.Status = "active"
 		}
 		return true
@@ -738,7 +738,26 @@ func applyAPIKeyConfigUpdate(upstream *UpstreamConfig, updates UpstreamUpdate) {
 		upstream.SitePricing = maps.Clone(*updates.SitePricing)
 	}
 	if updates.APIKeyConfigs != nil {
-		upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, updates.APIKeyConfigs)
+		configs := updates.APIKeyConfigs
+		if updates.BaseAPIKeyConfigs != nil {
+			configs = mergeEditedKeyConfigs(upstream.APIKeyConfigs, updates.BaseAPIKeyConfigs, configs)
+		} else if updates.PreserveKeySiteState {
+			configs = preserveKeySiteState(upstream.APIKeyConfigs, configs)
+		}
+		upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, configs)
+		if updates.ExpectedSiteSnapshot != nil {
+			for i := range upstream.DisabledAPIKeys {
+				disabled := &upstream.DisabledAPIKeys[i]
+				for _, cfg := range upstream.APIKeyConfigs {
+					if cfg.Key == disabled.Key && cfg.SiteDetached && disabled.Config != nil {
+						detached := cloneAPIKeyConfig(*disabled.Config)
+						detached.DetachSite(detached.SourceAccountUID)
+						disabled.Config = &detached
+						break
+					}
+				}
+			}
+		}
 	} else if updates.APIKeys != nil {
 		upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, upstream.APIKeyConfigs)
 	}

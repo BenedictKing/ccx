@@ -87,7 +87,7 @@ async function showBalance(account: SiteAccount) {
 async function syncAccount(account: SiteAccount) {
   try {
     const result = await api.reconcileSiteAccount(account.uid)
-    actionMessage.value = result.actions.map(action => `${action.group}: ${action.detail}`).join('\n') || t('siteOnboarding.reconcileClean')
+    actionMessage.value = result.actions.map(action => action.group ? `${action.group}: ${action.detail}` : action.detail).join('\n') || t('siteOnboarding.reconcileClean')
   } catch (error) { actionMessage.value = String(error) }
   await refresh()
 }

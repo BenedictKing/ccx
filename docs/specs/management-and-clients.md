@@ -60,7 +60,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 侧边栏包含状态、Agent、渠道、站点/订阅、控制台和环境页；Tab 使用 `v-show` 保留内部状态和滚动位置。状态页提供服务状态、端口、运行时长、日志、Web 地址和数据目录；控制台只在可见且后端运行时轮询。
 
 - Desktop 渠道卡片的状态显示与 Web 徽标同口径：指标 `circuitState=open` 显示“熔断”，`half_open` 显示“探测中”（`status.probing`），颜色与熔断、正常区分。
-- 六协议单渠道与批量测速分别调用 `GET /api/{type}/ping/{index}` 和 `GET /api/{type}/ping`。Messages、Responses 的批量结果为数组，Chat、Gemini、Images、Vectors 返回 `{ channels }`；两端共用批量结果转换，各自负责请求与鉴权。Desktop 通过 `useConsoleChannels` 提供单项与批量操作。当前控制台工具栏和渠道卡片均未接入测速操作，也未渲染渠道测速失败标记。
+- 六协议单渠道与批量测速分别调用 `GET /api/{type}/ping/{index}` 和 `GET /api/{type}/ping`。Messages、Responses 的批量结果为数组，Chat、Gemini、Images、Vectors 返回 `{ channels }`；两端共用批量结果转换，各自负责请求与鉴权。Desktop 普通编排工具栏提供批量测速，渠道卡片提供单项测速和结果；区分未测、测速中、延迟和探测失败。未加载渠道或服务离线时不可测速；重复操作不重发，网络及鉴权失败在当前页面提示，窄屏仍可触发核心操作。
 - 测速以本次协议页访问和请求发出时的渠道为准。首次 dashboard 成功前的调用等待读取渠道，同页共用正在进行的读取；已有 dashboard 时轮询不阻塞测速。结果采用与 Web 一致的 UID 校验和旧网关兼容规则。成功保留毫秒数（含 0），业务失败记录 `null` 和测速时间，未测试保持 `undefined`。切页（含离开再返回）使旧结果失效，新页可立即开始批量测速，旧请求结束不会清除新页的加载状态。
 - 首次设置引导生成/保存代理密钥，完成后才能按向导进入服务与 Agent 配置。
 - 渠道和站点操作使用管理密钥；打开 Web UI 或创建预设渠道需要服务时，先按 Desktop 管理器启动并报告真实错误。
@@ -159,7 +159,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。
 - Desktop 页面：`desktop/frontend/src/App.vue`、`components/layout/Sidebar.vue`。
-- Desktop 测速：`useConsoleChannels.ts`、`utils/channel-type-api.ts`、`shared/channel-ping.ts`；六协议传输和延迟响应回归见 `desktop/frontend/src/composables/useConsoleChannels.test.ts`。
+- Desktop 测速：`ChannelManager.vue`、`ChannelCard.vue`、`useConsoleChannels.ts`、`utils/channel-type-api.ts`、`shared/channel-ping.ts`。六协议传输和延迟响应回归见 `desktop/frontend/src/composables/useConsoleChannels.test.ts`。浏览器 600 px 隔离预览验证了单卡成功与探测失败状态，原生 Wails 验收另计。
 - Desktop 控制台的加载状态、冲突重定位与刷新失败回归见 `ConsoleTab.test.ts`、`useConsoleChannels.test.ts` 和 `useChannelEditDialog.test.ts`；能力测试与子代理 409 各有对应的组件或单元回归。原生 Wails 窗口尚未验收。
 - Desktop 服务桥：`desktop/app.go`、`internal/backend/` 的 Manager 实现。
 - Agent 配置：`configservice/service.go`、`preview.go`、`claude.go`、`codex.go`、`opencode.go`及测试。备份时间和还原按钮状态见 `backup_state_test.go`、`AgentCard.test.ts`，类型同步至 Wails 生成绑定。

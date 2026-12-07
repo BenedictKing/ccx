@@ -136,7 +136,7 @@ export function useAppController() {
   // 新增/编辑渠道的在途标志：提交期间按钮 loading 并禁用，重复触发直接忽略，失败或完成后复位。
   const isSavingChannel = ref(false)
 
-  const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean; sourceChannel?: Channel }) => {
+  const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean; sourceChannel?: Channel; editPatch?: Partial<Channel> }) => {
     if (isSavingChannel.value) return undefined
     const editing: Channel | null = options?.sourceChannel ?? dialogStore.editingChannel
     if (editing) {

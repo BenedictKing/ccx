@@ -9,7 +9,7 @@ import (
 )
 
 // MarkRemoteTokenDeletedKey 在配置锁内按渠道 UID 定位并按 Key 的当前状态处理远端删除。
-func (cm *ConfigManager) MarkRemoteTokenDeletedKey(apiType, channelUID, apiKey string) (found bool, operationErr error) {
+func (cm *ConfigManager) MarkRemoteTokenDeletedKey(apiType, channelUID, apiKey string, stillOwned func(UpstreamConfig) bool) (found bool, operationErr error) {
 	const reason = "remote_token_deleted"
 	const message = "远端站点已删除该 Key，对账自动停用"
 
@@ -27,6 +27,9 @@ func (cm *ConfigManager) MarkRemoteTokenDeletedKey(apiType, channelUID, apiKey s
 		return false, nil
 	}
 	upstream := &(*channels)[channelIndex]
+	if !stillOwned(*upstream) {
+		return false, nil
+	}
 	if slices.Contains(upstream.APIKeys, apiKey) {
 		return true, cm.blacklistKeyLocked(apiType, channelIndex, apiKey, reason, message, "")
 	}

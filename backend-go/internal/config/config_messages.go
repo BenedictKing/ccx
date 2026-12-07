@@ -54,9 +54,13 @@ func (cm *ConfigManager) GetCurrentUpstreamWithIndex() (*UpstreamConfig, int, er
 }
 
 // AddUpstream 添加上游
-func (cm *ConfigManager) AddUpstream(upstream UpstreamConfig) error {
+func (cm *ConfigManager) AddUpstream(upstream UpstreamConfig, source ...ChannelSource) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
+
+	if err := checkChannelCopySource(cm.config.Upstream, source); err != nil {
+		return err
+	}
 
 	if err := validateChannelRates(upstream.GroupMultiplier, upstream.RechargeRate); err != nil {
 		return err
@@ -120,12 +124,11 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate, expec
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	if index < 0 || index >= len(cm.config.Upstream) {
-		return false, fmt.Errorf("无效的上游索引: %d", index)
-	}
-	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
 	if err := checkChannelIdentity(cm.config.Upstream, index, expectedUID); err != nil {
 		return false, err
+	}
+	if index < 0 || index >= len(cm.config.Upstream) {
+		return false, fmt.Errorf("无效的上游索引: %d", index)
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -200,7 +203,7 @@ func (cm *ConfigManager) UpdateUpstream(index int, updates UpstreamUpdate, expec
 		upstream.Priority = *updates.Priority
 	}
 	if updates.Status != nil {
-		upstream.Status = *updates.Status
+		setExplicitChannelStatus(upstream, *updates.Status)
 	}
 	if updates.PromotionUntil != nil {
 		upstream.PromotionUntil = updates.PromotionUntil

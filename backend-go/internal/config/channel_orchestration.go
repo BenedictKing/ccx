@@ -67,7 +67,7 @@ func (cm *ConfigManager) setChannelStatus(protocol string, index int, status str
 	}
 
 	channel := &channels[index]
-	channel.Status = status
+	setExplicitChannelStatus(channel, status)
 	clearPromotion := status == "suspended" && channel.PromotionUntil != nil
 	if clearPromotion {
 		channel.PromotionUntil = nil
@@ -81,6 +81,11 @@ func (cm *ConfigManager) setChannelStatus(protocol string, index int, status str
 	}
 	log.Printf("[Config-Status] 已设置%s渠道 [%d] %s 状态为: %s", label, index, channel.Name, status)
 	return nil
+}
+
+func setExplicitChannelStatus(channel *UpstreamConfig, status string) {
+	channel.Status = status
+	channel.ManuallySuspended = status == "suspended"
 }
 
 func (cm *ConfigManager) setChannelPromotion(protocol string, index int, duration time.Duration, expectedUID ...string) error {

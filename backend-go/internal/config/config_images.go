@@ -136,12 +136,11 @@ func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate,
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	if index < 0 || index >= len(cm.config.ImagesUpstream) {
-		return false, fmt.Errorf("无效的 Images 上游索引: %d", index)
-	}
-	// 可选渠道身份：下标位置的渠道与调用方确认的 UID 不一致时拒绝写入。
 	if err := checkChannelIdentity(cm.config.ImagesUpstream, index, expectedUID); err != nil {
 		return false, err
+	}
+	if index < 0 || index >= len(cm.config.ImagesUpstream) {
+		return false, fmt.Errorf("无效的 Images 上游索引: %d", index)
 	}
 
 	if err := validateChannelRates(updates.GroupMultiplier.Value, updates.RechargeRate.Value); err != nil {
@@ -221,7 +220,7 @@ func (cm *ConfigManager) UpdateImagesUpstream(index int, updates UpstreamUpdate,
 		upstream.Priority = *updates.Priority
 	}
 	if updates.Status != nil {
-		upstream.Status = *updates.Status
+		setExplicitChannelStatus(upstream, *updates.Status)
 	}
 	if updates.PromotionUntil != nil {
 		upstream.PromotionUntil = updates.PromotionUntil

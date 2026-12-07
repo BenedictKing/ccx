@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"sort"
 	"strconv"
@@ -131,10 +132,12 @@ type RedirectModelResult struct {
 }
 
 type CapabilityTestJob struct {
-	JobID               string                        `json:"jobId"`
-	IdentityKey         string                        `json:"identityKey,omitempty"`
-	ExecutionKey        string                        `json:"executionKey,omitempty"`
-	ChannelID           int                           `json:"channelId"`
+	JobID               string `json:"jobId"`
+	IdentityKey         string `json:"identityKey,omitempty"`
+	ExecutionKey        string `json:"executionKey,omitempty"`
+	ChannelID           int    `json:"channelId"`
+	ChannelUID          string `json:"-"`
+	channelAliases      map[string]struct{}
 	ChannelName         string                        `json:"channelName"`
 	ChannelKind         string                        `json:"channelKind"`
 	SourceType          string                        `json:"sourceType"`
@@ -162,6 +165,7 @@ type CapabilityTestJob struct {
 	EffectiveRPM        int                           `json:"effectiveRPM,omitempty"`
 	ReasoningEffort     string                        `json:"reasoningEffort,omitempty"`
 	CancelFunc          context.CancelFunc            `json:"-"`
+	worker              *capabilityTestWorker
 }
 
 type capabilityTestJobStore struct {
@@ -373,10 +377,12 @@ func (s *capabilityTestJobStore) bindLookupKey(lookupKey, jobID string) {
 	s.lookupKey[lookupKey] = jobID
 }
 
-func (s *capabilityTestJobStore) clearLookupKey(lookupKey string) {
+func (s *capabilityTestJobStore) clearLookupKey(lookupKey, jobID string) {
 	s.Lock()
 	defer s.Unlock()
-	delete(s.lookupKey, lookupKey)
+	if s.lookupKey[lookupKey] == jobID {
+		delete(s.lookupKey, lookupKey)
+	}
 }
 
 func (s *capabilityTestJobStore) getByLookupKey(lookupKey string) (*CapabilityTestJob, bool) {
@@ -418,7 +424,7 @@ func (s *capabilityTestJobStore) getOrCreateByLookupKey(
 
 	if lookupKey != "" {
 		if jobID, ok := s.lookupKey[lookupKey]; ok {
-			if job, exists := s.jobs[jobID]; exists {
+			if job, exists := s.jobs[jobID]; exists && job.Lifecycle != CapabilityLifecycleCancelled {
 				return cloneCapabilityTestJob(job), true
 			}
 		}
@@ -432,6 +438,17 @@ func (s *capabilityTestJobStore) getOrCreateByLookupKey(
 	return cloneCapabilityTestJob(job), false
 }
 
+func (s *capabilityTestJobStore) attachChannel(jobID, channelUID string) {
+	s.Lock()
+	defer s.Unlock()
+	if job := s.jobs[jobID]; job != nil && channelUID != "" && channelUID != job.ChannelUID {
+		if job.channelAliases == nil {
+			job.channelAliases = make(map[string]struct{})
+		}
+		job.channelAliases[channelUID] = struct{}{}
+	}
+}
+
 func (s *capabilityTestJobStore) update(jobID string, updater func(job *CapabilityTestJob)) (*CapabilityTestJob, bool) {
 	s.Lock()
 	defer s.Unlock()
@@ -439,55 +456,85 @@ func (s *capabilityTestJobStore) update(jobID string, updater func(job *Capabili
 	if !ok {
 		return nil, false
 	}
+	if job.Lifecycle == CapabilityLifecycleCancelled {
+		return cloneCapabilityTestJob(job), true
+	}
 	updater(job)
+	return publishCapabilityJob(job), true
+}
+
+// publishCapabilityJob is called with the store lock held.
+func publishCapabilityJob(job *CapabilityTestJob) *CapabilityTestJob {
 	job.UpdatedAt = time.Now().Format(time.RFC3339Nano)
 	recomputeCapabilityJob(job)
 	cloned := cloneCapabilityTestJob(job)
 	if cloned.IdentityKey != "" {
 		capabilitySnapshots.replaceFromJob(cloned.IdentityKey, cloned)
 	}
-	return cloned, true
+	return cloned
 }
 
-// start 在启动 goroutine 前登记取消函数与任务，关闭 queued 阶段的取消窗口。
-func (s *capabilityTestJobStore) start(jobID string, retry bool, run func(context.Context)) bool {
-	ctx, cancel := context.WithCancel(context.Background())
+func (s *capabilityTestJobStore) cancel(jobID string, markCancelled func(*CapabilityTestJob)) bool {
 	s.Lock()
-	if s.closed {
-		s.Unlock()
-		cancel()
+	defer s.Unlock()
+	job := s.jobs[jobID]
+	if job == nil || (job.Status != CapabilityJobStatusRunning && job.Status != CapabilityJobStatusQueued) {
 		return false
 	}
-	job, ok := s.jobs[jobID]
-	if !ok {
-		s.Unlock()
-		cancel()
-		return false
+	if job.CancelFunc != nil {
+		job.CancelFunc()
 	}
-	if !retry {
-		job.CancelFunc = cancel
-		if job.Lifecycle == CapabilityLifecycleCancelled {
-			cancel()
+	markCancelled(job)
+	publishCapabilityJob(job)
+	return true
+}
+
+// start 先在同一锁内认领任务、发布运行状态并登记取消函数，再启动执行。
+func (s *capabilityTestJobStore) start(jobID string, claim func(*CapabilityTestJob) (int, string), run func(context.Context)) (int, string) {
+	s.Lock()
+	job := s.jobs[jobID]
+	if s.closed || job == nil {
+		s.Unlock()
+		return http.StatusServiceUnavailable, "Capability test worker unavailable"
+	}
+	if job.worker != nil {
+		s.Unlock()
+		return http.StatusConflict, "Capability test job is still running"
+	}
+	if claim != nil {
+		if status, msg := claim(job); status != http.StatusOK {
+			s.Unlock()
+			return status, msg
 		}
+		publishCapabilityJob(job)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	if job.Lifecycle == CapabilityLifecycleCancelled {
+		cancel()
 	}
 	worker := &capabilityTestWorker{cancel: cancel}
+	job.CancelFunc = cancel
+	job.worker = worker
 	if s.activeWorkers == nil {
 		s.activeWorkers = make(map[*capabilityTestWorker]struct{})
 	}
 	s.activeWorkers[worker] = struct{}{}
 	s.workers.Add(1)
 	s.Unlock()
+
 	go func() {
 		defer s.workers.Done()
 		defer cancel()
 		defer func() {
 			s.Lock()
 			delete(s.activeWorkers, worker)
+			job.worker = nil
+			job.CancelFunc = nil
 			s.Unlock()
 		}()
 		run(ctx)
 	}()
-	return true
+	return http.StatusOK, ""
 }
 
 // setCancelFunc 直接设置内部 job 的 CancelFunc（不走 clone，因为 CancelFunc 不可复制）
@@ -515,6 +562,9 @@ func cloneCapabilityTestJob(job *CapabilityTestJob) *CapabilityTestJob {
 		return nil
 	}
 	cloned := *job
+	cloned.CancelFunc = nil
+	cloned.worker = nil
+	cloned.channelAliases = maps.Clone(job.channelAliases)
 	cloned.Tests = make([]CapabilityProtocolJobResult, len(job.Tests))
 	for i, test := range job.Tests {
 		cloned.Tests[i] = test

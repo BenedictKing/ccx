@@ -166,6 +166,7 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 			job.RunMode = CapabilityRunModeCacheHit
 			job.CacheHit = true
 			job.IdentityKey = identityKey
+			job.ChannelUID = channel.ChannelUID
 			job.ExecutionKey = ""
 			job.SummaryReason = "cache_hit"
 			job.IsResumed = false
@@ -177,17 +178,11 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 		job, reused := capabilityJobs.getOrCreateByLookupKey(executionLookupKey, func() *CapabilityTestJob {
 			created := newCapabilityTestJobWithModels(id, channel.Name, channelKind, channel.ServiceType, protocols, timeout, effectiveRPM, normalizedModels)
 			created.IdentityKey = identityKey
+			created.ChannelUID = channel.ChannelUID
+			created.ReasoningEffort = reasoningEffort
 			created.ExecutionKey = executionLookupKey
 			return created
 		})
-		if reused && job.Lifecycle == CapabilityLifecycleCancelled {
-			capabilityJobs.clearLookupKey(executionLookupKey)
-			job = newCapabilityTestJobWithModels(id, channel.Name, channelKind, channel.ServiceType, protocols, timeout, effectiveRPM, normalizedModels)
-			job.IdentityKey = identityKey
-			job.ExecutionKey = executionLookupKey
-			capabilityJobs.create(job)
-			reused = false
-		}
 		capabilityJobs.bindLookupKey(lookupKey, job.JobID)
 		job.ChannelID = id
 		job.ChannelName = channel.Name
@@ -197,79 +192,9 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 		job.ExecutionKey = executionLookupKey
 		job.ReasoningEffort = reasoningEffort
 
-		// 检测到 cancelled job，恢复进度
-		if reused && job.Lifecycle == CapabilityLifecycleCancelled {
-			log.Printf("[CapabilityTest-Job] 恢复已取消的任务 %s，渠道 %s (ID:%d)", job.JobID, channel.Name, id)
-
-			// 提取已成功的模型作为 previousResults
-			previousResults := make(map[string]map[string]ModelTestResult)
-			for _, test := range job.Tests {
-				modelMap := make(map[string]ModelTestResult)
-				for _, mr := range test.ModelResults {
-					if mr.Outcome == CapabilityOutcomeSuccess {
-						modelMap[mr.Model] = ModelTestResult{
-							Model:              mr.Model,
-							ActualModel:        mr.ActualModel,
-							Success:            mr.Success,
-							Latency:            mr.Latency,
-							StreamingSupported: mr.StreamingSupported,
-							Error:              mr.Error,
-							StartedAt:          mr.StartedAt,
-							TestedAt:           mr.TestedAt,
-						}
-					}
-				}
-				if len(modelMap) > 0 {
-					previousResults[test.Protocol] = modelMap
-				}
-			}
-
-			// 重置 failed/skipped 模型为 queued，准备重测
-			updatedJob, ok := capabilityJobs.update(job.JobID, func(j *CapabilityTestJob) {
-				j.Lifecycle = CapabilityLifecyclePending
-				j.Outcome = CapabilityOutcomeUnknown
-				j.Status = deriveCapabilityJobStatus(j.Lifecycle, j.Outcome)
-				j.RunMode = CapabilityRunModeResumedCancelled
-				j.SummaryReason = "resumed_cancelled"
-				j.IsResumed = true
-				j.HasReusedResults = len(previousResults) > 0
-				j.EffectiveRPM = effectiveRPM
-				j.FinishedAt = ""
-				for i := range j.Tests {
-					if j.Tests[i].Lifecycle == CapabilityLifecycleCancelled || j.Tests[i].Outcome == CapabilityOutcomeFailed {
-						j.Tests[i].Lifecycle = CapabilityLifecyclePending
-						j.Tests[i].Outcome = CapabilityOutcomeUnknown
-						j.Tests[i].Reason = nil
-					}
-					for k := range j.Tests[i].ModelResults {
-						if j.Tests[i].ModelResults[k].Outcome == CapabilityOutcomeFailed ||
-							j.Tests[i].ModelResults[k].Status == CapabilityModelStatusSkipped {
-							j.Tests[i].ModelResults[k].Lifecycle = CapabilityLifecyclePending
-							j.Tests[i].ModelResults[k].Outcome = CapabilityOutcomeUnknown
-							j.Tests[i].ModelResults[k].Error = nil
-							j.Tests[i].ModelResults[k].Reason = nil
-						}
-					}
-				}
-			})
-			if !ok {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to resume cancelled job"})
-				return
-			}
-
-			if !capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
-				runCapabilityTestJob(ctx, job.JobID, channelKind, id, *channel, protocols, timeout, effectiveRPM, cacheKey, lookupKey, identityKey, executionLookupKey, dispatcherKey, previousResults, normalizedModels, req.SourceTab, reasoningEffort, cfgManager, channelLogStore)
-			}) {
-				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Capability test worker unavailable"})
-				return
-			}
-
-			c.JSON(http.StatusOK, gin.H{"jobId": updatedJob.JobID, "resumed": true, "job": updatedJob})
-			return
-		}
-
 		// 复用正在运行的 job
 		if reused {
+			capabilityJobs.attachChannel(job.JobID, channel.ChannelUID)
 			log.Printf("[CapabilityTest-Job] 复用能力测试任务 %s，渠道 %s (ID:%d, 类型:%s)", job.JobID, channel.Name, id, channel.ServiceType)
 			job.RunMode = CapabilityRunModeReusedRunning
 			job.SummaryReason = "reused_running"
@@ -284,7 +209,7 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 		// 提取上次成功的结果用于复用（从 previousJobID）
 		var previousResults map[string]map[string]ModelTestResult
 		if req.PreviousJobID != "" && !req.Force {
-			if prevJob, ok := capabilityJobs.get(req.PreviousJobID); ok && prevJob.ChannelKind == channelKind && prevJob.IdentityKey == identityKey {
+			if prevJob, ok := capabilityJobs.get(req.PreviousJobID); ok && capabilityJobMatchesChannel(prevJob, channel, channelKind, id) && prevJob.IdentityKey == identityKey {
 				previousResults = make(map[string]map[string]ModelTestResult)
 				for _, test := range prevJob.Tests {
 					modelMap := make(map[string]ModelTestResult)
@@ -316,10 +241,10 @@ func TestChannelCapability(cfgManager *config.ConfigManager, channelLogStore *me
 			}
 		}
 
-		if !capabilityJobs.start(job.JobID, false, func(ctx context.Context) {
+		if status, message := capabilityJobs.start(job.JobID, nil, func(ctx context.Context) {
 			runCapabilityTestJob(ctx, job.JobID, channelKind, id, *channel, protocols, timeout, effectiveRPM, cacheKey, lookupKey, identityKey, executionLookupKey, dispatcherKey, previousResults, normalizedModels, req.SourceTab, reasoningEffort, cfgManager, channelLogStore)
-		}) {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Capability test worker unavailable"})
+		}); status != http.StatusOK {
+			c.JSON(status, gin.H{"error": message})
 			return
 		}
 

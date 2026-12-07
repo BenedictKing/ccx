@@ -1,4 +1,10 @@
 {
+  "channelPing.all": "批量测速",
+  "channelPing.single": "测速",
+  "channelPing.running": "测速中…",
+  "channelPing.failed": "探测失败",
+  "channelPing.milliseconds": "{value} ms",
+  "channelPing.requestFailed": "测速请求失败：{message}",
   "common.gatewayLabel": "CCX CORE",
   "common.online": "GATEWAY ONLINE",
   "common.connecting": "CONNECTING...",

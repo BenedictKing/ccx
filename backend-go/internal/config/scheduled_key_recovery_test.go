@@ -75,3 +75,28 @@ func TestScheduledKeyRecoveryChecksCurrentChannel(t *testing.T) {
 		t.Fatalf("pause after scan = %+v, %v", got, err)
 	}
 }
+
+func TestScheduledKeyRecoveryPreservesPersistedManualPause(t *testing.T) {
+	now := time.Now()
+	manager := newChannelUpdateManager(t, "messages", UpstreamConfig{
+		ChannelUID: "manual", Name: "channel", ServiceType: "claude", BaseURL: "https://fixture.invalid",
+		Status: "active", APIKeys: []string{"fixture-key"},
+	})
+	if err := manager.SetChannelStatus(0, "suspended", "manual"); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.BlacklistKeyUntil("Messages", 0, "fixture-key", "usage_limit", "", now.Add(time.Hour).Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := NewConfigManager(manager.configFile, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restarted.Close()
+	observed := restarted.GetConfig().Upstream[0]
+	result, err := restarted.RestoreDueUsageLimitKeys("Messages", 0, observed, now.Add(2*time.Hour))
+	current := restarted.GetConfig().Upstream[0]
+	if err != nil || len(result.RestoredKeys) != 1 || result.ActivatedChannel || current.Status != "suspended" || !current.ManuallySuspended {
+		t.Fatalf("recovery = %+v, %v; status=%s manual=%t", result, err, current.Status, current.ManuallySuspended)
+	}
+}

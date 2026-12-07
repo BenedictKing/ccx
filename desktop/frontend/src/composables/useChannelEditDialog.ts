@@ -1,3 +1,4 @@
+import { channelEditPatch } from "../../../../shared/channel-edit-patch"
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import { useLanguage } from '@/composables/useLanguage'
@@ -875,7 +876,11 @@ const { t } = useLanguage()
     try {
       const payload = buildSubmitPayload()
       const submitted = JSON.stringify(payload)
+      const editPatch = isEditMode.value && baselinePayload
+        ? channelEditPatch(payload, JSON.parse(baselinePayload) as typeof payload)
+        : undefined
       const result = await saveChannel(payload, editingIndex.value, {
+        editPatch,
         isQuickAdd: !isEditMode.value,
         // 身份始终取打开弹窗时的渠道 UID：冲突后即使下标变化，再次保存仍写入同一渠道。
         expectedChannelUid: props.channel?.channelUid || undefined,

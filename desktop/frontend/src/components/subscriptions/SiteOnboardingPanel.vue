@@ -107,8 +107,20 @@ async function verify(group: string) {
   try { const response = await api.post<{ success: boolean; error?: string }>(`/api/siteaccess/accounts/${uid.value}/verify-request`, { protocol: protocol.value, group, model }); message.value = response.success ? t('siteOnboarding.realVerifySuccess', { group, model }) : response.error || t('siteOnboarding.realVerifyFailed') } catch (error) { message.value = String(error) } finally { busy.value = false }
 }
 async function reconcile() {
+  if (busy.value || !uid.value) return
+  const accountUID = uid.value
   busy.value = true
-  try { await api.post(`/api/siteaccess/accounts/${uid.value}/reconcile`); await refresh(); message.value = accounts.value.find(a => a.uid === uid.value)?.lastSyncError || t('siteOnboarding.reconcileClean') } catch (error) { message.value = String(error) } finally { busy.value = false }
+  try {
+    const { actions } = await api.post<{ actions: { group?: string; detail: string }[] }>(`/api/siteaccess/accounts/${accountUID}/reconcile`)
+    await refresh()
+    message.value = actions.map(action => action.group ? `${action.group}: ${action.detail}` : action.detail).join('\n')
+      || accounts.value.find(account => account.uid === accountUID)?.lastSyncError
+      || t('siteOnboarding.reconcileClean')
+  } catch (error) {
+    message.value = String(error)
+  } finally {
+    busy.value = false
+  }
 }
 </script>
 

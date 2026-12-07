@@ -62,7 +62,7 @@ func TestEncryptedResponsesAffinitySurvivesContextBucketChange(t *testing.T) {
 	}}
 	s, cleanup := createTestScheduler(t, cfg)
 	defer cleanup()
-	s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
+	s.SetTraceAffinityForRequirement("user", s.ConfigSnapshot().ResponsesUpstream[1].ChannelUID, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
 	for _, encrypted := range []bool{true, false} {
 		got, err := s.SelectChannelWithOptions(context.Background(), SelectionOptions{
 			UserID: "user", Kind: ChannelKindResponses, Model: "gpt-6.1-sol",
@@ -114,7 +114,7 @@ func TestEncryptedResponsesAffinityRestoresSuccessfulChannel(t *testing.T) {
 			s.traceAffinity.Stop()
 			s.traceAffinity = session.NewTraceAffinityManagerWithTTL(time.Nanosecond)
 			defer s.traceAffinity.Stop()
-			s.SetTraceAffinityForRequirement("user", 1, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
+			s.SetTraceAffinityForRequirement("user", s.ConfigSnapshot().ResponsesUpstream[1].ChannelUID, ChannelKindResponses, "", &ContextRequirement{InputTokens: 268126})
 			time.Sleep(time.Millisecond)
 			s.traceAffinity.Cleanup()
 			if s.traceAffinity.Size() != 0 {

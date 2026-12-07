@@ -144,14 +144,14 @@ export const useChannelStore = defineStore('channel', () => {
   async function saveChannel(
     channel: Omit<Channel, 'index' | 'latency' | 'status'>,
     editingChannelIndex: number | null,
-    options?: { isQuickAdd?: boolean; expectedChannelUid?: string }
+    options?: { isQuickAdd?: boolean; expectedChannelUid?: string; editPatch?: Partial<Channel> }
   ): Promise<{ success: boolean; message: string; quickAddMessage?: string; channelId?: number }> {
     const session = auth.sessionVersion
     const type = activeTab.value
     const placeAtBottom = unref(preferencesStore.newChannelPlacement) === 'bottom'
     if (editingChannelIndex !== null) {
       // 更新现有渠道：携带打开时的渠道 UID，下标位置渠道不一致时服务端返回 409。
-      await api.updateChannel(type, editingChannelIndex, channel, options?.expectedChannelUid)
+      await api.updateChannel(type, editingChannelIndex, options?.editPatch ?? channel, options?.expectedChannelUid)
       return { success: true, message: t('store.channel.updated'), channelId: editingChannelIndex }
     } else {
       // 添加新渠道

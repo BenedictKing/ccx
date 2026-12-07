@@ -1,4 +1,10 @@
 {
+  "channelPing.all": "Test all",
+  "channelPing.single": "Test latency",
+  "channelPing.running": "Testing…",
+  "channelPing.failed": "Probe failed",
+  "channelPing.milliseconds": "{value} ms",
+  "channelPing.requestFailed": "Latency test failed: {message}",
   "common.gatewayLabel": "CCX CORE",
   "common.online": "GATEWAY ONLINE",
   "common.connecting": "CONNECTING...",

@@ -422,10 +422,13 @@ async function reconcile() {
   reconciling.value = true
   try {
     const { actions } = await api.reconcileSiteAccount(account.value.uid)
-    realVerifySuccess.value = true
+    realVerifySuccess.value = !actions.some(action => action.action === 'error')
     realVerifyMessage.value = actions.length === 0
       ? t('siteOnboarding.reconcileClean')
-      : actions.map(a => `${a.protocol}/${a.group}: ${a.action} ${a.detail}`).join('\n')
+      : actions.map(a => a.group ? `${a.protocol}/${a.group}: ${a.detail}` : a.detail).join('\n')
+  } catch (error) {
+    realVerifySuccess.value = false
+    realVerifyMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
     reconciling.value = false
   }

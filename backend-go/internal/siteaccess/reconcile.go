@@ -33,7 +33,7 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	}
 	var siteRechargePrice *float64
 	defer func() {
-		_ = store.Patch(accountUID, func(current *SiteAccount) error {
+		err := store.Patch(accountUID, func(current *SiteAccount) error {
 			now := time.Now()
 			current.LastSyncAt = &now
 			if siteRechargePrice != nil {
@@ -52,6 +52,9 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 			}
 			return nil
 		})
+		if err != nil {
+			actions = append(actions, ReconcileAction{Action: "error", Detail: "保存账号同步状态失败: " + err.Error()})
+		}
 	}()
 	// 站点价格按渠道绑定关系同步，不依赖托管 Key，失败只产生诊断动作。
 	if account.SiteType != "sub2api" && account.CredentialMode != "key" {
@@ -76,15 +79,15 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	site := adapterForAccount(account, adapter)
 	accessToken, err := account.plaintextAccessToken()
 	if err != nil {
-		return nil, err
+		return actions, err
 	}
 	tokens, err := site.ListAllTokens(ctx, account, accessToken)
 	if err != nil {
-		return nil, err
+		return actions, err
 	}
 	ratios, err := site.FetchGroups(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode)
 	if err != nil {
-		return nil, err
+		return actions, err
 	}
 	for _, meta := range account.ProvisionedKeys {
 		if meta.TokenID <= 0 {
@@ -106,13 +109,15 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 		}
 		foundLocal := false
 		for i, channel := range protocolChannels(cfgManager, apiType) {
-			if !matchesAccountChannel(channel, account, meta.Group, meta.KeyFingerprint) {
+			if !matchesAccountChannel(channel, account, meta.Group, meta.KeyFingerprint, meta.TokenID) {
 				continue
 			}
 			foundLocal = true
 			action.ChannelName = channel.Name
 			if remote == nil {
-				action.Action, action.Detail = disableLocalProvisionedKey(cfgManager, apiType, channel, meta.KeyFingerprint)
+				action.Action, action.Detail = disableLocalProvisionedKey(cfgManager, apiType, channel, meta.KeyFingerprint, func(current config.UpstreamConfig) bool {
+					return matchesAccountChannel(current, account, meta.Group, meta.KeyFingerprint, meta.TokenID)
+				})
 				actions = append(actions, action)
 			} else {
 				_, err := syncRemoteKey(cfgManager, apiType, i, channel, meta, *remote, ratios)
@@ -132,7 +137,7 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 }
 
 // disableLocalProvisionedKey 从对账快照按指纹找到 Key，写入时由 ConfigManager 重新校验归属与当前状态。
-func disableLocalProvisionedKey(cfgManager *config.ConfigManager, apiType string, channel config.UpstreamConfig, fingerprint string) (string, string) {
+func disableLocalProvisionedKey(cfgManager *config.ConfigManager, apiType string, channel config.UpstreamConfig, fingerprint string, stillOwned func(config.UpstreamConfig) bool) (string, string) {
 	var apiKey string
 	if strings.TrimSpace(fingerprint) != "" {
 		for _, key := range channel.APIKeys {
@@ -151,7 +156,7 @@ func disableLocalProvisionedKey(cfgManager *config.ConfigManager, apiType string
 		}
 	}
 	if apiKey != "" {
-		found, err := cfgManager.MarkRemoteTokenDeletedKey(apiType, channel.ChannelUID, apiKey)
+		found, err := cfgManager.MarkRemoteTokenDeletedKey(apiType, channel.ChannelUID, apiKey, stillOwned)
 		if err != nil {
 			return "error", fmt.Sprintf("本地停用失败: %v", err)
 		}
@@ -172,7 +177,7 @@ func ReconcileAll(ctx context.Context, store *AccountStore, cfgManager *config.C
 	for _, account := range accounts {
 		actions, err := ReconcileAccount(ctx, store, cfgManager, adapter, account.UID)
 		if err != nil {
-			results[account.UID] = []ReconcileAction{{Action: "error", Detail: err.Error()}}
+			results[account.UID] = append(actions, ReconcileAction{Action: "error", Detail: err.Error()})
 			continue
 		}
 		if len(actions) > 0 {

@@ -527,7 +527,7 @@ func TestDisableLocalProvisionedKeyUsesCurrentStateAndUID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	action, detail := disableLocalProvisionedKey(cfgManager, "Chat", snapshot, keyFingerprint(key))
+	action, detail := disableLocalProvisionedKey(cfgManager, "Chat", snapshot, keyFingerprint(key), func(config.UpstreamConfig) bool { return true })
 	if action != "disabled" {
 		t.Fatalf("action=%q detail=%q", action, detail)
 	}

@@ -106,7 +106,7 @@ func TestRemoteTokenDeletionCancelsUsageLimitRecovery(t *testing.T) {
 	if before.RecoverAt != reset.Format(time.RFC3339) {
 		t.Fatalf("recoverAt = %q, want %s", before.RecoverAt, reset)
 	}
-	if found, err := cm.MarkRemoteTokenDeletedKey("Messages", "uid", "sk-a"); err != nil || !found {
+	if found, err := cm.MarkRemoteTokenDeletedKey("Messages", "uid", "sk-a", func(UpstreamConfig) bool { return true }); err != nil || !found {
 		t.Fatalf("mark remote deletion: found=%v err=%v", found, err)
 	}
 	// 恢复循环可能持有对账前的渠道快照。

@@ -28,6 +28,19 @@ func checkChannelIdentity(channels []UpstreamConfig, index int, expectedUID []st
 	return nil
 }
 
+// ChannelSource identifies the channel used as the source for a managed copy.
+type ChannelSource struct {
+	Index int
+	UID   string
+}
+
+func checkChannelCopySource(channels []UpstreamConfig, source []ChannelSource) error {
+	if len(source) == 0 {
+		return nil
+	}
+	return checkChannelIdentity(channels, source[0].Index, []string{source[0].UID})
+}
+
 // checkChannelIdentities 校验排序请求可选的渠道身份列表。
 // 身份列表与 order 长度不一致，或任一位置的渠道 UID 不符，均视为冲突。
 func checkChannelIdentities(channels []UpstreamConfig, order []int, expectedUIDs []string) error {

@@ -235,7 +235,7 @@ func handleMultiChannelCompact(
 			if success {
 				// 只有真正成功的请求才按路由角色设置 Trace 亲和；compact 不写成功来源。
 				if successKey != "" {
-					channelScheduler.SetTraceAffinityForRequirement(userID, channelIndex, scheduler.ChannelKindResponses, agentRole, nil)
+					channelScheduler.SetTraceAffinityForRequirement(userID, upstream.ChannelUID, scheduler.ChannelKindResponses, agentRole, nil)
 					channelName := ""
 					if upstream != nil {
 						channelName = upstream.Name
