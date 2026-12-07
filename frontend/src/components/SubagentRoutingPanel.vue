@@ -56,6 +56,8 @@
           ghost-class="ghost"
           :disabled="searchActive || saving || loading"
           class="sa-list"
+          @start="dragging = true"
+          @end="dragging = false"
           @change="persist"
         >
           <template #item="{ element, index }">
@@ -112,6 +114,7 @@ const revision = ref('')
 const channels = ref<SubagentRoutingChannelView[]>([])
 const searchQuery = ref('')
 const errorMessage = ref('')
+const dragging = ref(false)
 let requestSequence = 0
 let pendingLoad = 0
 let latestView: SubagentRoutingView | undefined
@@ -147,7 +150,8 @@ function applyView(view: SubagentRoutingView) {
 }
 
 async function load(background = false) {
-  if (background && (pendingLoad || saving.value)) return
+  // 拖拽中刷新会替换列表并打断拖拽；保存中的结果以保存响应为准。
+  if (background && (pendingLoad || saving.value || dragging.value)) return
   const sequence = ++requestSequence
   pendingLoad = sequence
   if (!background) loading.value = true
@@ -225,7 +229,11 @@ watch(() => props.channelType, () => {
   latestView = undefined
   void load()
 }, { immediate: true })
-watch(() => props.availableChannels, () => { void load(true) })
+// 只在影响子代理视图的渠道字段变化时后台刷新，dashboard 轮询换新数组本身不触发读取。
+const channelSignature = computed(() => JSON.stringify((props.availableChannels ?? []).map(channel => [
+  channel.channelUid, channel.name, channel.serviceType, channel.status, channel.priority, channel.siteGroup, channel.groupMultiplier
+])))
+watch(channelSignature, () => { void load(true) })
 </script>
 
 <style scoped>

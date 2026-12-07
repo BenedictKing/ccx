@@ -45,6 +45,8 @@ const view: SubagentRoutingView = {
   ]
 }
 
+const makeChannel = (name: string) => ({ channelUid: 'a', index: 0, name, serviceType: 'responses', status: 'active' }) as unknown as Channel
+
 const wrappers: ReturnType<typeof mount>[] = []
 function mountPanel(availableChannels: Channel[] = [], dashboardRecentActivity: ChannelRecentActivity[] = []) {
   const wrapper = mount(SubagentRoutingPanel, {
@@ -244,13 +246,13 @@ describe('SubagentRoutingPanel', () => {
     const next = cloneView()
     next.channels[0].channelName = 'A updated'
     vi.mocked(api.getSubagentRouting).mockResolvedValue(next)
-    await wrapper.setProps({ availableChannels: [] })
+    await wrapper.setProps({ availableChannels: [makeChannel('A updated')] })
     await flushPromises()
     expect(wrapper.text()).toContain('A updated')
 
     let resolveLoad!: (_view: SubagentRoutingView) => void
     vi.mocked(api.getSubagentRouting).mockImplementation(() => new Promise(resolve => { resolveLoad = resolve }))
-    await wrapper.setProps({ availableChannels: [] })
+    await wrapper.setProps({ availableChannels: [makeChannel('A renamed')] })
     const saved = cloneView()
     saved.channels[0].channelName = 'A saved'
     vi.mocked(api.updateSubagentRouting).mockResolvedValue(saved)
@@ -259,6 +261,18 @@ describe('SubagentRoutingPanel', () => {
     resolveLoad(cloneView())
     await flushPromises()
     expect(wrapper.text()).toContain('A saved')
+  })
+
+  it('dashboard 轮询换新数组但视图字段未变时不重新读取', async () => {
+    const wrapper = mountPanel([makeChannel('A')])
+    await flushPromises()
+    const calls = vi.mocked(api.getSubagentRouting).mock.calls.length
+    await wrapper.setProps({ availableChannels: [makeChannel('A')] })
+    await flushPromises()
+    expect(vi.mocked(api.getSubagentRouting).mock.calls.length).toBe(calls)
+    await wrapper.setProps({ availableChannels: [{ ...makeChannel('A'), status: 'suspended' }] })
+    await flushPromises()
+    expect(vi.mocked(api.getSubagentRouting).mock.calls.length).toBe(calls + 1)
   })
 
   it('按渠道显示实时请求柱状图并跟随 dashboard 更新', async () => {

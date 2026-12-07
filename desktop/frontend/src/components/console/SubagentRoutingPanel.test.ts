@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { createApp, defineComponent, h, nextTick } from 'vue'
+import { createApp, defineComponent, h, nextTick, ref } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SubagentRoutingPanel from './SubagentRoutingPanel.vue'
-import type { ChannelRecentActivity } from '@/services/admin-api'
+import type { Channel, ChannelRecentActivity } from '@/services/admin-api'
 
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
 vi.mock('@/composables/useLanguage', () => ({ useLanguage: () => ({ t: (key: string) => key }) }))
@@ -189,5 +189,38 @@ describe('SubagentRoutingPanel', () => {
     expect(channelRows.map(row => row.querySelectorAll('.activity-bar').length)).toEqual([1, 0, 1])
     expect(channelRows[0].querySelector('.activity-bar')?.getAttribute('fill')).toBe('url(#ccx-act-g0)')
     expect(channelRows[2].querySelector('.activity-bar')?.getAttribute('fill')).toBe('url(#ccx-act-g6)')
+  })
+  it('仅在视图相关渠道字段变化时后台刷新，错误提示可关闭', async () => {
+    get.mockResolvedValue(channelView())
+    const makeChannel = (status: string) => ({ channelUid: '1', index: 1, name: 'Hidden', serviceType: 'responses', status }) as unknown as Channel
+    const channels = ref<Channel[]>([makeChannel('active')])
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createApp({ render: () => h(SubagentRoutingPanel, { type: 'responses', channels: channels.value }) })
+    app.mount(container)
+    cleanups.push(() => {
+      app.unmount()
+      container.remove()
+    })
+    await flush()
+    expect(get).toHaveBeenCalledTimes(1)
+    channels.value = [makeChannel('active')]
+    await flush()
+    expect(get).toHaveBeenCalledTimes(1)
+    get.mockRejectedValueOnce(new Error('boom'))
+    channels.value = [makeChannel('suspended')]
+    await flush()
+    expect(get).toHaveBeenCalledTimes(2)
+    // 后台刷新失败保留当前视图，不弹出错误。
+    expect(container.textContent).not.toContain('boom')
+    expect(container.textContent).toContain('Hidden')
+
+    get.mockRejectedValueOnce(new Error('manual boom'))
+    container.querySelector<HTMLButtonElement>('button[aria-label="subagentRouting.reload"]')!.click()
+    await flush()
+    expect(container.textContent).toContain('manual boom')
+    container.querySelector<HTMLButtonElement>('button[aria-label="common.dismiss"]')!.click()
+    await flush()
+    expect(container.textContent).not.toContain('manual boom')
   })
 })

@@ -656,6 +656,7 @@ onBeforeUnmount(() => {
       v-if="supportsSubagentRouting && channelMode === 'subagent'"
       :type="type as TextChannelKind"
       :activity="subagentActivity"
+      :channels="channels"
     />
 
     <div v-if="channelMode === 'regular' && isInitialLoading" class="space-y-2">

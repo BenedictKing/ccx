@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { Bot, GripVertical, Loader2, RefreshCw } from 'lucide-vue-next'
+import { Bot, GripVertical, Loader2, RefreshCw, X } from 'lucide-vue-next'
 import { AdminApiError, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import ActivityChart from '@/components/console/ActivityChart.vue'
-import type { ChannelRecentActivity, SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
+import type { Channel, ChannelRecentActivity, SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
-const props = defineProps<{ type: TextChannelKind; activity?: ChannelRecentActivity[] }>()
+const props = defineProps<{ type: TextChannelKind; activity?: ChannelRecentActivity[]; channels?: Channel[] }>()
 const { t } = useLanguage()
 const api = useAdminApi()
 const loading = ref(false)
@@ -56,15 +56,19 @@ function applyView(view: SubagentRoutingView) {
   errorMessage.value = ''
 }
 
-async function load() {
+async function load(background = false) {
+  // 后台刷新不打断拖拽、保存或进行中的读取；失败保持当前视图，由下次变化或手动重新加载重试。
+  if (background && (loading.value || saving.value || draggedUID.value)) return
   const sequence = ++requestSequence
-  loading.value = true
-  errorMessage.value = ''
+  if (!background) {
+    loading.value = true
+    errorMessage.value = ''
+  }
   try {
     const view = await api.get<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`)
     if (sequence === requestSequence) applyView(view)
   } catch (error) {
-    if (sequence === requestSequence) errorMessage.value = error instanceof Error ? error.message : String(error)
+    if (sequence === requestSequence && !background) errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
     if (sequence === requestSequence) loading.value = false
   }
@@ -119,6 +123,7 @@ async function persist() {
       } catch {
         // 读回失败时退回最近一次服务端视图，用户可手动重新加载。
       }
+      if (sequence !== requestSequence) return
       message += ` ${t('subagentRouting.conflictHint')}`
     }
     // 保存失败回滚到服务端视图，避免界面顺序与实际调度不一致。
@@ -140,12 +145,22 @@ watch(() => props.type, () => {
   latestView = undefined
   void load()
 }, { immediate: true })
+// 只在影响子代理视图的渠道字段变化时后台刷新，dashboard 轮询换新数组本身不触发读取。
+const channelSignature = computed(() => JSON.stringify((props.channels ?? []).map(channel => [
+  channel.channelUid, channel.name, channel.serviceType, channel.status, channel.priority, channel.siteGroup, channel.groupMultiplier,
+])))
+watch(channelSignature, () => { void load(true) })
 </script>
 
 <template>
   <section class="border border-border bg-card/60">
     <div class="space-y-4 p-4">
-      <Alert v-if="errorMessage" variant="destructive"><p class="text-xs">{{ errorMessage }}</p></Alert>
+      <Alert v-if="errorMessage" variant="destructive" class="flex items-start gap-2">
+        <p class="flex-1 text-xs">{{ errorMessage }}</p>
+        <button type="button" class="shrink-0 opacity-70 hover:opacity-100" :title="t('common.dismiss')" :aria-label="t('common.dismiss')" @click="errorMessage = ''">
+          <X class="h-3.5 w-3.5" />
+        </button>
+      </Alert>
 
       <Skeleton v-if="loading && !channels.length" class="h-40 w-full rounded-none" />
       <template v-else>
@@ -161,7 +176,7 @@ watch(() => props.type, () => {
           <div class="flex-1" />
           <Input v-model="searchQuery" class="w-full sm:w-56" :placeholder="t('orchestration.searchPlaceholder')" />
           <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{ t('subagentRouting.activate') }}</Button>
-          <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load">
+          <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load()">
             <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
           </Button>
         </div>
