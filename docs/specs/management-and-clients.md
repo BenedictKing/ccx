@@ -29,14 +29,18 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 桌面顶栏平铺协议和站点入口，窄屏使用菜单；认证后提供运行诊断、语言和明暗主题控制。
 - `/conversations` 仅保留到 `/channels/messages` 的兼容跳转，不再展示驾驶舱。
 - 协议页顺序为全局统计/模型去向、渠道概况、普通或子代理编排；渠道编辑、日志、能力测试、Key 运维和诊断使用对应对话框/侧栏。
+- 渠道列表区分加载中、加载失败、空和已就绪四种状态。首次加载失败显示错误信息与“重试”，不显示空态引导，重试成功后显示列表；已有列表或空态时后台刷新失败保留当前内容并提示刷新失败，只更新系统状态，不退回加载态或错误页（与子代理面板一致）。
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
 - 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
-- 编排与 Key 管理的按下标写操作（状态、促销、恢复、排序、Key 增删/暂停/恢复/拉黑恢复/模型限制恢复、渠道更新）都携带渠道身份：`:id` 接口带查询参数 `expectedChannelUid`，排序带与 `order` 逐项对应的 `channelUids`。身份取点击时渠道对象的 `channelUid`；渠道没有 UID（旧网关）时省略参数，沿用按下标写入。服务端返回 409 且 `code=CHANNEL_IDENTITY_CONFLICT` 时，界面提示“渠道列表已变化，已刷新，请重试”（`toast.channelListChanged`）并刷新渠道列表，不显示通用失败，也不伪装成功；编辑弹窗保留草稿与表单内容。其他 4xx/5xx 仍走原有通用失败提示。
+- 编排与 Key 管理的按下标写操作（状态、促销、恢复、排序、Key 增删/暂停/恢复/拉黑恢复/模型限制恢复、渠道更新）都携带渠道身份：`:id` 接口带查询参数 `expectedChannelUid`，排序带与 `order` 逐项对应的 `channelUids`。身份取点击时渠道对象的 `channelUid`；渠道没有 UID（旧网关）时省略参数，沿用按下标写入。服务端返回 409 且 `code=CHANNEL_IDENTITY_CONFLICT` 时，界面提示“渠道列表已变化，已刷新，请重试”（`toast.channelListChanged`）并刷新渠道列表，不显示通用失败，也不伪装成功；编辑弹窗保留草稿与表单内容。渠道编辑保存遇到该冲突时，刷新后按打开时的渠道 UID 在新列表中重新定位下标并更新弹窗持有的下标，表单与 Key 基线保持打开时的快照（Key 基线不随刷新更新，避免把别处的改动当成本次改动），再次保存写入同一 UID；只有刷新成功且 UID 已不在列表中时才关闭编辑弹窗并提示“渠道已被删除”（`toast.channelDeleted`）。其他 4xx/5xx 仍走原有通用失败提示。
+- 其他管理页面对 409 按错误码给出明确提示与对应动作：`SUBAGENT_ROUTING_CONFLICT`（子代理路由保存的版本冲突）重新读取配置并提示“配置已在别处修改，已重新加载，请确认后重试”；能力测试的取消与单模型重测返回 409（任务未在运行、任务仍在运行、模型不可重测，后端不带错误码，按状态码与操作识别）时给出对应提示并刷新任务状态。未知错误码的 409 走通用失败提示，不刷新列表，也不伪装成功。
+- 渠道状态徽标区分熔断与探测中：指标 `circuitState=open` 显示“熔断”，`half_open` 显示“探测中”（`status.probing`），颜色与熔断、正常区分；`closed` 或没有指标时按渠道人工状态显示。
 - 新增与编辑渠道共享同一个保存在途标志：提交期间保存按钮 loading 并禁用，重复点击和 Cmd/Ctrl+Enter 重复触发直接忽略，不发出第二个创建/更新请求；成功关闭弹窗后复位，失败后复位并保留草稿，可再次提交。
 - 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
-- Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
+- Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。渠道编辑弹窗有未保存改动时，关闭弹窗或切换路由前先确认“放弃未保存的更改”（`toast.discardChannelDraft`）：确认后才关闭并离开，取消则留在弹窗；没有改动或已保存时直接关闭与离开。未保存检查只覆盖渠道编辑弹窗，以提交内容与打开时是否一致判断；新增渠道弹窗和其他页面不做未保存检查。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - Desktop 删除渠道时使用当前行的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递；索引位置与该 UID 不匹配时服务端返回冲突，不得删除替换到该位置的渠道。
-- Desktop 其余按下标写操作的渠道身份按点击时的下标从当前渲染的渠道列表取得（与界面所见一致）；渠道编辑保存使用打开编辑时的渠道 UID 与 Key 列表基线，不在保存时按下标重新查找，编辑期间列表刷新不会改变保存目标。409 `CHANNEL_IDENTITY_CONFLICT` 时刷新列表并在操作错误区提示 `toast.channelListChanged`，编辑弹窗保留表单并显示该提示。编辑弹窗保存在途时重复触发直接忽略。
+- Desktop 其余按下标写操作的渠道身份按点击时的下标从当前渲染的渠道列表取得（与界面所见一致）；渠道编辑保存使用打开编辑时的渠道 UID 与 Key 列表基线，不在保存时按下标重新查找，编辑期间列表刷新不会改变保存目标。409 `CHANNEL_IDENTITY_CONFLICT` 时刷新列表并在操作错误区提示 `toast.channelListChanged`，编辑弹窗保留表单并显示该提示；编辑保存的冲突在刷新后按打开时的 UID 重新定位下标并更新弹窗持有的下标，表单与 Key 基线保持打开时的快照，只有刷新成功且 UID 已不在列表中时，才关闭弹窗并在操作错误区提示 `toast.channelDeleted`；刷新失败时显示实际错误，保持当前弹窗和草稿，不用旧列表重新定位。编辑弹窗保存在途时重复触发直接忽略。
+- Desktop 控制台的渠道列表同样区分加载中、加载失败、空和已就绪：首次加载失败显示错误与“重试”，不显示空态；已有列表时后台轮询失败保留列表，只在列表上方提示刷新失败。Desktop 没有前端路由，编辑弹窗只在关闭（取消、Esc）前确认未保存改动，规则与 Web 相同。
 - 单渠道和批量延迟只更新发起请求时的页面。切换协议可立即测试新页面，退出登录会丢弃在途请求的回写和已排队的刷新。删除渠道的确认弹窗跨协议失效。
 - Web 测速等待本页首次 dashboard 成功载入后再发出请求。单项和批量响应返回实际被测渠道的 `channelUid`，两端都按发起时的渠道身份核对。UID 相符且唯一时可随重排或改名保留结果。接入旧网关时仅在原索引回写，批量结果还需核对原名称；此类延迟不随重排保留。成功显示毫秒数，业务失败显示本地化的探测失败标记，两种结果均在 5 分钟后失效。
 - 显式注销、当前登录会话收到 401 或重新登录时清空渠道缓存并隔离刷新队列；新会话可立即刷新，旧响应（含 401）及未发出的恢复、启用、促销和快速添加后续请求随原会话失效，同一会话切换协议仍可完成原渠道的操作。
@@ -49,6 +53,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 侧边栏包含状态、Agent、渠道、站点/订阅、控制台和环境页；Tab 使用 `v-show` 保留内部状态和滚动位置。状态页提供服务状态、端口、运行时长、日志、Web 地址和数据目录；控制台只在可见且后端运行时轮询。
 
+- Desktop 渠道卡片的状态显示与 Web 徽标同口径：指标 `circuitState=open` 显示“熔断”，`half_open` 显示“探测中”（`status.probing`），颜色与熔断、正常区分。
 - 六协议单渠道与批量测速分别调用 `GET /api/{type}/ping/{index}` 和 `GET /api/{type}/ping`。Messages、Responses 的批量结果为数组，Chat、Gemini、Images、Vectors 返回 `{ channels }`；两端共用批量结果转换，各自负责请求与鉴权。Desktop 通过 `useConsoleChannels` 提供单项与批量操作。当前控制台工具栏和渠道卡片均未接入测速操作，也未渲染渠道测速失败标记。
 - 测速以本次协议页访问和请求发出时的渠道为准。首次 dashboard 成功前的调用等待读取渠道，同页共用正在进行的读取；已有 dashboard 时轮询不阻塞测速。结果采用与 Web 一致的 UID 校验和旧网关兼容规则。成功保留毫秒数（含 0），业务失败记录 `null` 和测速时间，未测试保持 `undefined`。切页（含离开再返回）使旧结果失效，新页可立即开始批量测速，旧请求结束不会清除新页的加载状态。
 - 首次设置引导生成/保存代理密钥，完成后才能按向导进入服务与 Agent 配置。
@@ -66,11 +71,12 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Stop 返回前必须清理 Manager 的进程引用，包括优雅停止超时后强杀、调用方取消两条路径；Restart 随后的 Start 不得把已退出的旧进程当作仍在运行而直接返回成功。
 - 配置端口被其他进程占用时，Manager 回退到后续可用端口并写入日志，回退本身不算启动失败；全部候选端口不可用时返回列出冲突端口的错误。服务运行或启动中时，Agent 的 Apply、状态读取和预览一律使用实际监听端口（与 `Status.port`、Web URL 一致），仅服务未运行时才回退到 `.env` 的 `PORT`。
 - 环境页保存 `.env` 使用同目录临时文件加 rename 的原子写入，并保留原文件权限；写入失败不留下被截断的配置文件。
+- Desktop 读取 `.env` 的入口共用同一个解析函数（`desktop/internal/envfile`）：管理凭证（`ADMIN_ACCESS_KEY` / `PROXY_ACCESS_KEY`）、进程管理器读取的 `PORT`、`ENV`、TLS 相关键、`BIND_HOST`、`PROXY_ACCESS_KEY`，以及 Agent 配置使用的 `PROXY_ACCESS_KEY`、`ENABLE_HTTPS`；环境页表单按同一口径取值。同名键重复时与后端进程加载 `.env`（godotenv，`Load` 按顺序写入，后出现的覆盖先出现的）一致，取最后一项。取值为字面值：不做变量展开；`export` 前缀、键值两侧空格、成对引号与未加引号值后的空白加 `#` 注释按 dotenv 习惯处理；无法解析的行跳过，不使整个文件失效。Desktop 启动后端时把 `PORT`、`PROXY_ACCESS_KEY` 等注入子进程环境，后端的 `Load` 不覆盖已存在的环境变量，这些键因此以 Desktop 读取到的值为准。
 - Desktop 调本机自签名 HTTPS 管理 API 时可使用专用本机 TLS 客户端配置，该例外不得扩散到远端上游。
 
 ### Agent 配置闭环
 
-支持 `claude`、`codex`、`opencode`。状态包含 configured、当前/目标 BaseURL、端口匹配、需更新、配置路径、备份状态，以及 Codex config.toml/auth.json 一致性诊断。
+支持 `claude`、`codex`、`opencode`。状态包含 configured、当前/目标 BaseURL、端口匹配、需更新、配置路径、备份状态，以及 Codex config.toml/auth.json 一致性诊断。备份状态指 `hasState`（是否存在可还原的备份，即 `agent-config-state` 下对应平台的状态文件）与 `backupAt`（备份文件最后写入时间，RFC3339；没有备份时为空）。Agent 卡片显示是否有可还原备份及备份时间，“还原”按钮仅在 `hasState` 为真且不在加载中时可用。
 
 1. 读取现有配置和用户选择的 provider/mode；CCX 模式使用实际端口与代理访问密钥，第三方模式使用该上游 Key。
 2. 生成 JSON/TOML 文件级 diff，敏感字段脱敏；Codex 的 provider block、BaseURL、API Key 和 auth_mode 变化必须可见。
@@ -100,6 +106,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 ## 5. 状态、异常与兼容边界
 
 - Web/Desktop 对同一配置保存必须处理 401、409、400、网络失败和响应乱序；保存失败保留草稿，过期响应不得覆盖新协议或新编辑。
+- 渠道列表的加载失败与空列表分别呈现：首次加载失败显示错误与重试，不显示空态引导；后台刷新失败保留已加载的列表或空态。
 - 页面后台轮询不得覆盖 dirty 表单；全局统计收起、Tab 不可见或服务停止时停止对应刷新。
 - 本地二进制缺失、端口占用、启动超时和进程退出应显示 Manager 错误与日志入口，不能仅无限 loading。
 - Agent 配置 JSON/TOML 损坏、路径不可写或备份失败时停止写入并报告文件；部分多文件写入不得伪装全部恢复成功。
@@ -114,6 +121,12 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | Web 导航与认证              | 六协议、站点、诊断可用；旧 conversations 跳转；401 不清草稿，窄屏菜单可操作。       |
 | 配置并发与轮询              | 慢保存、失败、过期响应和后台刷新不覆盖 dirty 草稿或新协议；新增重复提交只发一次请求；渠道身份 409 显示“已刷新，请重试”并刷新列表。 |
+| 渠道列表加载状态            | 首次加载失败显示错误与重试且不显示空态；重试成功显示列表；后台刷新失败不清空已加载的列表。 |
+| 编辑未保存与保存冲突        | 编辑弹窗有未保存改动时关闭或切换路由需确认，无改动直接离开；保存遇 409 后弹窗按 UID 重新定位并保留表单，可再次保存；渠道已被删除时关闭弹窗并提示。 |
+| 其他 409                    | 子代理路由冲突重新加载并提示；能力测试 409 按操作提示并刷新状态；未知 409 走通用失败。 |
+| 熔断探测中                  | `half_open` 渠道显示“探测中”，与“熔断”“正常”区分。 |
+| Agent 备份状态              | 有备份时显示备份时间且“还原”可用；无备份时“还原”禁用。 |
+| Desktop `.env` 重复键       | 同名键重复时各读取入口与后端进程取值一致（最后一项）。 |
 | Desktop 服务生命周期        | 启动/停止/重启状态真实，端口和日志正确，错误不无限 loading；健康检查通过前显示启动中，端口回退后 Agent 指向实际端口。 |
 | Agent preview/apply/restore | diff 脱敏且包含 auth_mode/provider 变化，状态读回准确，原配置可恢复；Codex 还原恢复原 auth_mode，旧版状态不误改。 |
 | Codex 一致性与迁移          | config/auth 冲突可见，文件和 SQLite 结果分别报告，不隐式迁移。                      |
@@ -125,16 +138,23 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 ## 7. 实现与测试索引
 
-- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。渠道写接口身份参数与 409 提示、编辑的 Key 基线与默认能力提交、新增防重复提交的回归见 `useChannelDialogIdentity.test.ts`、`ChannelOrchestration.test.ts`、`useDisabledApiKeys.test.ts` 和 `channelPayload.test.ts`；前端 API 层实现在 `services/api.ts` 的 `withChannelIdentity` 与 `isChannelIdentityConflict`，保存在途标志在 `useAppController.ts` 的 `isSavingChannel`。Desktop 对应实现在 `utils/channel-type-api.ts` 的 `withChannelIdentity`/`reorderBody`、`composables/useConsoleChannels.ts` 的 `withConflictRefresh`、`composables/useAdminApi.ts` 的 `isChannelIdentityConflict`，回归见 `useConsoleChannels.test.ts`（写接口身份、编辑用打开时 UID、409 刷新）、`useChannelEditDialog.test.ts`（防重复提交、编辑基线）、`ChannelManager.test.ts`（促销区分暂停与熔断）和 `channel-payload.test.ts`。均为组件/单元测试，未在真实界面或桌面壳中目测。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
+- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。渠道写接口身份参数与 409 提示、编辑的 Key 基线与默认能力提交、新增防重复提交的回归见 `useChannelDialogIdentity.test.ts`、`ChannelOrchestration.test.ts`、`useDisabledApiKeys.test.ts` 和 `channelPayload.test.ts`；前端 API 层实现在 `services/api.ts` 的 `withChannelIdentity` 与 `isChannelIdentityConflict`，保存在途标志在 `useAppController.ts` 的 `isSavingChannel`。Desktop 对应实现在 `utils/channel-type-api.ts` 的 `withChannelIdentity`/`reorderBody`、`composables/useConsoleChannels.ts` 的 `withConflictRefresh`、`composables/useAdminApi.ts` 的 `isChannelIdentityConflict`，回归见 `useConsoleChannels.test.ts`（写接口身份、编辑用打开时 UID、409 刷新）、`useChannelEditDialog.test.ts`（防重复提交、编辑基线）、`ChannelManager.test.ts`（促销区分暂停与熔断）和 `channel-payload.test.ts`。上述用例均为组件/单元测试；隔离 Web 实例的渠道编辑验收另见下文。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。
 - Web 页面：`ChannelsView.vue`、`SiteOnboardingView.vue`及组件测试。
+- Web 渠道列表四态：`frontend/src/stores/channel.ts` 的 `currentLoadState`/`currentLoadError` 与 `frontend/src/views/ChannelsView.vue`；首次失败、重试成功与后台刷新失败回归见 `frontend/src/views/ChannelsView.test.ts`。
+- Web 编辑未保存与冲突重定位：未保存确认在 `frontend/src/composables/useEditChannelModal.ts` 的 `hasUnsavedChanges`/`handleCancel` 和路由守卫，回归见 `useEditChannelDraft.test.ts`；编辑 409 重定位与删除提示在 `useAppController.ts` 的 `saveChannel`，回归见 `useChannelDialogIdentity.test.ts`。
+- Web 浏览器验收（新构建的网关、隔离数据目录）：观察首次读取失败与恢复后的空列表；有渠道时刷新失败仍保留列表；取消放弃保留草稿；并发插入渠道导致旧下标返回 409 后，保留草稿并重试写入原 UID，新渠道保持不变。
+- Web 其他 409：子代理冲突识别在 `SubagentRoutingPanel.vue`，能力测试取消与重测映射在 `useCapabilityTestManager.ts`；回归见 `SubagentRoutingPanel.test.ts` 与 `useChannelDialogIdentity.test.ts`。
+- Web 熔断探测中徽标：`ChannelStatusBadge.vue`，回归见 `ChannelStatusBadge.test.ts`。
+- Web 趋势时区：`frontend/src/services/api.ts` 的 `browserTimeZone`/`historyQuery`，六协议全局统计、渠道与 Key 历史请求回归见 `api-history-timezone.test.ts`。趋势时区尚未在真实浏览器中验证。
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。
 - Web 运行基线：`frontend/tsconfig.json`、`frontend/vite.config.ts`。
 - Desktop 页面：`desktop/frontend/src/App.vue`、`components/layout/Sidebar.vue`。
 - Desktop 测速：`useConsoleChannels.ts`、`utils/channel-type-api.ts`、`shared/channel-ping.ts`；六协议传输和延迟响应回归见 `desktop/frontend/src/composables/useConsoleChannels.test.ts`。
+- Desktop 控制台的加载状态、冲突重定位与刷新失败回归见 `ConsoleTab.test.ts`、`useConsoleChannels.test.ts` 和 `useChannelEditDialog.test.ts`；能力测试与子代理 409 各有对应的组件或单元回归。原生 Wails 窗口尚未验收。
 - Desktop 服务桥：`desktop/app.go`、`internal/backend/` 的 Manager 实现。
-- Agent 配置：`configservice/service.go`、`preview.go`、`claude.go`、`codex.go`、`opencode.go`及测试。
+- Agent 配置：`configservice/service.go`、`preview.go`、`claude.go`、`codex.go`、`opencode.go`及测试。备份时间和还原按钮状态见 `backup_state_test.go`、`AgentCard.test.ts`，类型同步至 Wails 生成绑定。
 - Provider 预设：`desktop/internal/channelpreset/`和 `desktop/app.go` 的创建流程。
 - 客户端接入详细步骤：[`guide/clients/`](../guide/clients/)与 [`guide/desktop/`](../guide/desktop/)，行为冲突以本规格和代码为准。

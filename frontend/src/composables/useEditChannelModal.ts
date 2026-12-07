@@ -1,5 +1,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
+import { useDialogStore } from '../stores/dialog'
 import type { Channel, ChannelDiscoveryRequest, ChannelDiscoveryResponse, ChannelDiscoveryTargetClient } from '../services/api'
 import { ApiService } from '../services/api'
 import { supportsAdvancedChannelOptions, supportsReasoningMapping } from '../utils/channelAdvancedOptions'
@@ -88,6 +90,8 @@ function stableStringify(value: unknown): string {
 export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: EditChannelModalEmit) {
   const { t } = useI18n()
   const apiService = new ApiService()
+  const router = useRouter()
+  const dialogStore = useDialogStore()
 
   // 主题
   const theme = useTheme()
@@ -796,8 +800,20 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     payload.reasoningMapping = reasoningMapping
   }
 
+  // 以打开时的提交内容为基线；映射行在提交前才同步进 form，因此单独纳入比较。
+  const initialSubmitSnapshot = ref('')
+  const currentSubmitSnapshot = () => stableStringify({
+    payload: buildSubmitPayload(),
+    modelMapping: draftModelMapping(),
+    reasoningMapping: draftReasoningMapping(),
+    noVisionModels: modelMappingRows.value.filter(row => row.noVision && row.target).map(row => row.target),
+  })
+  const hasUnsavedChanges = computed(() => props.show && isEditing.value &&
+    initialSubmitSnapshot.value !== '' && currentSubmitSnapshot() !== initialSubmitSnapshot.value)
+
   // 表单操作
   const resetForm = () => {
+    initialSubmitSnapshot.value = ''
     resetTransientUiState()
     form.name = ''
     form.serviceType = props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : ''
@@ -982,6 +998,12 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
         fetchTargetModels()
       })
     }
+
+    // 等首轮表单派生状态同步后再记基线，避免自动补全被误判为用户改动。
+    initialSubmitSnapshot.value = ''
+    nextTick(() => {
+      if (props.show && props.channel === channel) initialSubmitSnapshot.value = currentSubmitSnapshot()
+    })
   }
 
   const {
@@ -1146,9 +1168,17 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     }
   }
 
-  const handleCancel = () => {
+  const handleCancel = async () => {
+    if (hasUnsavedChanges.value) {
+      const discard = await dialogStore.confirm({
+        message: t('toast.discardChannelDraft'),
+        color: 'warning',
+      })
+      if (!discard || !props.show) return false
+    }
     emit('update:show', false)
     resetForm()
+    return true
   }
 
   const diagnosingCompat = ref(false)
@@ -1316,11 +1346,18 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     }
   }
 
+  // 编辑器不是路由组件，使用可卸载的导航守卫覆盖协议、子代理子页和站点页切换。
+  const removeRouteGuard = router.beforeEach(() => {
+    if (!props.show || !isEditing.value) return true
+    return handleCancel()
+  })
+
   onMounted(() => {
     document.addEventListener('keydown', handleKeydown)
   })
 
   onUnmounted(() => {
+    removeRouteGuard()
     document.removeEventListener('keydown', handleKeydown)
     detachScrollListener()
     if (formBaseUrlPreviewTimer !== null) {
@@ -1381,6 +1418,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     headerIconStyle,
     subtitleClasses,
     isFormValid,
+    hasUnsavedChanges,
     handleSupportedModelsChange,
     restoringKey,
     submitting,

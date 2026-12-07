@@ -9,6 +9,7 @@ import type {
   SchedulerStatsResponse,
 } from '@/services/admin-api'
 import { useAdminApi } from '@/composables/useAdminApi'
+import { historyQuery } from '@/utils/history-query'
 
 export type ManagedChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 
@@ -84,14 +85,9 @@ export function getChannelTypeApi(channelType: ManagedChannelType): ChannelTypeA
     moveApiKeyToBottom: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/bottom`, uid)),
     getChannelLogs: (channelId) => api.get(`${prefix}/channels/${channelId}/logs`),
     getChannelModels: (channelId, body) => api.post(`${prefix}/channels/${channelId}/models`, body),
-    getMetricsHistory: (channelId, duration = '1h') => {
-      if (channelId !== undefined) {
-        return api.get(`${prefix}/channels/metrics/history?duration=${duration}`)
-      }
-      return api.get(`${prefix}/channels/metrics/history?duration=${duration}`)
-    },
-    getKeyMetricsHistory: (channelId, duration = '1h') => api.get(`${prefix}/channels/${channelId}/keys/metrics/history?duration=${duration}`),
-    getGlobalStats: (duration = '1h') => api.get(`${prefix}/global/stats/history?duration=${duration}`),
+    getMetricsHistory: (_channelId, duration = '1h') => api.get(`${prefix}/channels/metrics/history?${historyQuery(duration)}`),
+    getKeyMetricsHistory: (channelId, duration = '1h') => api.get(`${prefix}/channels/${channelId}/keys/metrics/history?${historyQuery(duration)}`),
+    getGlobalStats: (duration = '1h') => api.get(`${prefix}/global/stats/history?${historyQuery(duration)}`),
     getModelStats: (duration = '1h') => api.get(`${prefix}/models/stats/history?duration=${duration}`),
   }
 }

@@ -21,6 +21,9 @@ const loading = ref(false)
 const polling = ref(false)
 const cancelling = ref(false)
 const error = ref('')
+// 取消/单模型重测遇到 409 的提示走独立通道：这是可恢复的状态提示，不是任务失败，
+// 不能把对话框切成 error 态（那样会隐藏状态栏和取消按钮，任务仍在运行时用户无法操作）。
+const notice = ref('')
 const retryPendingUntil = ref<Record<string, number>>({})
 const pollers = new Map<string, ReturnType<typeof setInterval>>()
 const POLL_INTERVAL = 1000
@@ -30,6 +33,12 @@ const BASE_PROTOCOL_ORDER = ['messages', 'responses', 'chat', 'gemini'] as const
 type CapabilityChannelKind = typeof BASE_PROTOCOL_ORDER[number]
 type CopyToTabResult = { ok: true } | { ok: false; message: string }
 const MANAGED_CHANNEL_TYPES = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const
+
+function translate(key: string, fallback: string): string {
+  const i18n = (globalThis as any).__CCX_I18N__
+  const translated = i18n?.global?.t?.(key)
+  return translated && translated !== key ? translated : fallback
+}
 const PLACEHOLDER_MODELS: Record<string, string[]> = {
   // 修改此处时需要同步后端 backend-go/internal/handlers/capability_probe_models.go
   messages: ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
@@ -582,6 +591,7 @@ export function useCapabilityTests() {
 
   function clearError() {
     error.value = ''
+    notice.value = ''
   }
 
   // ── 基础 CRUD ──
@@ -785,6 +795,7 @@ export function useCapabilityTests() {
     cancelling.value = true
     stopAllPolling()
     retryPendingUntil.value = {}
+    notice.value = ''
     activeJob.value = markActiveCapabilityTestsCancelled(currentJob)
 
     try {
@@ -796,6 +807,18 @@ export function useCapabilityTests() {
           console.error('Failed to cancel capability test job:', jobIds[index], result.reason)
         }
       })
+      // 取消返回 409 表示任务未在运行：后端不带错误码，按状态码与操作给出对应提示。
+      // 其他失败同样显示通用错误，不能只写 console 日志让用户以为取消成功。
+      const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected')
+      if (failure) {
+        const reason = failure.reason
+        if (reason instanceof AdminApiError && reason.status === 409) {
+          notice.value = translate('capability.cancelConflict', '任务未在运行，无法取消，已刷新任务状态')
+        } else {
+          error.value = reason instanceof Error ? reason.message : String(reason)
+        }
+      }
+      // 取消后统一读回任务状态（含 409），界面以服务端结果为准。
       await fetchSnapshot(channelType, channelId, sourceTab)
     } finally {
       cancelling.value = false
@@ -824,6 +847,7 @@ export function useCapabilityTests() {
       return startProtocolTest(channelType, channelId, protocol, modelGroup)
     }
     const pendingUntil = Date.now() + RETRY_PENDING_MS
+    notice.value = ''
     for (const retryModel of modelGroup) {
       retryPendingUntil.value[`${protocol}:${retryModel}`] = pendingUntil
     }
@@ -842,6 +866,18 @@ export function useCapabilityTests() {
       if (e instanceof AdminApiError && e.status === 404) {
         return startProtocolTest(channelType, channelId, protocol, modelGroup)
       }
+      // 单模型重测的 409 覆盖「任务仍在运行」和「模型不可重测」：后端不带错误码，
+      // 按状态码与操作给出提示并读回任务状态，不启动新的重测，也不伪装成功。
+      if (e instanceof AdminApiError && e.status === 409) {
+        notice.value = translate('capability.retryConflict', '当前状态不可重测（任务仍在运行或模型不可重测），已刷新任务状态')
+        try {
+          await fetchJobStatus(channelType, channelId, jobId)
+        } catch {
+          // 状态读回失败时保留上面的提示，用户可手动刷新。
+        }
+        return
+      }
+      error.value = e instanceof Error ? e.message : String(e)
       throw e
     }
     try {
@@ -932,6 +968,7 @@ export function useCapabilityTests() {
     snapshot.value = null
     retryPendingUntil.value = {}
     error.value = ''
+    notice.value = ''
     loading.value = false
     cancelling.value = false
   }
@@ -992,6 +1029,7 @@ export function useCapabilityTests() {
     polling,
     cancelling,
     error,
+    notice,
     clearError,
     prepareChannelSession,
     startTest,

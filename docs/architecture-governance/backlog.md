@@ -12,8 +12,7 @@
 
 - [x] **G-004 Handler 包职责**。渠道状态/促销 HTTP 契约已迁入 `internal/channeladmin`；六协议调用方直接依赖新模块，父包转发器、重复 setter interface 与适配类型已删除。
 - [x] **G-005 Web 与 Desktop API 客户端**。Web 与 Desktop 的六协议渠道 CRUD、Key 运维均由协议参数选择路径；保留 HTTP 传输、认证和会话所有权差异。两端方法、请求体、Key 路径编码和删除 UID 守卫均有客户端契约测试。
-- [x] **G-006 配置所有权**。环境、热重载、凭证和 Desktop 读取顺序见所有权地图；首项字面值读取已迁移到同一实现。
-- **待确认**：Desktop 编辑器与管理凭证选择读取最后一项，进程管理器与 Agent 配置读取首项。统一重复键、变量展开或整文件解析错误的处理会影响旧凭证和监听设置。
+- [x] **G-006 配置所有权**。环境、热重载、凭证和 Desktop 读取顺序见所有权地图。Desktop 对 `.env` 的读取（环境页表单、管理凭证、进程管理器、Agent 配置）统一到 `desktop/internal/envfile`，同名键重复时取最后一项，与后端进程的 godotenv 一致（godotenv v1.5.1 实测 `Load` 后出现的覆盖先出现的，且不覆盖已存在的进程变量）。回归见 `envfile_test.go`、`manager_env_read_test.go`、`configservice/env_read_test.go`、`env_entries_test.go` 和前端 `env-file.test.ts`。与 godotenv 的已知差异：不执行变量展开（取字面值），无法解析的单行跳过而不使整个文件失效。
 
 ## 约束与基线缺口
 

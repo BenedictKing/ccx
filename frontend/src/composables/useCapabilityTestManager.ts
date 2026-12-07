@@ -514,7 +514,7 @@ const testChannelCapability = async (channelId: number, clickedChannel?: Channel
   capabilityTestChannelName.value = channel.name || t('capability.channelFallback', { id: channelId })
   const previousJobId = capabilityTestChannelType.value === channelType && capabilityTestChannelId.value === channelId &&
     capabilityTestChannel.value?.channelUid === channel.channelUid ? capabilityTestJobId.value : ''
-  capabilityTestChannel.value = structuredClone(toRaw(channel))
+  capabilityTestChannel.value = globalThis.structuredClone(toRaw(channel))
   const source = capabilityTestChannel.value
   capabilityTestChannelId.value = channelId
   capabilityTestChannelType.value = channelType
@@ -628,36 +628,72 @@ const retestCapabilityModel = async (request: ChannelLogRetestRequest) => {
   })
 }
 
+const getCapabilityConflictMessage = (error: unknown, operation: 'cancel' | 'retry'): string => {
+  if (!(error instanceof ApiError) || error.status !== 409) return ''
+  // 这些能力操作的后端 409 不带错误码；带其他错误码时仍按通用失败处理。
+  if (typeof error.details === 'object' && error.details !== null && 'code' in error.details) return ''
+  if (operation === 'cancel') return t('capability.cancelNotRunning')
+  const message = error.message.toLowerCase()
+  if (message.includes('still running')) return t('capability.retryStillRunning')
+  if (message.includes('not retryable')) return t('capability.modelNotRetryable')
+  return ''
+}
+
+const showCapabilityFailure = (error: unknown) => {
+  const message = error instanceof Error ? error.message : t('system.unknown')
+  capabilityTestDialogRef.value?.setError(t('toast.capabilityFailed', { message }))
+}
+
+const refreshCapabilityJob = async (channelType: CapabilityChannelKind, channelId: number, source: Channel | null) => {
+  stopAllCapabilityPolling()
+  const snapshot = await api.getChannelCapabilitySnapshot(channelType, channelId, channelType)
+  if (!isCurrentCapabilitySource(source)) return
+  const snapshotJob = buildCapabilityJobFromSnapshot(snapshot, channelId, capabilityTestChannelName.value, channelType)
+  capabilityTestJob.value = snapshotJob
+  capabilityTestJobId.value = snapshotJob.jobId
+  if (!isCapabilityJobTerminal(snapshotJob)) {
+    const refreshedActiveIds = collectActiveJobIds(snapshotJob)
+    for (const jId of refreshedActiveIds) {
+      startCapabilityPolling(channelType, channelId, jId)
+    }
+  }
+}
+
 const handleCancelCapabilityTest = async () => {
   if (!capabilityTestJob.value) return
   if (!capabilityTestChannelType.value) return
   if (capabilityTestChannelId.value === null) return
+  const source = capabilityTestChannel.value
   try {
     const activeIds = collectActiveJobIds(capabilityTestJob.value)
-    const source = capabilityTestChannel.value
     const channelType = capabilityTestChannelType.value
     const channelId = capabilityTestChannelId.value
+    let conflictMessage = ''
     for (const jId of activeIds) {
       if (!isCurrentCapabilitySource(source)) return
-      await api.cancelCapabilityTest(channelType, channelId, jId).catch(err =>
-        console.error('Failed to cancel capability test job:', jId, err)
-      )
+      try {
+        await api.cancelCapabilityTest(channelType, channelId, jId)
+      } catch (error) {
+        const conflict = getCapabilityConflictMessage(error, 'cancel')
+        if (conflict) {
+          conflictMessage = conflict
+          continue
+        }
+        if (error instanceof ApiError && error.status === 409) {
+          if (isCurrentCapabilitySource(source)) showCapabilityFailure(error)
+          return
+        }
+        console.error('Failed to cancel capability test job:', jId, error)
+      }
     }
     if (!isCurrentCapabilitySource(source)) return
-    stopAllCapabilityPolling()
-    const snapshot = await api.getChannelCapabilitySnapshot(channelType, channelId, channelType)
-    if (!isCurrentCapabilitySource(source)) return
-    const snapshotJob = buildCapabilityJobFromSnapshot(snapshot, channelId, capabilityTestChannelName.value, channelType)
-    capabilityTestJob.value = snapshotJob
-    capabilityTestJobId.value = snapshotJob.jobId
-    if (!isCapabilityJobTerminal(snapshotJob)) {
-      const refreshedActiveIds = collectActiveJobIds(snapshotJob)
-      for (const jId of refreshedActiveIds) {
-        startCapabilityPolling(channelType, channelId, jId)
-      }
+    await refreshCapabilityJob(channelType, channelId, source)
+    if (isCurrentCapabilitySource(source) && conflictMessage) {
+      capabilityTestDialogRef.value?.setError(conflictMessage)
     }
   } catch (error) {
     console.error('Failed to cancel capability test:', error)
+    if (isCurrentCapabilitySource(source)) showCapabilityFailure(error)
   }
 }
 
@@ -688,11 +724,22 @@ const handleRetryCapabilityModel = async (protocol: string, model: string) => {
     startCapabilityPolling(capabilityTestChannelType.value, channelId, retryJobId)
   } catch (error) {
     if (!isCurrentCapabilitySource(source)) return
+    const conflictMessage = getCapabilityConflictMessage(error, 'retry')
+    if (conflictMessage) {
+      try {
+        await refreshCapabilityJob(capabilityTestChannelType.value, channelId, source)
+        if (isCurrentCapabilitySource(source)) capabilityTestDialogRef.value?.setError(conflictMessage)
+      } catch (refreshError) {
+        if (isCurrentCapabilitySource(source)) showCapabilityFailure(refreshError)
+      }
+      return
+    }
     if (error instanceof ApiError && error.status === 404) {
       await handleTestCapabilityProtocolWithModels(protocol, [model])
       return
     }
     console.error('Failed to retry capability test model:', error)
+    showCapabilityFailure(error)
   }
 }
 

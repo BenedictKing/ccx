@@ -142,6 +142,7 @@ const {
   startCopilotOAuth,
   openCopilotAuthorization,
   handleSubmit,
+  requestClose,
   addNewApiKeys,
   copyApiKey,
   handleDisabledKeyRestore,
@@ -164,7 +165,8 @@ const embeddingTargetModels = computed(() =>
         v-if="true"
         class="fixed inset-0 z-50 flex items-center justify-center"
       >
-        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')" />
+        <!-- 遮罩、右上角、取消按钮与 Esc 都走 requestClose：编辑弹窗有未保存改动时先确认 -->
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="requestClose" />
 
         <div
           ref="dialogRef"
@@ -176,7 +178,7 @@ const embeddingTargetModels = computed(() =>
             :is-edit-mode="isEditMode"
             :no-vision="form.noVision"
             :saving="saving"
-            @close="emit('close')"
+            @close="requestClose"
             @toggle-no-vision="form.noVision = !form.noVision"
           />
 
@@ -604,7 +606,7 @@ const embeddingTargetModels = computed(() =>
 
           <!-- 底部按钮栏 -->
           <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-card/80 p-4 backdrop-blur-md">
-            <Button variant="outline" class="hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 hover:scale-[1.02] active:scale-[0.98]" @click="emit('close')">
+            <Button variant="outline" class="hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 hover:scale-[1.02] active:scale-[0.98]" @click="requestClose">
               {{ t('common.cancel') }}
               <span class="ml-1 hidden sm:inline-flex h-4 select-none items-center gap-1 rounded border bg-transparent px-1.5 font-mono text-[9px] font-medium text-muted-foreground/80">Esc</span>
             </Button>

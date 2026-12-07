@@ -202,7 +202,9 @@ async function persist() {
     if (sequence !== requestSequence) return
     let message = error instanceof Error ? error.message : String(error)
     let restored = false
-    if (error instanceof ApiError && error.status === 409) {
+    if (error instanceof ApiError && error.status === 409 &&
+      typeof error.details === 'object' && error.details !== null &&
+      (error.details as { code?: unknown }).code === 'SUBAGENT_ROUTING_CONFLICT') {
       try {
         const view = await api.getSubagentRouting(props.channelType)
         if (sequence !== requestSequence) return
@@ -212,7 +214,7 @@ async function persist() {
         // 读回失败时退回最近一次服务端视图，后台刷新会继续重试。
       }
       if (sequence !== requestSequence) return
-      message = `${message} ${t('subagentRouting.conflictHint')}`
+      message = t('subagentRouting.conflictHint')
     }
     // 保存失败回滚到服务端视图，避免界面顺序与实际调度不一致。
     if (!restored && latestView) applyView(latestView)

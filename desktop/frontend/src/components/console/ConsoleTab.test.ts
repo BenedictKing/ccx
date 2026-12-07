@@ -79,6 +79,19 @@ describe('ConsoleTab', () => {
     }
   })
 
+  it('刷新失败提示不卸载渠道管理面板，已加载的渠道列表保持可见', async () => {
+    const app = createApp(ConsoleTab)
+    app.mount(root)
+    try {
+      refreshError.value = 'offline'
+      await nextTick()
+      // 加载状态与刷新失败由 ChannelManager 自己呈现，这里不得用提示替换整个面板。
+      expect(root.querySelector('[data-testid="channel-manager"]')?.textContent).toBe('channel:messages')
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('keeps management dashboard scoped to channel protocol tabs', async () => {
     const updates: string[] = []
     const app = createApp(ConsoleTab, {

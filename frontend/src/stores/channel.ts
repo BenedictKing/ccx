@@ -31,6 +31,9 @@ export const useChannelStore = defineStore('channel', () => {
   const activeTab = computed(() => channelKindFromRoute(router.currentRoute.value.params.type))
   const channelPageVersion = ref(0)
   const dashboards = ref<Partial<Record<ChannelKind, ChannelDashboardResponse>>>({})
+  // 只记录尚未成功加载的协议；已有 dashboard 时，刷新失败由 lastRefreshSuccess 提示。
+  const pendingLoads = ref<Partial<Record<ChannelKind, 'loading' | 'error'>>>({})
+  const loadErrors = ref<Partial<Record<ChannelKind, string>>>({})
   const isPingingAll = ref(false)
 
   watch(() => router.currentRoute.value.params.type, () => {
@@ -56,6 +59,11 @@ export const useChannelStore = defineStore('channel', () => {
     channels: currentDashboard.value?.channels ?? [],
     current: -1
   }))
+  const currentLoadState = computed(() => {
+    if (currentDashboard.value) return currentDashboard.value.channels.length ? 'ready' : 'empty'
+    return pendingLoads.value[activeTab.value] ?? 'loading'
+  })
+  const currentLoadError = computed(() => currentDashboard.value ? '' : loadErrors.value[activeTab.value] ?? '')
   const currentDashboardMetrics = computed(() => currentDashboard.value?.metrics ?? [])
   const currentDashboardStats = computed(() => currentDashboard.value?.stats)
   const currentDashboardRecentActivity = computed(() => currentDashboard.value?.recentActivity)
@@ -91,6 +99,7 @@ export const useChannelStore = defineStore('channel', () => {
 
     const doRefresh = async (tab: ChannelKind) => {
       const page = channelPageVersion.value
+      if (!dashboards.value[tab]) pendingLoads.value[tab] = 'loading'
       try {
         // 统一使用 dashboard 接口
         const dashboard = await api.getChannelDashboard(tab)
@@ -100,9 +109,15 @@ export const useChannelStore = defineStore('channel', () => {
           ...dashboard,
           channels: mergeChannelsWithLocalData(dashboard.channels, dashboards.value[tab]?.channels)
         }
+        delete pendingLoads.value[tab]
+        delete loadErrors.value[tab]
         lastRefreshSuccess.value = true
       } catch (error) {
         if (page !== channelPageVersion.value) return
+        if (!dashboards.value[tab]) {
+          pendingLoads.value[tab] = 'error'
+          loadErrors.value[tab] = error instanceof Error ? error.message : String(error)
+        }
         lastRefreshSuccess.value = false
         throw error
       }
@@ -272,6 +287,8 @@ export const useChannelStore = defineStore('channel', () => {
     refreshQueue.requested = false
     refreshQueue = { requested: false, running: null }
     dashboards.value = {}
+    pendingLoads.value = {}
+    loadErrors.value = {}
 
     // 重置状态标志，避免注销后状态残留
     lastRefreshSuccess.value = true
@@ -290,6 +307,8 @@ export const useChannelStore = defineStore('channel', () => {
 
     // 计算属性
     currentChannelsData,
+    currentLoadState,
+    currentLoadError,
     currentDashboardMetrics,
     currentDashboardStats,
     currentDashboardRecentActivity,

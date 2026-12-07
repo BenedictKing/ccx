@@ -12,13 +12,15 @@ import (
 func (s *Service) getClaudeStatus(port int) (AgentConfigStatus, error) {
 	path := s.claudeSettingsPath()
 	target := s.claudeBaseURL(port)
+	hasState, backupAt := backupState(s.claudeStatePath())
 	status := AgentConfigStatus{
 		Platform:       PlatformClaude,
 		Provider:       ProviderCustom,
 		TargetProvider: ProviderCCX,
 		TargetBaseURL:  target,
 		ConfigPath:     path,
-		HasState:       fileExists(s.claudeStatePath()),
+		HasState:       hasState,
+		BackupAt:       backupAt,
 	}
 	data, _, err := readJSONMap(path)
 	if err != nil {
@@ -181,7 +183,7 @@ func localBaseURL(port int, https bool) string {
 
 func (s *Service) localHTTPS() bool {
 	dataDir := filepath.Dir(s.stateDir)
-	value, _ := envfile.ReadFirst(filepath.Join(dataDir, ".env"), "ENABLE_HTTPS")
+	value, _ := envfile.Read(filepath.Join(dataDir, ".env"), "ENABLE_HTTPS")
 	if value != "" {
 		return strings.EqualFold(value, "true")
 	}

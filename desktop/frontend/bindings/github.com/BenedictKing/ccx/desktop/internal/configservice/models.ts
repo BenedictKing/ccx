@@ -21,7 +21,16 @@ export class AgentConfigStatus {
     "targetBaseUrl": string;
     "configPath": string;
     "authPath"?: string;
+
+    /**
+     * 是否有可还原的备份：agent-config-state 下该平台的状态文件
+     */
     "hasState": boolean;
+
+    /**
+     * 备份文件最后写入时间（RFC3339），没有备份时为空
+     */
+    "backupAt"?: string;
     "lastError"?: string;
 
     /**

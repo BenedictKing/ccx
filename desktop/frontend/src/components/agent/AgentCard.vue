@@ -129,6 +129,17 @@ const badgeClass = computed(() => {
 
 const applyLabel = computed(() => t('agent.applyConfig'))
 
+// 备份状态：有可还原备份时显示备份文件最后写入时间；时间无法解析时原样显示，不吞掉后端给的值。
+const backupText = computed(() => {
+  const status = props.agentStatus
+  if (!status?.hasState) return t('agent.backupNone')
+  if (!status.backupAt) return t('agent.backupAvailable')
+  const time = new Date(status.backupAt)
+  return Number.isNaN(time.getTime()) ? status.backupAt : time.toLocaleString()
+})
+// “还原”仅在存在可还原备份且不在加载中时可用。
+const canRestore = computed(() => !props.configLoading && !!props.agentStatus?.hasState)
+
 // 编辑器检测与文件打开
 const editors = ref<EditorInfo[]>([])
 const openingFile = ref('')
@@ -225,6 +236,17 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
                 <option v-for="ed in editors" :key="ed.id" :value="ed.path">{{ ed.name }}</option>
               </select>
             </div>
+          </div>
+        </div>
+        <!-- 备份状态：是否有可还原备份及备份时间 -->
+        <div class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3">
+          <span class="text-muted-foreground">{{ t('agent.backupLabel') }}</span>
+          <div class="min-w-0 text-right">
+            <code
+              data-testid="agent-backup"
+              class="inline-block max-w-full rounded px-2 py-0.5 text-right text-xs break-all"
+              :class="agentStatus?.hasState ? 'bg-secondary' : 'bg-secondary/50 text-muted-foreground'"
+            >{{ backupText }}</code>
           </div>
         </div>
       </div>
@@ -493,7 +515,7 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
         <Button size="sm" :disabled="!canApply" @click="emit('apply')">
           {{ applyLabel }}
         </Button>
-        <Button size="sm" variant="secondary" :disabled="configLoading || !agentStatus?.hasState" @click="emit('restore')">
+        <Button size="sm" variant="secondary" :disabled="!canRestore" @click="emit('restore')">
           {{ t('agent.restoreConfig') }}
         </Button>
         <Button v-if="platform === 'codex'" size="sm" variant="secondary" :disabled="configLoading || codexTroubleshootingLoading" @click="emit('troubleshoot')">

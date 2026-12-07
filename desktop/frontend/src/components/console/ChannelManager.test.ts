@@ -42,6 +42,16 @@ const apiGet = vi.fn()
 const deleteChannel = vi.fn().mockResolvedValue(undefined)
 const resumeChannel = vi.fn().mockResolvedValue(undefined)
 const promoteChannel = vi.fn().mockResolvedValue(undefined)
+const refreshChannels = vi.fn().mockResolvedValue(undefined)
+const refreshError = ref('')
+const listStatusByType = ref<Record<string, { loaded: boolean; error: string }>>({
+  messages: { loaded: true, error: '' },
+  chat: { loaded: false, error: '' },
+  images: { loaded: false, error: '' },
+  vectors: { loaded: false, error: '' },
+  responses: { loaded: false, error: '' },
+  gemini: { loaded: false, error: '' },
+})
 const chartUpdateData = vi.fn()
 const chartSetLoading = vi.fn()
 
@@ -69,7 +79,9 @@ vi.mock('@/composables/useConsoleChannels', () => ({
     activeTab,
     channelsByType,
     dashboardCache,
-    refreshChannels: vi.fn().mockResolvedValue(undefined),
+    refreshError,
+    listStatusByType,
+    refreshChannels,
     deleteChannel,
     setChannelStatus: vi.fn().mockResolvedValue(undefined),
     resumeChannel,
@@ -111,7 +123,7 @@ vi.mock('@/components/ui/input', () => ({
 vi.mock('@/components/ui/alert', () => ({
   Alert: defineComponent({
     setup(_props, { slots }) {
-      return () => h('div', { role: 'alert' }, slots.default?.())
+      return () => h('div', { role: 'alert' }, [slots.default?.(), slots.action?.()])
     },
   }),
 }))
@@ -145,7 +157,7 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
       channel: { type: Object, required: true },
       expanded: { type: Boolean, default: false },
     },
-    emits: ['toggle', 'delete', 'capability', 'promote'],
+    emits: ['toggle', 'delete', 'capability', 'promote', 'edit'],
     setup(props, { emit }) {
       return () => {
         const channel = props.channel as { index: number; name: string }
@@ -153,6 +165,7 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
           h('span', channel.name),
           h('button', { type: 'button', onClick: () => emit('toggle') }, props.expanded ? 'collapse' : 'expand'),
           h('button', { type: 'button', onClick: () => emit('delete') }, 'delete'),
+          h('button', { type: 'button', onClick: () => emit('edit') }, 'edit'),
           h('button', { type: 'button', onClick: () => emit('capability') }, 'addChannel.testCapability'),
           h('button', { type: 'button', onClick: () => emit('promote') }, 'orchestration.promotion'),
         ])
@@ -162,7 +175,12 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
 }))
 
 vi.mock('@/components/console/ChannelEditDialog.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div') }),
+  default: defineComponent({
+    emits: ['channelDeleted'],
+    setup(_props, { emit }) {
+      return () => h('button', { type: 'button', onClick: () => emit('channelDeleted') }, 'trigger.channelDeleted')
+    },
+  }),
 }))
 
 vi.mock('@/components/console/ChannelLogsDialog.vue', () => ({
@@ -212,6 +230,12 @@ describe('ChannelManager', () => {
     apiGet.mockReset()
     chartUpdateData.mockReset()
     chartSetLoading.mockReset()
+    refreshChannels.mockReset().mockResolvedValue(undefined)
+    refreshError.value = ''
+    for (const type of Object.keys(listStatusByType.value)) {
+      listStatusByType.value[type] = { loaded: type === 'messages', error: '' }
+    }
+    channelsByType.value.chat.channels = []
     root = document.createElement('div')
     document.body.append(root)
   })
@@ -314,10 +338,10 @@ describe('ChannelManager', () => {
 
     clickButton('chart.globalStats')
     await nextTick()
-    expect(apiGet).toHaveBeenCalledWith('/api/messages/global/stats/history?duration=6h')
+    expect(apiGet).toHaveBeenCalledWith(`/api/messages/global/stats/history?duration=6h&timezone=${encodedTimeZone()}`)
 
     await updateProps({ type: 'chat' })
-    expect(apiGet).toHaveBeenCalledWith('/api/chat/global/stats/history?duration=6h')
+    expect(apiGet).toHaveBeenCalledWith(`/api/chat/global/stats/history?duration=6h&timezone=${encodedTimeZone()}`)
 
     firstRequest.resolve(createStatsResponse([{ timestamp: '2026-06-25T00:00:00.000Z', requestCount: 7 }]))
     await nextTick()
@@ -325,6 +349,23 @@ describe('ChannelManager', () => {
 
     expect(chartUpdateData).toHaveBeenCalledTimes(1)
     expect(chartUpdateData).toHaveBeenCalledWith([], expect.any(Object), undefined)
+  })
+
+  it('Key 趋势请求带浏览器时区', async () => {
+    apiGet.mockImplementation((path: string) => Promise.resolve(
+      path.includes('/keys/metrics/history') ? { keys: [] } : { fuzzyModeEnabled: false },
+    ))
+    mountChannelManager()
+    await nextTick()
+
+    clickButton('expand')
+    await nextTick()
+    const url = apiGet.mock.calls.map(([path]) => String(path)).find(path => path.includes('/keys/metrics/history'))
+    expect(url).toBeTruthy()
+    const params = new URLSearchParams(url!.split('?')[1])
+    expect(url!.startsWith('/api/messages/channels/1/keys/metrics/history?')).toBe(true)
+    expect(params.get('duration')).toBe('1h')
+    expect(params.get('timezone')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
   })
 
   it('passes subagent-only activity to the subagent panel', async () => {
@@ -337,6 +378,86 @@ describe('ChannelManager', () => {
 
     expect(root.querySelector('[data-testid="subagent-panel"]')).toBeTruthy()
     expect(subagentPanelActivity).toHaveBeenLastCalledWith(subagentActivity)
+  })
+
+  it('编辑的渠道已被删除时关闭编辑弹窗，并在操作错误区提示', async () => {
+    apiGet.mockResolvedValue(createStatsResponse())
+    mountChannelManager()
+    await nextTick()
+
+    clickButton('edit')
+    await nextTick()
+    expect(root.textContent).toContain('trigger.channelDeleted')
+
+    clickButton('trigger.channelDeleted')
+    await nextTick()
+    expect(root.textContent).toContain('toast.channelDeleted')
+    expect(root.textContent).not.toContain('trigger.channelDeleted')
+  })
+
+  describe('渠道列表加载状态', () => {
+    it('首次加载失败显示错误与重试，不显示空态引导', async () => {
+      listStatusByType.value.chat = { loaded: false, error: 'offline' }
+      mountChannelManager('chat')
+      await nextTick()
+
+      expect(root.textContent).toContain('orchestration.loadChannelsFailed')
+      expect(root.textContent).not.toContain('orchestration.noActiveChannels')
+      expect(root.querySelector('[data-testid="skeleton"]')).toBeNull()
+
+      clickButton('common.retry')
+      await nextTick()
+      expect(refreshChannels).toHaveBeenCalledWith('chat')
+    })
+
+    it('重试成功后显示渠道列表', async () => {
+      listStatusByType.value.chat = { loaded: false, error: 'offline' }
+      refreshChannels.mockImplementation(async () => {
+        listStatusByType.value.chat = { loaded: true, error: '' }
+        channelsByType.value.chat.channels = [{
+          index: 0,
+          channelUid: 'uid-chat',
+          name: 'chat-channel',
+          serviceType: 'openai',
+          baseUrl: 'https://example.test',
+          apiKeys: [],
+          status: 'active',
+        }] as never
+      })
+      mountChannelManager('chat')
+      await nextTick()
+
+      clickButton('common.retry')
+      await nextTick()
+      await Promise.resolve()
+
+      expect(root.textContent).toContain('chat-channel')
+      expect(root.textContent).not.toContain('orchestration.loadChannelsFailed')
+    })
+
+    it('后台刷新失败保留已加载的列表，只提示刷新失败', async () => {
+      refreshError.value = 'offline'
+      mountChannelManager()
+      await nextTick()
+
+      expect(root.querySelector('[data-testid="channel-card"]')).toBeTruthy()
+      expect(root.textContent).toContain('orchestration.refreshChannelsFailed')
+      expect(root.textContent).not.toContain('orchestration.loadChannelsFailed')
+      expect(root.textContent).not.toContain('common.retry')
+    })
+
+    it('加载成功但无渠道时显示空态，加载中显示骨架', async () => {
+      listStatusByType.value.chat = { loaded: false, error: '' }
+      mountChannelManager('chat')
+      await nextTick()
+      expect(root.querySelector('[data-testid="skeleton"]')).toBeTruthy()
+      expect(root.textContent).not.toContain('orchestration.noActiveChannels')
+
+      listStatusByType.value.chat = { loaded: true, error: '' }
+      await nextTick()
+      expect(root.querySelector('[data-testid="skeleton"]')).toBeNull()
+      expect(root.textContent).toContain('orchestration.noActiveChannels')
+    })
   })
 
   function mountChannelManager(type: ManagedChannelType = 'messages') {
@@ -362,6 +483,10 @@ describe('ChannelManager', () => {
     button!.click()
   }
 })
+
+function encodedTimeZone() {
+  return encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
+}
 
 function createStatsResponse(dataPoints: Array<Record<string, unknown>> = []) {
   return {

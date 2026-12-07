@@ -208,6 +208,10 @@ export function RestoreAgentConfig(platform: string): $CancellablePromise<void> 
     return $Call.ByID(3544811620, platform);
 }
 
+/**
+ * SaveEnvFile 保存数据目录下的 .env。使用同目录临时文件加 rename 的原子写入并保留原文件权限，
+ * 避免写入中断时留下被截断的配置文件。
+ */
 export function SaveEnvFile(content: string): $CancellablePromise<void> {
     return $Call.ByID(4266218857, content);
 }

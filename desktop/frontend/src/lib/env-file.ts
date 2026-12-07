@@ -4,7 +4,9 @@ export type EnvEntry =
   | { type: 'pair'; raw: string; key: string; value: string; exportPrefix: boolean; quote: 'none' | 'single' | 'double'; inlineComment: string; prefix: string; separator: string }
   | { type: 'raw'; raw: string }
 
-const pairPattern = /^(\s*)(export\s+)?([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(.*)$/
+// 与后端进程加载 .env（godotenv）及 Desktop Go 端 envfile.Parse 一致：键值可用 = 或 : 分隔，
+// 同名键重复时 getEnvFieldValue 取最后一项。
+const pairPattern = /^(\s*)(export\s+)?([A-Za-z_][A-Za-z0-9_]*)(\s*[=:]\s*)(.*)$/
 
 export function detectEnvNewline(content: string) {
   return content.includes('\r\n') ? '\r\n' : '\n'

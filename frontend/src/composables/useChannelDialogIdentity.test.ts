@@ -249,18 +249,67 @@ describe('渠道写接口冲突与防重复提交', () => {
   const conflict = () => new ApiError('渠道身份冲突', 409, { error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' })
   const conflictMessage = i18n.global.t('toast.channelListChanged')
 
-  it('编辑保存遇到渠道身份冲突时提示列表已刷新并刷新渠道，保留草稿与弹窗', async () => {
+  it('编辑保存遇到渠道身份冲突时按 UID 重定位，保留草稿与 Key 基线并写回同一渠道', async () => {
+    const { app, store, pinia, router } = await openPage()
+    const emit = vi.fn((event: string, ...args: unknown[]) => {
+      if (event === 'update:show') app.dialogStore.showEditChannelModal = args[0] as boolean
+      if (event === 'save') void app.saveChannel(args[0] as Channel, args[1] as { sourceChannel: Channel })
+    })
+    let editor!: ReturnType<typeof useEditChannelModal>
+    mount(defineComponent({ setup() {
+      editor = useEditChannelModal({
+        get show() { return app.dialogStore.showEditChannelModal },
+        get channel() { return app.dialogStore.editingChannel },
+        get saving() { return app.isSavingChannel.value },
+        channelType: 'messages',
+      }, emit)
+      return () => h('div')
+    } }), { global: { plugins: [pinia, router, i18n] } })
+    app.editChannel(store.currentChannelsData.channels[0])
+    await nextTick()
+    await flushPromises()
+    const source = app.dialogStore.editingChannel
+    editor.form.name = 'draft'
+    editor.form.apiKeys = ['messages-key', 'draft-key']
+    editor.formRef.value = { validate: async () => ({ valid: true }) }
+
+    const update = vi.spyOn(api, 'updateChannel').mockRejectedValueOnce(conflict()).mockResolvedValue()
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([
+      row('replacement'),
+      { ...row('messages', 1), apiKeys: ['server-key'] },
+    ]))
+    await editor.handleSubmit()
+    await flushPromises()
+
+    expect(app.dialogStore.showEditChannelModal).toBe(true)
+    expect(app.dialogStore.editingChannel).toBe(source)
+    expect(source?.index).toBe(1)
+    expect(editor.form.name).toBe('draft')
+    expect(editor.form.apiKeys).toEqual(['messages-key', 'draft-key'])
+    expect(app.toasts.value.map(item => item.message)).toEqual([conflictMessage])
+    expect(api.getChannelDashboard).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenNthCalledWith(1, 'messages', 0, expect.objectContaining({
+      name: 'draft', apiKeys: ['messages-key', 'draft-key'], baseApiKeys: ['messages-key'],
+    }), 'messages')
+
+    await editor.handleSubmit()
+    await flushPromises()
+    expect(update).toHaveBeenNthCalledWith(2, 'messages', 1, expect.objectContaining({
+      name: 'draft', apiKeys: ['messages-key', 'draft-key'], baseApiKeys: ['messages-key'],
+    }), 'messages')
+    expect(app.dialogStore.showEditChannelModal).toBe(false)
+  })
+
+  it('编辑冲突刷新后原 UID 已删除时关闭弹窗并提示渠道已被删除', async () => {
     const { app, store } = await openPage()
     vi.spyOn(api, 'updateChannel').mockRejectedValue(conflict())
     app.editChannel(store.currentChannelsData.channels[0])
-    const draft = row('draft')
-    await app.saveChannel(draft)
-    expect(app.dialogStore.showEditChannelModal).toBe(true)
-    expect(app.dialogStore.editingChannel).not.toBeNull()
-    expect(app.toasts.value.map(item => item.message)).toEqual([conflictMessage])
-    expect(app.toasts.value[0].type).toBe('error')
-    // 冲突触发了渠道列表刷新，而不是通用失败提示。
-    expect(api.getChannelDashboard).toHaveBeenCalledTimes(2)
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce(dashboard([row('replacement')]))
+    await app.saveChannel(row('draft'))
+
+    expect(app.dialogStore.showEditChannelModal).toBe(false)
+    expect(app.dialogStore.editingChannel).toBeNull()
+    expect(app.toasts.value.map(item => item.message)).toEqual([i18n.global.t('toast.channelDeleted')])
   })
 
   it('删除与新增 Key 的渠道身份冲突同样走刷新提示', async () => {
@@ -362,5 +411,95 @@ await store.refreshChannels()
     editor.form.allowUnknownContext = false
     await editor.handleSubmit()
     expect(save.mock.calls[2][1]).toMatchObject({ defaultCapability: { contextWindowTokens: 128000 }, allowUnknownContext: false })
+  })
+})
+
+describe('其他管理页面的 409', () => {
+  async function openCapabilityDialog() {
+    const page = await openPage()
+    const source = page.store.currentChannelsData.channels[0]
+    page.app.capabilityTestChannel.value = { ...source }
+    page.app.capabilityTestChannelId.value = source.index
+    page.app.capabilityTestChannelType.value = 'messages'
+    page.app.showCapabilityTestDialog.value = true
+    const setError = vi.fn()
+    page.app.capabilityTestDialogRef.value = { setError }
+    const terminal = page.app.buildCapabilityProtocolResult('messages', 'failed')
+    terminal.lifecycle = 'done'
+    terminal.outcome = 'failed'
+    terminal.modelResults = []
+    const snapshot = {
+      identityKey: 'messages', sourceType: 'openai', tests: [terminal], compatibleProtocols: [],
+      totalDuration: 0, progress: page.app.buildCapabilityProgress([terminal]),
+      lifecycle: 'done' as const, outcome: 'cancelled' as const, updatedAt: '2026-01-01T00:00:00Z',
+    }
+    vi.mocked(api.getChannelCapabilitySnapshot).mockResolvedValue(snapshot)
+    return { ...page, setError, snapshot }
+  }
+
+  function prepareJob(app: ReturnType<typeof useAppController>, running: boolean) {
+    const job = app.buildCapabilityIdleJob(0, 'messages', 'messages')
+    job.jobId = 'job'
+    job.protocolJobIds = { messages: 'job' }
+    const test = job.tests.find(item => item.protocol === 'messages')!
+    if (running) {
+      job.status = 'running'
+      job.lifecycle = 'active'
+      test.status = 'running'
+      test.lifecycle = 'active'
+    } else {
+      job.status = 'failed'
+      job.lifecycle = 'done'
+      test.status = 'failed'
+      test.lifecycle = 'done'
+      test.outcome = 'failed'
+      test.modelResults = (test.modelResults ?? []).map(result => ({ ...result, status: 'failed', lifecycle: 'done', outcome: 'failed' }))
+    }
+    app.capabilityTestJob.value = job
+    return job
+  }
+
+  it('取消能力测试遇到任务未运行的 409 时提示并刷新任务状态', async () => {
+    const { app, setError } = await openCapabilityDialog()
+    prepareJob(app, true)
+    vi.spyOn(api, 'cancelCapabilityTest').mockRejectedValue(new ApiError('Job is not running', 409))
+
+    await app.handleCancelCapabilityTest()
+
+    expect(api.cancelCapabilityTest).toHaveBeenCalledWith('messages', 0, 'job')
+    expect(api.getChannelCapabilitySnapshot).toHaveBeenLastCalledWith('messages', 0, 'messages')
+    expect(setError).toHaveBeenCalledWith(i18n.global.t('capability.cancelNotRunning'))
+    expect(app.capabilityTestJob.value?.lifecycle).toBe('done')
+    expect(api.getChannelDashboard).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['Capability test job is still running', 'capability.retryStillRunning'],
+    ['Model is not retryable', 'capability.modelNotRetryable'],
+  ] as const)('单模型重测遇到 %s 时提示并刷新任务状态', async (message, translationKey) => {
+    const { app, setError } = await openCapabilityDialog()
+    const job = prepareJob(app, false)
+    const model = job.tests.find(item => item.protocol === 'messages')!.modelResults![0].model
+    vi.spyOn(api, 'retryCapabilityTestModel').mockRejectedValue(new ApiError(message, 409))
+
+    await app.handleRetryCapabilityModel('messages', model)
+
+    expect(api.retryCapabilityTestModel).toHaveBeenCalledWith('messages', 0, 'job', 'messages', model)
+    expect(api.getChannelCapabilitySnapshot).toHaveBeenLastCalledWith('messages', 0, 'messages')
+    expect(setError).toHaveBeenCalledWith(i18n.global.t(translationKey))
+    expect(app.capabilityTestJob.value?.lifecycle).toBe('done')
+  })
+
+  it('单模型重测遇到未知错误码的 409 时走通用失败且不刷新', async () => {
+    const { app, setError } = await openCapabilityDialog()
+    const job = prepareJob(app, false)
+    const model = job.tests.find(item => item.protocol === 'messages')!.modelResults![0].model
+    vi.spyOn(api, 'retryCapabilityTestModel').mockRejectedValue(new ApiError('unknown conflict', 409, { code: 'UNKNOWN' }))
+    vi.mocked(api.getChannelCapabilitySnapshot).mockClear()
+
+    await app.handleRetryCapabilityModel('messages', model)
+
+    expect(api.getChannelCapabilitySnapshot).not.toHaveBeenCalled()
+    expect(setError).toHaveBeenCalledWith(i18n.global.t('toast.capabilityFailed', { message: 'unknown conflict' }))
   })
 })

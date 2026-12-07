@@ -115,13 +115,19 @@ export function useAppController() {
   const { toasts, getToastColor, getToastIcon, showToast, showErrorToast, showSuccessToast } = useToasts()
 
   // 主要功能函数 - 使用 ChannelStore
-  const refreshChannels = async () => {
+  const refreshChannelsWithResult = async () => {
     const session = authStore.sessionVersion
     try {
       await channelStore.refreshChannels()
+      return true
     } catch (error) {
       if (session === authStore.sessionVersion) handleAuthError(error)
+      return false
     }
+  }
+
+  const refreshChannels = async () => {
+    await refreshChannelsWithResult()
   }
 
   const channelAt = (index: number): Channel | undefined =>
@@ -157,10 +163,21 @@ export function useAppController() {
       return result
     } catch (error) {
       if (page === channelStore.channelPageVersion && editing === dialogStore.editingChannel) {
-        // 下标位置的渠道已被其他渠道接替：列表刷新后重试，保留草稿与弹窗，不显示通用失败。
+        // 下标位置的渠道已被其他渠道接替：刷新后按打开时 UID 重定位，保留同一编辑对象与表单草稿。
         if (isChannelIdentityConflict(error)) {
+          const refreshed = await refreshChannelsWithResult()
+          if (!refreshed || page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel) return undefined
+          if (editing?.channelUid) {
+            const relocated = channelStore.currentChannelsData.channels.find((row: Channel) => row.channelUid === editing.channelUid)
+            if (!relocated) {
+              dialogStore.closeEditChannelModal()
+              showToast(t('toast.channelDeleted'), 'error')
+              return undefined
+            }
+            // 只更新写操作下标；不替换编辑对象，也不重新载入表单或 Key 基线。
+            editing.index = relocated.index
+          }
           showToast(t('toast.channelListChanged'), 'error')
-          await refreshChannels()
         } else {
           handleAuthError(error)
         }

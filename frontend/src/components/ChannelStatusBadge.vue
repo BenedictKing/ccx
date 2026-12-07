@@ -43,7 +43,7 @@ import { computed, ref } from 'vue'
 import type { ChannelStatus, ChannelMetrics } from '../services/api'
 import { useI18n } from '../i18n'
 
-type DisplayStatus = 'normal' | 'paused' | 'tripped' | 'disabled' | 'error' | 'unknown'
+type DisplayStatus = 'normal' | 'paused' | 'tripped' | 'probing' | 'disabled' | 'error' | 'unknown'
 
 const props = withDefaults(defineProps<{
   status: ChannelStatus | 'healthy' | 'error' | 'unknown'
@@ -63,6 +63,7 @@ const hovered = ref(false)
 const effectiveStatus = computed<DisplayStatus>(() => {
   if (props.status === 'disabled') return 'disabled'
   if (props.metrics?.circuitState === 'open') return 'tripped'
+  if (props.metrics?.circuitState === 'half_open') return 'probing'
   if (props.status === 'suspended') return 'paused'
   if (props.status === 'error') return 'error'
   if (props.status === 'unknown') return 'unknown'
@@ -88,6 +89,12 @@ const STATUS_CONFIG: Record<DisplayStatus, { icon: string; color: string; label:
     color: 'error',
     label: 'status.tripped',
     class: 'status-tripped'
+  },
+  probing: {
+    icon: 'mdi-progress-clock',
+    color: 'info',
+    label: 'status.probing',
+    class: 'status-probing'
   },
   disabled: {
     icon: 'mdi-close-circle',
@@ -227,6 +234,16 @@ const formatTime = (dateStr: string): string => {
 
 .status-tripped .badge-content .status-icon {
   color: var(--ccx-status-error-fg) !important;
+}
+
+.status-probing .badge-content {
+  background: var(--ccx-status-breaker-half-open-bg);
+  color: var(--ccx-status-breaker-half-open-fg);
+  border-color: var(--ccx-status-breaker-half-open-fg);
+}
+
+.status-probing .badge-content .status-icon {
+  color: var(--ccx-status-breaker-half-open-fg) !important;
 }
 
 .status-disabled .badge-content {

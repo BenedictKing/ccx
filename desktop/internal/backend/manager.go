@@ -771,36 +771,25 @@ func readConfiguredProxyAccessKey(dataDir string, rootDir string) (string, error
 	return "", nil
 }
 
+// 进程管理器对 .env 的读取统一走 envfile：同名键重复时取最后一项，与后端进程加载 .env 的口径一致。
+
 func readProxyAccessKey(path string) (string, error) {
-	value, err := envfile.ReadFirst(path, "PROXY_ACCESS_KEY")
-	if os.IsNotExist(err) {
-		return "", nil
-	}
-	return value, err
+	return envfile.Read(path, "PROXY_ACCESS_KEY")
 }
 
 func readPortFromEnvFile(path string) (int, error) {
-	content, err := os.ReadFile(path)
+	value, err := envfile.Read(path, "PORT")
 	if err != nil {
-		if os.IsNotExist(err) {
-			return 0, nil
-		}
 		return 0, err
 	}
-	for _, line := range strings.Split(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.HasPrefix(line, "PORT=") {
-			continue
-		}
-		value := strings.TrimSpace(strings.TrimPrefix(line, "PORT="))
-		value = strings.Trim(value, `"'`)
-		port, err := strconv.Atoi(value)
-		if err != nil || port < 1 || port > 65535 {
-			return 0, fmt.Errorf("无效端口号: %s", value)
-		}
-		return port, nil
+	if value == "" {
+		return 0, nil
 	}
-	return 0, nil
+	port, err := strconv.Atoi(value)
+	if err != nil || port < 1 || port > 65535 {
+		return 0, fmt.Errorf("无效端口号: %s", value)
+	}
+	return port, nil
 }
 
 // readEnvValueFromFile 从 .env 文件中读取指定 key 的值。
@@ -810,27 +799,13 @@ func readEnvValueFromFile(path, key string) string {
 	return value
 }
 
+// readEnvValueFromFileWithPresence 区分“没有这一项”和“显式留空”（如 BIND_HOST=）。
 func readEnvValueFromFileWithPresence(path, key string) (string, bool) {
-	content, err := os.ReadFile(path)
+	value, ok, err := envfile.Lookup(path, key)
 	if err != nil {
 		return "", false
 	}
-	prefix := key + "="
-	for _, line := range strings.Split(string(content), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if rest, ok := strings.CutPrefix(line, "export "); ok {
-			line = strings.TrimSpace(rest)
-		}
-		if !strings.HasPrefix(line, prefix) {
-			continue
-		}
-		value := strings.TrimSpace(strings.TrimPrefix(line, prefix))
-		return strings.Trim(value, `"'`), true
-	}
-	return "", false
+	return value, ok
 }
 
 func appendEnvValue(path string, key string, value string) error {

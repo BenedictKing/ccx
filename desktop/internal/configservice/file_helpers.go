@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/BenedictKing/ccx/desktop/internal/atomicfile"
 )
@@ -114,9 +115,13 @@ func restoreStringField(data map[string]any, key string, value *string) {
 	data[key] = *value
 }
 
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+// backupState 返回备份状态文件是否存在及其最后写入时间（RFC3339），供“还原”按钮与备份状态展示使用。
+func backupState(path string) (bool, string) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, ""
+	}
+	return true, info.ModTime().Format(time.RFC3339)
 }
 
 func isLocalBaseURL(value string) bool {

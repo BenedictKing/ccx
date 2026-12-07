@@ -42,6 +42,8 @@ export interface ChannelEditDialogProps {
 export type ChannelEditDialogEmit = {
   (e: 'close'): void
   (e: 'saved'): void
+  // 编辑保存冲突后打开的渠道 UID 已不在列表中：弹窗随之关闭，由父级在操作错误区提示渠道已被删除。
+  (e: 'channelDeleted'): void
 }
 
 export function useChannelEditDialog(props: ChannelEditDialogProps, emit: ChannelEditDialogEmit) {
@@ -50,6 +52,8 @@ const { t } = useLanguage()
   const adminApi = useAdminApi()
 
   const isEditMode = computed(() => !!props.channel)
+  // 保存写入的下标：默认是打开时的下标，保存遇到渠道身份冲突并刷新后按 UID 重新定位时更新。
+  const editingIndex = ref<number | null>(props.channel?.index ?? null)
   const isMac = computed(() => typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform))
   const saving = ref(false)
   const error = ref('')
@@ -481,8 +485,22 @@ const { t } = useLanguage()
     form.stripImageGenerationTool = ch.stripImageGenerationTool ?? false
   }
 
+  // 未保存改动只检查编辑弹窗：以「提交内容与打开时是否一致」判断；新建弹窗和保存后的关闭直接放行。
+  let baselinePayload: string | null = null
+  let baselineReady = false
+
+  function payloadSnapshot(): string | null {
+    try {
+      return JSON.stringify(buildSubmitPayload())
+    } catch {
+      // 用户填入了无法解析的 JSON 等内容时生成不了提交快照，交由与基线的差异判断是否有改动。
+      return null
+    }
+  }
+
   watch(() => props.channel, (ch) => {
     resetForm()
+    baselineReady = false
     if (ch) {
       populateFromChannel(ch)
       syncModelCapabilitiesFromMapping()
@@ -494,6 +512,12 @@ const { t } = useLanguage()
         })
       }
     }
+    // baseUrl 等派生字段由后面注册的 watcher 在 immediate 阶段末尾写入，
+    // 等本轮同步完成后再记录提交基线，否则会把未改动的表单误判为有未保存更改。
+    void nextTick(() => {
+      baselinePayload = payloadSnapshot()
+      baselineReady = isEditMode.value
+    })
   }, { immediate: true })
 
   // baseUrlsText 是唯一的 Base URL 输入（每行一个，第一行为主），派生 form.baseUrl / form.baseUrls（对齐 WebUI）
@@ -849,10 +873,26 @@ const { t } = useLanguage()
     error.value = ''
     success.value = ''
     try {
-      await saveChannel(buildSubmitPayload(), props.channel?.index ?? null, {
+      const payload = buildSubmitPayload()
+      const submitted = JSON.stringify(payload)
+      const result = await saveChannel(payload, editingIndex.value, {
         isQuickAdd: !isEditMode.value,
+        // 身份始终取打开弹窗时的渠道 UID：冲突后即使下标变化，再次保存仍写入同一渠道。
         expectedChannelUid: props.channel?.channelUid || undefined,
       }, props.channelType)
+      if (!result.success) {
+        // 保存遇到渠道身份冲突且列表已刷新：表单与 Key 基线保持打开时的快照，只更新保存用的下标。
+        if (result.conflict === 'deleted') {
+          emit('channelDeleted')
+          emit('close')
+          return false
+        }
+        editingIndex.value = result.editingIndex
+        error.value = t('toast.channelListChanged')
+        return false
+      }
+      // 已保存的内容成为新的基线，随后的关闭不再提示未保存。
+      baselinePayload = submitted
       if (options.notifyParent) emit('saved')
       if (options.close) emit('close')
       return true
@@ -862,6 +902,16 @@ const { t } = useLanguage()
     } finally {
       saving.value = false
     }
+  }
+
+  function hasUnsavedChanges(): boolean {
+    return baselineReady && payloadSnapshot() !== baselinePayload
+  }
+
+  // 关闭弹窗（取消、Esc、遮罩、右上角）的统一入口：编辑弹窗有未保存改动时先确认，取消则留在弹窗。
+  function requestClose() {
+    if (hasUnsavedChanges() && !window.confirm(t('toast.discardChannelDraft'))) return
+    emit('close')
   }
 
   async function handleSubmit() {
@@ -878,7 +928,7 @@ const { t } = useLanguage()
         return
       }
       e.preventDefault()
-      emit('close')
+      requestClose()
       return
     }
 
@@ -1197,6 +1247,8 @@ const { t } = useLanguage()
     startCopilotOAuth,
     openCopilotAuthorization,
     handleSubmit,
+    hasUnsavedChanges,
+    requestClose,
     addNewApiKeys,
     copyApiKey,
     handleDisabledKeyRestore,
