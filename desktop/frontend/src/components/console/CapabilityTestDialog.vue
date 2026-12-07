@@ -31,6 +31,7 @@ const {
   snapshot,
   cancelling,
   error,
+  notice,
   prepareChannelSession,
   startProtocolTest,
   fetchSnapshot,
@@ -211,7 +212,11 @@ async function handleCancel() {
 }
 
 async function handleRetryModel(protocol: string, model: string) {
-  await retryModelForProtocol(props.channelType, props.channelId, protocol, model)
+  try {
+    await retryModelForProtocol(props.channelType, props.channelId, protocol, model)
+  } catch {
+    // 失败信息（含未知 409 的通用失败）已由 useCapabilityTests 写入 error，弹窗统一展示。
+  }
 }
 
 async function handleCopyToTab(targetProtocol: string, serviceProtocol: string) {
@@ -295,6 +300,13 @@ onBeforeUnmount(() => {
             <div class="p-4 space-y-4">
               <!-- Error -->
               <div v-if="error" class="text-sm text-destructive bg-destructive/10 p-3">{{ error }}</div>
+              <!-- 取消/单模型重测的 409 提示：不切换对话框状态，任务状态与取消按钮保持可用 -->
+              <div v-if="notice" class="flex items-center justify-between gap-2 border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                <span>{{ notice }}</span>
+                <Button variant="ghost" size="icon-sm" class="shrink-0" :title="t('common.dismiss')" @click="notice = ''">
+                  <X class="h-3 w-3" />
+                </Button>
+              </div>
               <div
                 v-if="copyMessage"
                 :class="cn(

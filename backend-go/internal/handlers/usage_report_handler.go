@@ -76,17 +76,15 @@ func GetUsageReportChannels(cfgManager *config.ConfigManager) gin.HandlerFunc {
 	}
 }
 
-// GetUsageReportCSV 导出指定本地日历月的使用报表。
+// GetUsageReportCSV 导出指定日历月的使用报表，分日/分时口径由 timezone 参数决定（缺省为服务进程 time.Local）。
 func GetUsageReportCSV(store *metrics.SQLiteStore, cfgManager *config.ConfigManager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if store == nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "使用报表需要启用 SQLite 指标持久化"})
 			return
 		}
-		zone := c.DefaultQuery("timezone", "UTC")
-		location, err := time.LoadLocation(zone)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "无效的时区"})
+		location := reportLocationOrReject(c)
+		if location == nil {
 			return
 		}
 		month := c.DefaultQuery("month", time.Now().In(location).Format("2006-01"))
@@ -166,7 +164,8 @@ func GetUsageReportCSV(store *metrics.SQLiteStore, cfgManager *config.ConfigMana
 				cost = metrics.CalculateTokenCostUSDForChannel(bucket.Model, upstream, cfg.UpstreamModelCapabilities,
 					bucket.InputTokens, bucket.OutputTokens, bucket.CacheCreationTokens, bucket.CacheReadTokens)
 			}
-			row := []string{month, bucket.Timestamp.Format(time.RFC3339), zone, bucket.APIType,
+			// timezone 列报告实际使用的时区名，bucket_start 带该时区的实际偏移；缺省时区时为服务进程时区名（未设置 TZ 时为 Local）。
+			row := []string{month, bucket.Timestamp.Format(time.RFC3339), location.String(), bucket.APIType,
 				csvSafeText(name), csvSafeText(serviceType), csvSafeText(bucket.Model),
 				strconv.FormatInt(bucket.Requests, 10), strconv.FormatInt(bucket.Successes, 10),
 				strconv.FormatInt(bucket.Requests-bucket.Successes, 10), fmt.Sprintf("%.2f", successRate),

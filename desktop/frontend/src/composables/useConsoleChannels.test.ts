@@ -152,6 +152,46 @@ describe('Desktop 渠道写接口身份校验', () => {
     expect(url.searchParams.get('expectedChannelUid')).toBe('original')
   })
 
+  it('编辑保存遇到身份冲突时刷新列表，按打开时的 UID 返回新下标', async () => {
+    await load(row('original', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    reply(dashboard(row('other', 0), row('original', 1)))
+    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+
+    expect(result).toEqual({ success: false, conflict: 'relocated', editingIndex: 1 })
+    expect(store.currentChannelsData.value.channels.map(ch => ch.channelUid)).toEqual(['other', 'original'])
+  })
+
+  it('刷新后打开的渠道 UID 已不存在时返回已删除，由弹窗关闭并提示', async () => {
+    await load(row('original', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    reply(dashboard(row('other', 0)))
+    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+
+    expect(result).toEqual({ success: false, conflict: 'deleted' })
+  })
+
+  it('编辑保存遇到身份冲突且刷新失败时不使用旧列表重定位', async () => {
+    await load(row('original', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockRejectedValueOnce(new Error('dashboard unavailable'))
+
+    await expect(store.saveChannel(
+      { name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] },
+      0,
+      { expectedChannelUid: 'original' },
+    )).rejects.toThrow('服务未运行或网络不可达，请检查后端是否已启动')
+    expect(store.currentChannelsData.value.channels[0].channelUid).toBe('original')
+  })
+
+  it('没有打开时 UID 的身份冲突不做定位，避免把同为空的渠道当成原渠道', async () => {
+    await load(row('original', 0))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    reply(dashboard(row(undefined, 0)))
+    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0)
+    expect(result).toEqual({ success: false, conflict: 'deleted' })
+  })
+
   it('排序请求附带与 order 逐项对应的渠道 UID', async () => {
     await load(row('uid-0', 0), row('uid-1', 1))
     reply({})
@@ -348,5 +388,36 @@ describe('Desktop 渠道测速', () => {
     await current
     expect(store.currentChannelsData.value.channels[0].latency).toBe(48)
     expect(store.isPingingAll.value).toBe(false)
+  })
+})
+
+describe('Desktop 渠道列表加载状态', () => {
+  it('首次加载失败记录错误，重试成功后进入就绪', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
+    await store.refreshChannels()
+    expect(store.listStatusByType.value.messages).toEqual({ loaded: false, error: 'offline' })
+
+    await load(row('a'))
+    expect(store.listStatusByType.value.messages).toEqual({ loaded: true, error: '' })
+    expect(store.refreshError.value).toBe('')
+  })
+
+  it('后台刷新失败保留已加载的列表，只记录刷新错误', async () => {
+    await load(row('a'))
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
+    await store.refreshChannels()
+
+    expect(store.listStatusByType.value.messages).toEqual({ loaded: true, error: '' })
+    expect(store.refreshError.value).toBe('offline')
+    expect(store.currentChannelsData.value.channels.map(ch => ch.channelUid)).toEqual(['a'])
+  })
+
+  it('已加载的空列表在刷新失败后仍是空态，不退回错误页', async () => {
+    await load()
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
+    await store.refreshChannels()
+
+    expect(store.listStatusByType.value.messages).toEqual({ loaded: true, error: '' })
+    expect(store.currentChannelsData.value.channels).toEqual([])
   })
 })

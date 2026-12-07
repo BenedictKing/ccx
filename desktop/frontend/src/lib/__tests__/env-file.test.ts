@@ -53,12 +53,27 @@ describe('parseEnvFile', () => {
     const entries = parseEnvFile('URL=http://localhost:3688/v1')
     expect(entries[0]).toMatchObject({ type: 'pair', key: 'URL', value: 'http://localhost:3688/v1', quote: 'none' })
   })
+
+  it('accepts the colon separator like the backend dotenv loader', () => {
+    const entries = parseEnvFile('PORT: 4000\n')
+    expect(entries[0]).toMatchObject({ type: 'pair', key: 'PORT', value: '4000' })
+    // 保存时原位改写，不追加第二行 PORT。
+    expect(serializeEnvFile(entries, { PORT: '5000' }, ['PORT'])).toContain('PORT: 5000')
+  })
 })
 
 describe('getEnvFieldValue', () => {
   it('returns last occurrence (last-wins)', () => {
     const entries = parseEnvFile('KEY=first\nKEY=second')
     expect(getEnvFieldValue(entries, 'KEY')).toBe('second')
+  })
+
+  // 与 Desktop Go 端 envfile.Parse、后端进程的 godotenv.Load 使用同一份样例：重复键取最后一项。
+  it('agrees with the Desktop Go readers on a file with duplicate keys', () => {
+    const entries = parseEnvFile('PORT=1111\nPROXY_ACCESS_KEY=first\nADMIN_ACCESS_KEY=first-admin\nPORT=2222\nPROXY_ACCESS_KEY=second\nADMIN_ACCESS_KEY=second-admin\n')
+    expect(getEnvFieldValue(entries, 'PORT')).toBe('2222')
+    expect(getEnvFieldValue(entries, 'PROXY_ACCESS_KEY')).toBe('second')
+    expect(getEnvFieldValue(entries, 'ADMIN_ACCESS_KEY')).toBe('second-admin')
   })
 
   it('returns fallback for missing key', () => {

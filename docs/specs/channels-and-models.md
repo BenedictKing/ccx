@@ -11,7 +11,7 @@
 - `channelUid` 是历史观测和子代理策略使用的稳定身份；数组 `index` 只用于当前管理操作，重排、改名和换 Key 不得改变 UID。
 - `groupMultiplier` 是整个渠道的费用倍率，适用于所有当前及历史 Key。留空按 1，填写 0 表示免费；接受任意有限非负值。不按倍率筛选 Key。Web 和桌面渠道编辑在“基础信息”中紧随名称展示唯一的倍率字段和已绑定的站点分组，并提示不同分组或倍率拆分为独立渠道（Web 的“按其他分组创建渠道”入口同在此处）；不再设独立的分组区块。禁用某个模型不提供单独设置：一个渠道即一个分组，直接在“支持的模型”中添加 `!` 排除规则，请求这些模型时跳过本渠道并故障转移到其他渠道。界面不再新建 `disabledGroupModels` 分组或单 Key 限制，已有记录作为旧版限制在 Key 管理区展示并可恢复（后端接口保留以兼容）。站点重新接入会按分组模型刷新白名单，但保留渠道上已有的 `!` 排除规则。Key 管理区不承载分组或倍率。站点托管的倍率由绑定与对账维护。渠道列表在名称旁以 `Nx`（如 `0.04x`）标签显示已显式设置的倍率（含 0），悬停说明倍率和站点分组；未设置时不显示，用户无需在渠道名称中填写倍率。
 - `rechargeRate` 是渠道的充值汇率，表示每 1 美元计费额度实际花多少人民币（¥/$）。必须是有限正数；留空时按默认 6.8 折算，填 null 即清除。它只用于把费用折算成人民币，不参与调度，也不改变 USD 估算。Web 和桌面端在“基础信息”的倍率字段旁编辑。渠道绑定的站点账号有公示充值价格时，界面显示“站点公示 ¥X/$（仅供参考）”并提供“采用”按钮，参考值不会自动写入渠道。
-- `sitePricing` 是站点对账写入的只读模型价格快照，键为站点模型名（精确匹配），值为不含分组倍率的 USD/1M 单价 `{input, output, cacheRead, cacheWrite}`。渠道编辑界面不展示该字段的写入入口，管理 API 的渠道更新也不接受它，普通渠道保存不得清空它；复制渠道会沿用快照。解绑账号时保留最近快照，直到渠道重新绑定后被对账覆盖。
+- `sitePricing` 是站点对账写入的只读模型价格快照，键为站点模型名（精确匹配），值为不含分组倍率的 USD/1M 单价 `{input, output, cacheRead, cacheWrite}`。渠道编辑界面不展示该字段的写入入口，管理 API 的渠道更新也不接受它，普通渠道保存不得清空它；快照随站点归属失效：解绑、切换站点账号或分组时清除，复制到其他分组的渠道从空快照开始，等新归属下次对账填充（见[账号规格](accounts-and-keys.md)）。
 - 升级旧配置时，仅当旧渠道各当前及停用 Key 的有效倍率一致才迁移到渠道（未设置的 Key 按 1）；显式渠道倍率优先。旧值不一致时按 1，保留迁移前配置备份并记录渠道名称，供用户按需拆分。旧 Key 倍率和渠道倍率上限不再写出。
 - `serviceType` 描述上游协议，`channelKind` 描述 CCX 对外入口，两者可以不同；不得仅凭模型名称猜测协议。
 - 渠道发现使用表单草稿和临时配置，不直接保存渠道；连通性测试使用已保存渠道，结果不构成对所有上游能力的永久保证。
@@ -66,7 +66,7 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 实际模型能力按以下顺序解析：渠道 `modelCapabilities` → 全局 `upstreamModelCapabilities` → 内置注册表 → 渠道 `defaultCapability` → unknown。渠道/全局先匹配实际模型，也保留对原始模型的兼容匹配；内置注册表支持当前的大小写折叠解析。
 
 - 上下文路由启用时，按请求内容、输出预算及下游 Agent profile 计算最低窗口；估算值和 Agent 最低要求取较大者。
-- 显式输出上限超过实际模型 `maxOutputTokens` 时过滤渠道；`compaction_trigger` 可跳过原始窗口校验，但仍校验输出上限。
+- 显式输出上限超过实际模型 `maxOutputTokens` 时不过滤渠道：该渠道保留为低优先级候选，排在能满足输出上限的候选之后；实际发往该渠道前，按实际模型上限下调请求中的最大输出字段并写入请求日志（`[{type}-Clamp]`）。这样避免客户端默认的大输出上限（如 64000）在只有小上限模型可用时直接变成“无可用渠道”。`compaction_trigger` 可跳过原始窗口校验，输出上限同样按下调处理。
 - 未知模型默认只承载不超过 `unknownSafeWindowTokens` 的请求；`allowUnknownContext=true` 才允许大上下文落到未知渠道。
 - 图片请求按 `noVision`、`noVisionModels` 和 `visionFallbackModel` 处理；能力过滤只决定候选资格，不改变用户配置的普通顺序。
 - 候选中存在 `embeddingCapabilities` 时启用严格 Embedding 过滤：`embeddingSpaceId`（缺省取实际模型名）、有效维度及 `normalized` 语义必须兼容。全部旧配置无元数据时保持原 fallback。
@@ -120,7 +120,7 @@ MiniMax M4 与 M3.1 Flash 的内置能力先验分别覆盖 `minimax-m4` 与 `mi
 | ---------------------------- | ---------------------------------------------------------------------------- |
 | 精确、包含、同名和未命中映射 | 精确优先；最长包含及字典序稳定；单次不递归，结果与实际出站模型一致。         |
 | 白名单包含/排除              | 空列表放行，排除优先，分隔输入和通配符按校验规则执行。                       |
-| 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；输出上限和上下文不足时无候选。      |
+| 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；上下文不足时无候选；输出上限超出的渠道排在最后并在发送前下调。 |
 | 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。         |
 | 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。 |
 | 写接口渠道身份               | 更新、状态、促销、恢复、Key 增删/暂停/恢复、映射与排序携带身份；下标位置 UID 不符时返回 409 且不写配置。 |
@@ -141,6 +141,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。候选渠道列表由 `config_utils.go` 的 `withClonedChannelLists` 隔离。写锁与旧 UID 保存回归见 `channel_uid_test.go`，六协议 HTTP 删除、写入失败和重试回归见 `internal/handlers/channel_delete_uid_test.go`。
 - 其余写接口的身份校验共用 `channel_identity.go` 的 `checkChannelIdentity`/`checkChannelIdentities`，HTTP 层由 `channeladmin/identity.go` 的 `RejectChannelUIDConflict` 统一转成 409；回归见 `channeladmin/identity_test.go`、`config_channel_orchestration_test.go` 与 `config_channel_update_test.go`。编辑提交语义见 Web `frontend/src/utils/channelPayload.ts` 与 Desktop `desktop/frontend/src/utils/channel-payload.ts`（默认能力只提交改动、携带 `baseApiKeys`），回归见两端的 `channelPayload.test.ts`/`channel-payload.test.ts`；Desktop 此前编辑保存始终提交空默认能力，会清掉渠道默认能力，已一并修正；Key 列表三方合并由 `config_utils.go` 的 `applyAPIKeysUpdate` 实现，六协议回归见 `config_channel_update_test.go` 的 `TestChannelUpdateAPIKeysMergeKeepsDisabled`。仅做自动化验证，未在真实界面目测。
 - 映射与白名单：`config_utils.go`及对应测试。
+- 输出上限：超限渠道降为低优先级候选见 `scheduler/select.go` 的 `appendCandidate(ch, outputOverflow)`；发送前下调见 `handlers/common/upstream_failover.go` 与 `clampMaxTokensInBody`，回归见 `body_clamp_test.go`。
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。

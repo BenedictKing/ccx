@@ -609,8 +609,10 @@ func TryUpstreamWithAllKeys(
 					RequestLogf(c, "[%s-Key] 警告: API密钥失败 (状态: %d)，尝试下一个密钥", apiType, resp.StatusCode)
 
 					lastFailoverError = &FailoverError{
-						Status: resp.StatusCode,
-						Body:   respBodyBytes,
+						Status:      resp.StatusCode,
+						Body:        respBodyBytes,
+						Kind:        kind,
+						ServiceType: upstream.ServiceType,
 					}
 
 					// 记录渠道日志
@@ -662,7 +664,8 @@ func TryUpstreamWithAllKeys(
 				channelScheduler.RecordRequestEnd(currentBaseURL, apiKey, metricsServiceType, kind)
 				// 记录渠道日志
 				completeRoutingLog(c, channelLogStore, metricsKey, logRequestID, clientStatusCode, false, channelErrorInfo, isRetryAttempt)
-				c.Data(clientStatusCode, "application/json", respBodyBytes)
+				// 跨协议上游：按入口协议包装错误体；原生路径原样透传上游正文
+				c.Data(clientStatusCode, "application/json", UpstreamErrorBodyForClient(kind, upstream.ServiceType, clientStatusCode, respBodyBytes))
 				return true, "", 0, nil, nil, nil
 			}
 

@@ -75,6 +75,11 @@ function withChannelIdentity(path: string, expectedChannelUid?: string): string 
   return `${path}${separator}${new URLSearchParams({ expectedChannelUid })}`
 }
 
+/** 浏览器所在 IANA 时区，供报表与趋势请求按同一日历日口径分桶。 */
+function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+}
+
 export class ApiService {
   async getDiagnostics(): Promise<DiagnosticReport> {
     return this.request('/diagnostics')
@@ -113,13 +118,13 @@ export class ApiService {
   async downloadUsageReport(month: string, channel: string, granularity: 'hour' | 'day'): Promise<Blob> {
     const params = new URLSearchParams({
       month, channel, granularity,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+      timezone: browserTimeZone()
     })
     return this.request(`/reports/usage.csv?${params}`, {}, 'blob')
   }
 
   private historyQuery(duration: string, interval?: string): string {
-    const params = new URLSearchParams({ duration })
+    const params = new URLSearchParams({ duration, timezone: browserTimeZone() })
     if (interval) {
       params.set('interval', interval)
     }

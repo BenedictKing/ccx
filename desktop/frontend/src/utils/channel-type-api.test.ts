@@ -71,4 +71,29 @@ describe('getChannelTypeApi', () => {
 
     expect(adminApi.del).toHaveBeenCalledWith(`/api/${channelType}/channels/4?expectedChannelUid=`)
   })
+
+  it('趋势/历史请求带浏览器时区', async () => {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    const query = `duration=24h&timezone=${encodeURIComponent(timezone)}`
+    const api = getChannelTypeApi('chat')
+
+    await api.getGlobalStats('24h')
+    await api.getMetricsHistory(undefined, '24h')
+    await api.getKeyMetricsHistory(3, '24h')
+
+    expect(adminApi.get).toHaveBeenNthCalledWith(1, `/api/chat/global/stats/history?${query}`)
+    expect(adminApi.get).toHaveBeenNthCalledWith(2, `/api/chat/channels/metrics/history?${query}`)
+    expect(adminApi.get).toHaveBeenNthCalledWith(3, `/api/chat/channels/3/keys/metrics/history?${query}`)
+  })
+
+  it('运行环境给不出时区时回退 UTC', async () => {
+    const { historyQuery } = await import('./history-query')
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ timeZone: '' } as Intl.ResolvedDateTimeFormatOptions)
+    try {
+      expect(historyQuery('6h', '5m')).toBe('duration=6h&interval=5m&timezone=UTC')
+    } finally {
+      spy.mockRestore()
+    }
+  })
 })

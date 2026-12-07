@@ -19,6 +19,7 @@ import CircuitBreakerDialog from '@/components/console/CircuitBreakerDialog.vue'
 import GlobalStatsChart from '@/components/console/charts/GlobalStatsChart.vue'
 import KeyTrendChart from '@/components/console/charts/KeyTrendChart.vue'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
+import { historyQuery } from '@/utils/history-query'
 import type { TextChannelKind } from '@/services/admin-api'
 import { selectDenseSamplingInterval } from '../../../../../shared/chart-sampling'
 import type { Channel, ChannelMetrics, ChannelRecentActivity, GlobalStatsHistoryResponse, KeyHistoryData, GlobalStatsSummary } from '@/services/admin-api'
@@ -36,6 +37,9 @@ const { isConsoleChannelsActive } = useDesktopActivity()
 const {
   channelsByType,
   dashboardCache,
+  refreshError,
+  listStatusByType,
+  refreshChannels,
   deleteChannel,
   setChannelStatus,
   resumeChannel,
@@ -51,7 +55,6 @@ const channels = computed(() => channelsByType.value[props.type]?.channels || []
 const metrics = computed(() => dashboardCache.value[props.type]?.metrics || [])
 const activity = computed(() => dashboardCache.value[props.type]?.recentActivity || [])
 const subagentActivity = computed(() => dashboardCache.value[props.type]?.subagentRecentActivity || [])
-const stats = computed(() => dashboardCache.value[props.type]?.stats)
 const supportsCapability = computed(() => props.type !== 'images' && props.type !== 'vectors')
 const supportsSubagentRouting = computed(() => ['messages', 'chat', 'responses', 'gemini'].includes(props.type))
 
@@ -90,8 +93,12 @@ const activityMap = computed(() => {
   return map
 })
 
-const hasLoaded = computed(() => Boolean(stats.value) || metrics.value.length > 0 || channels.value.length > 0)
-const isInitialLoading = computed(() => !hasLoaded.value && !actionError.value)
+// 列表四态：加载中 / 首次加载失败（错误+重试）/ 空 / 已就绪。
+// 已成功加载过后，后台刷新失败不再改变 hasLoaded，只在列表上方提示刷新失败。
+const hasLoaded = computed(() => listStatusByType.value[props.type]?.loaded ?? false)
+const initialLoadError = computed(() => hasLoaded.value ? '' : (listStatusByType.value[props.type]?.error ?? ''))
+const isInitialLoading = computed(() => !hasLoaded.value && !initialLoadError.value)
+const retryingLoad = ref(false)
 const actionLoading = ref(false)
 const actionError = ref('')
 const showChannelEditor = ref(false)
@@ -146,14 +153,6 @@ type ChartDuration = '1h' | '6h' | '24h' | 'today' | '7d' | '30d' | '90d' | '180
 
 function isChartDuration(duration: string): duration is ChartDuration {
   return ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(duration)
-}
-
-function historyQuery(duration: string, interval?: string): string {
-  const params = new URLSearchParams({ duration })
-  if (interval) {
-    params.set('interval', interval)
-  }
-  return params.toString()
 }
 
 function apiPathForType(type: ManagedChannelType): string {
@@ -327,6 +326,17 @@ function clearActionError() {
   actionError.value = ''
 }
 
+// 首次加载失败后的手动重试：沿用同一协议的读取，成功后由 listStatusByType 切换到列表或空态。
+async function handleRetryLoad() {
+  if (retryingLoad.value) return
+  retryingLoad.value = true
+  try {
+    await refreshChannels(props.type)
+  } finally {
+    retryingLoad.value = false
+  }
+}
+
 function sortChannels(source: Channel[]) {
   return source.toSorted((a, b) => {
     const priorityDiff = (a.priority ?? a.index) - (b.priority ?? b.index)
@@ -450,6 +460,12 @@ function handleAdd() {
   showChannelEditor.value = true
 }
 
+// 编辑保存遇到渠道身份冲突且刷新后打开的渠道已不在列表：弹窗随之关闭，在操作错误区提示。
+function handleChannelDeleted() {
+  showChannelEditor.value = false
+  actionError.value = t('toast.channelDeleted')
+}
+
 function handleLogs(channel: Channel) {
   logsChannel.value = channel
 }
@@ -547,6 +563,11 @@ onBeforeUnmount(() => {
           {{ t('common.cancel') }}
         </Button>
       </template>
+    </Alert>
+
+    <!-- 后台刷新失败：已加载的列表或空态保持可见，只提示刷新失败 -->
+    <Alert v-if="hasLoaded && refreshError" variant="destructive" class="shrink-0">
+      <p class="text-sm">{{ t('orchestration.refreshChannelsFailed', { message: refreshError }) }}</p>
     </Alert>
 
     <div class="border border-border bg-card/75 p-3 shadow-sm dark:bg-card/55">
@@ -664,6 +685,17 @@ onBeforeUnmount(() => {
       <Skeleton v-for="i in 5" :key="i" class="h-16 w-full rounded-none" />
     </div>
 
+    <!-- 首次加载失败：显示错误与重试，不显示空态引导 -->
+    <Alert v-else-if="channelMode === 'regular' && initialLoadError" variant="destructive" class="shrink-0">
+      <p class="text-sm">{{ t('orchestration.loadChannelsFailed', { message: initialLoadError }) }}</p>
+      <template #action>
+        <Button variant="outline" size="sm" :disabled="retryingLoad" @click="handleRetryLoad">
+          <Loader2 v-if="retryingLoad" class="h-3.5 w-3.5 animate-spin" />
+          {{ t('common.retry') }}
+        </Button>
+      </template>
+    </Alert>
+
     <div v-else-if="channelMode === 'regular' && activeChannels.length === 0 && inactiveChannels.length === 0" class="border border-dashed border-border bg-card/50 py-12 text-center">
       <p class="text-sm text-muted-foreground">
         {{ searchQuery
@@ -776,6 +808,7 @@ onBeforeUnmount(() => {
       :channel-type="type"
       @close="showChannelEditor = false"
       @saved="clearActionError"
+      @channel-deleted="handleChannelDeleted"
     />
 
     <ChannelLogsDialog

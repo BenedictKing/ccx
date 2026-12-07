@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Bot, GripVertical, Loader2, RefreshCw, X } from 'lucide-vue-next'
-import { AdminApiError, useAdminApi } from '@/composables/useAdminApi'
+import { SUBAGENT_ROUTING_CONFLICT, isAdminConflict, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import ActivityChart from '@/components/console/ActivityChart.vue'
 import type { Channel, ChannelRecentActivity, SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
@@ -114,7 +114,7 @@ async function persist() {
     if (sequence !== requestSequence) return
     let message = error instanceof Error ? error.message : String(error)
     let restored = false
-    if (error instanceof AdminApiError && error.status === 409) {
+    if (isAdminConflict(error, SUBAGENT_ROUTING_CONFLICT)) {
       try {
         const view = await api.get<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`)
         if (sequence !== requestSequence) return

@@ -205,12 +205,18 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 		status, attempts   int
 		cooldown           time.Duration
 		handled            bool
+		// serviceType 为空时按 openai 处理；wantClientBody 非空时断言终态错误写回被跨协议包装
+		serviceType    string
+		wantClientBody string
 	}{
-		{"system_cpu_overloaded", `{"error":{"message":"system cpu overloaded (current: 92.4%, threshold: 90%)","type":"new_api_error","param":"","code":"system_cpu_overloaded"}}`, 503, 1, 15 * time.Second, false},
-		{"no_available_account", `{"error":{"message":"The service is temporarily unavailable. Please try again later.","type":"server_error","param":"","code":"no_available_account"}}`, 503, 1, time.Minute, false},
-		{"pool cooldown wins on overlap", " \n" + `{"detail":"系统过载", "error":{"upstream_error":{"msg":"无可用账号"}}}` + "\n", 503, 1, time.Minute, false},
-		{"plain text retries next key", "overloaded: 账号池不可用\n", 503, 2, 0, false},
-		{"nonretryable response passes through", " " + `{"code":"invalid_request", "error":{"code":"overloaded_error","msg":"no available accounts"}}` + "\n", 400, 1, 0, true},
+		{"system_cpu_overloaded", `{"error":{"message":"system cpu overloaded (current: 92.4%, threshold: 90%)","type":"new_api_error","param":"","code":"system_cpu_overloaded"}}`, 503, 1, 15 * time.Second, false, "", ""},
+		{"no_available_account", `{"error":{"message":"The service is temporarily unavailable. Please try again later.","type":"server_error","param":"","code":"no_available_account"}}`, 503, 1, time.Minute, false, "", ""},
+		{"pool cooldown wins on overlap", " \n" + `{"detail":"系统过载", "error":{"upstream_error":{"msg":"无可用账号"}}}` + "\n", 503, 1, time.Minute, false, "", ""},
+		{"plain text retries next key", "overloaded: 账号池不可用\n", 503, 2, 0, false, "", ""},
+		// Messages 入口经 OpenAI 上游：终态 400 按入口协议包装为 Claude 风格错误体，保留原始 message
+		{"nonretryable cross-protocol response is wrapped for the client", " " + `{"code":"invalid_request", "error":{"code":"overloaded_error","msg":"no available accounts"}}` + "\n", 400, 1, 0, true, "", `{"error":{"message":"no available accounts","type":"invalid_request_error"},"type":"error"}`},
+		// Messages 入口经 Claude 上游：原生路径错误体字节不变
+		{"nonretryable native response passes through", " " + `{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: Field required"}}` + "\n", 400, 1, 0, true, "claude", ""},
 	}
 
 	for _, tt := range tests {
@@ -222,9 +228,13 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 			}))
 			defer server.Close()
 
+			serviceType := tt.serviceType
+			if serviceType == "" {
+				serviceType = "openai"
+			}
 			upstream := &config.UpstreamConfig{
 				Name: "overloaded-messages", BaseURL: server.URL, APIKeys: []string{"sk-overloaded", "sk-spare"},
-				Status: "active", ServiceType: "openai",
+				Status: "active", ServiceType: serviceType,
 			}
 			cfgManager, channelScheduler, messagesMetrics, cleanup := newTestFailoverDependencies(t, *upstream)
 			defer cleanup()
@@ -278,7 +288,11 @@ func TestTryUpstreamWithAllKeysOverloadedOpensCircuitAndCooldown(t *testing.T) {
 				t.Fatalf("handled=%v successKey=%q attemptedKeys=%v, want handled=%v keys=%v", handled, successKey, attemptedKeys, tt.handled, upstream.APIKeys[:tt.attempts])
 			}
 			if tt.handled {
-				if failoverErr != nil || lastErr != nil || w.Code != tt.status || w.Body.String() != tt.upstreamBody {
+				wantBody := tt.upstreamBody
+				if tt.wantClientBody != "" {
+					wantBody = tt.wantClientBody
+				}
+				if failoverErr != nil || lastErr != nil || w.Code != tt.status || w.Body.String() != wantBody {
 					t.Fatalf("unexpected client response: %d %q, failover=%v err=%v", w.Code, w.Body, failoverErr, lastErr)
 				}
 			} else if lastErr == nil || failoverErr == nil || failoverErr.Status != tt.status || string(failoverErr.Body) != tt.upstreamBody {

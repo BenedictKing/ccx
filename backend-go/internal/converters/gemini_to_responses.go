@@ -2,7 +2,6 @@ package converters
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 
 	"github.com/BenedictKing/ccx/internal/types"
@@ -379,7 +378,7 @@ func ConvertResponsesToGeminiStream(ctx context.Context, modelName string, rawJS
 			var args map[string]interface{}
 			argsStr := st.CurrentFuncArgs.String()
 			if argsStr != "" {
-				_ = json.Unmarshal([]byte(argsStr), &args)
+				_ = UnmarshalJSONPreserveNumbers([]byte(argsStr), &args)
 			}
 			st.FunctionCalls = append(st.FunctionCalls, &types.GeminiFunctionCall{
 				Name:             st.CurrentFuncName,

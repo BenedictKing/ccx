@@ -95,7 +95,7 @@ func NormalizeOpenRouterReasoningSSELine(line string) string {
 		return line
 	}
 	var event map[string]interface{}
-	if err := json.Unmarshal([]byte(strings.TrimSpace(payload)), &event); err != nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(strings.TrimSpace(payload)), &event); err != nil {
 		return line
 	}
 	originalType, _ := event["type"].(string)

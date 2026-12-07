@@ -392,7 +392,84 @@ describe('useCapabilityTests', () => {
     expect(apiGet).toHaveBeenCalledTimes(1)
     expect(apiGet).toHaveBeenCalledWith('/api/messages/channels/1/capability-snapshot?sourceTab=messages')
   })
+
+  it('单模型重测返回 409 时给出对应提示并刷新任务状态，不启动重测也不切成错误态', async () => {
+    const capability = useCapabilityTests()
+    capability.prepareChannelSession('messages', 1, 'channel')
+    capability.activeJob.value = buildJob('job-1', [failedModel('claude-a')])
+
+    apiPost.mockRejectedValueOnce(new AdminApiError('Capability test job is still running', 409))
+    apiGet.mockResolvedValueOnce(buildJob('job-1', [failedModel('claude-a')]))
+
+    await capability.retryModelForProtocol('messages', 1, 'messages', 'claude-a')
+
+    expect(capability.notice.value).toBe('当前状态不可重测（任务仍在运行或模型不可重测），已刷新任务状态')
+    expect(capability.error.value).toBe('')
+    expect(capability.state.value).not.toBe('error')
+    expect(apiPost).toHaveBeenCalledTimes(1)
+    expect(apiGet).toHaveBeenCalledWith('/api/messages/channels/1/capability-test/job-1')
+  })
+
+  it('单模型重测的其他失败走通用错误提示，不刷新任务状态', async () => {
+    const capability = useCapabilityTests()
+    capability.prepareChannelSession('messages', 1, 'channel')
+    capability.activeJob.value = buildJob('job-1', [failedModel('claude-a')])
+
+    apiPost.mockRejectedValueOnce(new AdminApiError('offline', 503))
+
+    await expect(capability.retryModelForProtocol('messages', 1, 'messages', 'claude-a')).rejects.toThrow('offline')
+    expect(capability.error.value).toBe('offline')
+    expect(capability.notice.value).toBe('')
+    expect(apiGet).not.toHaveBeenCalled()
+  })
+
+  it('取消返回 409（任务未在运行）时给出对应提示并读回快照，不隐藏状态栏', async () => {
+    const capability = useCapabilityTests()
+    capability.prepareChannelSession('messages', 1, 'channel')
+    capability.activeJob.value = buildJob('job-1', [{
+      model: 'claude-a',
+      status: 'running',
+      lifecycle: 'active',
+      outcome: 'unknown',
+      success: false,
+      latency: 0,
+      streamingSupported: false,
+    }], 'running', 'active')
+
+    apiDel.mockRejectedValueOnce(new AdminApiError('Job is not running', 409))
+    apiGet.mockImplementationOnce(async () => ({
+      protocolJobIds: { messages: 'job-1' },
+      protocolJobRefs: { messages: { jobId: 'job-1', channelKind: 'messages', channelId: 1 } },
+      sourceType: 'messages',
+      tests: capability.activeJob.value?.tests ?? [],
+      compatibleProtocols: [],
+      totalDuration: 0,
+      progress: capability.activeJob.value?.progress,
+      lifecycle: 'cancelled',
+      outcome: 'cancelled',
+      updatedAt: new Date().toISOString(),
+    }))
+
+    await capability.cancelActiveTests('messages', 1)
+
+    expect(capability.notice.value).toBe('任务未在运行，无法取消，已刷新任务状态')
+    expect(capability.error.value).toBe('')
+    expect(capability.state.value).not.toBe('error')
+    expect(apiGet).toHaveBeenCalledWith('/api/messages/channels/1/capability-snapshot?sourceTab=messages')
+  })
 })
+
+function failedModel(model: string): NonNullable<CapabilityTestJob['tests'][number]['modelResults']>[number] {
+  return {
+    model,
+    status: 'failed',
+    lifecycle: 'done',
+    outcome: 'failed',
+    success: false,
+    latency: 0,
+    streamingSupported: false,
+  }
+}
 
 function buildJob(
   jobId: string,

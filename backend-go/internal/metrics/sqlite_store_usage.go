@@ -50,7 +50,7 @@ func (s *SQLiteStore) QueryUsageBuckets(ctx context.Context, start, end time.Tim
 			if hourly {
 				bucketTime = localTime.Add(-time.Duration(localTime.Minute())*time.Minute - time.Duration(localTime.Second())*time.Second)
 			} else {
-				bucketTime = time.Date(localTime.Year(), localTime.Month(), localTime.Day(), 0, 0, 0, 0, location)
+				bucketTime = CalendarDayStart(localTime, location)
 			}
 			key := bucketKey{apiType, metricsKey, model, bucketTime.Unix()}
 			bucket := grouped[key]

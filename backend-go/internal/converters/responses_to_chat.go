@@ -29,7 +29,7 @@ func ConvertResponsesToOpenAIChatRequest(modelName string, inputRawJSON []byte, 
 	// 原始字节转换入口复用与 provider 相同的增量工具处理。
 	if strings.Contains(string(inputRawJSON), "additional_tools") {
 		var request map[string]interface{}
-		if json.Unmarshal(inputRawJSON, &request) == nil {
+		if UnmarshalJSONPreserveNumbers(inputRawJSON, &request) == nil {
 			if _, _, changed := HoistCodexAdditionalTools(request); changed {
 				if normalized, err := json.Marshal(request); err == nil {
 					inputRawJSON = normalized
@@ -122,7 +122,7 @@ func ConvertResponsesToOpenAIChatRequest(modelName string, inputRawJSON []byte, 
 	// 转换 tool_choice (仅在 tools 存在时才写入，避免上游拒绝)
 	if toolChoice := root.Get("tool_choice"); toolChoice.Exists() {
 		if gjson.GetBytes([]byte(out), "tools").Exists() {
-			out, _ = sjson.Set(out, "tool_choice", toolChoice.Value())
+			out, _ = sjson.Set(out, "tool_choice", gjsonValue(toolChoice))
 		}
 	}
 
@@ -349,7 +349,7 @@ func convertToolsToOpenAIFormat(tools gjson.Result, out string, codexToolCompat 
 	if codexToolCompat {
 		rawTools := make([]interface{}, 0, len(tools.Array()))
 		for _, tool := range tools.Array() {
-			rawTools = append(rawTools, tool.Value())
+			rawTools = append(rawTools, gjsonValue(tool))
 		}
 		converted := ConvertRawToolsToOpenAI(rawTools)
 		if len(converted) == 0 {
@@ -403,7 +403,7 @@ func convertToolsToOpenAIFormat(tools gjson.Result, out string, codexToolCompat 
 		function, _ = sjson.SetRaw(function, "parameters", normalizeChatToolParameters(parameters))
 
 		chatTool, _ = sjson.SetRaw(chatTool, "function", function)
-		chatCompletionsTools = append(chatCompletionsTools, gjson.Parse(chatTool).Value())
+		chatCompletionsTools = append(chatCompletionsTools, gjsonValue(gjson.Parse(chatTool)))
 
 		return true
 	})
@@ -558,7 +558,7 @@ func ConvertChatRequestToResponsesRequest(chatBody []byte) []byte {
 				respTool["description"] = desc.String()
 			}
 			if params := tool.Get("function.parameters"); params.Exists() {
-				respTool["parameters"] = params.Value()
+				respTool["parameters"] = gjsonValue(params)
 			}
 			responsesTools = append(responsesTools, respTool)
 			return true
@@ -584,7 +584,7 @@ func ConvertChatRequestToResponsesRequest(chatBody []byte) []byte {
 			merged := map[string]interface{}{"effort": effort.String()}
 			reasoning.ForEach(func(key gjson.Result, value gjson.Result) bool {
 				if key.String() != "effort" {
-					merged[key.String()] = value.Value()
+					merged[key.String()] = gjsonValue(value)
 				}
 				return true
 			})
@@ -593,7 +593,7 @@ func ConvertChatRequestToResponsesRequest(chatBody []byte) []byte {
 			out, _ = sjson.Set(out, "reasoning", map[string]interface{}{"effort": effort.String()})
 		}
 	} else if reasoning := root.Get("reasoning"); reasoning.Exists() {
-		out, _ = sjson.Set(out, "reasoning", reasoning.Value())
+		out, _ = sjson.Set(out, "reasoning", gjsonValue(reasoning))
 	}
 
 	return []byte(out)

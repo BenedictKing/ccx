@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/BenedictKing/ccx/internal/config"
+	"github.com/BenedictKing/ccx/internal/converters"
 	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/gin-gonic/gin"
@@ -30,7 +31,7 @@ func (p *GeminiProvider) ConvertToProviderRequest(c *gin.Context, upstream *conf
 	}
 
 	var claudeReq types.ClaudeRequest
-	if err := json.Unmarshal(originalBodyBytes, &claudeReq); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(originalBodyBytes, &claudeReq); err != nil {
 		return nil, originalBodyBytes, fmt.Errorf("解析Claude请求体失败: %w", err)
 	}
 
@@ -387,7 +388,7 @@ func normalizeGeminiParameters(schema interface{}) map[string]interface{} {
 // ConvertToClaudeResponse 转换为 Claude 响应
 func (p *GeminiProvider) ConvertToClaudeResponse(providerResp *types.ProviderResponse) (*types.ClaudeResponse, error) {
 	var geminiResp map[string]interface{}
-	if err := json.Unmarshal(providerResp.Body, &geminiResp); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(providerResp.Body, &geminiResp); err != nil {
 		return nil, err
 	}
 
@@ -470,11 +471,11 @@ func (p *GeminiProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 	// 使用统计
 	if usageMetadata, ok := geminiResp["usageMetadata"].(map[string]interface{}); ok {
 		usage := &types.Usage{}
-		if promptTokens, ok := usageMetadata["promptTokenCount"].(float64); ok {
-			usage.InputTokens = int(promptTokens)
+		if promptTokens, ok := converters.JSONInt(usageMetadata["promptTokenCount"]); ok {
+			usage.InputTokens = promptTokens
 		}
-		if candidatesTokens, ok := usageMetadata["candidatesTokenCount"].(float64); ok {
-			usage.OutputTokens = int(candidatesTokens)
+		if candidatesTokens, ok := converters.JSONInt(usageMetadata["candidatesTokenCount"]); ok {
+			usage.OutputTokens = candidatesTokens
 		}
 		claudeResp.Usage = usage
 	}
@@ -523,8 +524,16 @@ func (p *GeminiProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 			jsonStr := strings.TrimPrefix(line, "data: ")
 
 			var chunk map[string]interface{}
-			if err := json.Unmarshal([]byte(jsonStr), &chunk); err != nil {
+			if err := converters.UnmarshalJSONPreserveNumbers([]byte(jsonStr), &chunk); err != nil {
 				continue
+			}
+
+			// 检查是否有错误：Gemini 在 HTTP 200 的流内返回 {"error":{...}}，
+			// 携带原始 JSON 上报，交由 handlers 层按与非流式上游错误同一词汇表分类。
+			// 不能当作没有 candidates 的普通 chunk 跳过，否则会被判成空响应或正常结束。
+			if errObj, exists := chunk["error"]; exists && errObj != nil {
+				errChan <- NewUpstreamStreamError(jsonStr)
+				return
 			}
 
 			// Gemini 可能在无 candidates 的 chunk 中返回 usageMetadata（通常出现在流末尾）
@@ -533,14 +542,14 @@ func (p *GeminiProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				inputTokens := latestInputTokens
 				outputTokens := latestOutputTokens
 
-				if promptTokens, ok := usageMetadata["promptTokenCount"].(float64); ok {
-					inputTokens = int(promptTokens)
+				if promptTokens, ok := converters.JSONInt(usageMetadata["promptTokenCount"]); ok {
+					inputTokens = promptTokens
 				}
-				if cachedTokens, ok := usageMetadata["cachedContentTokenCount"].(float64); ok {
-					inputTokens -= int(cachedTokens)
+				if cachedTokens, ok := converters.JSONInt(usageMetadata["cachedContentTokenCount"]); ok {
+					inputTokens -= cachedTokens
 				}
-				if candidatesTokens, ok := usageMetadata["candidatesTokenCount"].(float64); ok {
-					outputTokens = int(candidatesTokens)
+				if candidatesTokens, ok := converters.JSONInt(usageMetadata["candidatesTokenCount"]); ok {
+					outputTokens = candidatesTokens
 				}
 
 				if inputTokens < 0 {

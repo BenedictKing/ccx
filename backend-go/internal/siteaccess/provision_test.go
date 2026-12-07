@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
 )
@@ -466,6 +467,78 @@ func TestReconcileAccount_RemoteDeletedKeyDisabledLocally(t *testing.T) {
 	}
 	if len(cfg.Upstream[0].APIKeys) != 1 || len(cfg.Upstream[0].DisabledAPIKeys) != 0 {
 		t.Fatalf("messages 渠道 Key 应保持可用: %+v", cfg.Upstream[0])
+	}
+}
+
+func TestReconcileAccount_RemoteDeletedDisabledKeyNeverAutoRecovers(t *testing.T) {
+	site, uid, store, cfgManager, adapter := newProvisionTestDeps(t)
+	if _, err := ProvisionProtocol(context.Background(), store, cfgManager, adapter, ProvisionRequest{
+		AccountUID: uid, Protocol: "chat", Groups: []string{"default"}, Models: []string{"gpt-4o"},
+	}); err != nil {
+		t.Fatalf("接入: %v", err)
+	}
+	channel := cfgManager.GetConfig().ChatUpstream[0]
+	key := channel.APIKeys[0]
+	if err := cfgManager.BlacklistKey("Chat", 0, key, "insufficient_balance", "余额不足"); err != nil {
+		t.Fatalf("预置余额禁用: %v", err)
+	}
+	account, _, _ := store.Get(uid)
+	site.deleteTokenByName(account.ProvisionedKeys[0].Name)
+
+	if _, err := ReconcileAccount(context.Background(), store, cfgManager, adapter, uid); err != nil {
+		t.Fatalf("对账: %v", err)
+	}
+	channel = cfgManager.GetConfig().ChatUpstream[0]
+	if len(channel.DisabledAPIKeys) != 1 || channel.DisabledAPIKeys[0].Reason != "remote_token_deleted" || channel.DisabledAPIKeys[0].RecoverAt != "" {
+		t.Fatalf("远端删除应改写禁用原因并清除恢复时间: %+v", channel.DisabledAPIKeys)
+	}
+	if restored, err := cfgManager.ResumeChannelKeys("Chat", 0); err != nil || restored != 0 {
+		t.Fatalf("渠道恢复 = %d, err = %v, want 0, nil", restored, err)
+	}
+	recovery, err := cfgManager.RestoreScheduledChannelKeys("Chat", 0, channel, time.Now().Add(2*time.Hour))
+	if err != nil || len(recovery.RestoredKeys) != 0 {
+		t.Fatalf("定时恢复 = %+v, err = %v, want no restored keys", recovery, err)
+	}
+	channel = cfgManager.GetConfig().ChatUpstream[0]
+	if len(channel.APIKeys) != 0 || len(channel.DisabledAPIKeys) != 1 {
+		t.Fatalf("恢复后远端已删 Key 仍应禁用: %+v", channel)
+	}
+}
+
+func TestDisableLocalProvisionedKeyUsesCurrentStateAndUID(t *testing.T) {
+	_, uid, store, cfgManager, adapter := newProvisionTestDeps(t)
+	if _, err := ProvisionProtocol(t.Context(), store, cfgManager, adapter, ProvisionRequest{
+		AccountUID: uid, Protocol: "chat", Groups: []string{"default"}, Models: []string{"gpt-4o"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	original := cfgManager.GetConfig().ChatUpstream[0]
+	key := original.APIKeys[0]
+	if err := cfgManager.BlacklistKey("Chat", 0, key, "insufficient_balance", "余额不足"); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := cfgManager.GetConfig().ChatUpstream[0]
+	if err := cfgManager.RestoreKey("Chat", 0, key); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfgManager.AddChatUpstream(config.UpstreamConfig{
+		Name: "其他渠道", BaseURL: original.BaseURL, ServiceType: "openai", APIKeys: []string{key},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	action, detail := disableLocalProvisionedKey(cfgManager, "Chat", snapshot, keyFingerprint(key))
+	if action != "disabled" {
+		t.Fatalf("action=%q detail=%q", action, detail)
+	}
+	for _, channel := range cfgManager.GetConfig().ChatUpstream {
+		if channel.ChannelUID == original.ChannelUID {
+			if len(channel.APIKeys) != 0 || len(channel.DisabledAPIKeys) != 1 || channel.DisabledAPIKeys[0].Reason != "remote_token_deleted" {
+				t.Fatalf("对账时已恢复、移位的 Key 没有在原渠道停用")
+			}
+		} else if !slices.Contains(channel.APIKeys, key) {
+			t.Fatalf("另一个渠道的同名 Key 被误停用")
+		}
 	}
 }
 

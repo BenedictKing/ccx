@@ -70,7 +70,8 @@ type AgentConfigStatus struct {
 	TargetBaseURL      string `json:"targetBaseUrl"`
 	ConfigPath         string `json:"configPath"`
 	AuthPath           string `json:"authPath,omitempty"`
-	HasState           bool   `json:"hasState"`
+	HasState           bool   `json:"hasState"`           // 是否有可还原的备份：agent-config-state 下该平台的状态文件
+	BackupAt           string `json:"backupAt,omitempty"` // 备份文件最后写入时间（RFC3339），没有备份时为空
 	LastError          string `json:"lastError,omitempty"`
 
 	// Codex 专属：config.toml 与 auth.json 一致性诊断。

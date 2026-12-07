@@ -35,6 +35,12 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 
 		interval := selectIntervalForDuration(c.Query("interval"), duration)
 
+		// 24 小时粒度的长期趋势按请求时区分日，与 CSV 报表共用同一套时区口径。
+		location := reportLocationOrReject(c)
+		if location == nil {
+			return
+		}
+
 		// >24h 走 SQLite 聚合查询
 		if duration > 24*time.Hour {
 			store := metricsManager.GetPersistenceStore()
@@ -46,13 +52,13 @@ func GetGlobalStatsHistory(metricsManager *metrics.MetricsManager, cfgManager *c
 			since := time.Now().Add(-duration)
 			intervalSec := int64(interval.Seconds())
 
-			buckets, err := store.QueryAggregatedHistory(apiType, since, intervalSec, "", "")
+			buckets, err := store.QueryAggregatedHistory(apiType, since, intervalSec, "", "", location)
 			if err != nil {
 				log.Printf("[GlobalStats-History] SQLite 查询失败: %v", err)
 				c.JSON(500, gin.H{"error": "查询历史数据失败"})
 				return
 			}
-			modelBuckets, err := store.QueryModelAggregatedHistory(apiType, since, intervalSec, "", "")
+			modelBuckets, err := store.QueryModelAggregatedHistory(apiType, since, intervalSec, "", "", location)
 			if err != nil {
 				log.Printf("[GlobalStats-History] SQLite 模型聚合查询失败: %v", err)
 				c.JSON(500, gin.H{"error": "查询模型历史数据失败"})

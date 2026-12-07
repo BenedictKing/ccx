@@ -47,7 +47,8 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 管理令牌模式的 newapi 账号在对账时还读取站点 `/api/pricing`，为绑定到该账号的渠道刷新只读的 `sitePricing`（站点模型价格快照）。快照只包含两类模型：一是在渠道站点分组或 `all` 中启用的模型（渠道未记录分组时不按分组过滤）；二是渠道支持或作为映射目标的模型。只收按 token 计费的模型：`quota_type=0`，没有计费表达式，倍率有限且不为负。换算规则：`model_ratio=1` 记为输入 $2/1M，输出再乘 `completion_ratio`，缓存读取乘 `cache_ratio`（缺省 1），缓存写入乘 `create_cache_ratio`（缺省 1.25）。按次计费、计费表达式和无效价格不写入快照，这些模型回退到原有价格来源。接口不可用、返回非数组或解析失败时，保留最近可信快照，只返回 `pricing_unavailable` 动作，不写入账号同步错误。sub2api 账号与仅推理 Key 账号不同步站点价格。
 - 同一对账还读取 newapi 公开的 `/api/status`，记录 `price` 为账号的 `siteRechargePrice`（站点公示充值价格，¥/$）和读取时间。只接受有限正数；读取失败或值无效时保留旧值，不写入同步错误。sub2api 与仅推理 Key 账号不读取。
 - 只有账号显式启用 `autoSyncGroups` 时，才为符合原计划的新分组补建 Key/渠道。
-- 证据按协议+分组记录：`configured` → `info_verified` → `real_request`，等级只升不降；失败只更新诊断，真实业务成功也可升级为真实请求证据。
+- 对账同时扫描现用与禁用 Key 列表（含按 Key 绑定到该账号的共享渠道）。远端明确删除时，在配置锁内按渠道 UID 和 Key 重新定位并按其当前状态修改；现用 Key 按既有流程停用；已在禁用列表中的 Key 只把原因、说明改写为 `remote_token_deleted` 并清空自动恢复时间，保留配置快照与原禁用时间。该原因不参与定时恢复或渠道级 `ResumeChannelKeys`，重复对账不重复写配置。
+- 证据按协议+分组记录：`configured` → `info_verified` → `real_request`，等级只升不降；失败只更新诊断，真实业务成功也可升级为真实请求证据。证据写入按（账号、协议、分组）在内存保存最近一次成功写盘的等级与诊断摘要：两者均未变且距该次写入不足 10 分钟时跳过账号文件重写；首次记录、等级或诊断变化、满 10 分钟后的下一次记录必须同步写盘。节流状态随账号删除或外部证据修改失效，写盘失败不缓存成功状态，不引入异步队列。
 
 ## 4. Key 状态、限制与恢复
 
@@ -99,10 +100,10 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 管理路由：`backend-go/internal/siteaccess/handlers.go`。
 - 账号与凭证：`siteaccess/store.go`、`credentials.go`及 `store_test.go`。
 - 接入：`provision.go`、`import.go`、`binding.go`及测试。
-- 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`。
+- 对账：`reconcile.go`、`sync_keys.go`、`scheduler.go`；禁用 Key 的原因改写由 `config/remote_token_deleted.go` 提供，禁用期间远端删除及定时/渠道恢复隔离回归见 `provision_test.go` 的 `TestReconcileAccount_RemoteDeletedDisabledKeyNeverAutoRecovers`。
 - 站点价格快照的归属失效由 `config/config_utils.go` 和分组复制入口 `siteaccess/binding.go` 处理。对账、解绑与分组复制的回归使用本地测试站点。
 - 站点价格快照：`siteaccess/site_pricing.go`（`/api/pricing` 拉取、筛选与换算）及 `site_pricing_test.go`；假站点契约见 `provision_test.go`。站点公示充值价格由同文件的 `FetchSiteRechargePrice` 读取，在 `reconcile.go` 中与同步时间一并写入，`site_pricing_test.go` 覆盖“不写入渠道”。尚未用真实 new-api 站点验证，fork 的价格字段差异按 `pricing_unavailable` 或跳过处理。
-- 证据与真实验证：`evidence.go`、`verify_request.go`及测试。
+- 证据与真实验证：`evidence.go`、`evidence_cache.go`、`verify_request.go`及测试；10 分钟摘要节流、状态变化与到期写盘回归见 `evidence_test.go` 的 `TestEvidenceWritesAreThrottledByLevelDiagnosticAndWindow`。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。
 - 六协议手工 Key 增删与排序见 `internal/config/channel_api_keys.go`，配置与冷却回归见 `channel_api_keys_test.go`，管理 API 的写盘失败重试见 `internal/handlers/channel_api_keys_retry_test.go`。
 - Web 向导：`SiteOnboardingWizard.vue`、`SiteOnboardingView.vue`及组件测试。

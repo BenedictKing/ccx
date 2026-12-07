@@ -21,6 +21,7 @@ import (
 	"github.com/BenedictKing/ccx/desktop/internal/channelpreset"
 	"github.com/BenedictKing/ccx/desktop/internal/configservice"
 	"github.com/BenedictKing/ccx/desktop/internal/editor"
+	"github.com/BenedictKing/ccx/desktop/internal/envfile"
 	"github.com/BenedictKing/ccx/desktop/internal/uipreferences"
 	"github.com/pkg/browser"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -425,7 +426,8 @@ func (s *DesktopService) adminAccessKey() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	values := parseEnvContent(env.Content)
+	// 与进程管理器、Agent 配置共用 envfile 解析：重复键取最后一项，与后端进程加载 .env 一致。
+	values := envfile.Parse(env.Content)
 	if key := strings.TrimSpace(values["ADMIN_ACCESS_KEY"]); key != "" {
 		return key, nil
 	}
@@ -609,25 +611,6 @@ func (s *DesktopService) putChannel(ctx context.Context, client *http.Client, ba
 		message = resp.Status
 	}
 	return fmt.Errorf("更新 CCX 渠道失败: %s", message)
-}
-
-func parseEnvContent(content string) map[string]string {
-	values := map[string]string{}
-	for _, line := range strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
-			continue
-		}
-		key, value, _ := strings.Cut(line, "=")
-		key = strings.TrimSpace(key)
-		if rest, ok := strings.CutPrefix(key, "export "); ok {
-			key = strings.TrimSpace(rest)
-		}
-		value = strings.TrimSpace(value)
-		value = strings.Trim(value, `"'`)
-		values[key] = value
-	}
-	return values
 }
 
 func (s *DesktopService) ShowStatusTab() error {

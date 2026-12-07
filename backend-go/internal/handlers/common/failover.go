@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BenedictKing/ccx/internal/scheduler"
 	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/gin-gonic/gin"
 )
@@ -14,6 +15,22 @@ import (
 type FailoverError struct {
 	Status int
 	Body   []byte
+	// Kind 为发起请求的入口渠道类型，ServiceType 为返回该错误的上游类型；
+	// 两者协议不同（跨协议）时，写回客户端前由 ClientBody 按入口协议重新包装错误体。
+	Kind        scheduler.ChannelKind
+	ServiceType string
+}
+
+// ClientBody 返回应写回客户端的错误体，status 为最终写回的状态码。
+// wrapped=true 表示该错误来自跨协议上游，错误体已按入口协议结构重新包装。
+func (e *FailoverError) ClientBody(status int) (body []byte, wrapped bool) {
+	if e == nil {
+		return nil, false
+	}
+	if !IsCrossProtocolUpstream(e.Kind, e.ServiceType) {
+		return e.Body, false
+	}
+	return UpstreamErrorBodyForClient(e.Kind, e.ServiceType, status, e.Body), true
 }
 
 // ShouldRetryWithNextKey 判断是否应该使用下一个密钥重试
@@ -860,6 +877,11 @@ func handleFuzzyModelRoutingError(c *gin.Context, lastFailoverError *FailoverErr
 	if normalizedStatus == lastFailoverError.Status {
 		return false
 	}
+	// 跨协议上游：按入口协议包装后再写回，原生路径保持既有的错误体透传
+	if wrapped, ok := lastFailoverError.ClientBody(normalizedStatus); ok {
+		c.Data(normalizedStatus, "application/json", wrapped)
+		return true
+	}
 	var errBody map[string]interface{}
 	if err := json.Unmarshal(lastFailoverError.Body, &errBody); err == nil {
 		c.JSON(normalizedStatus, errBody)
@@ -895,6 +917,11 @@ func HandleAllChannelsFailed(c *gin.Context, fuzzyMode bool, lastFailoverError *
 		status := normalizeUpstreamErrorStatus(lastFailoverError.Status, lastFailoverError.Body)
 		if status == 0 {
 			status = 503
+		}
+		// 跨协议上游：按入口协议包装错误体；原生路径保持既有的错误体透传
+		if wrapped, ok := lastFailoverError.ClientBody(status); ok {
+			c.Data(status, "application/json", wrapped)
+			return
 		}
 		var errBody map[string]interface{}
 		if err := json.Unmarshal(lastFailoverError.Body, &errBody); err == nil {
@@ -959,6 +986,11 @@ func HandleAllKeysFailed(c *gin.Context, fuzzyMode bool, lastFailoverError *Fail
 		status := normalizeUpstreamErrorStatus(lastFailoverError.Status, lastFailoverError.Body)
 		if status == 0 {
 			status = 500
+		}
+		// 跨协议上游：按入口协议包装错误体；原生路径保持既有的错误体透传
+		if wrapped, ok := lastFailoverError.ClientBody(status); ok {
+			c.Data(status, "application/json", wrapped)
+			return
 		}
 		var errBody map[string]interface{}
 		if err := json.Unmarshal(lastFailoverError.Body, &errBody); err == nil {
@@ -1604,6 +1636,7 @@ func isAuthenticationMessage(msg string) bool {
 		"authentication error",
 		"unauthorized",
 		"api key is invalid",
+		"api key not valid", // Gemini 无效 Key 的固定文案（status 为 INVALID_ARGUMENT，只能靠文案识别）
 		"api key provided is invalid",
 		"无效的api key",
 		"api key无效",

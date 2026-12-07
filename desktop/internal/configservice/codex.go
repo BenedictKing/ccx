@@ -11,6 +11,7 @@ func (s *Service) getCodexStatus(port int) (AgentConfigStatus, error) {
 	path := s.codexConfigPath()
 	authPath := s.codexAuthPath()
 	target := codexBaseURL(port)
+	hasState, backupAt := backupState(s.codexStatePath())
 	status := AgentConfigStatus{
 		Platform:         PlatformCodex,
 		Provider:         ProviderCustom,
@@ -18,7 +19,8 @@ func (s *Service) getCodexStatus(port int) (AgentConfigStatus, error) {
 		TargetBaseURL:    target,
 		ConfigPath:       path,
 		AuthPath:         authPath,
-		HasState:         fileExists(s.codexStatePath()),
+		HasState:         hasState,
+		BackupAt:         backupAt,
 		ConfigConsistent: true,
 	}
 	content, err := os.ReadFile(path)

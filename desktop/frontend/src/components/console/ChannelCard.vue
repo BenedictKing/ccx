@@ -82,6 +82,8 @@ const { t } = useLanguage()
 const isSuspended = computed(() => props.channel.status === 'suspended')
 const isDisabled = computed(() => props.channel.status === 'disabled')
 const isCircuitOpen = computed(() => props.metrics?.circuitState === 'open')
+// half_open：熔断冷却结束、正在放行探测请求，既不是熔断也不是正常，需单独显示“探测中”。
+const isCircuitProbing = computed(() => props.metrics?.circuitState === 'half_open')
 const isTripped = computed(() => isSuspended.value || isCircuitOpen.value)
 
 const serviceTypeClass = computed(() => {
@@ -107,6 +109,12 @@ const statusConfig = computed(() => {
       dot: 'bg-rose-500 animate-pulse',
     }
   }
+  if (isCircuitProbing.value) {
+    return {
+      label: t('status.probing'),
+      dot: 'bg-sky-500 animate-pulse',
+    }
+  }
   if (isSuspended.value) {
     return {
       label: t('status.paused'),
@@ -125,6 +133,18 @@ const circuitDisplay = computed(() => {
     return {
       label: t('status.tripped'),
       class: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+    }
+  }
+  return null
+})
+
+// 卡片徽标：熔断与探测中颜色区分；“恢复/重置”菜单与红色描边仍只对真正熔断（open）生效。
+const circuitBadge = computed(() => {
+  if (circuitDisplay.value) return circuitDisplay.value
+  if (isCircuitProbing.value) {
+    return {
+      label: t('status.probing'),
+      class: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
     }
   }
   return null
@@ -334,12 +354,13 @@ function handleCardClick(event: MouseEvent) {
           PROMO
         </span>
         <span
-          v-if="circuitDisplay"
+          v-if="circuitBadge"
+          data-testid="circuit-badge"
           class="inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold"
-          :class="circuitDisplay.class"
+          :class="circuitBadge.class"
         >
           <AlertTriangle class="h-3 w-3" />
-          {{ circuitDisplay.label }}
+          {{ circuitBadge.label }}
         </span>
         <span
           v-if="cacheHitRate !== null"

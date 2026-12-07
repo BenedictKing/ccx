@@ -198,7 +198,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 			return nil, nil, err
 		}
 		var history []interface{}
-		if err = json.Unmarshal(data, &history); err != nil {
+		if err = converters.UnmarshalJSONPreserveNumbers(data, &history); err != nil {
 			return nil, nil, err
 		}
 		switch input := rawRequest["input"].(type) {
@@ -260,7 +260,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 		providerReq = reqMap
 	} else {
 		var responsesReq types.ResponsesRequest
-		if err := json.Unmarshal(bodyBytes, &responsesReq); err != nil {
+		if err := converters.UnmarshalJSONPreserveNumbers(bodyBytes, &responsesReq); err != nil {
 			return nil, nil, fmt.Errorf("解析 Responses 请求失败: %w", err)
 		}
 
@@ -277,6 +277,9 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 			responsesReq.TransformerMetadata["codex_merged_raw_tools"] = hoistedTools
 		}
 		responsesReq.RawTools = extractRawToolsFromRequest(bodyBytes)
+		// ResponsesRequest.UnmarshalJSON 内部仍使用普通解码；从已保留精度的原始 map
+		// 恢复接口字段，避免 Input、工具 schema 等扩展数字被改成 float64。
+		restoreResponsesRequestJSONNumbers(&responsesReq, rawRequest)
 		convertedReq, err := converter.ToProviderRequest(sess, &responsesReq)
 		if err != nil {
 			return nil, nil, fmt.Errorf("convert request failed: %w", err)
@@ -298,7 +301,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 			} else {
 				// 无 ReasoningMapping 配置时，透传客户端原始 reasoning 并按 style 转换
 				var rawReq map[string]interface{}
-				if json.Unmarshal(bodyBytes, &rawReq) == nil {
+				if converters.UnmarshalJSONPreserveNumbers(bodyBytes, &rawReq) == nil {
 					if reasoning, hasReasoning := rawReq["reasoning"]; hasReasoning {
 						if upstream.ReasoningParamStyle == "thinking" {
 							config.ApplyReasoningParamStyle(reqMap, upstream.ReasoningParamStyle, extractEffortFromReasoning(reasoning))
@@ -322,7 +325,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 			if upstream.PassbackReasoningContent {
 				if marshaledReq, err := utils.MarshalJSONNoEscape(reqMap); err == nil {
 					var normalized map[string]interface{}
-					if normalizedBytes := convertThinkingToReasoningContent(marshaledReq); json.Unmarshal(normalizedBytes, &normalized) == nil {
+					if normalizedBytes := convertThinkingToReasoningContent(marshaledReq); converters.UnmarshalJSONPreserveNumbers(normalizedBytes, &normalized) == nil {
 						reqMap = normalized
 						convertedReq = reqMap
 					}
@@ -343,7 +346,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 			if upstream.PassbackThinkingBlocks {
 				if marshaledReq, err := utils.MarshalJSONNoEscape(reqMap); err == nil {
 					var normalized map[string]interface{}
-					if normalizedBytes := convertReasoningContentToThinkingBlocks(marshaledReq, upstream.PassbackReasoningContent); json.Unmarshal(normalizedBytes, &normalized) == nil {
+					if normalizedBytes := convertReasoningContentToThinkingBlocks(marshaledReq, upstream.PassbackReasoningContent); converters.UnmarshalJSONPreserveNumbers(normalizedBytes, &normalized) == nil {
 						reqMap = normalized
 						convertedReq = reqMap
 					}
@@ -368,7 +371,7 @@ func (p *ResponsesProvider) buildResponsesProviderRequestBody(c *gin.Context, bo
 
 func (p *ResponsesProvider) buildResponsesRequestFromClaude(c *gin.Context, bodyBytes []byte, upstream *config.UpstreamConfig) (map[string]interface{}, error) {
 	var claudeReq types.ClaudeRequest
-	if err := json.Unmarshal(bodyBytes, &claudeReq); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(bodyBytes, &claudeReq); err != nil {
 		return nil, err
 	}
 
@@ -552,7 +555,7 @@ func extractClaudeToolResult(content interface{}) string {
 func (p *ResponsesProvider) buildRequestURL(upstream *config.UpstreamConfig, bodyBytes []byte) (string, error) {
 	if upstream.ServiceType == "gemini" {
 		var responsesReq types.ResponsesRequest
-		if err := json.Unmarshal(bodyBytes, &responsesReq); err != nil {
+		if err := converters.UnmarshalJSONPreserveNumbers(bodyBytes, &responsesReq); err != nil {
 			return "", fmt.Errorf("解析 Responses 请求失败: %w", err)
 		}
 		model := config.RedirectModel(responsesReq.Model, upstream)
@@ -612,7 +615,7 @@ func (p *ResponsesProvider) buildTargetURL(upstream *config.UpstreamConfig) stri
 // ConvertToClaudeResponse 将上游响应转换为 Claude 响应
 func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.ProviderResponse) (*types.ClaudeResponse, error) {
 	var responsesResp map[string]interface{}
-	if err := json.Unmarshal(providerResp.Body, &responsesResp); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(providerResp.Body, &responsesResp); err != nil {
 		return nil, err
 	}
 
@@ -653,7 +656,7 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 			case "function_call":
 				var input interface{}
 				if args, ok := item["arguments"].(string); ok && args != "" {
-					_ = json.Unmarshal([]byte(args), &input)
+					_ = converters.UnmarshalJSONPreserveNumbers([]byte(args), &input)
 				}
 				input = sanitizeClaudeToolInput(toString(item["name"]), input)
 				claudeResp.Content = append(claudeResp.Content, types.ClaudeContent{
@@ -668,26 +671,26 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 
 	if usageRaw, ok := responsesResp["usage"].(map[string]interface{}); ok {
 		claudeResp.Usage = &types.Usage{}
-		if v, ok := usageRaw["input_tokens"].(float64); ok {
-			claudeResp.Usage.InputTokens = int(v)
-			claudeResp.Usage.PromptTokensTotal = int(v)
+		if v, ok := converters.JSONInt(usageRaw["input_tokens"]); ok {
+			claudeResp.Usage.InputTokens = v
+			claudeResp.Usage.PromptTokensTotal = v
 		}
-		if v, ok := usageRaw["output_tokens"].(float64); ok {
-			claudeResp.Usage.OutputTokens = int(v)
+		if v, ok := converters.JSONInt(usageRaw["output_tokens"]); ok {
+			claudeResp.Usage.OutputTokens = v
 		}
-		if cacheCreation, ok := usageRaw["cache_creation_input_tokens"].(float64); ok {
-			claudeResp.Usage.CacheCreationInputTokens = int(cacheCreation)
+		if cacheCreation, ok := converters.JSONInt(usageRaw["cache_creation_input_tokens"]); ok {
+			claudeResp.Usage.CacheCreationInputTokens = cacheCreation
 		}
-		if cacheRead, ok := usageRaw["cache_read_input_tokens"].(float64); ok {
-			claudeResp.Usage.CacheReadInputTokens = int(cacheRead)
+		if cacheRead, ok := converters.JSONInt(usageRaw["cache_read_input_tokens"]); ok {
+			claudeResp.Usage.CacheReadInputTokens = cacheRead
 		} else {
 			claudeResp.Usage.CacheReadInputTokens = extractResponsesCacheReadTokens(usageRaw)
 		}
-		if cacheCreation5m, ok := usageRaw["cache_creation_5m_input_tokens"].(float64); ok {
-			claudeResp.Usage.CacheCreation5mInputTokens = int(cacheCreation5m)
+		if cacheCreation5m, ok := converters.JSONInt(usageRaw["cache_creation_5m_input_tokens"]); ok {
+			claudeResp.Usage.CacheCreation5mInputTokens = cacheCreation5m
 		}
-		if cacheCreation1h, ok := usageRaw["cache_creation_1h_input_tokens"].(float64); ok {
-			claudeResp.Usage.CacheCreation1hInputTokens = int(cacheCreation1h)
+		if cacheCreation1h, ok := converters.JSONInt(usageRaw["cache_creation_1h_input_tokens"]); ok {
+			claudeResp.Usage.CacheCreation1hInputTokens = cacheCreation1h
 		}
 		if cacheTTL, ok := usageRaw["cache_ttl"].(string); ok {
 			claudeResp.Usage.CacheTTL = cacheTTL
@@ -790,8 +793,8 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 		}
 
 		responseOutputIndex := func(data map[string]interface{}) (int, bool) {
-			value, ok := data["output_index"].(float64)
-			return int(value), ok
+			value, ok := converters.JSONInt(data["output_index"])
+			return value, ok
 		}
 
 		responseItemID := func(data map[string]interface{}, item map[string]interface{}) string {
@@ -999,7 +1002,7 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 			}
 
 			var data map[string]interface{}
-			if err := json.Unmarshal([]byte(payloadStr), &data); err != nil {
+			if err := converters.UnmarshalJSONPreserveNumbers([]byte(payloadStr), &data); err != nil {
 				pendingEventType = ""
 				continue
 			}
@@ -1107,25 +1110,25 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 			case "response.completed", "response.incomplete":
 				response, _ := data["response"].(map[string]interface{})
 				usage, _ := response["usage"].(map[string]interface{})
-				if v, ok := usage["input_tokens"].(float64); ok {
-					latestInputTokens = int(v)
+				if v, ok := converters.JSONInt(usage["input_tokens"]); ok {
+					latestInputTokens = v
 				}
-				if v, ok := usage["output_tokens"].(float64); ok {
-					latestOutputTokens = int(v)
+				if v, ok := converters.JSONInt(usage["output_tokens"]); ok {
+					latestOutputTokens = v
 				}
-				if v, ok := usage["cache_creation_input_tokens"].(float64); ok {
-					latestCacheCreationTokens = int(v)
+				if v, ok := converters.JSONInt(usage["cache_creation_input_tokens"]); ok {
+					latestCacheCreationTokens = v
 				}
-				if v, ok := usage["cache_read_input_tokens"].(float64); ok {
-					latestCacheReadTokens = int(v)
+				if v, ok := converters.JSONInt(usage["cache_read_input_tokens"]); ok {
+					latestCacheReadTokens = v
 				} else {
 					latestCacheReadTokens = extractResponsesCacheReadTokens(usage)
 				}
-				if v, ok := usage["cache_creation_5m_input_tokens"].(float64); ok {
-					latestCacheCreation5mTokens = int(v)
+				if v, ok := converters.JSONInt(usage["cache_creation_5m_input_tokens"]); ok {
+					latestCacheCreation5mTokens = v
 				}
-				if v, ok := usage["cache_creation_1h_input_tokens"].(float64); ok {
-					latestCacheCreation1hTokens = int(v)
+				if v, ok := converters.JSONInt(usage["cache_creation_1h_input_tokens"]); ok {
+					latestCacheCreation1hTokens = v
 				}
 				if v, ok := usage["cache_ttl"].(string); ok {
 					latestCacheTTL = v
@@ -1205,15 +1208,15 @@ func summarizeUnknownResponsesEvents(counts map[string]int) string {
 }
 
 func extractResponsesCacheReadTokens(usage map[string]interface{}) int {
-	if cacheRead, ok := usage["cache_read_input_tokens"].(float64); ok {
-		return int(cacheRead)
+	if cacheRead, ok := converters.JSONInt(usage["cache_read_input_tokens"]); ok {
+		return cacheRead
 	}
 	inputDetails, ok := usage["input_tokens_details"].(map[string]interface{})
 	if !ok {
 		return 0
 	}
-	if cachedTokens, ok := inputDetails["cached_tokens"].(float64); ok {
-		return int(cachedTokens)
+	if cachedTokens, ok := converters.JSONInt(inputDetails["cached_tokens"]); ok {
+		return cachedTokens
 	}
 	return 0
 }
@@ -1259,7 +1262,7 @@ func toString(v interface{}) string {
 
 func stripCodexClientOnlyToolsFromBody(bodyBytes []byte) []byte {
 	var reqMap map[string]interface{}
-	if err := json.Unmarshal(bodyBytes, &reqMap); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(bodyBytes, &reqMap); err != nil {
 		return bodyBytes
 	}
 	stripCodexClientOnlyTools(reqMap)
@@ -1606,9 +1609,25 @@ func extractEffortFromReasoning(reasoning interface{}) string {
 
 func extractRawToolsFromRequest(bodyBytes []byte) []interface{} {
 	var reqMap map[string]interface{}
-	if err := json.Unmarshal(bodyBytes, &reqMap); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(bodyBytes, &reqMap); err != nil {
 		return nil
 	}
 	rawTools, _ := reqMap["tools"].([]interface{})
 	return rawTools
+}
+
+func restoreResponsesRequestJSONNumbers(req *types.ResponsesRequest, raw map[string]interface{}) {
+	if req == nil || raw == nil {
+		return
+	}
+	req.Input = raw["input"]
+	req.Stop = raw["stop"]
+	req.StreamOptions = raw["stream_options"]
+	req.ToolChoice = raw["tool_choice"]
+	req.Tools = nil
+	for _, rawTool := range req.RawTools {
+		if tool, ok := rawTool.(map[string]interface{}); ok {
+			req.Tools = append(req.Tools, tool)
+		}
+	}
 }

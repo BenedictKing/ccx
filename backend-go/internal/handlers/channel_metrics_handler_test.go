@@ -22,6 +22,10 @@ import (
 type fakePersistenceStore struct {
 	bucketsByMetricsKey      map[string][]metrics.AggregatedBucket
 	modelBucketsByMetricsKey map[string][]metrics.ModelAggregatedBucket
+	// historyLocations/modelHistoryLocations 记录每次聚合查询收到的时区，用于校验入口是否透传 timezone。
+	historyLocations      []*time.Location
+	modelHistoryLocations []*time.Location
+	historyIntervals      []int64
 }
 
 func (f *fakePersistenceStore) AddRecord(record metrics.PersistentRecord) {}
@@ -37,10 +41,13 @@ func (f *fakePersistenceStore) LoadCircuitStates(apiType string) (map[string]*me
 func (f *fakePersistenceStore) UpsertCircuitState(state metrics.PersistentCircuitState) error {
 	return nil
 }
-func (f *fakePersistenceStore) QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]metrics.ModelAggregatedBucket, error) {
+func (f *fakePersistenceStore) QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]metrics.ModelAggregatedBucket, error) {
+	f.modelHistoryLocations = append(f.modelHistoryLocations, location)
 	return append([]metrics.ModelAggregatedBucket(nil), f.modelBucketsByMetricsKey[metricsKey]...), nil
 }
-func (f *fakePersistenceStore) QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]metrics.AggregatedBucket, error) {
+func (f *fakePersistenceStore) QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]metrics.AggregatedBucket, error) {
+	f.historyLocations = append(f.historyLocations, location)
+	f.historyIntervals = append(f.historyIntervals, intervalSeconds)
 	return append([]metrics.AggregatedBucket(nil), f.bucketsByMetricsKey[metricsKey]...), nil
 }
 func (f *fakePersistenceStore) CleanupOldRecords(before time.Time) (int64, error) { return 0, nil }
@@ -129,7 +136,7 @@ func TestFilterBucketsByURLsIncludesEquivalentLegacyMetricsKeys(t *testing.T) {
 		},
 	}
 
-	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{apiKey}, serviceType)
+	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{apiKey}, serviceType, time.UTC)
 	hit := findBucketWithRequests(buckets)
 	if hit == nil {
 		t.Fatalf("no bucket with requests found in %+v", buckets)
@@ -162,8 +169,8 @@ func TestFilterBucketsByURLsIsolatesChannelsByMetricsKey(t *testing.T) {
 		},
 	}
 
-	channelABuckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{keyA}, "claude")
-	channelBBuckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{keyB}, "claude")
+	channelABuckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{keyA}, "claude", time.UTC)
+	channelBBuckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{keyB}, "claude", time.UTC)
 
 	hitA := findBucketWithRequests(channelABuckets)
 	if hitA == nil || hitA.TotalRequests != 1 {
@@ -194,7 +201,7 @@ func TestFilterBucketsByURLsFillsEmptyBuckets(t *testing.T) {
 		},
 	}
 
-	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{apiKey}, serviceType)
+	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, []string{baseURL}, []string{apiKey}, serviceType, time.UTC)
 
 	// 7 天 / 1 小时 ≈ 168 个桶，留少量边界容差
 	if len(buckets) < 160 {
@@ -681,7 +688,7 @@ func TestFilterBucketsByURLsIncludesDisabledKeyStats(t *testing.T) {
 		APIKeys:         []string{activeKey},
 		DisabledAPIKeys: []config.DisabledKeyInfo{{Key: disabledKey}},
 	}
-	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType)
+	buckets := filterBucketsByURLs(store, "messages", since, intervalSec, upstream.GetAllBaseURLs(), channelStatsAPIKeys(upstream), serviceType, time.UTC)
 	hit := findBucketWithRequests(buckets)
 	if hit == nil {
 		t.Fatalf("no bucket with requests found in %+v", buckets)

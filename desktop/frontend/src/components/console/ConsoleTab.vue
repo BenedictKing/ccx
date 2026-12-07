@@ -28,7 +28,7 @@ const emit = defineEmits<{
 
 const { status } = useStatus()
 const { t } = useLanguage()
-const { activeTab, refreshError, incompletePlacement } = useConsoleChannels()
+const { activeTab, incompletePlacement } = useConsoleChannels()
 const incompletePlacementName = computed(() => incompletePlacement.value[activeTab.value])
 
 // 子 Tab 定义
@@ -87,13 +87,8 @@ watch(() => props.selection, applySelection)
       </p>
     </Alert>
 
-    <!-- 加载状态 -->
-    <div v-else-if="refreshError" class="shrink-0">
-      <Alert variant="destructive">
-        <p class="text-sm">{{ refreshError }}</p>
-      </Alert>
-    </div>
-
+    <!-- 渠道列表的加载中、首次失败与后台刷新失败统一由 ChannelManager 呈现，
+         这里不能再因 refreshError 卸载整个列表，否则后台刷新失败会清空已加载的渠道。 -->
     <!-- 管理控制台主体 -->
     <div v-else class="flex-1 flex flex-col min-h-0">
       <!-- 顶部紧凑工具栏：协议子 Tab + 操作按钮 -->

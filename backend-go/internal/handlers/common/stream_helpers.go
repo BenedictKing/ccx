@@ -538,6 +538,10 @@ func parseStreamErrorPayload(jsonData string) streamErrorPayload {
 		} else if codeNum, ok := errObj["code"].(float64); ok {
 			p.errCode = fmt.Sprintf("%d", int(codeNum))
 		}
+		// Gemini 错误对象没有 type，类别在 status 字段（UNAUTHENTICATED / PERMISSION_DENIED / ...）。
+		if strings.TrimSpace(p.errType) == "" {
+			p.errType = geminiStreamErrorType(errObj["status"])
+		}
 		p.hasError = true
 	} else if errStr, ok := data["error"].(string); ok {
 		p.errMsg = errStr
@@ -560,6 +564,22 @@ func parseStreamErrorPayload(jsonData string) streamErrorPayload {
 	}
 
 	return p
+}
+
+// geminiStreamErrorType 把 Gemini 错误对象的 status 归入流内错误词汇表：
+// UNAUTHENTICATED 按认证类、PERMISSION_DENIED 按权限类，交给既有的 Key 拉黑判定。
+// 其余 status 不按状态名归类（Gemini 的无效 Key 也用 INVALID_ARGUMENT 返回，
+// 终态与否交给文案词汇表），原样返回作为最终错误体的 type，避免退化成数值 code。
+func geminiStreamErrorType(statusValue interface{}) string {
+	status, _ := statusValue.(string)
+	status = strings.TrimSpace(status)
+	switch strings.ToUpper(status) {
+	case "UNAUTHENTICATED":
+		return "authentication_error"
+	case "PERMISSION_DENIED":
+		return "permission_error"
+	}
+	return status
 }
 
 // DetectStreamDataError 检测单条 SSE data JSON 是否为错误事件，并复用拉黑分类词汇表。

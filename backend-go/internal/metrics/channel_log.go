@@ -105,6 +105,7 @@ func (s *ChannelLogStore) Record(metricsKey string, log *ChannelLog) {
 	defer s.mu.Unlock()
 	if log != nil {
 		log.MetricsKey = metricsKey
+		log.ErrorInfo = sanitizeChannelLogErrorInfo(log.ErrorInfo)
 		if log.RequestID != "" {
 			if !isTerminalStatus(log.Status) {
 				s.requestLocations[log.RequestID] = metricsKey
@@ -281,6 +282,7 @@ func (s *ChannelLogStore) Update(metricsKey string, requestID string, updateFn f
 	for i := range logs {
 		if logs[i] != nil && logs[i].RequestID == requestID {
 			updateFn(logs[i])
+			logs[i].ErrorInfo = sanitizeChannelLogErrorInfo(logs[i].ErrorInfo)
 			if isTerminalStatus(logs[i].Status) {
 				delete(s.requestLocations, requestID)
 			}

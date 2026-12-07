@@ -6,8 +6,9 @@ import type { Channel, ChannelRecentActivity } from '@/services/admin-api'
 
 const { get, put } = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }))
 vi.mock('@/composables/useLanguage', () => ({ useLanguage: () => ({ t: (key: string) => key }) }))
-vi.mock('@/composables/useAdminApi', () => ({
-  AdminApiError: class extends Error { constructor(message: string, public status?: number) { super(message) } },
+vi.mock('@/composables/useAdminApi', async importOriginal => ({
+  // 保留真实的错误类型与冲突判定，只替换 HTTP 调用。
+  ...(await importOriginal<typeof import('@/composables/useAdminApi')>()),
   useAdminApi: () => ({ get, put })
 }))
 vi.mock('@/components/ui/button', () => ({
@@ -157,6 +158,48 @@ describe('SubagentRoutingPanel', () => {
     expect(switches(container)[0].disabled).toBe(false)
     expect(switches(container)[0].getAttribute('aria-checked')).toBe('true')
     expect(container.textContent).toContain('offline')
+  })
+
+  it('保存遇到 SUBAGENT_ROUTING_CONFLICT（409）时重新读取配置并提示已重新加载', async () => {
+    const { AdminApiError } = await import('@/composables/useAdminApi')
+    const view = { ...channelView(), activated: true }
+    const latest = { ...view, revision: 'r9' }
+    get.mockResolvedValueOnce(view).mockResolvedValueOnce(latest)
+    put.mockRejectedValueOnce(new AdminApiError('revision mismatch', 409, { code: 'SUBAGENT_ROUTING_CONFLICT' }))
+    const container = await renderPanel()
+    switches(container)[0].click()
+    await flush()
+
+    // 冲突后重新读取一次，并以服务端最新配置为准，开关回到服务端状态。
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toContain('subagentRouting.conflictHint')
+    expect(switches(container)[0].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('未知错误码的 409 不重新读取，按通用失败回滚并提示', async () => {
+    const { AdminApiError } = await import('@/composables/useAdminApi')
+    get.mockResolvedValue({ ...channelView(), activated: true })
+    put.mockRejectedValueOnce(new AdminApiError('other conflict', 409, { code: 'SOMETHING_ELSE' }))
+    const container = await renderPanel()
+    switches(container)[0].click()
+    await flush()
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('other conflict')
+    expect(container.textContent).not.toContain('subagentRouting.conflictHint')
+    expect(switches(container)[0].getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('非 409 的保存失败不重新读取，只走通用失败提示', async () => {
+    get.mockResolvedValue({ ...channelView(), activated: true })
+    put.mockRejectedValueOnce(new Error('offline'))
+    const container = await renderPanel()
+    switches(container)[0].click()
+    await flush()
+
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('offline')
+    expect(container.textContent).not.toContain('subagentRouting.conflictHint')
   })
 
   it('暂停状态复用现有翻译', async () => {

@@ -153,7 +153,7 @@ describe('SubagentRoutingPanel', () => {
   })
 
   it('保存冲突时读回最新配置并提示重新调整', async () => {
-    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('conflict', 409))
+    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('conflict', 409, { code: 'SUBAGENT_ROUTING_CONFLICT' }))
     const latest = cloneView()
     latest.revision = 'r2'
     latest.channels[0].channelName = 'A latest'
@@ -166,6 +166,19 @@ describe('SubagentRoutingPanel', () => {
     expect(checked(wrapper, 0)).toBe(true)
     expect(wrapper.text()).toContain('A latest')
     expect(wrapper.text()).toContain('subagentRouting.conflictHint')
+    expect(wrapper.emitted('error')).toEqual([['subagentRouting.conflictHint']])
+  })
+
+  it('未知错误码的 409 走通用失败，不重新读取配置', async () => {
+    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('unknown conflict', 409, { code: 'UNKNOWN' }))
+    const wrapper = mountPanel()
+    await flushPromises()
+    await wrapper.findAll('.policy-switch')[0].setValue(false)
+    await flushPromises()
+    expect(api.getSubagentRouting).toHaveBeenCalledTimes(1)
+    expect(checked(wrapper, 0)).toBe(true)
+    expect(wrapper.text()).toContain('unknown conflict')
+    expect(wrapper.text()).not.toContain('subagentRouting.conflictHint')
     expect(wrapper.emitted('error')).toHaveLength(1)
   })
 

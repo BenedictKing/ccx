@@ -22,11 +22,19 @@ export class AdminApiError extends Error {
 /** 渠道写接口在下标位置的渠道 UID 与调用方确认的不一致时返回的错误码（HTTP 409）。 */
 export const CHANNEL_IDENTITY_CONFLICT = 'CHANNEL_IDENTITY_CONFLICT'
 
-/** 判断错误是否为渠道身份冲突：渠道列表已在别处变化，本次写入未执行。 */
-export function isChannelIdentityConflict(error: unknown): boolean {
+/** 子代理路由保存时 revision 已过期返回的错误码（HTTP 409）。 */
+export const SUBAGENT_ROUTING_CONFLICT = 'SUBAGENT_ROUTING_CONFLICT'
+
+/** 判断错误是否为带指定错误码的 409 冲突；未知错误码的 409 由调用方按通用失败处理。 */
+export function isAdminConflict(error: unknown, code: string): boolean {
   if (!(error instanceof AdminApiError) || error.status !== 409) return false
   const body = error.body
-  return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === CHANNEL_IDENTITY_CONFLICT
+  return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === code
+}
+
+/** 判断错误是否为渠道身份冲突：渠道列表已在别处变化，本次写入未执行。 */
+export function isChannelIdentityConflict(error: unknown): boolean {
+  return isAdminConflict(error, CHANNEL_IDENTITY_CONFLICT)
 }
 
 const loading = ref(false)

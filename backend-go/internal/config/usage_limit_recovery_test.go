@@ -89,6 +89,42 @@ func TestRestoreDueUsageLimitKeysOnlyRestoresUpstreamReset(t *testing.T) {
 	}
 }
 
+func TestRemoteTokenDeletionCancelsUsageLimitRecovery(t *testing.T) {
+	reset := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	cm := newUsageLimitTestManager(t, UpstreamConfig{
+		ChannelUID: "uid", Name: "site", Status: "active", APIKeys: []string{"sk-a"},
+		APIKeyConfigs: []APIKeyConfig{{Key: "sk-a", SourceAccountUID: "account"}},
+	})
+	if err := cm.BlacklistKeyUntil("Messages", 0, "sk-a", DisabledReasonUsageLimit, "usage limit", reset.Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	observed := cm.GetConfig().Upstream[0]
+	if len(observed.DisabledAPIKeys) != 1 {
+		t.Fatalf("disabled Keys = %d, want 1", len(observed.DisabledAPIKeys))
+	}
+	before := observed.DisabledAPIKeys[0]
+	if before.RecoverAt != reset.Format(time.RFC3339) {
+		t.Fatalf("recoverAt = %q, want %s", before.RecoverAt, reset)
+	}
+	if found, err := cm.MarkRemoteTokenDeletedKey("Messages", "uid", "sk-a"); err != nil || !found {
+		t.Fatalf("mark remote deletion: found=%v err=%v", found, err)
+	}
+	// 恢复循环可能持有对账前的渠道快照。
+	recovered, err := cm.RestoreDueUsageLimitKeys("Messages", 0, observed, reset)
+	if err != nil || len(recovered.RestoredKeys) != 0 {
+		t.Fatalf("restored a remotely removed Key: %+v, err=%v", recovered, err)
+	}
+	upstream := cm.GetConfig().Upstream[0]
+	if len(upstream.DisabledAPIKeys) != 1 || len(upstream.APIKeys) != 0 {
+		t.Fatalf("unexpected Key state: %d disabled, %d active", len(upstream.DisabledAPIKeys), len(upstream.APIKeys))
+	}
+	after := upstream.DisabledAPIKeys[0]
+	if after.Reason != "remote_token_deleted" || after.RecoverAt != "" || after.DisabledAt != before.DisabledAt ||
+		after.Config == nil || after.Config.SourceAccountUID != "account" {
+		t.Fatalf("wrong disabled reason, recovery deadline, or config snapshot: %+v", after)
+	}
+}
+
 func TestDueForUsageLimitRecovery(t *testing.T) {
 	now := time.Now()
 	for _, tc := range []struct {

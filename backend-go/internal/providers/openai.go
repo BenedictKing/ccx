@@ -30,7 +30,7 @@ func (p *OpenAIProvider) ConvertToProviderRequest(c *gin.Context, upstream *conf
 	}
 
 	var claudeReq types.ClaudeRequest
-	if err := json.Unmarshal(originalBodyBytes, &claudeReq); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(originalBodyBytes, &claudeReq); err != nil {
 		return nil, originalBodyBytes, fmt.Errorf("解析Claude请求体失败: %w", err)
 	}
 
@@ -63,7 +63,7 @@ func (p *OpenAIProvider) ConvertToProviderRequest(c *gin.Context, upstream *conf
 	}
 	// 未指定温度时使用上游默认值，避免给始终思考模型注入零值。
 	var rawRequest map[string]json.RawMessage
-	if json.Unmarshal(originalBodyBytes, &rawRequest) == nil && rawRequest["temperature"] != nil {
+	if converters.UnmarshalJSONPreserveNumbers(originalBodyBytes, &rawRequest) == nil && rawRequest["temperature"] != nil {
 		requestMap["temperature"] = openaiReq.Temperature
 	}
 	if len(openaiReq.Tools) > 0 {
@@ -372,7 +372,7 @@ func cleanJsonSchema(schema interface{}) interface{} {
 // ConvertToClaudeResponse 转换为 Claude 响应
 func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderResponse) (*types.ClaudeResponse, error) {
 	var openaiResp types.OpenAIResponse
-	if err := json.Unmarshal(providerResp.Body, &openaiResp); err != nil {
+	if err := converters.UnmarshalJSONPreserveNumbers(providerResp.Body, &openaiResp); err != nil {
 		return nil, err
 	}
 
@@ -421,7 +421,7 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 			// 工具入参解析失败时降级保留原始字符串，避免静默丢失，
 			// 便于下游客户端或日志看到上游返回的原文以便排查。
 			var input interface{}
-			if err := json.Unmarshal([]byte(toolCall.Function.Arguments), &input); err != nil {
+			if err := converters.UnmarshalJSONPreserveNumbers([]byte(toolCall.Function.Arguments), &input); err != nil {
 				input = toolCall.Function.Arguments
 			}
 			input = sanitizeClaudeToolInput(toolCall.Function.Name, input)
@@ -452,7 +452,7 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 		var raw struct {
 			Usage map[string]interface{} `json:"usage"`
 		}
-		if json.Unmarshal(providerResp.Body, &raw) == nil && raw.Usage != nil {
+		if converters.UnmarshalJSONPreserveNumbers(providerResp.Body, &raw) == nil && raw.Usage != nil {
 			extractOpenAICacheToUsage(raw.Usage, claudeResp.Usage)
 		}
 		// 保留总 prompt token 口径给 metrics 层
@@ -615,7 +615,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 			jsonStr := strings.TrimPrefix(line, "data: ")
 
 			var chunk map[string]interface{}
-			if err := json.Unmarshal([]byte(jsonStr), &chunk); err != nil {
+			if err := converters.UnmarshalJSONPreserveNumbers([]byte(jsonStr), &chunk); err != nil {
 				continue
 			}
 
@@ -701,8 +701,8 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 					}
 
 					index := 0
-					if idx, ok := toolCall["index"].(float64); ok {
-						index = int(idx)
+					if n, ok := converters.JSONInt(toolCall["index"]); ok {
+						index = n
 					}
 
 					// 获取或创建累加器
@@ -728,7 +728,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 					// 检查是否完整
 					if acc.ID != "" && acc.Name != "" && acc.Arguments != "" {
 						var args interface{}
-						if err := json.Unmarshal([]byte(acc.Arguments), &args); err == nil {
+						if err := converters.UnmarshalJSONPreserveNumbers([]byte(acc.Arguments), &args); err == nil {
 							args = sanitizeClaudeToolInput(acc.Name, args)
 							toolUseBlockIndex := nextBlockIndex
 							nextBlockIndex++
@@ -955,13 +955,13 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 
 	// 输入总量：input_tokens → prompt_tokens → (prompt_cache_hit_tokens + prompt_cache_miss_tokens) 兜底
 	if v, exists := u["input_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["input_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["input_tokens"] = n
 			hasField = true
 		}
 	} else if v, exists := u["prompt_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["input_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["input_tokens"] = n
 			hasField = true
 		}
 	} else {
@@ -971,11 +971,11 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 		if hitExists && missExists {
 			hit := 0
 			miss := 0
-			if f, ok := u["prompt_cache_hit_tokens"].(float64); ok {
-				hit = int(f)
+			if n, ok := converters.JSONInt(u["prompt_cache_hit_tokens"]); ok {
+				hit = n
 			}
-			if f, ok := u["prompt_cache_miss_tokens"].(float64); ok {
-				miss = int(f)
+			if n, ok := converters.JSONInt(u["prompt_cache_miss_tokens"]); ok {
+				miss = n
 			}
 			if hit+miss > 0 {
 				result["input_tokens"] = hit + miss
@@ -986,13 +986,13 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 
 	// 输出总量：output_tokens → completion_tokens
 	if v, exists := u["output_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["output_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["output_tokens"] = n
 			hasField = true
 		}
 	} else if v, exists := u["completion_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["output_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["output_tokens"] = n
 			hasField = true
 		}
 	}
@@ -1002,31 +1002,31 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 	cacheRead := 0
 	cacheReadFound := false
 	if v, exists := u["cache_read_input_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			cacheRead = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			cacheRead = n
 			cacheReadFound = true
 		}
 	}
 	if !cacheReadFound {
 		if v, exists := u["prompt_cache_hit_tokens"]; exists {
-			if f, ok := v.(float64); ok {
-				cacheRead = int(f)
+			if n, ok := converters.JSONInt(v); ok {
+				cacheRead = n
 				cacheReadFound = true
 			}
 		}
 	}
 	if !cacheReadFound {
 		if details, ok := u["input_tokens_details"].(map[string]interface{}); ok {
-			if v, ok := details["cached_tokens"].(float64); ok {
-				cacheRead = int(v)
+			if n, ok := converters.JSONInt(details["cached_tokens"]); ok {
+				cacheRead = n
 				cacheReadFound = true
 			}
 		}
 	}
 	if !cacheReadFound {
 		if details, ok := u["prompt_tokens_details"].(map[string]interface{}); ok {
-			if v, ok := details["cached_tokens"].(float64); ok {
-				cacheRead = int(v)
+			if n, ok := converters.JSONInt(details["cached_tokens"]); ok {
+				cacheRead = n
 				cacheReadFound = true
 			}
 		}
@@ -1038,20 +1038,20 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 
 	// 缓存创建：直接透传
 	if v, exists := u["cache_creation_input_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["cache_creation_input_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["cache_creation_input_tokens"] = n
 			hasField = true
 		}
 	}
 	if v, exists := u["cache_creation_5m_input_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["cache_creation_5m_input_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["cache_creation_5m_input_tokens"] = n
 			hasField = true
 		}
 	}
 	if v, exists := u["cache_creation_1h_input_tokens"]; exists {
-		if f, ok := v.(float64); ok {
-			result["cache_creation_1h_input_tokens"] = int(f)
+		if n, ok := converters.JSONInt(v); ok {
+			result["cache_creation_1h_input_tokens"] = n
 			hasField = true
 		}
 	}
@@ -1093,47 +1093,47 @@ func extractOpenAICacheToUsage(u map[string]interface{}, usage *types.Usage) {
 	// 缓存读取（按优先级）
 	if usage.CacheReadInputTokens == 0 {
 		if v, exists := u["cache_read_input_tokens"]; exists {
-			if f, ok := v.(float64); ok && int(f) > 0 {
-				usage.CacheReadInputTokens = int(f)
+			if n, ok := converters.JSONInt(v); ok && n > 0 {
+				usage.CacheReadInputTokens = n
 			}
 		}
 	}
 	if usage.CacheReadInputTokens == 0 {
 		if v, exists := u["prompt_cache_hit_tokens"]; exists {
-			if f, ok := v.(float64); ok && int(f) > 0 {
-				usage.CacheReadInputTokens = int(f)
+			if n, ok := converters.JSONInt(v); ok && n > 0 {
+				usage.CacheReadInputTokens = n
 			}
 		}
 	}
 	if usage.CacheReadInputTokens == 0 {
 		if details, ok := u["input_tokens_details"].(map[string]interface{}); ok {
-			if v, ok := details["cached_tokens"].(float64); ok && int(v) > 0 {
-				usage.CacheReadInputTokens = int(v)
+			if n, ok := converters.JSONInt(details["cached_tokens"]); ok && n > 0 {
+				usage.CacheReadInputTokens = n
 			}
 		}
 	}
 	if usage.CacheReadInputTokens == 0 {
 		if details, ok := u["prompt_tokens_details"].(map[string]interface{}); ok {
-			if v, ok := details["cached_tokens"].(float64); ok && int(v) > 0 {
-				usage.CacheReadInputTokens = int(v)
+			if n, ok := converters.JSONInt(details["cached_tokens"]); ok && n > 0 {
+				usage.CacheReadInputTokens = n
 			}
 		}
 	}
 
 	// 缓存创建
 	if v, exists := u["cache_creation_input_tokens"]; exists {
-		if f, ok := v.(float64); ok && int(f) > 0 {
-			usage.CacheCreationInputTokens = int(f)
+		if n, ok := converters.JSONInt(v); ok && n > 0 {
+			usage.CacheCreationInputTokens = n
 		}
 	}
 	if v, exists := u["cache_creation_5m_input_tokens"]; exists {
-		if f, ok := v.(float64); ok && int(f) > 0 {
-			usage.CacheCreation5mInputTokens = int(f)
+		if n, ok := converters.JSONInt(v); ok && n > 0 {
+			usage.CacheCreation5mInputTokens = n
 		}
 	}
 	if v, exists := u["cache_creation_1h_input_tokens"]; exists {
-		if f, ok := v.(float64); ok && int(f) > 0 {
-			usage.CacheCreation1hInputTokens = int(f)
+		if n, ok := converters.JSONInt(v); ok && n > 0 {
+			usage.CacheCreation1hInputTokens = n
 		}
 	}
 	if v, exists := u["cache_ttl"]; exists {

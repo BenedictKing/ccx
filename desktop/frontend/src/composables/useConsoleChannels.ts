@@ -58,6 +58,19 @@ const dashboardCache = ref<Record<ChannelType, DashboardCache>>({
 
 const isPingingAll = ref(false)
 const refreshError = ref('')
+
+// 渠道列表按协议记录首次加载状态，区分四种呈现：
+// loaded=false 且 error 为空 → 加载中；loaded=false 且 error 非空 → 首次加载失败（错误+重试）；
+// loaded=true → 已就绪（含空列表），此后的失败只写 refreshError，保留当前列表或空态。
+type ChannelListStatus = { loaded: boolean; error: string }
+const listStatusByType = ref<Record<ChannelType, ChannelListStatus>>({
+  messages: { loaded: false, error: '' },
+  chat: { loaded: false, error: '' },
+  responses: { loaded: false, error: '' },
+  gemini: { loaded: false, error: '' },
+  images: { loaded: false, error: '' },
+  vectors: { loaded: false, error: '' },
+})
 const incompletePlacement = ref<Partial<Record<ChannelType, string>>>({})
 const readsByType: Partial<Record<ChannelType, Promise<string | undefined>>> = {}
 let pingVisit = 0
@@ -113,6 +126,7 @@ async function doRefresh(tab: ChannelType) {
       subagentRecentActivity: dashboard.subagentRecentActivity ?? undefined,
     }
     if (visit === pingVisit && tab === activeTab.value) refreshError.value = ''
+    listStatusByType.value[tab] = { loaded: true, error: '' }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     // 网络层 TypeError 包装为友好提示
@@ -120,6 +134,9 @@ async function doRefresh(tab: ChannelType) {
       ? translate('adminApi.error.networkUnavailable', '服务未运行或网络不可达，请检查后端是否已启动')
       : msg
     if (visit === pingVisit && tab === activeTab.value) refreshError.value = message
+    // 已成功加载过的协议保留 loaded=true，失败只体现为刷新提示，不回退到错误页或加载态。
+    const previous = listStatusByType.value[tab]
+    listStatusByType.value[tab] = { loaded: previous.loaded, error: previous.loaded ? '' : message }
     return message
   }
 }
@@ -132,6 +149,12 @@ async function refreshChannels(tab: ChannelType = activeTab.value) {
   // 写入前发出的读取可能返回旧快照。等它发布后再读，同期完成的写入可共用下一次读取。
   if (readsByType[tab]) await readsByType[tab]
   return readDashboard(tab)
+}
+
+// 身份冲突后的动作只能基于成功刷新后的列表。失败时保留草稿，并交由原调用方显示实际错误。
+async function refreshChannelsAfterConflict(tab: ChannelType) {
+  const failure = await refreshChannels(tab)
+  if (failure !== undefined) throw new Error(failure)
 }
 
 // ===== 频道 CRUD 操作 =====
@@ -150,28 +173,49 @@ async function withConflictRefresh<T>(channelType: ChannelType, write: () => Pro
     return await write()
   } catch (err) {
     if (!isChannelIdentityConflict(err)) throw err
-    await refreshChannels(channelType)
+    await refreshChannelsAfterConflict(channelType)
     throw new Error(translate('toast.channelListChanged', '渠道列表已变化，已刷新，请重试'))
   }
 }
+
+export type SaveChannelResult =
+  | { success: true; messageKey: string }
+  // 编辑保存遇到渠道身份冲突且列表已刷新：按打开时的 UID 在新列表中的下标，弹窗据此继续编辑同一渠道。
+  | { success: false; conflict: 'relocated'; editingIndex: number }
+  // 打开时的渠道 UID 已不在刷新后的列表中，调用方应关闭编辑弹窗并提示渠道已被删除。
+  | { success: false; conflict: 'deleted' }
 
 async function saveChannel(
   payload: Omit<Channel, 'index' | 'latency' | 'status'>,
   editingIndex: number | null,
   options?: { isQuickAdd?: boolean; expectedChannelUid?: string },
   channelType: ChannelType = activeTab.value,
-) {
+): Promise<SaveChannelResult> {
   const typeApi = getChannelTypeApi(channelType)
   if (editingIndex !== null) {
     // 编辑弹窗打开期间列表仍会刷新，身份必须用打开时的渠道 UID，不能在保存时按下标重新查找。
-    await withConflictRefresh(channelType, () => typeApi.updateChannel(editingIndex, payload, options?.expectedChannelUid))
+    try {
+      await typeApi.updateChannel(editingIndex, payload, options?.expectedChannelUid)
+    } catch (err) {
+      if (!isChannelIdentityConflict(err)) throw err
+      await refreshChannelsAfterConflict(channelType)
+      // 冲突后按打开时的 UID 在新列表重新定位：找到则交回新下标，表单与 Key 基线仍由弹窗持有打开时的快照。
+      // 没有 UID 就不做定位，避免把「同为空」当成同一渠道。
+      const openedUid = options?.expectedChannelUid
+      const opened = openedUid
+        ? channelsByType.value[channelType].channels.find(ch => ch.channelUid === openedUid)
+        : undefined
+      return opened
+        ? { success: false, conflict: 'relocated', editingIndex: opened.index }
+        : { success: false, conflict: 'deleted' }
+    }
     await refreshChannels(channelType)
     return { success: true, messageKey: 'channelEditor.toast.updated' }
   }
   const placement = options?.isQuickAdd ? useChannelPlacementPreference().newChannelPlacement.value : undefined
   await typeApi.addChannel(payload)
   const refreshFailure = await refreshChannels(channelType)
-  const added = { success: true, messageKey: 'channelEditor.toast.added' }
+  const added: SaveChannelResult = { success: true, messageKey: 'channelEditor.toast.added' }
   if (!placement) return added
 
   const enabled = channelsByType.value[channelType].channels.filter(ch => ch.status !== 'disabled')
@@ -324,6 +368,7 @@ export function useConsoleChannels() {
     dashboardCache,
     isPingingAll,
     refreshError,
+    listStatusByType,
     incompletePlacement,
 
     // 当前 tab 的计算属性

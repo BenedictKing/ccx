@@ -24,10 +24,12 @@ type PersistenceStore interface {
 
 	// QueryAggregatedHistory 查询聚合历史数据（按时间桶分组）
 	// 用于 >24h 的长时间范围查询（1周/1月），内存中仅保留 24h
-	QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]AggregatedBucket, error)
+	// 24 小时粒度按 location 的日历日合并，location 为 nil 时取服务进程 time.Local；其他粒度与 location 无关。
+	QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]AggregatedBucket, error)
 
 	// QueryModelAggregatedHistory 查询按模型和时间桶分组的聚合历史数据。
-	QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]ModelAggregatedBucket, error)
+	// 分日口径与 QueryAggregatedHistory 一致，调用方必须传入同一个 location。
+	QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]ModelAggregatedBucket, error)
 
 	// CleanupOldRecords 清理过期数据
 	CleanupOldRecords(before time.Time) (int64, error)

@@ -30,7 +30,9 @@ type KeyOperationStore struct {
 	sequence  int64
 	retention int
 	startedAt time.Time
-	writes    chan config.KeyOperationEvent
+	writes    chan struct{}
+	stop      chan struct{}
+	pending   map[int64]config.KeyOperationEvent
 	done      chan struct{}
 	closed    bool
 	closeOnce sync.Once
@@ -42,7 +44,7 @@ func NewKeyOperationStore(store *SQLiteStore, days int) (*KeyOperationStore, err
 	if days < 1 || days > 366 {
 		return nil, fmt.Errorf("invalid Key operation retention")
 	}
-	s := &KeyOperationStore{retention: days, startedAt: time.Now(), writes: make(chan config.KeyOperationEvent, 256), done: make(chan struct{})}
+	s := &KeyOperationStore{retention: days, startedAt: time.Now(), writes: make(chan struct{}, 1), stop: make(chan struct{}), pending: make(map[int64]config.KeyOperationEvent), done: make(chan struct{})}
 	if store != nil {
 		s.db = store.db
 		_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS key_operations_v1 (sequence INTEGER PRIMARY KEY, api_type TEXT NOT NULL, channel_uid TEXT NOT NULL, key_id TEXT NOT NULL, occurred_at INTEGER NOT NULL, payload TEXT NOT NULL);
@@ -79,13 +81,21 @@ func (s *KeyOperationStore) Record(event config.KeyOperationEvent) {
 	event.Sequence = s.sequence
 	s.events = append(s.events, event)
 	if len(s.events) > maxKeyOperationMemory {
+		evicted := s.events[0].Sequence
+		if _, waiting := s.pending[evicted]; waiting {
+			delete(s.pending, evicted)
+			s.dropped.Add(1)
+		}
 		copy(s.events, s.events[len(s.events)-maxKeyOperationMemory:])
 		s.events = s.events[:maxKeyOperationMemory]
 	}
-	select {
-	case s.writes <- event:
-	default:
-		s.dropped.Add(1)
+	if s.db != nil {
+		s.pending[event.Sequence] = event
+		select {
+		case s.writes <- struct{}{}:
+		default:
+			// 唤醒信号可合并，待写事件本身保存在 pending 中。
+		}
 	}
 }
 
@@ -140,27 +150,51 @@ func (s *KeyOperationStore) Query(apiType, channelUID, keyID string, before int6
 	return events, more, coverage, nil
 }
 
+func (s *KeyOperationStore) flushPending() {
+	if s.db == nil {
+		return
+	}
+	s.mu.Lock()
+	if len(s.pending) == 0 {
+		s.mu.Unlock()
+		return
+	}
+	pending := s.pending
+	s.pending = make(map[int64]config.KeyOperationEvent)
+	s.mu.Unlock()
+
+	sequences := make([]int64, 0, len(pending))
+	for sequence := range pending {
+		sequences = append(sequences, sequence)
+	}
+	sort.Slice(sequences, func(i, j int) bool { return sequences[i] < sequences[j] })
+	for _, sequence := range sequences {
+		event := pending[sequence]
+		payload, err := json.Marshal(event)
+		if err == nil {
+			_, err = s.db.Exec("INSERT INTO key_operations_v1(sequence,api_type,channel_uid,key_id,occurred_at,payload) VALUES(?,?,?,?,?,?)", event.Sequence, event.APIType, event.ChannelUID, event.KeyID, event.OccurredAt.UnixNano(), string(payload))
+		}
+		if err != nil {
+			s.dropped.Add(1)
+		}
+		s.health.recordWrite(err)
+	}
+	// 丢弃计数还会在 Record 因内存容量淘汰待写事件时递增，不能用本次写盘前后的差值判断是否变化，
+	// 否则容量淘汰的丢弃要等到下一次写盘失败才会落盘。
+	_, _ = s.db.Exec("UPDATE key_operation_metadata_v1 SET dropped=? WHERE id=1", s.dropped.Load())
+}
+
 func (s *KeyOperationStore) writeLoop() {
 	defer close(s.done)
 	timer := time.NewTicker(time.Hour)
 	defer timer.Stop()
 	for {
 		select {
-		case event, ok := <-s.writes:
-			if !ok {
-				return
-			}
-			if s.db != nil {
-				payload, err := json.Marshal(event)
-				if err == nil {
-					_, err = s.db.Exec("INSERT INTO key_operations_v1(sequence,api_type,channel_uid,key_id,occurred_at,payload) VALUES(?,?,?,?,?,?)", event.Sequence, event.APIType, event.ChannelUID, event.KeyID, event.OccurredAt.UnixNano(), string(payload))
-				}
-				if err != nil {
-					s.dropped.Add(1)
-				}
-				s.health.recordWrite(err)
-				_, _ = s.db.Exec("UPDATE key_operation_metadata_v1 SET dropped=? WHERE id=1", s.dropped.Load())
-			}
+		case <-s.writes:
+			s.flushPending()
+		case <-s.stop:
+			s.flushPending()
+			return
 		case <-timer.C:
 			if s.db != nil {
 				_, err := s.db.Exec("DELETE FROM key_operations_v1 WHERE occurred_at<?", time.Now().Add(-time.Duration(s.retention)*24*time.Hour).UnixNano())
@@ -174,7 +208,7 @@ func (s *KeyOperationStore) Close() {
 	s.closeOnce.Do(func() {
 		s.mu.Lock()
 		s.closed = true
-		close(s.writes)
+		close(s.stop)
 		s.mu.Unlock()
 		<-s.done
 	})

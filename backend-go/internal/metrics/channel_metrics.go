@@ -574,6 +574,7 @@ func (m *MetricsManager) mergeKeyMetricsLocked(dst, src *KeyMetrics) {
 	if m.circuitStateSeverity(src.CircuitState) > m.circuitStateSeverity(dst.CircuitState) {
 		dst.CircuitState = src.CircuitState
 	}
+	m.enforceRequestHistoryLimitLocked(dst)
 }
 
 func (m *MetricsManager) getWritableMetricsLocked(baseURL, apiKey, serviceType string) *KeyMetrics {

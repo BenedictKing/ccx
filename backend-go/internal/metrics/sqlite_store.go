@@ -1079,8 +1079,17 @@ type ModelAggregatedBucket struct {
 }
 
 // QueryAggregatedHistory 从 SQLite 查询聚合历史数据
-// 按指定时间间隔聚合，可选按 apiType、metricsKey、baseURL 过滤
-func (s *SQLiteStore) QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]AggregatedBucket, error) {
+// 按指定时间间隔聚合，可选按 apiType、metricsKey、baseURL 过滤。
+// intervalSeconds 为 24 小时时按 location 的日历日合并，location 为 nil 时取服务进程 time.Local；其他粒度不使用 location。
+func (s *SQLiteStore) QueryAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]AggregatedBucket, error) {
+	if intervalSeconds == 24*60*60 {
+		// 现行时区偏移均为 15 分钟整数倍；细粒度预聚合可正确处理非整点时区和夏令时。
+		partial, err := s.QueryAggregatedHistory(apiType, since, 15*60, metricsKey, baseURL, location)
+		if err != nil {
+			return nil, err
+		}
+		return aggregateBucketsByCalendarDay(partial, location), nil
+	}
 	// 先等待在途 flush 完成，再刷新当前缓冲区，确保查询视图尽可能完整。
 	// 这里串行化查询前刷新，可避免高并发下异步 flush 已取走 writeBuffer
 	// 但尚未提交事务时，查询漏读最新数据。
@@ -1133,7 +1142,15 @@ func (s *SQLiteStore) QueryAggregatedHistory(apiType string, since time.Time, in
 }
 
 // QueryModelAggregatedHistory 从 SQLite 查询按模型聚合的历史数据。
-func (s *SQLiteStore) QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string) ([]ModelAggregatedBucket, error) {
+// 分日口径与 QueryAggregatedHistory 一致：24 小时粒度按 location 的日历日合并，location 为 nil 时取服务进程 time.Local。
+func (s *SQLiteStore) QueryModelAggregatedHistory(apiType string, since time.Time, intervalSeconds int64, metricsKey string, baseURL string, location *time.Location) ([]ModelAggregatedBucket, error) {
+	if intervalSeconds == 24*60*60 {
+		partial, err := s.QueryModelAggregatedHistory(apiType, since, 15*60, metricsKey, baseURL, location)
+		if err != nil {
+			return nil, err
+		}
+		return aggregateModelBucketsByCalendarDay(partial, location), nil
+	}
 	// 先等待在途 flush 完成，再刷新当前缓冲区，确保查询视图尽可能完整。
 	s.flushMu.Lock()
 	s.flushBufferLocked()

@@ -1004,13 +1004,17 @@ func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey s
 // 只接受未来 32 天内的时间，其余视为不可信。
 // 周期用量上限（usage_limit）只在上游给出重置时间时写 recoverAt，由恢复循环到点精确恢复；
 // 未给出时留空，沿用定时槽位与最小 1 小时规则，避免每小时恢复后立即再次命中上限。
-func (cm *ConfigManager) BlacklistKeyUntil(apiType string, channelIndex int, apiKey string, reason string, message string, upstreamRecoverAt string, snapshot ...ChannelSnapshot) (operationErr error) {
+func (cm *ConfigManager) BlacklistKeyUntil(apiType string, channelIndex int, apiKey string, reason string, message string, upstreamRecoverAt string, snapshot ...ChannelSnapshot) error {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	// 在途请求按快照写回：渠道已被接替或移除时跳过，不记操作记录；Key 是否仍在现用列表由下方既有校验处理。
 	if err := cm.checkRequestSnapshotLocked(apiType, channelIndex, "", snapshot, false); err != nil {
 		return err
 	}
+	return cm.blacklistKeyLocked(apiType, channelIndex, apiKey, reason, message, upstreamRecoverAt)
+}
+
+func (cm *ConfigManager) blacklistKeyLocked(apiType string, channelIndex int, apiKey, reason, message, upstreamRecoverAt string) (operationErr error) {
 	defer cm.observeKeyOperationLocked(apiType, channelIndex, apiKey, "blacklist", "automatic", reason)(&operationErr)
 
 	upstreams := cm.getUpstreamSliceLocked(apiType)
@@ -1033,7 +1037,15 @@ func (cm *ConfigManager) BlacklistKeyUntil(apiType string, channelIndex int, api
 	}
 
 	candidate, upstream := cm.config.forChannelUpdate(strings.ToLower(apiType), channelIndex)
-	// 从 APIKeys 中移除
+	// 先取配置快照；从现用列表移除后 normalizeAPIKeyConfigs 会丢弃这个 Key 的配置。
+	var disabledCfg *APIKeyConfig
+	for _, cfg := range upstream.APIKeyConfigs {
+		if cfg.Key == apiKey {
+			copyCfg := cloneAPIKeyConfig(cfg)
+			disabledCfg = &copyCfg
+			break
+		}
+	}
 	upstream.APIKeys = append(upstream.APIKeys[:keyIdx], upstream.APIKeys[keyIdx+1:]...)
 	upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, upstream.APIKeyConfigs)
 
@@ -1050,14 +1062,6 @@ func (cm *ConfigManager) BlacklistKeyUntil(apiType string, channelIndex int, api
 		// 无可信重置时间：留空走槽位恢复。
 	case IsAutoRecoverableDisabledReason(reason):
 		recoverAt = now.Add(time.Hour).Format(time.RFC3339)
-	}
-	var disabledCfg *APIKeyConfig
-	for _, cfg := range upstream.APIKeyConfigs {
-		if cfg.Key == apiKey {
-			copyCfg := cloneAPIKeyConfig(cfg)
-			disabledCfg = &copyCfg
-			break
-		}
 	}
 	upstream.DisabledAPIKeys = append(upstream.DisabledAPIKeys, DisabledKeyInfo{
 		Key:        apiKey,

@@ -251,6 +251,7 @@ func (s *Service) getOpenCodeStatus(port int) (AgentConfigStatus, error) {
 	configPath := s.openCodeConfigPath()
 	authPath := s.openCodeAuthPath()
 	target := codexBaseURL(port)
+	hasState, backupAt := backupState(s.openCodeStatePath())
 	status := AgentConfigStatus{
 		Platform:       PlatformOpenCode,
 		Provider:       ProviderCCX,
@@ -258,7 +259,8 @@ func (s *Service) getOpenCodeStatus(port int) (AgentConfigStatus, error) {
 		TargetBaseURL:  target,
 		ConfigPath:     configPath,
 		AuthPath:       authPath,
-		HasState:       fileExists(s.openCodeStatePath()),
+		HasState:       hasState,
+		BackupAt:       backupAt,
 	}
 	if existing, ok := s.readOpenCodeState(); ok {
 		status.Provider = existing.ProviderID

@@ -770,7 +770,7 @@ func writeApplyPatchAddedContent(sb *strings.Builder, content string) {
 // into raw apply_patch grammar text.
 func ApplyPatchInputFromProxyArguments(rawArguments string, action string) string {
 	var parsed map[string]interface{}
-	if err := json.Unmarshal([]byte(rawArguments), &parsed); err != nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(rawArguments), &parsed); err != nil {
 		return rawArguments
 	}
 	return applyPatchInputFromParsedArgs(parsed, action, rawArguments)
@@ -779,7 +779,7 @@ func ApplyPatchInputFromProxyArguments(rawArguments string, action string) strin
 func applyPatchInputFromParsedArgs(args map[string]interface{}, action, rawArguments string) string {
 	if input, ok := args["input"].(string); ok && action != "" {
 		var nested map[string]interface{}
-		if err := json.Unmarshal([]byte(input), &nested); err == nil {
+		if err := UnmarshalJSONPreserveNumbers([]byte(input), &nested); err == nil {
 			for key, value := range nested {
 				if _, exists := args[key]; !exists {
 					args[key] = value
@@ -998,7 +998,7 @@ func ReconstructCustomToolCallInput(ctx CodexToolContext, upstreamName, rawArgum
 		fallthrough
 	default:
 		var parsed map[string]interface{}
-		if err := json.Unmarshal([]byte(rawArguments), &parsed); err != nil {
+		if err := UnmarshalJSONPreserveNumbers([]byte(rawArguments), &parsed); err != nil {
 			return rawArguments
 		}
 		if input, ok := parsed["input"].(string); ok {
@@ -1341,7 +1341,7 @@ func customToolInputFromItem(item types.ResponsesItem) string {
 
 func normalizeToolSearchInput(input string) string {
 	var wrapper map[string]interface{}
-	if err := json.Unmarshal([]byte(input), &wrapper); err != nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(input), &wrapper); err != nil {
 		return input
 	}
 	if _, ok := wrapper["query"]; ok {
@@ -1355,7 +1355,7 @@ func normalizeToolSearchInput(input string) string {
 		return input
 	}
 	var parsedInner map[string]interface{}
-	if err := json.Unmarshal([]byte(inner), &parsedInner); err != nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(inner), &parsedInner); err != nil {
 		return input
 	}
 	return inner
@@ -1364,7 +1364,7 @@ func normalizeToolSearchInput(input string) string {
 func toolSearchArgumentsValue(input string) interface{} {
 	normalized := normalizeToolSearchInput(input)
 	var parsed map[string]interface{}
-	if err := json.Unmarshal([]byte(normalized), &parsed); err == nil {
+	if err := UnmarshalJSONPreserveNumbers([]byte(normalized), &parsed); err == nil {
 		return parsed
 	}
 	normalized = strings.TrimSpace(normalized)
