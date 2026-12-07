@@ -167,13 +167,13 @@ func TestBuildPayload(t *testing.T) {
 				"fable":  "k3.1-pro",
 				"haiku":  "kimi-for-coding",
 				"opus":   "k3.1-pro",
-				"sonnet": "k3.1-pro",
+				"sonnet": "kimi-for-coding",
 			},
 			wantReasoning: map[string]string{
 				"fable":  "max",
 				"haiku":  "high",
 				"opus":   "high",
-				"sonnet": "high",
+				"sonnet": "max",
 			},
 		},
 		{

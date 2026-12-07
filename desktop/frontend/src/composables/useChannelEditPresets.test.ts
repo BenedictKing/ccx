@@ -44,7 +44,7 @@ describe('网关一键预设', () => {
           })
         } else if (provider === 'kimi' && channelType === 'messages') {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.target]))).toEqual({
-            fable: 'k3.1-pro', haiku: 'kimi-for-coding', opus: 'k3.1-pro', sonnet: 'k3.1-pro',
+            fable: 'k3.1-pro', haiku: 'kimi-for-coding', opus: 'k3.1-pro', sonnet: 'kimi-for-coding',
           })
         } else if (provider === 'minimax') {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.target]))).toEqual(channelType === 'responses' ? {
@@ -65,7 +65,9 @@ describe('网关一键预设', () => {
         } else if (channelType === 'messages') {
           const expected = provider === 'glm'
             ? { fable: 'max', haiku: 'low', opus: 'high', sonnet: 'high' }
-            : { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'high' }
+            : provider === 'kimi'
+              ? { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'max' }
+              : { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'high' }
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual(expected)
         } else {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual({
@@ -100,6 +102,8 @@ describe('网关一键预设', () => {
       const sonnetModel = rows.value.find(row => row.source === 'sonnet')?.target
       const responseSonnetModel = provider === 'kimi' ? 'kimi-k3.1-pro' : sonnetModel
       const sonnetEffort = reasoningOf('sonnet')
+      // Kimi Responses 统一映射 kimi-k3.1-pro 并保留 high，不套用 Messages 的 Sonnet=max 例外。
+      const responseSonnetEffort = provider === 'kimi' ? 'high' : sonnetEffort
       channelType = 'responses'
       presets.applyPreset(provider)
 
@@ -107,8 +111,8 @@ describe('网关一键预设', () => {
       expect(reasoningOf('sol')).toBe('high')
       expect(rows.value.find(row => row.source === 'codex-auto-review')?.target).toBe(responseSonnetModel)
       expect(rows.value.find(row => row.source === 'terra')?.target).toBe(responseSonnetModel)
-      expect(reasoningOf('codex-auto-review')).toBe(sonnetEffort)
-      expect(reasoningOf('terra')).toBe(sonnetEffort)
+      expect(reasoningOf('codex-auto-review')).toBe(responseSonnetEffort)
+      expect(reasoningOf('terra')).toBe(responseSonnetEffort)
     })
   }
 })

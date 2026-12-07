@@ -85,13 +85,13 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "fable": "k3.1-pro",
       "haiku": "kimi-for-coding",
       "opus": "k3.1-pro",
-      "sonnet": "k3.1-pro"
+      "sonnet": "kimi-for-coding"
     },
     "reasoningMapping": {
       "fable": "max",
       "haiku": "high",
       "opus": "high",
-      "sonnet": "high"
+      "sonnet": "max"
     },
     "reasoningParamStyle": "reasoning_effort",
     "authHeader": "",

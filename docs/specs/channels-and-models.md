@@ -50,6 +50,7 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 - 单条模型映射更新在同一次保存中提交目标模型和推理档位；清空推理档位会移除该项覆盖。写盘失败后继续使用原映射，并可用原请求重试。
 - MiniMax 一键模板遵循官方[模型搭配指南](https://platform.minimax.cn/docs/m-plan/model-pairing-guide)的“M4 想和审、M3.1 Flash 查和做”分工：`fable`/`astra` 使用 `MiniMax-M4/max`，`opus`/`sol` 使用 `MiniMax-M4/xhigh`，`sonnet`/`terra`/`codex-auto-review` 使用 `MiniMax-M3.1-Flash/high`，`haiku`/`luna` 使用 `MiniMax-M3.1-Flash/medium`。OpenAI 兼容入口使用 `reasoning_effort`；两个目标模型均支持视觉，模板不得设置 `noVision`、`noVisionModels` 或视觉回退。Web/Desktop 的 Messages、Claude 上游和 Responses 一键按钮均包含 MiniMax。
 - GLM 使用 `glm-5.4` 承载 Fable/Opus 角色，`glm-5.3-flash` 承载 Sonnet/Haiku 角色；MiMo 使用 `mimo-v2.5-pro` 与较轻量的 `mimo-v2.5` 分层。GLM 的 Messages、Responses、Chat 模板均不得设置 `noVision`。MiMo 在 `serviceType=responses` 且 Base URL 为 `xiaomimimo.com` 时，出站仍按既有规则将 `max`/`xhigh` 规范化为 `high`，配置档位与最终出站档位需在观测中区分。
+- Kimi Messages 一键模板为 `fable=k3.1-pro/max`、`opus=k3.1-pro/high`、`sonnet=kimi-for-coding/max`、`haiku=kimi-for-coding/high`。其中 Sonnet 使用 `kimi-for-coding` 的 `max` 是上述四层角色规则的显式例外；Kimi Responses 不套用该分层，仍按现有 `kimi-k3.1-pro` 映射与档位。
 - DeepSeek 当前只有 `deepseek-flash` 一个模板模型，Kimi Responses 也复用现有 `kimi-k3.1-pro`，不为了形式上的强弱分层引入未验证模型。DashScope Messages 保留原 `glm-5.2` 单模型映射，不把 Responses 的 DeepSeek 型号假设为 Anthropic 入口可用；其 Responses 使用 `deepseek-v4-pro`/`deepseek-v4-flash` 分层。SenseNova、ModelScope 等未配置推理档位的上游只调整角色模型映射，继续让客户端推理参数按原有逻辑处理。
 
 ## 3. 模型解析与能力判定

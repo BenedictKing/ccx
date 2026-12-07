@@ -48,7 +48,12 @@ func TestLatestPresetsReasoningRequests(t *testing.T) {
 					body := map[string]interface{}{"model": model, "input": "hello", "reasoning": map[string]string{"effort": entry.effort}}
 					var p Provider = &ResponsesProvider{}
 					if variant == "messages" {
-						presetFile, model, path = "claude-messages", "sonnet", "/v1/messages"
+						// 探针需落在支持 low/high/max 的模型上；Kimi 的 sonnet 映射到仅支持 high/max 的 kimi-for-coding。
+						model = "sonnet"
+						if provider == "kimi" {
+							model = "opus"
+						}
+						presetFile, path = "claude-messages", "/v1/messages"
 						body = map[string]interface{}{"model": model, "messages": []map[string]string{{"role": "user", "content": "hello"}}}
 						p = &OpenAIProvider{}
 					}
