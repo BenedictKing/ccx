@@ -29,6 +29,8 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 协议页顺序为全局统计/模型去向、渠道概况、普通或子代理编排；渠道编辑、日志、能力测试、Key 运维和诊断使用对应对话框/侧栏。
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
 - 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
+- 编排与 Key 管理的按下标写操作（状态、促销、恢复、排序、Key 增删/暂停/恢复/拉黑恢复/模型限制恢复、渠道更新）都携带渠道身份：`:id` 接口带查询参数 `expectedChannelUid`，排序带与 `order` 逐项对应的 `channelUids`。身份取点击时渠道对象的 `channelUid`；渠道没有 UID（旧网关）时省略参数，沿用按下标写入。服务端返回 409 且 `code=CHANNEL_IDENTITY_CONFLICT` 时，界面提示“渠道列表已变化，已刷新，请重试”（`toast.channelListChanged`）并刷新渠道列表，不显示通用失败，也不伪装成功；编辑弹窗保留草稿与表单内容。其他 4xx/5xx 仍走原有通用失败提示。
+- 新增与编辑渠道共享同一个保存在途标志：提交期间保存按钮 loading 并禁用，重复点击和 Cmd/Ctrl+Enter 重复触发直接忽略，不发出第二个创建/更新请求；成功关闭弹窗后复位，失败后复位并保留草稿，可再次提交。
 - 切换协议后丢弃旧页面的异步返回，包括指标、调度统计、加载状态和操作提示。切回同一协议也不能重新接受上一次访问的返回。
 - Web 渠道编辑、删除确认和能力复制绑定打开时的源渠道；离开页面（含普通与子代理子页切换）即关闭并使旧操作失效。保存须核对源渠道，复制使用打开时的连接配置快照；删除须在确认前后核对点击时的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递该 UID。
 - Desktop 删除渠道时使用当前行的渠道 UID，并通过 DELETE 查询参数 `expectedChannelUid` 传递；索引位置与该 UID 不匹配时服务端返回冲突，不得删除替换到该位置的渠道。
@@ -57,7 +59,10 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 ### 本地服务生命周期
 
 - Start/Stop/Restart 调用 Desktop backend Manager 并带上下文超时；Restart 先停后启，任何阶段失败原样返回，不显示假运行状态。
-- 状态来自 Manager 与实际后端，而非按钮乐观更新；日志可从本地缓冲读取，Web URL 使用实际协议和端口。
+- 状态来自 Manager 与实际后端，而非按钮乐观更新：Start 进行中，或进程已创建但 `/health` 尚未通过时，返回 `starting=true`、`running=false`；只有健康检查通过才返回 `running=true`、`starting=false`。托盘、侧栏和 Agent Apply 的“服务已启动”判断都以该结果为准。日志可从本地缓冲读取，Web URL 使用实际协议和端口。
+- Stop 返回前必须清理 Manager 的进程引用，包括优雅停止超时后强杀、调用方取消两条路径；Restart 随后的 Start 不得把已退出的旧进程当作仍在运行而直接返回成功。
+- 配置端口被其他进程占用时，Manager 回退到后续可用端口并写入日志，回退本身不算启动失败；全部候选端口不可用时返回列出冲突端口的错误。服务运行或启动中时，Agent 的 Apply、状态读取和预览一律使用实际监听端口（与 `Status.port`、Web URL 一致），仅服务未运行时才回退到 `.env` 的 `PORT`。
+- 环境页保存 `.env` 使用同目录临时文件加 rename 的原子写入，并保留原文件权限；写入失败不留下被截断的配置文件。
 - Desktop 调本机自签名 HTTPS 管理 API 时可使用专用本机 TLS 客户端配置，该例外不得扩散到远端上游。
 
 ### Agent 配置闭环
@@ -66,7 +71,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 1. 读取现有配置和用户选择的 provider/mode；CCX 模式使用实际端口与代理访问密钥，第三方模式使用该上游 Key。
 2. 生成 JSON/TOML 文件级 diff，敏感字段脱敏；Codex 的 provider block、BaseURL、API Key 和 auth_mode 变化必须可见。
-3. 用户确认后 Apply，保存原始值到 `agent-config-state`；Restore 预览并恢复该状态，不覆盖无关配置块。
+3. 用户确认后 Apply，保存原始值到 `agent-config-state`；Restore 预览并恢复该状态，不覆盖无关配置块。Codex 的原始值包含 `auth.json` 的 `auth_mode`，并区分“原本没有该字段”和“原本是空串”：Apply 改写 `auth_mode=apikey` 时记录原值，Restore 按原值恢复，原本没有则删除该字段，Restore 预览与实际写入一致。插件模式不改动已存在的 `auth.json`，其认证方式保持不变。旧版状态文件没有这项记录时，Restore 不改动当前 `auth_mode`（通常已是 `apikey`）并写日志，用户如需回到 ChatGPT 登录须在 Codex 中重新登录。
 4. 应用后重新读取状态并提示重启对应客户端；端口变化标记 needsUpdate，不能仍显示当前配置匹配。
 5. Codex 会话迁移是独立显式操作，分别报告文件迁移/跳过/失败及 SQLite 更新，不与普通 Apply 隐式捆绑。
 
@@ -105,9 +110,9 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 | 场景                        | 必须结果                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------- |
 | Web 导航与认证              | 六协议、站点、诊断可用；旧 conversations 跳转；401 不清草稿，窄屏菜单可操作。       |
-| 配置并发与轮询              | 慢保存、失败、过期响应和后台刷新不覆盖 dirty 草稿或新协议。                         |
-| Desktop 服务生命周期        | 启动/停止/重启状态真实，端口和日志正确，错误不无限 loading。                        |
-| Agent preview/apply/restore | diff 脱敏且包含 auth_mode/provider 变化，状态读回准确，原配置可恢复。               |
+| 配置并发与轮询              | 慢保存、失败、过期响应和后台刷新不覆盖 dirty 草稿或新协议；新增重复提交只发一次请求；渠道身份 409 显示“已刷新，请重试”并刷新列表。 |
+| Desktop 服务生命周期        | 启动/停止/重启状态真实，端口和日志正确，错误不无限 loading；健康检查通过前显示启动中，端口回退后 Agent 指向实际端口。 |
+| Agent preview/apply/restore | diff 脱敏且包含 auth_mode/provider 变化，状态读回准确，原配置可恢复；Codex 还原恢复原 auth_mode，旧版状态不误改。 |
 | Codex 一致性与迁移          | config/auth 冲突可见，文件和 SQLite 结果分别报告，不隐式迁移。                      |
 | 客户端端到端                | Claude/Codex/OpenCode 分别到达 Messages/Responses/Chat，密钥、模型和 BaseURL 正确。 |
 | 更新与分发                  | GitHub/Store 入口不混用，哈希校验失败停止，签名安装包另行验收。                     |
@@ -117,7 +122,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 
 ## 7. 实现与测试索引
 
-- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
+- Web 的 401 反馈、能力测试会话边界及绑定草稿回归见 `web-session.test.ts`、`useChannelDialogIdentity.test.ts` 和 `CapabilityTestDialog.test.ts`。渠道写接口身份参数与 409 提示、编辑的 Key 基线与默认能力提交、新增防重复提交的回归见 `useChannelDialogIdentity.test.ts`、`ChannelOrchestration.test.ts`、`useDisabledApiKeys.test.ts` 和 `channelPayload.test.ts`；前端 API 层实现在 `services/api.ts` 的 `withChannelIdentity` 与 `isChannelIdentityConflict`，保存在途标志在 `useAppController.ts` 的 `isSavingChannel`。均为组件/单元测试，未在真实界面目测。六协议测速 UID 见 `backend-go/internal/handlers/channel_ping_uid_test.go`；客户端在途重排见 `ChannelOrchestration.test.ts` 和 Desktop `useConsoleChannels.test.ts`。后者也覆盖写后读取与快添放置失败。极小倍率的两端格式化共用 `shared/group-multiplier.ts`。
 
 - Web 导航与控制器：`frontend/src/App.vue`、`router/index.ts`、`composables/useAppController.ts`。
 - 渠道弹窗的路由失效、删除 UID 与复制快照回归见 `frontend/src/composables/useChannelDialogIdentity.test.ts`。

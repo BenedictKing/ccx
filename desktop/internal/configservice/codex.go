@@ -2,6 +2,7 @@ package configservice
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"strings"
 )
@@ -249,6 +250,7 @@ func (s *Service) applyCodexQuick(port int, accessKey string) error {
 	providerBlock, blockOK := extractNamedTomlBlock(configContent, "model_providers.ccx")
 	openaiBaseURL, obOK := extractTopLevelTomlString(configContent, "openai_base_url")
 	apiKey, keyOK := authData["OPENAI_API_KEY"].(string)
+	authMode, authModeOK := authData["auth_mode"].(string)
 	state := CodexProxyState{
 		Version:               stateVersion,
 		ConfigPath:            configPath,
@@ -259,6 +261,8 @@ func (s *Service) applyCodexQuick(port int, accessKey string) error {
 		OriginalProviderBlock: optionalString(providerBlock, blockOK),
 		OriginalOpenAIAPIKey:  optionalString(apiKey, keyOK),
 		OriginalOpenAIBaseURL: optionalString(openaiBaseURL, obOK),
+		OriginalAuthMode:      optionalString(authMode, authModeOK),
+		AuthModeRecorded:      true,
 		InjectedBaseURL:       codexBaseURL(port),
 		InjectedAPIKey:        accessKey,
 	}
@@ -299,6 +303,7 @@ func (s *Service) applyCodexPlugin(port int, accessKey string) error {
 	providerBlock, blockOK := extractNamedTomlBlock(configContent, "model_providers.ccx")
 	openaiBaseURL, obOK := extractTopLevelTomlString(configContent, "openai_base_url")
 	apiKey, keyOK := authData["OPENAI_API_KEY"].(string)
+	authMode, authModeOK := authData["auth_mode"].(string)
 	state := CodexProxyState{
 		Version:               stateVersion,
 		ConfigPath:            configPath,
@@ -309,6 +314,8 @@ func (s *Service) applyCodexPlugin(port int, accessKey string) error {
 		OriginalProviderBlock: optionalString(providerBlock, blockOK),
 		OriginalOpenAIAPIKey:  optionalString(apiKey, keyOK),
 		OriginalOpenAIBaseURL: optionalString(openaiBaseURL, obOK),
+		OriginalAuthMode:      optionalString(authMode, authModeOK),
+		AuthModeRecorded:      true,
 		InjectedProvider:      ProviderCCX,
 		InjectedBaseURL:       codexBaseURL(port),
 		InjectedAPIKey:        accessKey,
@@ -429,6 +436,7 @@ func (s *Service) applyCodexThirdParty(provider, baseURL, apiKey string) error {
 	modelProvider, mpOK := extractTopLevelTomlString(configContent, "model_provider")
 	providerBlock, blockOK := extractNamedTomlBlock(configContent, "model_providers.ccx")
 	openaiKey, keyOK := authData["OPENAI_API_KEY"].(string)
+	authMode, authModeOK := authData["auth_mode"].(string)
 	state := CodexProxyState{
 		Version:               stateVersion,
 		ConfigPath:            configPath,
@@ -438,6 +446,8 @@ func (s *Service) applyCodexThirdParty(provider, baseURL, apiKey string) error {
 		OriginalModelProvider: optionalString(modelProvider, mpOK),
 		OriginalProviderBlock: optionalString(providerBlock, blockOK),
 		OriginalOpenAIAPIKey:  optionalString(openaiKey, keyOK),
+		OriginalAuthMode:      optionalString(authMode, authModeOK),
+		AuthModeRecorded:      true,
 		InjectedProvider:      provider,
 		InjectedBaseURL:       baseURL,
 	}
@@ -531,6 +541,7 @@ func (s *Service) applyCodexThirdPartyQuick(provider, baseURL, apiKey string) er
 	providerBlock, blockOK := extractNamedTomlBlock(configContent, "model_providers.ccx")
 	openaiBaseURL, obOK := extractTopLevelTomlString(configContent, "openai_base_url")
 	openaiKey, keyOK := authData["OPENAI_API_KEY"].(string)
+	authMode, authModeOK := authData["auth_mode"].(string)
 	state := CodexProxyState{
 		Version:               stateVersion,
 		ConfigPath:            configPath,
@@ -541,6 +552,8 @@ func (s *Service) applyCodexThirdPartyQuick(provider, baseURL, apiKey string) er
 		OriginalProviderBlock: optionalString(providerBlock, blockOK),
 		OriginalOpenAIAPIKey:  optionalString(openaiKey, keyOK),
 		OriginalOpenAIBaseURL: optionalString(openaiBaseURL, obOK),
+		OriginalAuthMode:      optionalString(authMode, authModeOK),
+		AuthModeRecorded:      true,
 		ThirdPartyQuickMode:   true,
 		InjectedProvider:      provider,
 		InjectedBaseURL:       baseURL,
@@ -609,6 +622,11 @@ func (s *Service) restoreCodex() error {
 			return err
 		}
 		restoreStringField(authData, "OPENAI_API_KEY", state.OriginalOpenAIAPIKey)
+		if !restoreCodexAuthMode(authData, state) {
+			// 旧版状态文件没有记录原 auth_mode：此时文件里通常是 Apply 写入的 apikey，原值已无法找回。
+			// 保持现状比盲目删除或猜测更安全，用户如需切回 ChatGPT 登录可在 Codex 中重新登录。
+			log.Printf("[Desktop-AgentConfig] Codex 状态文件未记录原 auth_mode，还原时保留当前认证方式: %s", state.AuthPath)
+		}
 		if err := writeJSONAtomic(state.AuthPath, authData); err != nil {
 			return err
 		}
@@ -616,6 +634,16 @@ func (s *Service) restoreCodex() error {
 		return err
 	}
 	return os.Remove(s.codexStatePath())
+}
+
+// restoreCodexAuthMode 按状态记录还原 auth.json 的 auth_mode，返回是否执行了还原。
+// OriginalAuthMode 为 nil 表示原文件没有该字段，还原时删除；旧版状态没有记录时不做改动。
+func restoreCodexAuthMode(authData map[string]any, state CodexProxyState) bool {
+	if !state.AuthModeRecorded {
+		return false
+	}
+	restoreStringField(authData, "auth_mode", state.OriginalAuthMode)
+	return true
 }
 
 func (s *Service) readCodexState() (CodexProxyState, bool) {

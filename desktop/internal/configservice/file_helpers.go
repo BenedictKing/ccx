@@ -3,8 +3,9 @@ package configservice
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"strings"
+
+	"github.com/BenedictKing/ccx/desktop/internal/atomicfile"
 )
 
 func readJSONMap(path string) (map[string]any, bool, error) {
@@ -79,29 +80,7 @@ func writeBytesAtomic(path string, content []byte) error {
 }
 
 func writeBytesAtomicWithMode(path string, content []byte, mode os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	tmpPath := tmp.Name()
-	defer func() { _ = os.Remove(tmpPath) }()
-	if mode != 0 {
-		if err := tmp.Chmod(mode); err != nil {
-			_ = tmp.Close()
-			return err
-		}
-	}
-	if _, err := tmp.Write(content); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpPath, path)
+	return atomicfile.Write(path, content, mode)
 }
 
 func getNestedString(data map[string]any, keys ...string) (string, bool) {

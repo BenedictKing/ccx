@@ -312,6 +312,8 @@ func (s *Service) previewRestoreCodex() (ConfigDiffResult, error) {
 		}
 		restoredAuth := copyJSONMap(authData)
 		restoreStringField(restoredAuth, "OPENAI_API_KEY", state.OriginalOpenAIAPIKey)
+		// 与 restoreCodex 保持一致：只有状态里记录了原值时才还原 auth_mode。
+		restoreCodexAuthMode(restoredAuth, state)
 		files = append(files, computeJSONDiffWithMask(state.AuthPath, authData, restoredAuth, "OPENAI_API_KEY"))
 	} else {
 		authData, _, _ := readJSONMap(state.AuthPath)

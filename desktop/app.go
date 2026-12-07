@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/BenedictKing/ccx/desktop/internal/atomicfile"
 	"github.com/BenedictKing/ccx/desktop/internal/backend"
 	"github.com/BenedictKing/ccx/desktop/internal/channelpreset"
 	"github.com/BenedictKing/ccx/desktop/internal/configservice"
@@ -175,12 +176,11 @@ func (s *DesktopService) GetEnvFile() (EnvFileState, error) {
 	return EnvFileState{Path: path, Content: string(content), Exists: true}, nil
 }
 
+// SaveEnvFile 保存数据目录下的 .env。使用同目录临时文件加 rename 的原子写入并保留原文件权限，
+// 避免写入中断时留下被截断的配置文件。
 func (s *DesktopService) SaveEnvFile(content string) error {
 	path := filepath.Join(s.manager.DataDir(), ".env")
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, []byte(content), 0o600)
+	return atomicfile.WritePreservingMode(path, []byte(content), 0o600)
 }
 
 // DetectEditors 返回系统上可用的文本编辑器列表。
@@ -274,7 +274,7 @@ func (s *DesktopService) GetAgentConfigStatus(platform string) (configservice.Ag
 	if s.configService == nil {
 		return configservice.AgentConfigStatus{}, fmt.Errorf("配置服务未初始化")
 	}
-	return s.configService.GetStatus(platform, s.manager.ReadConfiguredPort())
+	return s.configService.GetStatus(platform, s.manager.EffectivePort())
 }
 
 func (s *DesktopService) ApplyAgentConfig(req configservice.ApplyAgentConfigRequest) error {
@@ -299,7 +299,7 @@ func (s *DesktopService) ApplyAgentConfig(req configservice.ApplyAgentConfigRequ
 			return err
 		}
 	}
-	return s.configService.Apply(req, s.manager.ReadConfiguredPort(), key)
+	return s.configService.Apply(req, s.manager.EffectivePort(), key)
 }
 
 func (s *DesktopService) PreviewAgentConfigDiff(req configservice.ApplyAgentConfigRequest) (configservice.ConfigDiffResult, error) {
@@ -314,7 +314,7 @@ func (s *DesktopService) PreviewAgentConfigDiff(req configservice.ApplyAgentConf
 	if platform == configservice.PlatformCodex || platform == configservice.PlatformOpenCode || (platform == configservice.PlatformClaude && (req.Provider == "" || req.Provider == configservice.ProviderCCX)) {
 		key, _ = s.manager.ReadProxyAccessKey()
 	}
-	return s.configService.PreviewApply(req, s.manager.ReadConfiguredPort(), key)
+	return s.configService.PreviewApply(req, s.manager.EffectivePort(), key)
 }
 
 func (s *DesktopService) PreviewRestoreConfigDiff(platform string) (configservice.ConfigDiffResult, error) {

@@ -145,10 +145,15 @@ type CodexProxyState struct {
 	OriginalProviderBlock *string `json:"originalProviderBlock,omitempty"`
 	OriginalOpenAIAPIKey  *string `json:"originalOpenaiApiKey,omitempty"`
 	OriginalOpenAIBaseURL *string `json:"originalOpenaiBaseUrl,omitempty"`
-	InjectedProvider      string  `json:"injectedProvider,omitempty"`
-	InjectedBaseURL       string  `json:"injectedBaseUrl"`
-	InjectedAPIKey        string  `json:"injectedApiKey"`
-	ThirdPartyQuickMode   bool    `json:"thirdPartyQuickMode,omitempty"`
+	// OriginalAuthMode 记录 Apply 改写前的 auth_mode；nil 表示原文件没有该字段。
+	OriginalAuthMode *string `json:"originalAuthMode,omitempty"`
+	// AuthModeRecorded 表示 OriginalAuthMode 可信。旧版状态文件没有该标记，
+	// Restore 时不改动当前 auth_mode。
+	AuthModeRecorded    bool   `json:"authModeRecorded,omitempty"`
+	InjectedProvider    string `json:"injectedProvider,omitempty"`
+	InjectedBaseURL     string `json:"injectedBaseUrl"`
+	InjectedAPIKey      string `json:"injectedApiKey"`
+	ThirdPartyQuickMode bool   `json:"thirdPartyQuickMode,omitempty"`
 }
 
 type DiffLine struct {

@@ -26,8 +26,10 @@ import (
 )
 
 const (
-	defaultPort = 3688
-	maxLogLines = 500
+	defaultPort           = 3688
+	maxLogLines           = 500
+	defaultStopGrace      = 5 * time.Second
+	forceKillExitWaitTime = 2 * time.Second
 )
 
 type Options struct {
@@ -51,20 +53,21 @@ type Status struct {
 }
 
 type Manager struct {
-	mu         sync.Mutex
-	rootDir    string
-	dataDir    string
-	port       int
-	binaryPath string
-	cmd        *exec.Cmd
-	done       chan error
-	starting   bool
-	startDone  chan struct{}
-	startErr   error
-	attached   bool
-	lastError  string
-	logs       []string
-	client     *http.Client
+	mu              sync.Mutex
+	rootDir         string
+	dataDir         string
+	port            int
+	binaryPath      string
+	cmd             *exec.Cmd
+	done            chan error
+	starting        bool
+	startDone       chan struct{}
+	startErr        error
+	attached        bool
+	lastError       string
+	logs            []string
+	client          *http.Client
+	stopGracePeriod time.Duration
 }
 
 func NewManager(options Options) *Manager {
@@ -85,9 +88,10 @@ func NewManager(options Options) *Manager {
 		port = envPort
 	}
 	m := &Manager{
-		rootDir: rootDir,
-		dataDir: dataDir,
-		port:    port,
+		rootDir:         rootDir,
+		dataDir:         dataDir,
+		port:            port,
+		stopGracePeriod: defaultStopGrace,
 		client: &http.Client{
 			Timeout: 900 * time.Millisecond,
 			Transport: &http.Transport{
@@ -103,20 +107,10 @@ func NewManager(options Options) *Manager {
 }
 
 func (m *Manager) Start(ctx context.Context) error {
+	ctx = m.ensureContext(ctx)
 	m.mu.Lock()
-	if m.cmd != nil && m.cmd.Process != nil {
-		m.mu.Unlock()
-		return nil
-	}
-	if m.attached {
-		if _, err := m.fetchHealth(ctx, m.port); err == nil {
-			m.mu.Unlock()
-			return nil
-		}
-		m.attached = false
-		m.addLogLocked("[Desktop-Backend] 外部 CCX 实例不可用，准备重新启动")
-	}
 	if m.starting {
+		// 已有启动流程在等待健康检查：跟随等待它的结果，避免服务可用前就返回成功。
 		wait := m.startDone
 		m.mu.Unlock()
 		if wait == nil {
@@ -131,6 +125,18 @@ func (m *Manager) Start(ctx context.Context) error {
 			m.mu.Unlock()
 			return err
 		}
+	}
+	if m.cmd != nil && m.cmd.Process != nil {
+		m.mu.Unlock()
+		return nil
+	}
+	if m.attached {
+		if _, err := m.fetchHealth(ctx, m.port); err == nil {
+			m.mu.Unlock()
+			return nil
+		}
+		m.attached = false
+		m.addLogLocked("[Desktop-Backend] 外部 CCX 实例不可用，准备重新启动")
 	}
 	done := make(chan struct{})
 	m.starting = true
@@ -172,16 +178,22 @@ func (m *Manager) doStart(ctx context.Context) error {
 
 	// 优先使用 .env 中用户配置的端口
 	envPath := filepath.Join(m.dataDir, ".env")
-	if preferredPort, err := readPortFromEnvFile(envPath); err == nil && preferredPort > 0 {
-		m.mu.Lock()
-		m.port = preferredPort
-		m.mu.Unlock()
+	m.mu.Lock()
+	preferredPort := m.port
+	if envPort, err := readPortFromEnvFile(envPath); err == nil && envPort > 0 {
+		preferredPort = envPort
+		m.port = envPort
 	}
+	m.mu.Unlock()
 
 	port, err := m.selectPort(ctx)
 	if err != nil {
 		m.recordStartError(err)
 		return err
+	}
+	if port != preferredPort {
+		// 端口回退不算启动失败，但必须留下日志，便于排查客户端连不上配置端口的问题。
+		m.appendLog(fmt.Sprintf("[Desktop-Backend] 配置端口 %d 不可用，已回退到端口 %d", preferredPort, port))
 	}
 
 	cmd := exec.Command(binaryPath)
@@ -241,17 +253,19 @@ func (m *Manager) doStart(ctx context.Context) error {
 }
 
 func (m *Manager) Stop(ctx context.Context) error {
+	ctx = m.ensureContext(ctx)
 	m.mu.Lock()
 	cmd := m.cmd
 	done := m.done
 	attached := m.attached
+	port := m.port
 	m.mu.Unlock()
 	if attached {
 		return fmt.Errorf("当前 CCX 实例由外部进程托管，无法通过桌面外壳停止")
 	}
 	if cmd == nil || cmd.Process == nil {
-		if _, err := m.fetchHealth(ctx, m.port); err == nil {
-			return fmt.Errorf("当前端口 %d 上的 CCX 由外部进程托管，无法通过桌面外壳停止", m.port)
+		if _, err := m.fetchHealth(ctx, port); err == nil {
+			return fmt.Errorf("当前端口 %d 上的 CCX 由外部进程托管，无法通过桌面外壳停止", port)
 		}
 		return nil
 	}
@@ -261,22 +275,34 @@ func (m *Manager) Stop(ctx context.Context) error {
 		m.setError(err)
 	}
 
+	// 三条返回路径都保证进程引用已被清理，Restart 随后的 Start 不会把旧进程当作仍在运行。
 	select {
+	case <-done:
+		return nil
 	case <-ctx.Done():
 		_ = cmd.Process.Kill()
+		m.awaitProcessExit(cmd, done)
 		return ctx.Err()
-	case <-time.After(5 * time.Second):
+	case <-time.After(m.stopGracePeriod):
 		m.appendLog("[Desktop-Backend] 优雅停止超时，强制结束进程")
 		_ = cmd.Process.Kill()
+		m.awaitProcessExit(cmd, done)
+		return nil
+	}
+}
+
+// awaitProcessExit 在强杀进程后等待 waitProcess 完成清理。
+// 极端情况下进程仍未退出时由这里兜底清理引用，保证 Stop 返回后不残留已失效的 cmd。
+func (m *Manager) awaitProcessExit(cmd *exec.Cmd, done chan error) {
+	select {
+	case <-done:
+	case <-time.After(forceKillExitWaitTime):
 		m.mu.Lock()
 		if m.cmd == cmd {
 			m.cmd = nil
 			m.done = nil
 		}
 		m.mu.Unlock()
-		return nil
-	case <-done:
-		return nil
 	}
 }
 
@@ -297,9 +323,11 @@ func (m *Manager) ensureContext(ctx context.Context) context.Context {
 func (m *Manager) Status(ctx context.Context) Status {
 	ctx = m.ensureContext(ctx)
 	m.mu.Lock()
+	processAlive := m.processAliveLocked()
 	status := Status{
-		Running:    m.isRunningLocked(),
-		Starting:   m.starting,
+		// 进程已创建不等于服务可用：健康检查通过前不报告 running，先按启动中展示。
+		Running:    false,
+		Starting:   m.starting || processAlive,
 		Attached:   m.attached,
 		Port:       m.port,
 		URL:        m.urlLocked(),
@@ -316,6 +344,7 @@ func (m *Manager) Status(ctx context.Context) Status {
 	if health, err := m.fetchHealth(ctx, status.Port); err == nil {
 		status.Health = health
 		status.Running = true
+		status.Starting = false
 		status.LastError = ""
 		if status.PID == 0 {
 			status.Attached = true
@@ -328,7 +357,8 @@ func (m *Manager) Status(ctx context.Context) Status {
 		if m.attached && m.cmd == nil {
 			m.attached = false
 			status.Attached = false
-			status.Running = false
+			// 外部实例已不可达且没有托管进程，不再按启动中展示。
+			status.Starting = m.starting
 			m.addLogLocked("[Desktop-Backend] 外部 CCX 实例已不可达，清除附着状态")
 		}
 		m.mu.Unlock()
@@ -354,6 +384,8 @@ func (m *Manager) DataDir() string {
 	return m.dataDir
 }
 
+// CurrentPort 返回 Manager 当前记录的端口：服务运行时是实际监听端口，
+// 未运行时是 .env 配置端口或默认端口。
 func (m *Manager) CurrentPort() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -368,6 +400,24 @@ func (m *Manager) ReadConfiguredPort() int {
 	m.mu.Unlock()
 	if p, err := readPortFromEnvFile(filepath.Join(dataDir, ".env")); err == nil && p > 0 {
 		return p
+	}
+	return port
+}
+
+// EffectivePort 返回 Agent 配置等下游应使用的服务端口。
+// 进程已启动或已附着到外部健康实例时返回实际监听端口：配置端口被占用时 Manager 会回退到后续端口，
+// 继续使用配置端口会让 Agent 指向没有监听的地址。服务未运行时回退到 .env 配置的端口，
+// 保证未启动时也能预览并写入目标配置。
+func (m *Manager) EffectivePort() int {
+	m.mu.Lock()
+	active := m.attached || m.processAliveLocked()
+	port := m.port
+	dataDir := m.dataDir
+	m.mu.Unlock()
+	if !active {
+		if p, err := readPortFromEnvFile(filepath.Join(dataDir, ".env")); err == nil && p > 0 {
+			return p
+		}
 	}
 	return port
 }
@@ -567,21 +617,22 @@ func (m *Manager) recordStartError(err error) {
 
 func (m *Manager) waitProcess(cmd *exec.Cmd, done chan error) {
 	err := cmd.Wait()
+	m.mu.Lock()
+	if m.cmd == cmd {
+		// 先清理进程引用再通知等待方：Stop 以 done 判断停止完成，
+		// 若先通知后清理，Restart 中的 Start 可能把已退出的旧进程当作仍在运行而直接返回。
+		m.cmd = nil
+		m.done = nil
+		if err != nil && !strings.Contains(err.Error(), "signal") {
+			m.lastError = err.Error()
+			m.addLogLocked("[Desktop-Backend] CCX 进程退出: " + err.Error())
+		} else {
+			m.addLogLocked("[Desktop-Backend] CCX 进程已退出")
+		}
+	}
+	m.mu.Unlock()
 	done <- err
 	close(done)
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.cmd != cmd {
-		return
-	}
-	m.cmd = nil
-	m.done = nil
-	if err != nil && !strings.Contains(err.Error(), "signal") {
-		m.lastError = err.Error()
-		m.addLogLocked("[Desktop-Backend] CCX 进程退出: " + err.Error())
-		return
-	}
-	m.addLogLocked("[Desktop-Backend] CCX 进程已退出")
 }
 
 func (m *Manager) scanLogs(stream string, pipe io.Reader) {
@@ -618,10 +669,8 @@ func (m *Manager) setError(err error) {
 	m.addLogLocked("[Desktop-Backend] " + err.Error())
 }
 
-func (m *Manager) isRunningLocked() bool {
-	if m.attached {
-		return true
-	}
+// processAliveLocked 判断本 Manager 托管的进程是否仍登记在册，不代表健康检查已通过。
+func (m *Manager) processAliveLocked() bool {
 	return m.cmd != nil && m.cmd.Process != nil
 }
 
