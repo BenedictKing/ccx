@@ -914,6 +914,11 @@ func TestUpstreamRetryAfterUsesCredentialQuotaFor429(t *testing.T) {
 				} else if cooling, _ := scoped.InCooldown(time.Now()); !cooling {
 					t.Fatalf("scope %s should still be in cooldown", scope)
 				}
+				// 周期用量上限同时按 usage_limit 拉黑该 Key，渠道列表据此可见。
+				disabled := cm.GetConfig().Upstream[0].DisabledAPIKeys
+				if len(disabled) != 1 || disabled[0].Key != "sk-first" || disabled[0].Reason != BlacklistReasonUsageLimit {
+					t.Fatalf("disabled keys = %+v, want sk-first usage_limit", disabled)
+				}
 			}
 		})
 	}

@@ -150,17 +150,25 @@ func (s *ChannelScheduler) scheduledRecoveryKinds() []ChannelKind {
 	return []ChannelKind{ChannelKindMessages, ChannelKindResponses, ChannelKindGemini, ChannelKindChat, ChannelKindImages, ChannelKindVectors}
 }
 
+type channelKeyRestorer func(cm *config.ConfigManager, apiType string, index int, observed config.UpstreamConfig, now time.Time) (config.ScheduledKeyRecovery, error)
+
 func (s *ChannelScheduler) restoreScheduledKeysForKind(kind ChannelKind, now time.Time) ([]ScheduledRecoveryResult, error) {
+	return s.restoreKeysForKind(kind, now, (*config.ConfigManager).RestoreScheduledChannelKeys, func(upstream config.UpstreamConfig) bool {
+		return len(upstream.DisabledAPIKeys) > 0 || len(upstream.DisabledKeyModels) > 0
+	})
+}
+
+func (s *ChannelScheduler) restoreKeysForKind(kind ChannelKind, now time.Time, restore channelKeyRestorer, candidate func(config.UpstreamConfig) bool) ([]ScheduledRecoveryResult, error) {
 	cfg := s.configManager.GetConfig()
 	upstreams := config.UpstreamsForProtocol(cfg, string(kind))
 	metricsManager := s.getMetricsManager(kind)
 	apiType := kindAPIType(kind)
 	var results []ScheduledRecoveryResult
 	for idx, upstream := range upstreams {
-		if upstream.Status == "disabled" || (len(upstream.DisabledAPIKeys) == 0 && len(upstream.DisabledKeyModels) == 0) {
+		if upstream.Status == "disabled" || !candidate(upstream) {
 			continue
 		}
-		recovery, err := s.configManager.RestoreScheduledChannelKeys(apiType, idx, upstream, now)
+		recovery, err := restore(s.configManager, apiType, idx, upstream, now)
 		if err != nil {
 			return nil, err
 		}
@@ -186,6 +194,28 @@ func (s *ChannelScheduler) RunScheduledRecoveries(now time.Time) ([]ScheduledRec
 	results := make([]ScheduledRecoveryResult, 0)
 	for _, kind := range s.scheduledRecoveryKinds() {
 		kindResults, err := s.restoreScheduledKeysForKind(kind, now.UTC())
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, kindResults...)
+	}
+	return results, nil
+}
+
+// RunDueUsageLimitRecoveries 恢复已到上游重置时间的周期用量上限 Key。
+// 由恢复循环每分钟调用，与 UTC 槽位扫描互不影响检查点。
+func (s *ChannelScheduler) RunDueUsageLimitRecoveries(now time.Time) ([]ScheduledRecoveryResult, error) {
+	results := make([]ScheduledRecoveryResult, 0)
+	hasDue := func(upstream config.UpstreamConfig) bool {
+		for _, dk := range upstream.DisabledAPIKeys {
+			if dk.DueForUsageLimitRecovery(now) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, kind := range s.scheduledRecoveryKinds() {
+		kindResults, err := s.restoreKeysForKind(kind, now.UTC(), (*config.ConfigManager).RestoreDueUsageLimitKeys, hasDue)
 		if err != nil {
 			return nil, err
 		}

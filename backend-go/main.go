@@ -543,7 +543,7 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	// 启动 loadShed 后台 reaper（30s 推进到期状态）
 	channelScheduler.Start()
 
-	stopScheduledRecovery := startScheduledRecoveryLoop(paths.ScheduledRecoveryStatePath, channelScheduler.RunScheduledRecoveries)
+	stopScheduledRecovery := startScheduledRecoveryLoop(paths.ScheduledRecoveryStatePath, channelScheduler.RunScheduledRecoveries, channelScheduler.RunDueUsageLimitRecoveries)
 
 	// 设置 Gin 模式
 	if envCfg.IsProduction() {

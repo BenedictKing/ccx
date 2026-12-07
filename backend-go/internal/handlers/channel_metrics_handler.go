@@ -624,8 +624,15 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 			channels[i] = channel
 		}
 
-		// 2. 构建 metrics 数据
+		// 2. 构建 metrics 数据（附带 Key 级运行态限制，供编排列表区分可调度 Key）
 		metricsResult := buildChannelMetricsResult(metricsManager, upstreams, kind, true)
+		now := time.Now()
+		for i, upstream := range upstreams {
+			metricsResult[i]["keyStates"] = sch.KeyRuntimeStates(kind, upstream, now)
+			if until, cooling := sch.ChannelCooldownUntil(kind, upstream.ChannelUID, now); cooling {
+				metricsResult[i]["cooldownUntil"] = until.Format(time.RFC3339)
+			}
+		}
 
 		// 3. 构建 stats 数据
 		stats := gin.H{

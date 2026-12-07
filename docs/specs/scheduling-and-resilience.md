@@ -85,6 +85,8 @@
 - 手动暂停/恢复、自动拉黑、Key×模型限制和 quota group×模型限制是不同状态，不得用一个布尔值互相覆盖。
 - 自动定时恢复在 UTC 每日 00:00:01、08:00:01、16:00:01 扫描六类渠道；`disabled` 渠道跳过，Key×模型到期限制独立清理。
 - 整 Key 只恢复允许自动恢复的原因，并尊重显式 `recoverAt`；无该时间时，禁用不足 1 小时不恢复。满足条件且渠道因无 Key 而 suspended 时可重新激活。
+- 周期用量上限：错误正文命中“使用上限/用量上限”或英文 `usage limit` 且带达到/超出/耗尽语义（不含速率、频率、并发等短时限流措辞）时按 `usage_limit` 拉黑整 Key，与余额同受 `autoBlacklistBalance` 约束。正文中“重置/reset”附近的 `YYYY-MM-DD HH:MM[:SS]` 解析为 `recoverAt`：带时区按原时区，不带时区按 UTC+8（已知上游智谱以北京时间输出）；早于当前或超过 32 天视为无效。没有有效重置时间时不写 `recoverAt`，沿用三槽位+最小 1 小时规则。
+- 带上游 `recoverAt` 的 `usage_limit` Key 由恢复循环每分钟检查，到点即恢复，不等待 UTC 槽位；该精确恢复只处理整 Key，不清理 Key×模型限制，不推进槽位检查点，恢复后同样只把 open 的 Key 转 half-open。共享 quota group 的同组其他 Key 不连带拉黑，期内由组冷却避让，冷却到期后各自命中再各自拉黑。
 - 定时恢复提交成功后，只把熔断状态为 `open` 的 Key 转为 half-open 等待探针验证；`closed` 或没有熔断记录的 Key 保持原状，不强制进入只放行单个探针的 half-open。已在 half-open 的 Key 不重置其探测进度。
 - `scheduled_recovery_state.json` 保存最近成功检查的 UTC 时间。首次启动只建立检查点。启动、槽位定时器和分钟兜底均按实际处理时刻检查，只补跑上次检查后最近的槽位。延迟送达的 tick 或系统时钟回拨不能回退检查点，也不能重跑已成功的槽位。恢复执行失败保留原检查点，下次唤醒时重试。
 - 手动 Resume 只恢复其职责范围内的渠道和运行状态，不应复活人工删除、明确排除的站点分组或仍处永久限制的对象。渠道级 Resume（`POST /api/{type}/channels/:id/resume`）重置熔断指标，并只恢复余额、配额等允许自动恢复的原因被拉黑的 Key；人工暂停的 Key、鉴权失败、权限错误和 `remote_token_deleted` 不在此恢复，需在 Key 管理中逐个处理。
@@ -106,6 +108,7 @@
 | 限流水位与响应头               | 50%/30%+5 分钟状态正确，冷却不缩短且最长 1 小时，取消排队及时退出。   |
 | 提交后断流和取消               | 不拼流、不继续重试，终态不被误记成功。                                |
 | 定时恢复                       | 三个 UTC 槽位、错过补跑、recoverAt、最小 1 小时和失败检查点行为正确；恢复后仅 `open` 的 Key 转 half-open，`closed` Key 不变。 |
+| 周期用量上限                   | 智谱 1308 与 Kimi 周限额按 `usage_limit` 拉黑，速率/频率限流不拉黑；正文重置时间成为 `recoverAt`，到点后一分钟内恢复；无重置时间走槽位。 |
 
 调度测试至少同时覆盖四文本 HTTP、Responses WS、Images 和 Vectors 的共用边界，使用可控时钟及本地假上游验证真实发送次数。
 
@@ -114,6 +117,7 @@
 - 定时恢复的原子写入和旧时间戳兼容见 `config/scheduled_key_recovery.go` 及对应测试。配置重载按 UID 保留并发计数见 `backend-go/rate_limit_config_test.go`，等待顺序、超时和取消见 `ratelimit/limiter_test.go`。Messages 多地址的凭证和模型限制回归见 `handlers/messages/handler_response_matrix_test.go`。
 
 - 候选过滤与选择：`backend-go/internal/scheduler/select.go`及 `channel_scheduler_test.go`。
+- 周期用量上限：识别见 `common/failover_usage_limit.go` 的 `isUsageLimitMessage`（`ShouldBlacklistKey` 与流内 `DetectStreamBlacklistError` 共用），重置时间解析复用 `utils/quota_reset.go` 的 `ExtractQuotaRecoverAt`（不带时区按 UTC+8），回归见 `failover_usage_limit_test.go`、`utils/quota_reset_test.go` 及 `upstream_failover_test.go` 的智谱 1308 假上游；拉黑写入见 `config.BlacklistKeyUntil`（`usage_limit_recovery_test.go`）；精确恢复见 `config/scheduled_key_recovery.go` 的 `RestoreDueUsageLimitKeys`、`scheduler/recovery.go` 的 `RunDueUsageLimitRecoveries`，循环接入见 `backend-go/recovery_checkpoint.go`。
 - 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。网关循环、检查点和延迟 tick 回归见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`。恢复后仅 open 的 Key 转 half-open 见 `transitions/recovery.go`、`transitions/recovery_test.go` 及 `metrics` 的 `MoveKeyToHalfOpenIfOpen`。
 - 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。
 - 熔断：`metrics/channel_metrics_circuit.go`、`channel_metrics_circuit_breaker_test.go`。

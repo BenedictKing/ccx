@@ -389,7 +389,7 @@
                 {{ dk.key.length > 20 ? dk.key.slice(0, 8) + '***' + dk.key.slice(-5) : dk.key }}
               </v-list-item-title>
               <v-list-item-subtitle class="d-flex align-center ga-1">
-                <v-chip size="x-small" :color="dk.reason === 'insufficient_balance' ? 'warning' : 'error'" variant="tonal">
+                <v-chip size="x-small" :color="isAutoRecoverableDisabledReason(dk.reason) ? 'warning' : 'error'" variant="tonal">
                   {{ t(getDisabledKeyLabel(dk.reason)) }}
                 </v-chip>
                 <span class="text-caption">{{ new Date(dk.disabledAt).toLocaleDateString() }}</span>
@@ -477,6 +477,7 @@ import { useI18n } from '../../i18n'
 import { ApiService } from '../../services/api'
 import type { APIKeyConfig } from '../../services/api-types'
 import { maskApiKey } from '../../utils/apiKeyMask'
+import { disabledKeyReasonLabelKey, isAutoRecoverableDisabledReason } from '../../utils/channelApiKeys'
 
 interface KeyModelsStatus {
   loading?: boolean
@@ -735,14 +736,7 @@ const copyKey = (key: string, index: number) => {
   }, 2000)
 }
 
-const getDisabledKeyLabel = (reason: string) => {
-  const map: Record<string, string> = {
-    'insufficient_balance': 'channelCard.blacklistReason.insufficient_balance',
-    'unauthorized': 'channelCard.blacklistReason.authentication_error',
-    'invalid': 'channelCard.blacklistReason.invalid',
-  }
-  return (map[reason] || 'channelCard.blacklistReason.unknown') as any
-}
+const getDisabledKeyLabel = (reason: string) => disabledKeyReasonLabelKey(reason) as any
 </script>
 
 <style scoped>

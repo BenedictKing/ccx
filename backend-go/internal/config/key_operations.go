@@ -92,7 +92,7 @@ func (cm *ConfigManager) observeKeyOperationLocked(apiType string, index int, ke
 
 func keyOperationReason(reason string) string {
 	switch reason {
-	case "insufficient_balance", "unauthorized", "invalid", "unavailable", "rate_limited", "authentication_error", "permission_error", "remote_token_deleted":
+	case "insufficient_balance", DisabledReasonUsageLimit, "unauthorized", "invalid", "unavailable", "rate_limited", "authentication_error", "permission_error", "remote_token_deleted":
 		return reason
 	case "":
 		return ""

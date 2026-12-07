@@ -183,22 +183,22 @@ func TestShouldBlacklistKey_BalanceMessages(t *testing.T) {
 			},
 		},
 		{
-			name:       "429 top level usage limit exceeded code should blacklist as insufficient balance",
+			name:       "429 top level usage limit exceeded code should blacklist as usage limit",
 			statusCode: 429,
 			body:       `{"code":"USAGE_LIMIT_EXCEEDED","message":"error: code=429 reason=\"DAILY_LIMIT_EXCEEDED\" message=\"daily usage limit exceeded\" metadata=map[]"}`,
 			want: BlacklistResult{
 				ShouldBlacklist: true,
-				Reason:          "insufficient_balance",
+				Reason:          BlacklistReasonUsageLimit,
 				Message:         "error: code=429 reason=\"DAILY_LIMIT_EXCEEDED\" message=\"daily usage limit exceeded\" metadata=map[]",
 			},
 		},
 		{
-			name:       "429 nested daily limit exceeded code should blacklist as insufficient balance",
+			name:       "429 nested daily limit exceeded code should blacklist as usage limit",
 			statusCode: 429,
 			body:       `{"error":{"code":"DAILY_LIMIT_EXCEEDED","message":"daily usage limit exceeded"}}`,
 			want: BlacklistResult{
 				ShouldBlacklist: true,
-				Reason:          "insufficient_balance",
+				Reason:          BlacklistReasonUsageLimit,
 				Message:         "daily usage limit exceeded",
 			},
 		},

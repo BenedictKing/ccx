@@ -7,13 +7,17 @@ import (
 	"github.com/BenedictKing/ccx/internal/scheduler"
 )
 
-func startScheduledRecoveryLoop(statePath string, recoverKeys func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)) func() {
+type keyRecoveryFunc func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)
+
+// startScheduledRecoveryLoop 启动 UTC 槽位恢复；recoverDue（可选）在每次唤醒（启动及每分钟）时
+// 恢复已到上游重置时间的周期用量上限 Key，不读写槽位检查点。
+func startScheduledRecoveryLoop(statePath string, recoverKeys keyRecoveryFunc, recoverDue keyRecoveryFunc) func() {
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
 		fallback := time.NewTicker(time.Minute)
 		defer fallback.Stop()
-		runScheduledRecoveryLoop(stop, fallback.C, statePath, recoverKeys)
+		runScheduledRecoveryLoop(stop, fallback.C, statePath, recoverKeys, recoverDue)
 	}()
 	return func() {
 		close(stop)
@@ -21,13 +25,20 @@ func startScheduledRecoveryLoop(statePath string, recoverKeys func(time.Time) ([
 	}
 }
 
-func runScheduledRecoveryLoop(stop <-chan struct{}, fallback <-chan time.Time, statePath string, recoverKeys func(time.Time) ([]scheduler.ScheduledRecoveryResult, error)) {
+func runScheduledRecoveryLoop(stop <-chan struct{}, fallback <-chan time.Time, statePath string, recoverKeys keyRecoveryFunc, recoverDue keyRecoveryFunc) {
 	lastCheck, err := loadScheduledRecoveryLastCheck(statePath)
 	if err != nil {
 		log.Printf("[Scheduler-Recovery] 警告: 读取恢复检查时间失败: %v", err)
 		lastCheck = time.Time{}
 	}
 	check := func(now time.Time) {
+		if recoverDue != nil {
+			if results, err := recoverDue(now); err != nil {
+				log.Printf("[Scheduler-Recovery] 警告: 用量上限到点恢复失败，下一分钟重试: %v", err)
+			} else if len(results) > 0 {
+				logRecoveryResults("用量上限到点恢复", results)
+			}
+		}
 		if !now.After(lastCheck) {
 			return
 		}
@@ -74,6 +85,10 @@ func logScheduledRecoveryResults(results []scheduler.ScheduledRecoveryResult) {
 		log.Printf("[Scheduler-Recovery] UTC 自动恢复完成，本轮无可恢复 key")
 		return
 	}
+	logRecoveryResults("UTC 自动恢复", results)
+}
+
+func logRecoveryResults(label string, results []scheduler.ScheduledRecoveryResult) {
 	restoredKeys := 0
 	restoredKeyModels := 0
 	activatedChannels := 0
@@ -84,5 +99,5 @@ func logScheduledRecoveryResults(results []scheduler.ScheduledRecoveryResult) {
 			activatedChannels++
 		}
 	}
-	log.Printf("[Scheduler-Recovery] UTC 自动恢复完成：恢复 %d 个 key，%d 个 (key,模型) 组合，激活 %d 个渠道", restoredKeys, restoredKeyModels, activatedChannels)
+	log.Printf("[Scheduler-Recovery] %s完成：恢复 %d 个 key，%d 个 (key,模型) 组合，激活 %d 个渠道", label, restoredKeys, restoredKeyModels, activatedChannels)
 }

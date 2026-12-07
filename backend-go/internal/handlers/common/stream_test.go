@@ -1256,7 +1256,7 @@ data: {"type":"error","message":"账户余额已用尽，请充值"}
 data: {"type":"error","error":{"code":"DAILY_LIMIT_EXCEEDED","message":"daily usage limit exceeded"}}
 
 `,
-			wantReason:  "insufficient_balance",
+			wantReason:  BlacklistReasonUsageLimit,
 			wantMessage: "daily usage limit exceeded",
 		},
 		{
@@ -1265,7 +1265,7 @@ data: {"type":"error","error":{"code":"DAILY_LIMIT_EXCEEDED","message":"daily us
 data: {"type":"error","code":"USAGE_LIMIT_EXCEEDED","message":"error: code=429 reason=\"DAILY_LIMIT_EXCEEDED\" message=\"daily usage limit exceeded\" metadata=map[]"}
 
 `,
-			wantReason:  "insufficient_balance",
+			wantReason:  BlacklistReasonUsageLimit,
 			wantMessage: "error: code=429 reason=\"DAILY_LIMIT_EXCEEDED\" message=\"daily usage limit exceeded\" metadata=map[]",
 		},
 		{

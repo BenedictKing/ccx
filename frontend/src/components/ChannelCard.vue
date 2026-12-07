@@ -265,7 +265,7 @@
                   <div class="d-flex flex-column flex-1-1 mr-2" style="min-width: 0;">
                     <code class="text-caption text-truncate">{{ maskApiKey(dk.key) }}</code>
                     <div class="d-flex align-center ga-1 mt-1">
-                      <v-chip size="x-small" :color="dk.reason === 'insufficient_balance' ? 'warning' : 'error'" variant="tonal">
+                      <v-chip size="x-small" :color="isAutoRecoverableDisabledReason(dk.reason) ? 'warning' : 'error'" variant="tonal">
                         {{ t(getDisabledKeyReasonLabel(dk.reason)) }}
                       </v-chip>
                       <span class="text-caption text-medium-emphasis">{{ formatDisabledTime(dk.disabledAt) }}</span>
@@ -340,16 +340,7 @@ import { computed, ref } from 'vue'
 import type { Channel } from '../services/api'
 import { useI18n } from '../i18n'
 import { maskApiKey } from '../utils/apiKeyMask'
-
-const disabledKeyReasonLabelMap = {
-  insufficient_balance: 'channelCard.blacklistReason.insufficient_balance',
-  unavailable: 'channelCard.blacklistReason.unavailable',
-  rate_limited: 'channelCard.blacklistReason.rate_limited',
-  invalid: 'channelCard.blacklistReason.invalid',
-  authentication_error: 'channelCard.blacklistReason.authentication_error',
-  permission_error: 'channelCard.blacklistReason.permission_error',
-  unknown: 'channelCard.blacklistReason.unknown',
-} as const
+import { disabledKeyReasonLabelKey, isAutoRecoverableDisabledReason } from '../utils/channelApiKeys'
 
 interface Props {
   channel: Channel
@@ -358,9 +349,7 @@ interface Props {
 const props = defineProps<Props>()
 const { t } = useI18n()
 
-const getDisabledKeyReasonLabel = (reason?: string) => {
-  return disabledKeyReasonLabelMap[reason as keyof typeof disabledKeyReasonLabelMap] || disabledKeyReasonLabelMap.unknown
-}
+const getDisabledKeyReasonLabel = (reason?: string) => disabledKeyReasonLabelKey(reason)
 
 const copiedKeyIndex = ref<number | null>(null)
 

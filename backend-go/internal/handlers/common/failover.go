@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/BenedictKing/ccx/internal/utils"
 	"github.com/gin-gonic/gin"
 )
 
@@ -1375,8 +1376,9 @@ func normalizeUpstreamErrorStatus(status int, bodyBytes []byte) int {
 // BlacklistResult 拉黑判定结果
 type BlacklistResult struct {
 	ShouldBlacklist bool
-	Reason          string // "authentication_error" / "permission_error" / "insufficient_balance"
+	Reason          string // "authentication_error" / "permission_error" / "insufficient_balance" / "usage_limit"
 	Message         string // 原始错误信息摘要
+	RecoverAt       string // 上游正文给出的重置时间（RFC3339，仅 usage_limit，可为空）
 }
 
 // ShouldBlacklistKey 判断 HTTP 错误响应是否应该永久拉黑该 Key
@@ -1399,6 +1401,16 @@ func ShouldBlacklistKey(statusCode int, bodyBytes []byte) BlacklistResult {
 	}
 
 	typeLower := strings.ToLower(errType)
+
+	// 周期用量上限（5 小时/每周等）优先于通用余额词判定，以便携带上游重置时间并到点恢复。
+	if isUsageLimitMessage(errMessage) {
+		return BlacklistResult{
+			ShouldBlacklist: true,
+			Reason:          BlacklistReasonUsageLimit,
+			Message:         truncateMessage(errMessage),
+			RecoverAt:       utils.ExtractQuotaRecoverAt(errMessage),
+		}
+	}
 
 	// 高置信 message 优先于状态码/type/code。部分中转站会用 400 + invalid_request_error
 	// 包装真实的 Key 余额/认证状态，不能让外层错误码短路拉黑。
@@ -1497,22 +1509,8 @@ func isInsufficientBalanceMessage(msg string) bool {
 
 	// 临时限流错误（不应拉黑）：明确排除 rate_limit_error 等短期限流语义
 	// rate limit / ratelimit 通常是临时限流，由熔断机制处理，不应永久拉黑
-	transientRateLimitPhrases := []string{
-		"rate limit exceeded",
-		"rate_limit_error",
-		"ratelimit exceeded",
-		"too many requests",
-		"requests per",
-		"tokens per",
-		"perminute",
-		"请求过于频繁",
-		"请求频率",
-		"限流",
-	}
-	for _, p := range transientRateLimitPhrases {
-		if strings.Contains(msgLower, p) {
-			return false
-		}
+	if containsTransientRateLimitPhrase(msgLower) {
+		return false
 	}
 
 	// 精确短语兜底，避免双词组合遗漏极端变体

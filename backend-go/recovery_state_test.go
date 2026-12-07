@@ -51,7 +51,7 @@ func TestScheduledRecoveryLoop(t *testing.T) {
 						return nil, errors.New("temporary recovery failure")
 					}
 					return nil, nil
-				})
+				}, nil)
 				defer stop()
 				assertState := func(wantTime time.Time, wantSlots ...time.Time) {
 					t.Helper()
@@ -98,7 +98,7 @@ func TestScheduledRecoveryDelayedFallback(t *testing.T) {
 			}
 			calls.Add(1)
 			return nil, nil
-		})
+		}, nil)
 		synctest.Wait()
 
 		// 暂缓投递 08:00:00 的分钟 tick，直到 08:00:01 的槽位已执行并落盘。
@@ -132,7 +132,7 @@ func TestScheduledRecoveryClockRollback(t *testing.T) {
 		stop := startScheduledRecoveryLoop(path, func(at time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
 			t.Errorf("重复恢复已检查的槽位 %v", at)
 			return nil, nil
-		})
+		}, nil)
 		defer stop()
 		for _, at := range []time.Time{time.Now(), slot} {
 			time.Sleep(time.Until(at))
@@ -158,7 +158,7 @@ func TestScheduledRecoveryStopWaitsForScan(t *testing.T) {
 			close(entered)
 			<-release
 			return nil, nil
-		})
+		}, nil)
 		<-entered
 		stopped := make(chan struct{})
 		go func() {
@@ -195,4 +195,41 @@ func TestSaveScheduledRecoveryLastCheck_RoundTrip(t *testing.T) {
 	if !got.Equal(want.UTC()) {
 		t.Fatalf("round trip time = %s, want %s", got.Format(time.RFC3339Nano), want.UTC().Format(time.RFC3339Nano))
 	}
+}
+
+func TestUsageLimitRecoveryRunsEveryWakeWithoutCheckpoint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(time.Hour) // 01:00 UTC，远离槽位
+		stop := make(chan struct{})
+		defer close(stop)
+		fallback := make(chan time.Time)
+		var dueCalls, slotCalls atomic.Int32
+		go runScheduledRecoveryLoop(stop, fallback, path, func(time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+			slotCalls.Add(1)
+			return nil, nil
+		}, func(time.Time) ([]scheduler.ScheduledRecoveryResult, error) {
+			// 失败不影响槽位检查点，下一次唤醒重试。
+			if dueCalls.Add(1) == 1 {
+				return nil, errors.New("temporary failure")
+			}
+			return []scheduler.ScheduledRecoveryResult{{RestoredKeys: []string{"sk"}}}, nil
+		})
+		synctest.Wait()
+		if dueCalls.Load() != 1 {
+			t.Fatalf("startup due calls = %d, want 1", dueCalls.Load())
+		}
+		first, err := loadScheduledRecoveryLastCheck(path)
+		if err != nil || first.IsZero() {
+			t.Fatalf("checkpoint after startup = %v, %v", first, err)
+		}
+		for i := 0; i < 2; i++ {
+			time.Sleep(time.Minute)
+			fallback <- time.Now()
+			synctest.Wait()
+		}
+		if dueCalls.Load() != 3 || slotCalls.Load() != 0 {
+			t.Fatalf("due calls = %d slot calls = %d, want 3 / 0", dueCalls.Load(), slotCalls.Load())
+		}
+	})
 }

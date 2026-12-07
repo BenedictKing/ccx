@@ -435,6 +435,10 @@ func DetectStreamBlacklistError(event string) (reason string, message string) {
 				if isPermissionMessage(errMsg) {
 					return "permission_error", truncateMsg(errMsg)
 				}
+				// 周期用量上限（5 小时/每周等）：先于余额词判定，保留可解析的重置时间
+				if isUsageLimitMessage(errMsg) {
+					return BlacklistReasonUsageLimit, truncateMsg(errMsg)
+				}
 				// 余额不足（明确的错误类型或错误码）
 				if typeLower == "insufficient_balance" || typeLower == "insufficient_quota" || typeLower == "billing_error" {
 					return "insufficient_balance", truncateMsg(errMsg)
@@ -451,6 +455,9 @@ func DetectStreamBlacklistError(event string) (reason string, message string) {
 				if isPermissionMessage(errStr) {
 					return "permission_error", truncateMsg(errStr)
 				}
+				if isUsageLimitMessage(errStr) {
+					return BlacklistReasonUsageLimit, truncateMsg(errStr)
+				}
 				if isInsufficientBalanceMessage(errStr) {
 					return "insufficient_balance", truncateMsg(errStr)
 				}
@@ -461,6 +468,9 @@ func DetectStreamBlacklistError(event string) (reason string, message string) {
 				}
 				if isPermissionMessage(msg) {
 					return "permission_error", truncateMsg(msg)
+				}
+				if isUsageLimitMessage(msg) {
+					return BlacklistReasonUsageLimit, truncateMsg(msg)
 				}
 				if isInsufficientBalanceMessage(msg) {
 					return "insufficient_balance", truncateMsg(msg)

@@ -63,6 +63,10 @@ export interface ChannelMetrics {
   breakerFailureRate?: number
   lastSuccessAt?: string
   lastFailureAt?: string
+  // 渠道级运行冷却截止（RFC3339）；冷却期间没有 Key 可被调度
+  cooldownUntil?: string
+  // 按渠道 apiKeys 顺序对齐的 Key 运行态限制；无限制的项为空对象
+  keyStates?: KeyRuntimeState[]
   // 分时段统计 (15m, 1h, 6h, 24h)
   timeWindows?: {
     '15m': TimeWindowStats
@@ -70,6 +74,12 @@ export interface ChannelMetrics {
     '6h': TimeWindowStats
     '24h': TimeWindowStats
   }
+}
+
+export interface KeyRuntimeState {
+  cooldownUntil?: string  // Key 或 quota group 限流冷却截止（RFC3339）
+  circuitState?: 'open' | 'half_open'  // 仅非 closed 时返回
+  nextRetryAt?: string    // open 状态下次探测时间（RFC3339）
 }
 
 export interface DisabledKeyInfo {

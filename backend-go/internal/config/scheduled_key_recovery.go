@@ -18,7 +18,17 @@ type ScheduledKeyRecovery struct {
 }
 
 // RestoreScheduledChannelKeys 在写锁下按扫描槽位重新校验渠道、恢复原因和到期时间。
-func (cm *ConfigManager) RestoreScheduledChannelKeys(apiType string, index int, observed UpstreamConfig, now time.Time) (_ ScheduledKeyRecovery, operationErr error) {
+func (cm *ConfigManager) RestoreScheduledChannelKeys(apiType string, index int, observed UpstreamConfig, now time.Time) (ScheduledKeyRecovery, error) {
+	return cm.restoreChannelKeys(apiType, index, observed, now, DisabledKeyInfo.dueForScheduledRecovery, true)
+}
+
+// RestoreDueUsageLimitKeys 恢复上游给出重置时间且已到点的周期用量上限 Key（分钟级精确恢复）。
+// 只处理整 Key，不清理 Key×模型限制（后者仍由 UTC 槽位统一处理）。
+func (cm *ConfigManager) RestoreDueUsageLimitKeys(apiType string, index int, observed UpstreamConfig, now time.Time) (ScheduledKeyRecovery, error) {
+	return cm.restoreChannelKeys(apiType, index, observed, now, DisabledKeyInfo.DueForUsageLimitRecovery, false)
+}
+
+func (cm *ConfigManager) restoreChannelKeys(apiType string, index int, observed UpstreamConfig, now time.Time, due func(DisabledKeyInfo, time.Time) bool, includeKeyModels bool) (_ ScheduledKeyRecovery, operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
@@ -35,11 +45,14 @@ func (cm *ConfigManager) RestoreScheduledChannelKeys(apiType string, index int, 
 	}
 	eligible := make(map[string]struct{})
 	for _, dk := range current.DisabledAPIKeys {
-		if dk.Key != "" && dk.dueForScheduledRecovery(now) {
+		if dk.Key != "" && due(dk, now) {
 			eligible[dk.Key] = struct{}{}
 		}
 	}
-	remaining, restoredModels := splitExpiredKeyModels(current.DisabledKeyModels, now)
+	remaining, restoredModels := current.DisabledKeyModels, []string(nil)
+	if includeKeyModels {
+		remaining, restoredModels = splitExpiredKeyModels(current.DisabledKeyModels, now)
+	}
 	if len(eligible) == 0 && len(restoredModels) == 0 {
 		return ScheduledKeyRecovery{}, nil
 	}
@@ -84,6 +97,16 @@ func (dk DisabledKeyInfo) dueForScheduledRecovery(now time.Time) bool {
 	disabledAt, err := time.Parse(time.RFC3339, dk.DisabledAt)
 	// 兼容没有有效禁用时间的旧记录，只有可解析的时间才能触发一小时保护。
 	return err != nil || now.Sub(disabledAt) >= time.Hour
+}
+
+// DueForUsageLimitRecovery 周期用量上限且带有效 recoverAt 的 Key 是否已到恢复时间。
+// 没有 recoverAt 的 usage_limit 不在此恢复，留给 UTC 槽位，避免每小时恢复后立即再次命中上限。
+func (dk DisabledKeyInfo) DueForUsageLimitRecovery(now time.Time) bool {
+	if dk.Reason != DisabledReasonUsageLimit {
+		return false
+	}
+	recoverAt, err := time.Parse(time.RFC3339, dk.RecoverAt)
+	return err == nil && !now.Before(recoverAt)
 }
 
 func (cm *ConfigManager) saveKeyRecoveryLocked(apiType string, index int, candidate Config, channel *UpstreamConfig, keys []string) error {

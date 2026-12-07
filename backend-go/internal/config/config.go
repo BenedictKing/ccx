@@ -134,7 +134,7 @@ type APIKeyConfig struct {
 // DisabledKeyInfo 被拉黑的 API Key 信息
 type DisabledKeyInfo struct {
 	Key        string        `json:"key"`
-	Reason     string        `json:"reason"`              // "authentication_error" / "permission_error" / "insufficient_balance"
+	Reason     string        `json:"reason"`              // "authentication_error" / "permission_error" / "insufficient_balance" / "usage_limit"
 	Message    string        `json:"message"`             // 原始错误信息
 	DisabledAt string        `json:"disabledAt"`          // ISO8601 时间戳
 	RecoverAt  string        `json:"recoverAt,omitempty"` // 自动恢复时间（可选）
@@ -362,10 +362,16 @@ func restoreAPIKeyConfig(configs []APIKeyConfig, key string, saved *APIKeyConfig
 	return normalizeAPIKeyConfigs([]string{key}, configs)
 }
 
+// DisabledReasonUsageLimit 周期用量上限（5 小时/每周等套餐额度）耗尽。
+const DisabledReasonUsageLimit = "usage_limit"
+
+// maxUpstreamKeyRecoverDelay 上游重置时间的可信上限（覆盖月度套餐），超出视为解析错误。
+const maxUpstreamKeyRecoverDelay = 32 * 24 * time.Hour
+
 func IsAutoRecoverableDisabledReason(reason string) bool {
 	reason = strings.ToLower(strings.TrimSpace(reason))
 	switch reason {
-	case "insufficient_balance", "insufficient_quota", "billing_error", "quota":
+	case "insufficient_balance", "insufficient_quota", "billing_error", "quota", DisabledReasonUsageLimit:
 		return true
 	default:
 		return false
@@ -990,7 +996,15 @@ func NormalizeChannelHistoricalImageTurnLimit(limit int) int {
 // BlacklistKey 将指定 Key 从活跃列表移到拉黑列表（持久化）
 // apiType: Messages/Responses/Gemini/Chat，用于定位 upstream slice
 // channelIndex: 渠道在 upstream slice 中的索引
-func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey string, reason string, message string, snapshot ...ChannelSnapshot) (operationErr error) {
+func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey string, reason string, message string, snapshot ...ChannelSnapshot) error {
+	return cm.BlacklistKeyUntil(apiType, channelIndex, apiKey, reason, message, "", snapshot...)
+}
+
+// BlacklistKeyUntil 同 BlacklistKey，upstreamRecoverAt 为上游给出的重置时间（RFC3339，空表示未知）。
+// 只接受未来 32 天内的时间，其余视为不可信。
+// 周期用量上限（usage_limit）只在上游给出重置时间时写 recoverAt，由恢复循环到点精确恢复；
+// 未给出时留空，沿用定时槽位与最小 1 小时规则，避免每小时恢复后立即再次命中上限。
+func (cm *ConfigManager) BlacklistKeyUntil(apiType string, channelIndex int, apiKey string, reason string, message string, upstreamRecoverAt string, snapshot ...ChannelSnapshot) (operationErr error) {
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 	// 在途请求按快照写回：渠道已被接替或移除时跳过，不记操作记录；Key 是否仍在现用列表由下方既有校验处理。
@@ -1024,10 +1038,18 @@ func (cm *ConfigManager) BlacklistKey(apiType string, channelIndex int, apiKey s
 	upstream.APIKeyConfigs = normalizeAPIKeyConfigs(upstream.APIKeys, upstream.APIKeyConfigs)
 
 	// 添加到 DisabledAPIKeys
-	disabledAt := time.Now().Format(time.RFC3339)
+	now := time.Now()
+	disabledAt := now.Format(time.RFC3339)
 	recoverAt := ""
-	if IsAutoRecoverableDisabledReason(reason) {
-		recoverAt = time.Now().Add(time.Hour).Format(time.RFC3339)
+	explicit, explicitErr := time.Parse(time.RFC3339, strings.TrimSpace(upstreamRecoverAt))
+	trusted := explicitErr == nil && explicit.After(now) && explicit.Sub(now) <= maxUpstreamKeyRecoverDelay
+	switch {
+	case IsAutoRecoverableDisabledReason(reason) && trusted:
+		recoverAt = explicit.Format(time.RFC3339)
+	case reason == DisabledReasonUsageLimit:
+		// 无可信重置时间：留空走槽位恢复。
+	case IsAutoRecoverableDisabledReason(reason):
+		recoverAt = now.Add(time.Hour).Format(time.RFC3339)
 	}
 	var disabledCfg *APIKeyConfig
 	for _, cfg := range upstream.APIKeyConfigs {
