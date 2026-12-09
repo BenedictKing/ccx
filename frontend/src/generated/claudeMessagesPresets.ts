@@ -262,12 +262,17 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
   },
   "modelscope": {
     "modelMapping": {
-      "fable": "ZhipuAI/GLM-5.2",
-      "haiku": "deepseek-ai/DeepSeek-V4-Flash",
-      "opus": "ZhipuAI/GLM-5.2",
-      "sonnet": "deepseek-ai/DeepSeek-V4-Flash"
+      "fable": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "haiku": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "opus": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "sonnet": "deepseek-ai/DeepSeek-V4.1-Flash-1017"
     },
-    "reasoningMapping": {},
+    "reasoningMapping": {
+      "fable": "max",
+      "haiku": "high",
+      "opus": "high",
+      "sonnet": "high"
+    },
     "reasoningParamStyle": "",
     "authHeader": "",
     "passbackReasoningContent": false,
@@ -277,10 +282,8 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     "stripImageGenerationTool": false,
     "normalizeNonstandardChatRoles": false,
     "noVision": false,
-    "noVisionModels": [
-      "deepseek-ai/DeepSeek-V4-Flash"
-    ],
-    "visionFallbackModel": "MiniMax/MiniMax-M2.7"
+    "noVisionModels": [],
+    "visionFallbackModel": ""
   },
   "volc-ark": {
     "modelMapping": {

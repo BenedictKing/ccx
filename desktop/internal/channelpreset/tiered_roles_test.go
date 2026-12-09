@@ -22,7 +22,7 @@ func TestTieredRolePresets(t *testing.T) {
 		{name: "dashscope", provider: ProviderDashScope, strong: "MiniMax/MiniMax-M4", flash: "MiniMax/MiniMax-M3.1-Flash", secondEffort: "xhigh", lightEffort: "medium", testMessages: true, testReasoning: true},
 		{name: "opencode zen", provider: ProviderOpenCodeZen, strong: "glm-5.2", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "opencode go", provider: ProviderOpenCodeGo, strong: "glm-5.2", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
-		{name: "modelscope", provider: ProviderModelScope, strong: "ZhipuAI/GLM-5.2", flash: "deepseek-ai/DeepSeek-V4-Flash", testMessages: true},
+		{name: "modelscope", provider: ProviderModelScope, strong: "deepseek-ai/DeepSeek-V4.1-Flash-1017", flash: "deepseek-ai/DeepSeek-V4.1-Flash-1017", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "volc ark", provider: ProviderVolcArk, strong: "glm-5.2", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "qianfan", provider: ProviderQianfan, strong: "qianfan-code-latest", flash: "qianfan-code-latest", testMessages: true},
 		{name: "xfyun", provider: ProviderXFyun, strong: "astron-code-latest", flash: "astron-code-latest", testMessages: true},

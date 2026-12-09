@@ -265,13 +265,19 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   },
   "modelscope": {
     "modelMapping": {
-      "astra": "ZhipuAI/GLM-5.2",
-      "codex-auto-review": "deepseek-ai/DeepSeek-V4-Flash",
-      "luna": "deepseek-ai/DeepSeek-V4-Flash",
-      "sol": "ZhipuAI/GLM-5.2",
-      "terra": "deepseek-ai/DeepSeek-V4-Flash"
+      "astra": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "codex-auto-review": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "luna": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "sol": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+      "terra": "deepseek-ai/DeepSeek-V4.1-Flash-1017"
     },
-    "reasoningMapping": {},
+    "reasoningMapping": {
+      "astra": "max",
+      "codex-auto-review": "high",
+      "luna": "high",
+      "sol": "high",
+      "terra": "high"
+    },
     "reasoningParamStyle": "",
     "codexNativeToolPassthrough": false,
     "codexToolCompat": false,

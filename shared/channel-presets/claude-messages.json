@@ -160,14 +160,18 @@
     },
     "modelscope": {
       "modelMapping": {
-        "fable": "ZhipuAI/GLM-5.2",
-        "haiku": "deepseek-ai/DeepSeek-V4-Flash",
-        "opus": "ZhipuAI/GLM-5.2",
-        "sonnet": "deepseek-ai/DeepSeek-V4-Flash"
+        "fable": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "haiku": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "opus": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "sonnet": "deepseek-ai/DeepSeek-V4.1-Flash-1017"
       },
-      "normalizeSystemRoleToTopLevel": true,
-      "noVisionModels": ["deepseek-ai/DeepSeek-V4-Flash"],
-      "visionFallbackModel": "MiniMax/MiniMax-M2.7"
+      "reasoningMapping": {
+        "fable": "max",
+        "haiku": "high",
+        "opus": "high",
+        "sonnet": "high"
+      },
+      "normalizeSystemRoleToTopLevel": true
     },
     "volc-ark": {
       "modelMapping": {
