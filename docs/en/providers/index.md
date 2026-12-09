@@ -31,7 +31,7 @@ This section guides you through configuring various LLM providers in CCX.
 | MiniMax | `openai` / `https://api.minimax.io/v1` | `claude` / `https://api.minimax.io/anthropic` | Both protocols |
 | Kimi | `openai` / `https://api.moonshot.ai/v1` | `claude` / `https://api.kimi.com/coding/` | Coding endpoint |
 | OpenAI GPT | `openai` / `https://api.openai.com/v1` | — | OpenAI only |
-| Xiaomi MiMo | `openai` / `https://api.siliconflow.cn/v1` | — | Via SiliconFlow |
+| Xiaomi MiMo | `openai` / see MiMo guide | `claude` / see MiMo guide | Token Plan and balance use different Base URLs |
 | Claude | `claude` (translation) | `claude` / `https://api.anthropic.com` | Native Messages |
 | Gemini | `openai` or `gemini` | — | OpenAI-compat and native |
 
