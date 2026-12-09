@@ -6,8 +6,6 @@
     },
     "mimo": {
       "reasoningParamStyle": "thinking",
-      "noVisionModels": ["mimo-v2.5-pro"],
-      "visionFallbackModel": "mimo-v2.5",
       "rateLimitRpm": 80
     },
     "kimi": {

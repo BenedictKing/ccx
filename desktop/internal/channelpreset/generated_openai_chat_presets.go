@@ -5,7 +5,7 @@ package channelpreset
 func generatedOpenAIChatTargetConfigs() map[string]channelTargetConfig {
 	return map[string]channelTargetConfig{
 		"deepseek":     channelTargetConfig{ReasoningParamStyle: "reasoning"},
-		"mimo":         channelTargetConfig{ReasoningParamStyle: "thinking", NoVisionModels: []string{"mimo-v2.5-pro"}, VisionFallbackModel: "mimo-v2.5", RateLimitRPM: 80},
+		"mimo":         channelTargetConfig{ReasoningParamStyle: "thinking", RateLimitRPM: 80},
 		"kimi":         channelTargetConfig{ReasoningParamStyle: "reasoning_effort"},
 		"glm":          channelTargetConfig{ReasoningParamStyle: "reasoning_effort"},
 		"openrouter":   channelTargetConfig{},

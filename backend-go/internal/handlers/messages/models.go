@@ -661,12 +661,18 @@ func modelSortKey(id string) string {
 		return "301-glm-4-" + lowerID
 	}
 
-	// MiMo 系列排序
+	// MiMo 系列排序：V2.6 为现行型号（含 pro-ultraspeed），V2.5 已于 2026-10-21 下线，排在其后
+	if strings.HasPrefix(lowerID, "mimo-v2.6-pro") {
+		return "400-" + lowerID
+	}
+	if strings.HasPrefix(lowerID, "mimo-v2.6-flash") {
+		return "401-" + lowerID
+	}
 	if strings.HasPrefix(lowerID, "mimo-v2.5-pro") {
-		return "400-mimo-v2.5-pro"
+		return "402-mimo-v2.5-pro"
 	}
 	if strings.HasPrefix(lowerID, "mimo-v2.5") {
-		return "401-mimo-v2.5"
+		return "403-mimo-v2.5"
 	}
 
 	// GPT 系列排序

@@ -53,15 +53,14 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
   },
   "mimo": {
     "modelMapping": {
-      "fable": "mimo-v2.5-pro",
-      "haiku": "mimo-v2.5",
-      "opus": "mimo-v2.5-pro",
-      "sonnet": "mimo-v2.5"
+      "fable": "mimo-v2.6-pro",
+      "haiku": "mimo-v2.6-flash",
+      "opus": "mimo-v2.6-pro",
+      "sonnet": "mimo-v2.6-flash"
     },
     "reasoningMapping": {
       "fable": "max",
       "haiku": "medium",
-      "mimo-v2.5": "max",
       "opus": "high",
       "sonnet": "high"
     },
@@ -74,10 +73,8 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     "stripImageGenerationTool": false,
     "normalizeNonstandardChatRoles": false,
     "noVision": false,
-    "noVisionModels": [
-      "mimo-v2.5-pro"
-    ],
-    "visionFallbackModel": "mimo-v2.5",
+    "noVisionModels": [],
+    "visionFallbackModel": "",
     "rateLimitRpm": 80
   },
   "kimi": {
@@ -292,7 +289,7 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
       "haiku": "high",
       "opus": "high",
       "sonnet": "high",
-      "minimax-m3": "xhigh"
+      "minimax-m3": "max"
     },
     "reasoningParamStyle": "reasoning",
     "authHeader": "",

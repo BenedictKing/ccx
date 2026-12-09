@@ -161,7 +161,7 @@
   "channel.preset.deepseek.label": "DeepSeek",
   "channel.preset.deepseek.description": "当前推荐 DeepSeek V4.1 Flash，支持原生视觉、1M 上下文与思考模式，兼顾能力、速度和成本。",
   "channel.preset.mimo.label": "MiMo",
-  "channel.preset.mimo.description": "小米自研 AI 平台，面向 Agent 时代打造。旗舰 MiMo-V2.5-Pro 具备万亿参数与百万上下文窗口，赋能小米跨设备、车、家的智能生态。",
+  "channel.preset.mimo.description": "小米自研 AI 平台，面向 Agent 时代打造。旗舰 MiMo-V2.6-Pro 具备万亿参数与百万上下文窗口，赋能小米跨设备、车、家的智能生态。",
   "channel.preset.kimi.label": "Kimi / Moonshot",
   "channel.preset.kimi.description": "Moonshot AI 大模型平台。最新旗舰 Kimi K3.1 Pro 支持原生视觉、1M 上下文与长程 Agent 任务。",
   "channel.preset.glm.label": "GLM / BigModel",

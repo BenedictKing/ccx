@@ -47,17 +47,16 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   },
   "mimo": {
     "modelMapping": {
-      "astra": "mimo-v2.5-pro",
-      "codex-auto-review": "mimo-v2.5",
-      "luna": "mimo-v2.5",
-      "sol": "mimo-v2.5-pro",
-      "terra": "mimo-v2.5"
+      "astra": "mimo-v2.6-pro",
+      "codex-auto-review": "mimo-v2.6-flash",
+      "luna": "mimo-v2.6-flash",
+      "sol": "mimo-v2.6-pro",
+      "terra": "mimo-v2.6-flash"
     },
     "reasoningMapping": {
       "astra": "max",
       "codex-auto-review": "high",
       "luna": "medium",
-      "mimo-v2.5": "high",
       "sol": "high",
       "terra": "high"
     },
@@ -68,10 +67,8 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
     "stripImageGenerationTool": false,
     "normalizeNonstandardChatRoles": false,
     "noVision": false,
-    "noVisionModels": [
-      "mimo-v2.5-pro"
-    ],
-    "visionFallbackModel": "mimo-v2.5",
+    "noVisionModels": [],
+    "visionFallbackModel": "",
     "serviceType": "responses",
     "rateLimitRpm": 80
   },
@@ -297,7 +294,7 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
       "astra": "max",
       "codex-auto-review": "high",
       "luna": "high",
-      "minimax-m3": "xhigh",
+      "minimax-m3": "max",
       "sol": "high",
       "terra": "high"
     },

@@ -161,7 +161,7 @@
   "channel.preset.deepseek.label": "DeepSeek",
   "channel.preset.deepseek.description": "DeepSeek V4.1 Flash is the current recommended model, with native vision, 1M context, and thinking mode for a balance of capability, speed, and cost.",
   "channel.preset.mimo.label": "MiMo",
-  "channel.preset.mimo.description": "Xiaomi's in-house AI platform for the Agent era. Flagship MiMo-V2.5-Pro with trillion parameters and 1M context, powering Xiaomi's smart ecosystem across devices, vehicles, and homes.",
+  "channel.preset.mimo.description": "Xiaomi's in-house AI platform for the Agent era. Flagship MiMo-V2.6-Pro with trillion parameters and 1M context, powering Xiaomi's smart ecosystem across devices, vehicles, and homes.",
   "channel.preset.kimi.label": "Kimi / Moonshot",
   "channel.preset.kimi.description": "Moonshot AI's model platform. The latest Kimi K3.1 Pro flagship supports native vision, 1M context, and long-horizon agent tasks.",
   "channel.preset.glm.label": "GLM / BigModel",

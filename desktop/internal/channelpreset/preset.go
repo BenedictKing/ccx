@@ -203,7 +203,7 @@ func Presets() []ProviderPreset {
 			ID:                  ProviderMiMo,
 			Order:               20,
 			Label:               "MiMo",
-			Description:         "小米自研大模型，面向 Agent 时代，旗舰 MiMo-V2.5-Pro 万亿参数、支持百万上下文，深度赋能人车家全生态。",
+			Description:         "小米自研大模型，面向 Agent 时代，旗舰 MiMo-V2.6-Pro 万亿参数、支持百万上下文，深度赋能人车家全生态。",
 			DirectAgent:         true,
 			NativeMessages:      true,
 			ChatCompatible:      true,

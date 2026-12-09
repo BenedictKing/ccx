@@ -68,18 +68,17 @@ Base URL 按集群和协议分类，以 [订阅管理](https://platform.xiaomimi
 ### 模型白名单（可选）
 
 ```
-mimo-v2.5-pro
-mimo-v2.5
-mimo-v2-flash
+mimo-v2.6-pro
+mimo-v2.6-flash
+mimo-v2.6-pro-ultraspeed
 ```
 
 ### 模型映射（可选）
 
 ```json
 {
-  "mimo-pro": "mimo-v2.5-pro",
-  "mimo": "mimo-v2.5",
-  "mimo-flash": "mimo-v2-flash"
+  "mimo-pro": "mimo-v2.6-pro",
+  "mimo-flash": "mimo-v2.6-flash"
 }
 ```
 
@@ -87,9 +86,13 @@ mimo-v2-flash
 
 | 模型 | 说明 |
 |------|------|
-| `mimo-v2.5-pro` | 最新旗舰，1.02T 总参 / 42B 激活 |
-| `mimo-v2.5` | 310B 总参 / 15B 激活，原生多模态 |
-| `mimo-v2-flash` | 309B 总参 / 15B 激活，高速推理 |
+| `mimo-v2.6-pro` | 旗舰推理模型，万亿参数，全模态理解，1M 上下文 / 128K 输出 |
+| `mimo-v2.6-flash` | 高效推理模型，全模态理解，适合高频调用与规模化任务 |
+| `mimo-v2.6-pro-ultraspeed` | V2.6-Pro 高速版，定制服务，需联系官方开通 |
+
+::: warning
+`mimo-v2.5-pro`、`mimo-v2.5` 已于 2026-10-21 10:00（UTC+8）正式下线，原模型名称失效。仍在使用旧模型名的渠道需改为 V2.6 系列，详见[官方模型列表](https://mimo.mi.com/docs/zh-CN/quick-start/summary/model)。
+:::
 
 ## 注意事项
 
@@ -98,25 +101,9 @@ mimo-v2-flash
 
 ### 视觉支持
 
-MiMo 各模型的视觉支持情况：
+MiMo V2.6 全系（`mimo-v2.6-pro`、`mimo-v2.6-flash`、`mimo-v2.6-pro-ultraspeed`）均支持全模态理解，图片请求可直接处理，无需配置「不支持视觉的模型」或「视觉回退模型」。
 
-| 模型 | 视觉支持 |
-|------|----------|
-| `MiMo-V2.5-Pro` | 不支持 |
-| `MiMo-V2.5` | 支持（原生多模态） |
-| `MiMo-V2-Flash` | 不支持 |
-
-::: warning
-`MiMo-V2.5-Pro` 不支持图片输入。如果需要处理包含图片的请求，必须配置**视觉回退模型**。
-:::
-
-**配置方式：** 编辑渠道，在「视觉回退模型」字段填入 `MiMo-V2.5`。当请求包含图片且目标模型（如 `MiMo-V2.5-Pro`）不支持视觉时，CCX 会自动使用 `MiMo-V2.5` 替代模型处理该请求。
-
-![MiMo 渠道配置：模型重定向将 haiku/opus/sonnet 统一映射到 mimo-v2.5-pro；下方「视觉回退模型」字段填入 mimo-v2.5，当请求包含图片且目标模型不支持视觉时自动切换到该模型](/screenshots/channel-mimo-config.png)
-
-<figcaption>MiMo 渠道配置 — 模型重定向（haiku/opus/sonnet → mimo-v2.5-pro）与视觉回退模型（mimo-v2.5）</figcaption>
-
-如果留空视觉回退模型，包含图片的请求将跳过该渠道，failover 到下一个支持视觉的渠道。
+从 V2.5 迁移的渠道如果仍保留 `mimo-v2.5-pro` 的视觉限制或 `mimo-v2.5` 视觉回退，请在编辑渠道时一并清除。
 
 ### 回传思考内容
 
@@ -134,14 +121,11 @@ MiMo 作为推理模型，思考过程中产生的 `reasoning_content` 需要回
 
 ### 推荐的模型映射
 
-将 Claude 模型名映射到 MiMo 模型：
+一键模板按强弱两层映射 Claude 模型名：
 
-| 请求模型 | 重定向到 | 说明 |
-|----------|----------|------|
-| `haiku` | `mimo-v2.5-pro` | 旗舰推理 |
-| `opus` | `mimo-v2.5-pro` | 旗舰推理 |
-| `sonnet` | `mimo-v2.5-pro` | 旗舰推理 |
-
-::: tip
-所有 Claude 模型统一映射到 `MiMo-V2.5-Pro` 以获得最佳推理能力。配合视觉回退模型 `MiMo-V2.5` 使用，图片请求会自动切换到支持视觉的模型。
-:::
+| 请求模型 | 重定向到 | 推理档位 |
+|----------|----------|----------|
+| `fable` | `mimo-v2.6-pro` | `max` |
+| `opus` | `mimo-v2.6-pro` | `high` |
+| `sonnet` | `mimo-v2.6-flash` | `high` |
+| `haiku` | `mimo-v2.6-flash` | `medium` |

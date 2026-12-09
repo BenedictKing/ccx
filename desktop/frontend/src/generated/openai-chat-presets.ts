@@ -49,10 +49,8 @@ export const openaiChatPresets: Record<string, OpenAIChatPreset> = {
     "stripImageGenerationTool": false,
     "normalizeNonstandardChatRoles": false,
     "noVision": false,
-    "noVisionModels": [
-      "mimo-v2.5-pro"
-    ],
-    "visionFallbackModel": "mimo-v2.5",
+    "noVisionModels": [],
+    "visionFallbackModel": "",
     "rateLimitRpm": 80
   },
   "kimi": {
