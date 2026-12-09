@@ -19,7 +19,7 @@ func TestTieredRolePresets(t *testing.T) {
 		{name: "glm", provider: ProviderGLM, strong: "glm-5.4", flash: "glm-5.3-flash", secondEffort: "high", thirdEffort: "max", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "minimax", provider: ProviderMiniMax, strong: "MiniMax-M4", flash: "MiniMax-M3.1-Flash", secondEffort: "xhigh", lightEffort: "medium", testMessages: true, testReasoning: true},
 		{name: "sensenova", provider: ProviderSenseNova, strong: "glm-5.2", flash: "deepseek-v4-flash", testMessages: true},
-		{name: "dashscope responses", provider: ProviderDashScope, strong: "deepseek-v4-pro", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testReasoning: true},
+		{name: "dashscope", provider: ProviderDashScope, strong: "MiniMax/MiniMax-M4", flash: "MiniMax/MiniMax-M3.1-Flash", secondEffort: "xhigh", lightEffort: "medium", testMessages: true, testReasoning: true},
 		{name: "opencode zen", provider: ProviderOpenCodeZen, strong: "glm-5.2", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "opencode go", provider: ProviderOpenCodeGo, strong: "glm-5.2", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "modelscope", provider: ProviderModelScope, strong: "ZhipuAI/GLM-5.2", flash: "deepseek-ai/DeepSeek-V4-Flash", testMessages: true},

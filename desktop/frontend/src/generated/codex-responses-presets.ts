@@ -99,17 +99,17 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
   },
   "dashscope": {
     "modelMapping": {
-      "astra": "deepseek-v4-pro",
-      "codex-auto-review": "deepseek-v4-flash",
-      "luna": "deepseek-v4-flash",
-      "sol": "deepseek-v4-pro",
-      "terra": "deepseek-v4-flash"
+      "astra": "MiniMax/MiniMax-M4",
+      "codex-auto-review": "MiniMax/MiniMax-M3.1-Flash",
+      "luna": "MiniMax/MiniMax-M3.1-Flash",
+      "sol": "MiniMax/MiniMax-M4",
+      "terra": "MiniMax/MiniMax-M3.1-Flash"
     },
     "reasoningMapping": {
       "astra": "max",
       "codex-auto-review": "high",
-      "luna": "high",
-      "sol": "high",
+      "luna": "medium",
+      "sol": "xhigh",
       "terra": "high"
     },
     "reasoningParamStyle": "",

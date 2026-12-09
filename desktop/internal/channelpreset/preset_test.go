@@ -282,12 +282,14 @@ func TestBuildPayload(t *testing.T) {
 			wantCodex:      true,
 			wantStripCodex: true,
 			wantModelMap: map[string]string{
-				"sol":   "deepseek-v4-pro",
-				"astra": "deepseek-v4-pro",
-				"luna":  "deepseek-v4-flash",
+				"sol":   "MiniMax/MiniMax-M4",
+				"astra": "MiniMax/MiniMax-M4",
+				"luna":  "MiniMax/MiniMax-M3.1-Flash",
 			},
 			wantReasoning: map[string]string{
 				"astra": "max",
+				"sol":   "xhigh",
+				"luna":  "medium",
 			},
 		},
 		{
@@ -298,12 +300,14 @@ func TestBuildPayload(t *testing.T) {
 			wantCodex:      true,
 			wantStripCodex: true,
 			wantModelMap: map[string]string{
-				"sol":   "deepseek-v4-pro",
-				"astra": "deepseek-v4-pro",
-				"luna":  "deepseek-v4-flash",
+				"sol":   "MiniMax/MiniMax-M4",
+				"astra": "MiniMax/MiniMax-M4",
+				"luna":  "MiniMax/MiniMax-M3.1-Flash",
 			},
 			wantReasoning: map[string]string{
 				"astra": "max",
+				"sol":   "xhigh",
+				"luna":  "medium",
 			},
 		},
 		{
@@ -312,6 +316,18 @@ func TestBuildPayload(t *testing.T) {
 			wantBaseURL:         "https://coding.dashscope.aliyuncs.com/apps/anthropic",
 			wantService:         "claude",
 			wantNormalizeSystem: true,
+			wantModelMap: map[string]string{
+				"fable":  "MiniMax/MiniMax-M4",
+				"opus":   "MiniMax/MiniMax-M4",
+				"sonnet": "MiniMax/MiniMax-M3.1-Flash",
+				"haiku":  "MiniMax/MiniMax-M3.1-Flash",
+			},
+			wantReasoning: map[string]string{
+				"fable":  "max",
+				"opus":   "xhigh",
+				"sonnet": "high",
+				"haiku":  "medium",
+			},
 		},
 		{
 			name:          "dashscope coding plan chat",
@@ -342,12 +358,14 @@ func TestBuildPayload(t *testing.T) {
 			wantCodex:      true,
 			wantStripCodex: true,
 			wantModelMap: map[string]string{
-				"sol":   "deepseek-v4-pro",
-				"astra": "deepseek-v4-pro",
-				"luna":  "deepseek-v4-flash",
+				"sol":   "MiniMax/MiniMax-M4",
+				"astra": "MiniMax/MiniMax-M4",
+				"luna":  "MiniMax/MiniMax-M3.1-Flash",
 			},
 			wantReasoning: map[string]string{
 				"astra": "max",
+				"sol":   "xhigh",
+				"luna":  "medium",
 			},
 		},
 		{

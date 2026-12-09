@@ -177,12 +177,17 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
   },
   "dashscope": {
     "modelMapping": {
-      "fable": "glm-5.2",
-      "haiku": "glm-5.2",
-      "opus": "glm-5.2",
-      "sonnet": "glm-5.2"
+      "fable": "MiniMax/MiniMax-M4",
+      "haiku": "MiniMax/MiniMax-M3.1-Flash",
+      "opus": "MiniMax/MiniMax-M4",
+      "sonnet": "MiniMax/MiniMax-M3.1-Flash"
     },
-    "reasoningMapping": {},
+    "reasoningMapping": {
+      "fable": "max",
+      "haiku": "medium",
+      "opus": "xhigh",
+      "sonnet": "high"
+    },
     "reasoningParamStyle": "",
     "authHeader": "",
     "passbackReasoningContent": false,
