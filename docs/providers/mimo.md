@@ -96,7 +96,6 @@ mimo-v2.6-pro-ultraspeed
 
 ## 注意事项
 
-- MiMo 通过兼容 OpenAI 协议的平台访问
 - MiMo 是推理模型，支持 `reasoning_content` 字段返回思考过程
 
 ### 视觉支持
