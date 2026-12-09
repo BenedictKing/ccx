@@ -216,10 +216,10 @@ export const codexResponsesPresets: Record<string, CodexResponsesPreset> = {
     },
     "reasoningMapping": {
       "astra": "max",
-      "codex-auto-review": "high",
-      "luna": "low",
+      "codex-auto-review": "max",
+      "luna": "high",
       "sol": "high",
-      "terra": "high"
+      "terra": "max"
     },
     "reasoningParamStyle": "reasoning_effort",
     "codexNativeToolPassthrough": false,

@@ -64,15 +64,16 @@ describe('网关一键预设', () => {
           })
         } else if (channelType === 'messages') {
           const expected = provider === 'glm'
-            ? { fable: 'max', haiku: 'low', opus: 'high', sonnet: 'high' }
+            ? { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'max' }
             : provider === 'kimi'
               ? { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'max' }
               : { fable: 'max', haiku: 'high', opus: 'high', sonnet: 'high' }
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual(expected)
         } else {
           expect(Object.fromEntries(rows.value.map(row => [row.source, row.reasoning]))).toEqual({
-            astra: 'max', 'codex-auto-review': 'high', luna: provider === 'deepseek' ? 'high' : 'low',
-            sol: 'high', terra: 'high',
+            astra: 'max', 'codex-auto-review': provider === 'glm' ? 'max' : 'high',
+            luna: provider === 'deepseek' || provider === 'glm' ? 'high' : 'low',
+            sol: 'high', terra: provider === 'glm' ? 'max' : 'high',
           })
         }
         expect(form.serviceType).toBe(serviceType)

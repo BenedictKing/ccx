@@ -9,13 +9,14 @@ func TestTieredRolePresets(t *testing.T) {
 		strong        string
 		flash         string
 		secondEffort  string
+		thirdEffort   string // 空值表示默认 high
 		lightEffort   string
 		testMessages  bool
 		testReasoning bool
 	}{
 		{name: "deepseek", provider: ProviderDeepSeek, strong: "deepseek-flash", flash: "deepseek-flash", secondEffort: "high", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "mimo", provider: ProviderMiMo, strong: "mimo-v2.5-pro", flash: "mimo-v2.5", secondEffort: "high", lightEffort: "medium", testMessages: true, testReasoning: true},
-		{name: "glm", provider: ProviderGLM, strong: "glm-5.4", flash: "glm-5.3-flash", secondEffort: "high", lightEffort: "low", testMessages: true, testReasoning: true},
+		{name: "glm", provider: ProviderGLM, strong: "glm-5.4", flash: "glm-5.3-flash", secondEffort: "high", thirdEffort: "max", lightEffort: "high", testMessages: true, testReasoning: true},
 		{name: "minimax", provider: ProviderMiniMax, strong: "MiniMax-M4", flash: "MiniMax-M3.1-Flash", secondEffort: "xhigh", lightEffort: "medium", testMessages: true, testReasoning: true},
 		{name: "sensenova", provider: ProviderSenseNova, strong: "glm-5.2", flash: "deepseek-v4-flash", testMessages: true},
 		{name: "dashscope responses", provider: ProviderDashScope, strong: "deepseek-v4-pro", flash: "deepseek-v4-flash", secondEffort: "high", lightEffort: "high", testReasoning: true},
@@ -41,15 +42,19 @@ func TestTieredRolePresets(t *testing.T) {
 					}
 					strongSources := []string{"astra", "sol"}
 					flashSources := []string{"codex-auto-review", "terra", "luna"}
+					thirdEffort := tt.thirdEffort
+					if thirdEffort == "" {
+						thirdEffort = "high"
+					}
 					efforts := map[string]string{
 						"astra": "max", "sol": tt.secondEffort,
-						"codex-auto-review": "high", "terra": "high", "luna": tt.lightEffort,
+						"codex-auto-review": thirdEffort, "terra": thirdEffort, "luna": tt.lightEffort,
 					}
 					if target == TargetMessages {
 						strongSources = []string{"fable", "opus"}
 						flashSources = []string{"sonnet", "haiku"}
 						efforts = map[string]string{
-							"fable": "max", "opus": tt.secondEffort, "sonnet": "high", "haiku": tt.lightEffort,
+							"fable": "max", "opus": tt.secondEffort, "sonnet": thirdEffort, "haiku": tt.lightEffort,
 						}
 					}
 					for _, source := range strongSources {

@@ -114,9 +114,9 @@ export const claudeMessagesPresets: Record<string, ClaudeMessagesPreset> = {
     },
     "reasoningMapping": {
       "fable": "max",
-      "haiku": "low",
+      "haiku": "high",
       "opus": "high",
-      "sonnet": "high"
+      "sonnet": "max"
     },
     "reasoningParamStyle": "reasoning_effort",
     "authHeader": "",
