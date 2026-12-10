@@ -171,6 +171,8 @@ export interface ModelPricing {
   inputCacheHitPrice?: number
   inputCacheMissPrice?: number
   outputPrice?: number
+  cacheCreation5mPrice?: number
+  cacheCreation1hPrice?: number
   tiers?: ModelPricingTier[]
 }
 
@@ -181,6 +183,8 @@ export interface ModelPricingTier {
   inputCacheHitPrice?: number
   inputCacheMissPrice?: number
   outputPrice?: number
+  cacheCreation5mPrice?: number
+  cacheCreation1hPrice?: number
 }
 
 export interface Channel {

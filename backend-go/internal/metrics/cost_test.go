@@ -110,6 +110,16 @@ func TestCalculateTokenCostUSD_CachePricingFallback(t *testing.T) {
 	}
 }
 
+func TestCalculateTokenCostUSD_PublishedCacheWritePricing(t *testing.T) {
+	// 内置 Kimi K3 显式公布缓存写入价：5m 写入等于输入价，1h 写入为输入价的 2 倍，不套用通用倍率。
+	tokens := UsageTokens{Input: 1_000_000, Output: 1_000_000, CacheCreation: 2_000_000, CacheCreation1h: 1_000_000, CacheRead: 1_000_000}
+	// 输入 20 + 5m 写入 20 + 1h 写入 40 + 缓存命中 2 + 输出 100 = 182 CNY
+	want := 182 * cnyToUSD
+	if got := CalculateTokenCostUSD("kimi-k3", tokens); math.Abs(got-want) > 0.0001 {
+		t.Fatalf("expected %.4f USD, got %v", want, got)
+	}
+}
+
 func TestCalculateTokenCostUSDWithConfigSitePricingPriority(t *testing.T) {
 	site := map[string]config.SiteModelPrice{
 		"site-model": {Input: 1, Output: 2, CacheRead: 0.5, CacheWrite: 1.25},

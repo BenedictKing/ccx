@@ -162,9 +162,6 @@ func TestResolveUpstreamCapability_KimiK27Builtin(t *testing.T) {
 	if resolved.Capability.ThinkingMode != "thinking" {
 		t.Fatalf("ThinkingMode = %q, want thinking", resolved.Capability.ThinkingMode)
 	}
-	if resolved.Capability.Pricing == nil || resolved.Capability.Pricing.OutputPrice == nil || *resolved.Capability.Pricing.OutputPrice != 4 {
-		t.Fatalf("Pricing.OutputPrice = %#v, want 4", resolved.Capability.Pricing)
-	}
 }
 
 func TestResolveUpstreamCapability_Qwen37MaxBuiltin(t *testing.T) {
@@ -386,9 +383,6 @@ func TestResolveUpstreamCapability_GLM54Builtin(t *testing.T) {
 		if !containsString(resolved.Capability.ReasoningEfforts, effort) {
 			t.Errorf("ReasoningEfforts = %v, want %s", resolved.Capability.ReasoningEfforts, effort)
 		}
-	}
-	if resolved.Capability.Pricing != nil {
-		t.Fatalf("Pricing = %+v, want unpublished", resolved.Capability.Pricing)
 	}
 }
 

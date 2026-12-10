@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"github.com/BenedictKing/ccx/internal/config"
 )
 
 // TestGetGlobalHistoricalStatsWithTokens_ComputesCostUSD 验证全局统计会按模型价格
@@ -16,7 +18,7 @@ func TestGetGlobalHistoricalStatsWithTokens_ComputesCostUSD(t *testing.T) {
 	apiKey := "sk-test"
 	now := time.Now()
 
-	// kimi-k2.7-code: input miss 0.95, output 4 (USD per 1M)
+	// kimi-k2.7-code: input miss 6.5, output 27 (CNY per 1M)
 	m.mu.Lock()
 	metrics := m.getOrCreateKey(baseURL, apiKey, "openai")
 	metrics.requestHistory = append(metrics.requestHistory, RequestRecord{
@@ -33,9 +35,10 @@ func TestGetGlobalHistoricalStatsWithTokens_ComputesCostUSD(t *testing.T) {
 	if result.Summary.TotalCostUSD <= 0 {
 		t.Fatalf("expected positive totalCostUSD, got %v", result.Summary.TotalCostUSD)
 	}
-	// 1M input @ 0.95 + 1M output @ 4 = 4.95 USD
-	if math.Abs(result.Summary.TotalCostUSD-4.95) > 0.01 {
-		t.Fatalf("expected ~4.95 USD, got %v", result.Summary.TotalCostUSD)
+	// 1M input @ ¥6.5 + 1M output @ ¥27，再按默认汇率折算为 USD。
+	expectedCost := (6.5 + 27) / config.DefaultUSDToCNYRate
+	if math.Abs(result.Summary.TotalCostUSD-expectedCost) > 0.01 {
+		t.Fatalf("expected ~%v USD, got %v", expectedCost, result.Summary.TotalCostUSD)
 	}
 
 	points, ok := result.ModelDataPoints["kimi-k2.7-code"]
@@ -46,8 +49,8 @@ func TestGetGlobalHistoricalStatsWithTokens_ComputesCostUSD(t *testing.T) {
 	for _, p := range points {
 		modelCost += p.CostUSD
 	}
-	if math.Abs(modelCost-4.95) > 0.01 {
-		t.Fatalf("expected model cost ~4.95 USD, got %v", modelCost)
+	if math.Abs(modelCost-expectedCost) > 0.01 {
+		t.Fatalf("expected model cost ~%v USD, got %v", expectedCost, modelCost)
 	}
 
 	// 全局点成本之和应等于 summary
@@ -115,8 +118,9 @@ func TestGetKeyModelHistoricalStatsMultiURL_ComputesCostUSD(t *testing.T) {
 	for _, p := range points {
 		cost += p.CostUSD
 	}
-	// 0.5M input @ 0.95 + 0.5M output @ 4 = 2.475 USD
-	if math.Abs(cost-2.475) > 0.01 {
-		t.Fatalf("expected ~2.475 USD, got %v", cost)
+	// 0.5M input @ ¥6.5 + 0.5M output @ ¥27，再按默认汇率折算为 USD。
+	expectedCost := (6.5 + 27) / 2 / config.DefaultUSDToCNYRate
+	if math.Abs(cost-expectedCost) > 0.01 {
+		t.Fatalf("expected ~%v USD, got %v", expectedCost, cost)
 	}
 }

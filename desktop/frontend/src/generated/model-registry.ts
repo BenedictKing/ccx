@@ -1790,7 +1790,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|[-/])glm-5\\.4(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?:\\[1m\\])?(?=$|@)": {
     "provider": "zai",
     "displayName": "GLM-5.4",
-    "description": "Multimodal Loop Transformer flagship available in GLM Coding Plan. Supports 1M context via the [1m] suffix and low/high/max thinking intensity. Max output is provisionally inherited from GLM-5.3 pending an official GLM-5.4 model API page; standard API pricing is not yet published.",
+    "description": "Multimodal Loop Transformer flagship available in GLM Coding Plan. Supports 1M context via the [1m] suffix and low/high/max thinking intensity. Max output is provisionally inherited from GLM-5.3 pending an official GLM-5.4 model API page. Standard API pricing is CNY 8/M input, CNY 2/M cache hit and CNY 28/M output in a single 1M tier; cache storage is free for a limited time and no cache-write price is published.",
     "contextWindowTokens": 1048576,
     "maxOutputTokens": 131072,
     "thinkingMode": "thinking",
@@ -1804,10 +1804,18 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true,
       "vision": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 2,
+      "inputCacheMissPrice": 8,
+      "outputPrice": 28
+    },
     "sources": [
       "https://z.ai/blog/glm-5.4",
       "https://docs.z.ai/devpack/latest-model",
-      "https://docs.bigmodel.cn/cn/coding-plan/latest-model"
+      "https://docs.bigmodel.cn/cn/coding-plan/latest-model",
+      "https://docs.bigmodel.cn/cn/guide/start/pricing"
     ]
   },
   "(?:^|[-/])glm-5\\.3(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?:\\[1m\\])?(?=$|@)": {
@@ -2707,7 +2715,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|/)k3(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi Code K3 (会员)",
-    "description": "Kimi Code membership model k3 with up to 1M context depending on the subscription tier. Not billed at Kimi API per-token prices; output limit is not published on the Code model page.",
+    "description": "Kimi Code membership model k3 with up to 1M context depending on the subscription tier. Pricing mirrors kimi-k3 API unit prices for cost estimation only; membership quota consumption is not a per-token API bill. Output limit is not published on the Code model page.",
     "contextWindowTokens": 1048576,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
@@ -2722,14 +2730,25 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true,
       "jsonMode": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 2,
+      "inputCacheMissPrice": 20,
+      "outputPrice": 100,
+      "cacheCreation5mPrice": 20,
+      "cacheCreation1hPrice": 40
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/help/kimi-code/models",
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/pricing/chat"
     ]
   },
   "(?:^|/)k3\\[1m\\](?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi Code K3 (会员)",
-    "description": "Kimi Code membership model k3 with up to 1M context depending on the subscription tier. Not billed at Kimi API per-token prices; output limit is not published on the Code model page.",
+    "description": "Kimi Code membership model k3 with up to 1M context depending on the subscription tier. Pricing mirrors kimi-k3 API unit prices for cost estimation only; membership quota consumption is not a per-token API bill. Output limit is not published on the Code model page.",
     "contextWindowTokens": 1048576,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
@@ -2744,8 +2763,19 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true,
       "jsonMode": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 2,
+      "inputCacheMissPrice": 20,
+      "outputPrice": 100,
+      "cacheCreation5mPrice": 20,
+      "cacheCreation1hPrice": 40
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/help/kimi-code/models",
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/pricing/chat"
     ]
   },
   "(?:^|[-/])kimi-k3(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
@@ -2775,7 +2805,9 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "currency": "CNY",
       "inputCacheHitPrice": 2,
       "inputCacheMissPrice": 20,
-      "outputPrice": 100
+      "outputPrice": 100,
+      "cacheCreation5mPrice": 20,
+      "cacheCreation1hPrice": 40
     },
     "sources": [
       "https://openrouter.ai/moonshotai/kimi-k3",
@@ -2790,7 +2822,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|/)k3-256k(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi Code K3 (256K) (会员)",
-    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. The Code model page does not publish an output token limit.",
+    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. Pricing mirrors the registered kimi-k3-256k API price for cost estimation only because the chat pricing page has no separate 256K row. The Code model page does not publish an output token limit.",
     "contextWindowTokens": 262144,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
@@ -2803,8 +2835,17 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "contextCaching": true,
       "vision": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_usd",
+      "currency": "USD",
+      "inputCacheHitPrice": 0.15,
+      "inputCacheMissPrice": 1.48,
+      "outputPrice": 7.41
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/help/kimi-code/models",
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/api/models-overview"
     ]
   },
   "(?:^|[-/])kimi-k3-256k(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
@@ -2838,7 +2879,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|/)k3\\.1-pro(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi Code K3.1 Pro (会员)",
-    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. The Code model page does not publish an output token limit.",
+    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. Pricing mirrors kimi-k3.1-pro API unit prices for cost estimation only. The Code model page does not publish an output token limit.",
     "contextWindowTokens": 1048576,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
@@ -2854,8 +2895,18 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true,
       "jsonMode": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.3,
+      "inputCacheMissPrice": 13,
+      "outputPrice": 68,
+      "cacheCreation5mPrice": 13,
+      "cacheCreation1hPrice": 26
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/pricing/chat"
     ]
   },
   "(?:^|[-/])kimi-k3\\.1-pro(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
@@ -2885,7 +2936,9 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "currency": "CNY",
       "inputCacheHitPrice": 1.3,
       "inputCacheMissPrice": 13,
-      "outputPrice": 68
+      "outputPrice": 68,
+      "cacheCreation5mPrice": 13,
+      "cacheCreation1hPrice": 26
     },
     "sources": [
       "https://www.requesty.ai/blog/kimi-k3-1-pro-pricing-api",
@@ -2900,7 +2953,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|/)k3\\.1-pro-highspeed(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi Code K3.1 Pro Highspeed (会员)",
-    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. The Code model page does not publish an output token limit.",
+    "description": "Kimi Code membership model. Context availability depends on subscription tier; quota multipliers are not per-token API prices. Pricing mirrors kimi-k3.1-pro-highspeed API unit prices for cost estimation only: input and output are double the base model, while cache hit stays at the base price. The Code model page does not publish an output token limit.",
     "contextWindowTokens": 1048576,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
@@ -2915,8 +2968,18 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "videoInput": true,
       "reasoning": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.3,
+      "inputCacheMissPrice": 26,
+      "outputPrice": 136,
+      "cacheCreation5mPrice": 26,
+      "cacheCreation1hPrice": 52
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/pricing/chat"
     ]
   },
   "(?:^|[-/])kimi-k3\\.1-pro-highspeed(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
@@ -2945,7 +3008,9 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "currency": "CNY",
       "inputCacheHitPrice": 1.3,
       "inputCacheMissPrice": 26,
-      "outputPrice": 136
+      "outputPrice": 136,
+      "cacheCreation5mPrice": 26,
+      "cacheCreation1hPrice": 52
     },
     "sources": [
       "https://www.kimi.com/code/docs/kimi-code/models.html",
@@ -2958,7 +3023,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|[-/])kimi-for-coding(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi K2.8 Preview (Kimi Code 会员)",
-    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model.",
+    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model. K2.8 Preview has no separate row on the API pricing page, so its estimated price mirrors kimi-k2.7-code per the CCX mapping rule; actual membership quota is not a per-token API bill.",
     "contextWindowTokens": 1048576,
     "maxOutputTokens": 32768,
     "defaultOutputTokens": 32768,
@@ -2977,18 +3042,27 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "jsonMode": true,
       "partialMode": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.3,
+      "inputCacheMissPrice": 6.5,
+      "outputPrice": 27
+    },
     "sources": [
+      "https://platform.kimi.com/docs/pricing/chat",
       "https://platform.kimi.com/docs/pricing/chat-k27-code",
       "https://platform.kimi.com/docs/guide/kimi-k2-7-code-quickstart",
       "https://platform.kimi.com/docs/api/models-overview",
       "https://platform.kimi.com/docs/guide/benchmark-best-practice",
+      "https://www.kimi.com/help/kimi-code/models",
       "https://www.kimi.com/code/docs/kimi-code/models.html"
     ]
   },
   "(?:^|[-/])kimi-for-coding-highspeed(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi K2.7 Code HighSpeed",
-    "description": "Kimi Code high-speed K2.7 Code variant. It uses the same model capability with approximately 5-6x output speed at about 3x quota consumption; availability depends on the membership tier.",
+    "description": "Kimi Code high-speed K2.7 Code variant. It uses the same model capability with approximately 5-6x output speed at about 3x quota consumption; availability depends on the membership tier. Pricing mirrors kimi-k2.7-code-highspeed API unit prices for cost estimation only: double the kimi-k2.7-code input, output and cache-hit prices.",
     "contextWindowTokens": 262144,
     "maxOutputTokens": 32768,
     "defaultOutputTokens": 32768,
@@ -3002,14 +3076,23 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "toolCalls": true,
       "contextCaching": true
     },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 2.6,
+      "inputCacheMissPrice": 13,
+      "outputPrice": 54
+    },
     "sources": [
-      "https://www.kimi.com/code/docs/kimi-code/models.html"
+      "https://www.kimi.com/help/kimi-code/models",
+      "https://www.kimi.com/code/docs/kimi-code/models.html",
+      "https://platform.kimi.com/docs/pricing/chat"
     ]
   },
   "(?:^|[-/])kimi-k2\\.7(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi K2.7 Code",
-    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model.",
+    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model. The highspeed API variant is registered separately with its own pricing.",
     "contextWindowTokens": 262144,
     "maxOutputTokens": 32768,
     "defaultOutputTokens": 32768,
@@ -3029,23 +3112,24 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true
     },
     "pricing": {
-      "unit": "per_1m_tokens_usd",
-      "currency": "USD",
-      "inputCacheHitPrice": 0.19,
-      "inputCacheMissPrice": 0.95,
-      "outputPrice": 4
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.3,
+      "inputCacheMissPrice": 6.5,
+      "outputPrice": 27
     },
     "sources": [
+      "https://platform.kimi.com/docs/pricing/chat",
       "https://platform.kimi.com/docs/pricing/chat-k27-code",
       "https://platform.kimi.com/docs/guide/kimi-k2-7-code-quickstart",
       "https://platform.kimi.com/docs/api/models-overview",
       "https://platform.kimi.com/docs/guide/benchmark-best-practice"
     ]
   },
-  "(?:^|[-/])kimi-k2\\.7-code(?:-highspeed)?(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
+  "(?:^|[-/])kimi-k2\\.7-code(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
     "provider": "moonshot",
     "displayName": "Kimi K2.7 Code",
-    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model.",
+    "description": "Kimi coding model with text, image and video input plus thinking mode. kimi-for-coding token plan alias falls back to this model. The highspeed API variant is registered separately with its own pricing.",
     "contextWindowTokens": 262144,
     "maxOutputTokens": 32768,
     "defaultOutputTokens": 32768,
@@ -3065,17 +3149,53 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "reasoning": true
     },
     "pricing": {
-      "unit": "per_1m_tokens_usd",
-      "currency": "USD",
-      "inputCacheHitPrice": 0.19,
-      "inputCacheMissPrice": 0.95,
-      "outputPrice": 4
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.3,
+      "inputCacheMissPrice": 6.5,
+      "outputPrice": 27
     },
     "sources": [
+      "https://platform.kimi.com/docs/pricing/chat",
       "https://platform.kimi.com/docs/pricing/chat-k27-code",
       "https://platform.kimi.com/docs/guide/kimi-k2-7-code-quickstart",
       "https://platform.kimi.com/docs/api/models-overview",
       "https://platform.kimi.com/docs/guide/benchmark-best-practice"
+    ]
+  },
+  "(?:^|[-/])kimi-k2\\.7-code-highspeed(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
+    "provider": "moonshot",
+    "displayName": "Kimi K2.7 Code HighSpeed",
+    "description": "Highspeed API variant of Kimi K2.7 Code. It shares the base model capability metadata but has separate API token pricing, and is distinct from the Kimi Code membership model kimi-for-coding-highspeed.",
+    "contextWindowTokens": 262144,
+    "maxOutputTokens": 32768,
+    "defaultOutputTokens": 32768,
+    "recommendedOutputTokens": 32768,
+    "thinkingMode": "thinking",
+    "reasoningEfforts": [
+      "high",
+      "max"
+    ],
+    "capabilities": {
+      "vision": true,
+      "videoInput": true,
+      "toolCalls": true,
+      "jsonMode": true,
+      "partialMode": true,
+      "contextCaching": true,
+      "reasoning": true
+    },
+    "pricing": {
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 2.6,
+      "inputCacheMissPrice": 13,
+      "outputPrice": 54
+    },
+    "sources": [
+      "https://platform.kimi.com/docs/pricing/chat",
+      "https://platform.kimi.com/docs/guide/kimi-k2-7-code-quickstart",
+      "https://platform.kimi.com/docs/api/models-overview"
     ]
   },
   "(?:^|[-/])kimi-k2\\.6(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{6,8})?(?=$|@)": {
@@ -3102,13 +3222,14 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "webSearch": true
     },
     "pricing": {
-      "unit": "per_1m_tokens_usd",
-      "currency": "USD",
-      "inputCacheHitPrice": 0.16,
-      "inputCacheMissPrice": 0.95,
-      "outputPrice": 4
+      "unit": "per_1m_tokens_cny",
+      "currency": "CNY",
+      "inputCacheHitPrice": 1.1,
+      "inputCacheMissPrice": 6.5,
+      "outputPrice": 27
     },
     "sources": [
+      "https://platform.kimi.com/docs/pricing/chat",
       "https://platform.kimi.com/docs/pricing/chat-k26",
       "https://platform.kimi.com/docs/api/models-overview",
       "https://platform.kimi.com/docs/guide/benchmark-best-practice"

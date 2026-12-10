@@ -87,6 +87,8 @@ function formatGoPricing(pricing) {
   if (pricing.inputCacheHitPrice !== undefined) fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(pricing.inputCacheHitPrice)}`)
   if (pricing.inputCacheMissPrice !== undefined) fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(pricing.inputCacheMissPrice)}`)
   if (pricing.outputPrice !== undefined) fields.push(`OutputPrice: ${formatGoFloatPointer(pricing.outputPrice)}`)
+  if (pricing.cacheCreation5mPrice !== undefined) fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(pricing.cacheCreation5mPrice)}`)
+  if (pricing.cacheCreation1hPrice !== undefined) fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(pricing.cacheCreation1hPrice)}`)
   if (pricing.tiers?.length) fields.push(`Tiers: ${formatGoPricingTiers(pricing.tiers)}`)
   return `&ModelPricing{${fields.join(', ')}}`
 }
@@ -103,6 +105,8 @@ function formatGoPricingTier(tier) {
   if (tier.inputCacheHitPrice !== undefined) fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(tier.inputCacheHitPrice)}`)
   if (tier.inputCacheMissPrice !== undefined) fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(tier.inputCacheMissPrice)}`)
   if (tier.outputPrice !== undefined) fields.push(`OutputPrice: ${formatGoFloatPointer(tier.outputPrice)}`)
+  if (tier.cacheCreation5mPrice !== undefined) fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(tier.cacheCreation5mPrice)}`)
+  if (tier.cacheCreation1hPrice !== undefined) fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(tier.cacheCreation1hPrice)}`)
   return `ModelPricingTier{${fields.join(', ')}}`
 }
 
