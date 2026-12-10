@@ -1,25 +1,25 @@
 {
-  "last_checked_at": "2026-11-24T13:27:00Z",
+  "last_checked_at": "2026-12-10T03:43:17Z",
   "claude_code": {
-    "remote_tag": "v2.1.331",
-    "local_version": "2.1.330",
+    "remote_tag": "v2.1.341",
+    "local_version": "2.1.333",
     "seen_tags": [
-      "v2.1.196",
       "v2.1.197",
       "v2.1.198",
       "v2.1.330",
-      "v2.1.331"
+      "v2.1.331",
+      "v2.1.341"
     ]
   },
   "codex": {
-    "remote_tag": "rust-v0.172.0",
-    "local_version": "0.171.0",
+    "remote_tag": "rust-v0.175.0",
+    "local_version": "0.174.0",
     "seen_tags": [
-      "rust-v0.142.2",
       "rust-v0.142.4",
       "rust-v0.142.5",
       "rust-v0.171.0",
-      "rust-v0.172.0"
+      "rust-v0.172.0",
+      "rust-v0.175.0"
     ]
   }
 }

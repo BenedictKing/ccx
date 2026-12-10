@@ -140,5 +140,17 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 
 遇到客户端依赖这些行为时再补，需先更新规格并补流式/非流式测试。
 
+## [ ] Claude Code v2.1.341 上游协议/工具变更评估
+
+`customHeadersHelper` 可为模型请求动态附加 HTTP 头，用于发送短期令牌；标准 `Authorization` / `x-api-key` 凭证仍使用 `apiKeyHelper`。原生 Messages 路径会复制未过滤的入站头。评估前置网关专用的凭证头在原生转发、渠道故障切换和日志中的去向，确保只送达预期接收方。
+
+来源：[v2.1.341 发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.341)、[Claude Code 网关接入文档](https://code.claude.com/docs/en/llm-gateway-connect.md#send-additional-headers)。
+
+## [ ] Codex rust-v0.175.0 上游协议/工具变更评估
+
+自定义提供方可选配置 `model_providers.<id>.usage_url`，供 Codex app-server 使用提供方自己的凭证读取当前用户的 UTC 月度美元消费和限额（典型路径为 `GET /v1/usage/me`）。CCX 尚无此端点；评估是否支持前先明确用户身份和计费口径，不能用渠道汇总替代用户消费。另核对 `/status` 所用的提供方限速信息在 Responses HTTP/SSE 和 WebSocket 路径上的回传边界。
+
+来源：[rust-v0.175.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[#65091](https://github.com/openai/codex/pull/65091)、[#65168](https://github.com/openai/codex/pull/65168)、[#65193](https://github.com/openai/codex/pull/65193)。
+
 ---
 
