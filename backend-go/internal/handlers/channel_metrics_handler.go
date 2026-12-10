@@ -687,8 +687,8 @@ func GetChannelDashboard(cfgManager *config.ConfigManager, sch *scheduler.Channe
 	}
 }
 
-// ResumeChannel 手动恢复指定类型的渠道：重置渠道熔断状态（保留历史统计），并恢复因余额、配额等
-// 允许自动恢复的原因被拉黑的 Key。人工暂停的 Key 与鉴权失败、远端删除等永久限制的 Key 不在此恢复。
+// ResumeChannel 手动恢复指定类型的渠道：重置渠道熔断状态（保留历史统计），恢复因余额、配额等
+// 允许自动恢复的原因及 authentication_error 被拉黑的 Key。认证错误仅响应显式手动恢复；人工暂停、权限错误和远端删除的 Key 不在此恢复。
 // 接受可选查询参数 expectedChannelUid，与下标渠道不一致时返回 409。
 func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager, kind scheduler.ChannelKind) gin.HandlerFunc {
 	return func(c *gin.Context) {

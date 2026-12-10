@@ -370,11 +370,12 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tests := []struct {
-		name        string
-		path        string
-		register    func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager)
-		buildConfig func() config.Config
-		checkResult func(t *testing.T, sch *scheduler.ChannelScheduler, got config.Config)
+		name         string
+		path         string
+		wantRestored int
+		register     func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager)
+		buildConfig  func() config.Config
+		checkResult  func(t *testing.T, sch *scheduler.ChannelScheduler, got config.Config)
 	}{
 		{
 			name: "messages",
@@ -422,8 +423,9 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			},
 		},
 		{
-			name: "responses",
-			path: "/responses/channels/0/resume",
+			name:         "responses",
+			path:         "/responses/channels/0/resume",
+			wantRestored: 2,
 			register: func(r *gin.Engine, sch *scheduler.ChannelScheduler, cfgManager *config.ConfigManager) {
 				r.POST("/responses/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindResponses))
 			},
@@ -434,12 +436,10 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 					BaseURL:     "https://example.com",
 					Status:      "suspended",
 					APIKeys:     []string{"sk-active"},
-					DisabledAPIKeys: []config.DisabledKeyInfo{{
-						Key:        "sk-disabled",
-						Reason:     "insufficient_balance",
-						Message:    "no balance",
-						DisabledAt: "2026-04-11T00:00:00Z",
-					}},
+					DisabledAPIKeys: []config.DisabledKeyInfo{
+						{Key: "sk-disabled", Reason: "insufficient_balance", Message: "no balance", DisabledAt: "2026-04-11T00:00:00Z"},
+						{Key: "sk-auth", Reason: "authentication_error", Message: "unauthorized client", DisabledAt: "2026-04-11T00:00:00Z"},
+					},
 				}}}
 			},
 			checkResult: func(t *testing.T, sch *scheduler.ChannelScheduler, got config.Config) {
@@ -447,15 +447,10 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 				if len(got.ResponsesUpstream[0].DisabledAPIKeys) != 0 {
 					t.Fatalf("disabledApiKeys=%v, want empty", got.ResponsesUpstream[0].DisabledAPIKeys)
 				}
-				foundActive := false
-				for _, key := range got.ResponsesUpstream[0].APIKeys {
-					if key == "sk-disabled" {
-						foundActive = true
-						break
+				for _, wantKey := range []string{"sk-disabled", "sk-auth"} {
+					if !slices.Contains(got.ResponsesUpstream[0].APIKeys, wantKey) {
+						t.Errorf("restored key %s not found in apiKeys: %v", wantKey, got.ResponsesUpstream[0].APIKeys)
 					}
-				}
-				if !foundActive {
-					t.Fatalf("restored key not found in apiKeys: %v", got.ResponsesUpstream[0].APIKeys)
 				}
 				baseURL := got.ResponsesUpstream[0].BaseURL
 				serviceType := scheduler.NormalizedMetricsServiceType(scheduler.ChannelKindResponses, got.ResponsesUpstream[0].ServiceType)
@@ -640,8 +635,12 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 			if !resp.Success {
 				t.Fatalf("success=%v, want=true", resp.Success)
 			}
-			if resp.RestoredKeys != 1 {
-				t.Fatalf("restoredKeys=%d, want=1", resp.RestoredKeys)
+			wantRestored := tt.wantRestored
+			if wantRestored == 0 {
+				wantRestored = 1
+			}
+			if resp.RestoredKeys != wantRestored {
+				t.Fatalf("restoredKeys=%d, want=%d", resp.RestoredKeys, wantRestored)
 			}
 
 			tt.checkResult(t, sch, cfgManager.GetConfig())

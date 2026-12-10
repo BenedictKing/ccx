@@ -59,7 +59,7 @@ Web/Desktop 的站点接入使用同一 `/api/siteaccess/*` 契约。接入向�
 - 手动暂停与自动拉黑均从可用池排除，但来源、原因和操作记录不同；恢复必须保留 Key 配置快照，不能重复添加或丢失 quota group。
 - 鉴权/权限/余额/周期用量上限（`usage_limit`，如“已达到 5 小时的使用上限”“reached your weekly usage limit”）可禁用整 Key；`usage_limit` 与余额同受渠道 `autoBlacklistBalance` 开关约束，上游正文给出重置时间时记为 `recoverAt` 并到点恢复，详见调度规格；模型不存在等确定性错误优先限制 `(Key,实际模型)`，不影响该 Key 的其他模型。人工还可禁用 `(quotaGroup,模型)`；Web/Desktop 只提供额度组级入口，管理 API 对未分组 Key 仍按单 Key 记录以兼容旧客户端。
 - `disabledKeyModels` 默认有自动恢复时间；定时任务到期清理。整 Key 自动恢复只针对允许的原因，遵循 recoverAt 和最小禁用时间，详见调度规格。
-- 远端 `remote_token_deleted` 通过对账确认后停用；管理面临时查询失败不得拉黑。远端状态恢复与人工恢复均需按来源语义处理，不自动复活已删除本地对象。
+- 远端 `remote_token_deleted` 通过对账确认后停用；管理面临时查询失败不得拉黑。远端状态恢复与人工恢复均需按来源语义处理，不自动复活已删除本地对象。 渠道级手动 Resume 可显式恢复 `authentication_error`，但不会自动或定时复活；`permission_error` 与 `remote_token_deleted` 仍须在 Key 管理中逐个处理。
 - Key 置顶/置底只改变轮换顺序；删除 Key 不删除历史指标和请求记录。最后一把 Key 被禁用后渠道可无 Key suspended，合格 Key 恢复时可重新激活。
 - 六协议管理 API 添加 Key 时按原值精确匹配，现用列表已有该 Key 则报错。成功时追加到现用列表末尾，移除该 Key 的全部历史和整 Key 禁用条目，并清理该 Key 的模型限制和单 Key 分组限制。保留现有附加配置、渠道状态、整组限制和运行时失败冷却。
 - 删除 Key 时分别移除现用列表和禁用列表中的首个匹配项，两处均未命中则报错。历史列表缺少该 Key 时才追加一条。只有命中禁用条目时才清理该 Key 的模型限制、单 Key 分组限制和本协议的失败冷却。置顶/置底只移动现用列表的首个匹配项，未找到或已经在目标端时直接成功，跳过保存。

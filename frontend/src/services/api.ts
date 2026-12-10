@@ -484,7 +484,7 @@ export class ApiService {
     })
   }
 
-  // 恢复渠道：重置熔断指标，只恢复余额/配额等可自动恢复原因被拉黑的 Key
+  // 恢复渠道：重置熔断指标，恢复余额/配额等可自动恢复原因及 authentication_error 被拉黑的 Key
   async resumeChannel(type: ChannelKind, channelId: number, expectedChannelUid?: string): Promise<ResumeChannelResponse> {
     return this.request(withChannelIdentity(`/${type}/channels/${channelId}/resume`, expectedChannelUid), {
       method: 'POST'

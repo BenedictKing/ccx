@@ -9,11 +9,11 @@ import (
 	"github.com/BenedictKing/ccx/internal/utils"
 )
 
-// ResumeChannelKeys 是渠道级手动“恢复”的配置部分：只恢复因余额、配额等允许自动恢复的原因被拉黑的 Key，
+// ResumeChannelKeys 是渠道级手动“恢复”的配置部分：恢复因余额、配额等允许自动恢复的原因以及 authentication_error 被拉黑的 Key，
 // 并沿用其拉黑前的配置快照（快照里的人工暂停标记保留）。
 //
 // 裁定依据见调度规格 §5：手动 Resume 只恢复其职责范围内的对象。人工暂停的 Key 不在此解除，
-// 鉴权失败、权限错误、remote_token_deleted 等永久限制的 Key 也不复活，二者需在 Key 管理中逐个处理。
+// authentication_error 仅在用户显式执行渠道级恢复时解除，不会自动恢复；权限错误、remote_token_deleted 等限制需在 Key 管理中逐个处理。
 // 返回实际恢复的唯一 Key 数量；没有可恢复的 Key 时不写配置。
 func (cm *ConfigManager) ResumeChannelKeys(apiType string, channelIndex int, expectedUID ...string) (restoredCount int, operationErr error) {
 	cm.mu.Lock()
@@ -29,7 +29,7 @@ func (cm *ConfigManager) ResumeChannelKeys(apiType string, channelIndex int, exp
 
 	eligible := make(map[string]struct{})
 	for _, dk := range (*upstreams)[channelIndex].DisabledAPIKeys {
-		if dk.Key != "" && IsAutoRecoverableDisabledReason(dk.Reason) {
+		if dk.Key != "" && (IsAutoRecoverableDisabledReason(dk.Reason) || strings.EqualFold(strings.TrimSpace(dk.Reason), "authentication_error")) {
 			eligible[dk.Key] = struct{}{}
 		}
 	}
