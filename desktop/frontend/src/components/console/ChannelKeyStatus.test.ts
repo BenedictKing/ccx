@@ -105,18 +105,17 @@ describe('ChannelKeyStatus', () => {
     vi.useRealTimers()
   })
 
-  it('主徽标显示可调度/总数，并分别显示暂停、受限与拉黑计数', () => {
+  it('主徽标显示可调度/含拉黑的总数，仅单独显示暂停与受限计数', () => {
     const { root } = render()
-    expect(badge(root).textContent?.trim()).toBe('1/2 keys')
+    expect(badge(root).textContent?.trim()).toBe('1/4 keys')
     expect(badge(root).className).toContain('border-amber-500/40')
     expect(chip(root, 'paused-keys-chip').textContent?.trim()).toBe('1')
     expect(chip(root, 'limited-keys-chip').textContent?.trim()).toBe('1')
-    // 同一把 Key 的重复拉黑记录只计一次
-    expect(chip(root, 'blacklisted-keys-chip').textContent?.trim()).toBe('2')
+    expect(root.querySelector('[data-testid="blacklisted-keys-chip"]')).toBeNull()
     expect(root.querySelector('.tooltip')).toBeNull()
   })
 
-  it('拉黑 Key 只计入红色计数，不进入主徽标', () => {
+  it('拉黑 Key 并入主徽标计数，不再显示独立徽标', () => {
     const { root } = render({
       channel: {
         ...channel,
@@ -129,17 +128,19 @@ describe('ChannelKeyStatus', () => {
       },
       metrics: { ...metrics, keyStates: [{}, {}, {}, {}] },
     })
-    expect(badge(root).textContent?.trim()).toBe('1 keys')
-    expect(badge(root).className).toContain('bg-secondary/50')
+    expect(badge(root).textContent?.trim()).toBe('1/4 keys')
+    expect(badge(root).className).toContain('border-amber-500/40')
     expect(root.querySelector('[data-testid="limited-keys-chip"]')).toBeNull()
-    expect(chip(root, 'blacklisted-keys-chip').textContent?.trim()).toBe('3')
+    expect(root.querySelector('[data-testid="blacklisted-keys-chip"]')).toBeNull()
   })
 
-  it('悬停时才挂载提示，并列出原因与恢复方式', async () => {
+  it('悬停时才挂载提示，主徽标合并列出受限与拉黑原因', async () => {
     const { root } = render()
 
-    await hover(chip(root, 'blacklisted-keys-chip').parentElement!)
+    await hover(badge(root).parentElement!)
     let text = tooltip(root).textContent ?? ''
+    expect(text).toContain('orchestration.keyStatus.schedulable{"schedulable":"1","total":"4"}')
+    expect(text).toContain('sk-coo***002：orchestration.keyStatus.issue.cooldown')
     expect(text).toContain('orchestration.blacklistedKeys{"count":"2"}')
     expect(text).toContain('channelCard.blacklistReason.usage_limit')
     expect(text).toContain('orchestration.keyStatus.recoverAt')
@@ -150,9 +151,6 @@ describe('ChannelKeyStatus', () => {
     text = tooltip(root).textContent ?? ''
     expect(text).toContain('orchestration.keyStatus.limitedKeys{"count":"1"}')
     expect(text).toContain('sk-coo***002：orchestration.keyStatus.issue.cooldown')
-
-    await hover(badge(root).parentElement!)
-    expect(tooltip(root).textContent).toContain('orchestration.keyStatus.schedulable{"schedulable":"1","total":"2"}')
   })
 
   it('跨天的截止时间带日期', async () => {
@@ -184,7 +182,7 @@ describe('ChannelKeyStatus', () => {
       channel: { ...channel, apiKeyConfigs: [] },
       metrics: { ...metrics, keyStates: [{ circuitState: 'open' }, { cooldownUntil: resetAt }, { circuitState: 'open', nextRetryAt: resetAt }] },
     })
-    expect(badge(root).textContent?.trim()).toBe('0/3 keys')
+    expect(badge(root).textContent?.trim()).toBe('0/5 keys')
     expect(badge(root).className).toContain('border-rose-500/40')
     expect(chip(root, 'limited-keys-chip').textContent?.trim()).toBe('3')
     expect(root.querySelector('[data-testid="paused-keys-chip"]')).toBeNull()
@@ -192,7 +190,7 @@ describe('ChannelKeyStatus', () => {
 
   it('渠道级冷却期间可调度数为 0', async () => {
     const { root } = render({ metrics: { ...metrics, keyStates: [], cooldownUntil: resetAt } })
-    expect(badge(root).textContent?.trim()).toBe('0/2 keys')
+    expect(badge(root).textContent?.trim()).toBe('0/4 keys')
     await hover(chip(root, 'limited-keys-chip').parentElement!)
     expect(tooltip(root).textContent).toContain('orchestration.keyStatus.issue.channelCooldown')
   })

@@ -12,8 +12,14 @@
         <v-icon start size="x-small">mdi-key</v-icon>
         {{ mainLabel }}
       </v-chip>
-      <v-tooltip v-if="hovered === 'main' && mainLines.length" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
+      <v-tooltip v-if="hovered === 'main' && (mainLines.length || blacklisted.length)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
         <div v-for="(line, index) in mainLines" :key="index" :class="index === 0 ? 'font-weight-bold' : 'text-caption'">{{ line }}</div>
+        <template v-if="blacklisted.length">
+          <div class="font-weight-bold">{{ t('orchestration.blacklistedKeys', { count: blacklisted.length }) }}</div>
+          <div v-for="item in blacklisted" :key="item.key" class="text-caption">
+            {{ maskApiKey(item.key) }}：{{ t(disabledKeyReasonLabelKey(item.reason)) }} · {{ recoverText(item) }}
+          </div>
+        </template>
       </v-tooltip>
     </span>
 
@@ -36,18 +42,6 @@
         <div class="font-weight-bold">{{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}</div>
         <div v-for="item in summary.blocked" :key="item.key" class="text-caption">
           {{ maskApiKey(item.key) }}：{{ item.issues.map(issueText).join('；') }}
-        </div>
-      </v-tooltip>
-    </span>
-
-    <span v-if="blacklisted.length" v-bind="hoverProps('blacklisted')">
-      <v-chip size="x-small" color="error" variant="tonal" data-testid="blacklisted-keys-chip" @click="emit('edit')">
-        {{ blacklisted.length }}
-      </v-chip>
-      <v-tooltip v-if="hovered === 'blacklisted'" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
-        <div class="font-weight-bold">{{ t('orchestration.blacklistedKeys', { count: blacklisted.length }) }}</div>
-        <div v-for="item in blacklisted" :key="item.key" class="text-caption">
-          {{ maskApiKey(item.key) }}：{{ t(disabledKeyReasonLabelKey(item.reason)) }} · {{ recoverText(item) }}
         </div>
       </v-tooltip>
     </span>
@@ -113,11 +107,11 @@ const mainColor = computed(() => {
 })
 
 const mainLines = computed(() => {
-  const { schedulable, total, notes } = summary.value
+  const { schedulable, total, blocked, notes } = summary.value
   if (schedulable === total && notes.length === 0) return []
   return [
     t('orchestration.keyStatus.schedulable', { schedulable, total }),
-    ...notes.map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
+    ...[...blocked, ...notes].map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
   ]
 })
 

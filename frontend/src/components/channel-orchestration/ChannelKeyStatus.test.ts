@@ -46,33 +46,31 @@ function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> =
 }
 
 describe('ChannelKeyStatus', () => {
-  it('主徽标显示可调度/总数，并分别显示受限与拉黑计数', () => {
+  it('主徽标显示可调度/含拉黑的总数，仅单独显示受限计数', () => {
     const wrapper = render()
     const chips = wrapper.findAll('.chip')
-    expect(chips[0].text()).toBe('1/2')
+    expect(chips[0].text()).toBe('1/4')
     expect(chips[0].attributes('data-color')).toBe('warning')
     expect(wrapper.get('[data-testid="limited-keys-chip"]').text()).toBe('1')
-    expect(wrapper.get('[data-testid="blacklisted-keys-chip"]').text()).toBe('2')
+    expect(wrapper.find('[data-testid="blacklisted-keys-chip"]').exists()).toBe(false)
     expect(wrapper.find('.tooltip').exists()).toBe(false)
   })
 
-  it('悬停时才挂载提示，并列出原因与恢复方式', async () => {
+  it('悬停主徽标时才挂载提示，并合并列出受限与拉黑原因', async () => {
     const wrapper = render()
-    await wrapper.get('[data-testid="blacklisted-keys-chip"]').element.parentElement!.dispatchEvent(new Event('mouseenter'))
+    await wrapper.findAll('.chip')[0].element.parentElement!.dispatchEvent(new Event('mouseenter'))
     await nextTick()
     const text = wrapper.get('.tooltip').text()
+    expect(text).toContain('orchestration.keyStatus.issue.cooldown')
+    expect(text).toContain('orchestration.blacklistedKeys')
     expect(text).toContain('channelCard.blacklistReason.usage_limit')
     expect(text).toContain('orchestration.keyStatus.recoverAt')
     expect(text).toContain('orchestration.keyStatus.recoverManual')
-
-    await wrapper.get('[data-testid="limited-keys-chip"]').element.parentElement!.dispatchEvent(new Event('mouseenter'))
-    await nextTick()
-    expect(wrapper.get('.tooltip').text()).toContain('orchestration.keyStatus.issue.cooldown')
   })
 
   it('没有可调度 Key 时主徽标为错误色；无运行态数据时与旧显示一致', () => {
     const blocked = render({ metrics: { ...metrics, keyStates: [{ cooldownUntil: resetAt }, { circuitState: 'open' }] } })
-    expect(blocked.findAll('.chip')[0].text()).toBe('0/2')
+    expect(blocked.findAll('.chip')[0].text()).toBe('0/4')
     expect(blocked.findAll('.chip')[0].attributes('data-color')).toBe('error')
 
     const plain = render({ channel: { ...channel, disabledApiKeys: [] }, metrics: undefined })

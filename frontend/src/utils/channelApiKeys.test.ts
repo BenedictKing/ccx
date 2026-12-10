@@ -61,7 +61,7 @@ describe('渠道 Key 可调度状态', () => {
     ])
   })
 
-  it('拉黑 Key 不计入主徽标的总数和可调度数，其余受限 Key 仍按比例显示', () => {
+  it('拉黑 Key 计入主徽标总数但不计入可调度数，其余受限 Key 仍按比例显示', () => {
     const summary = channelKeySchedulability({
       apiKeys: ['ok', 'cool', 'usage', 'auth', 'invalid'],
       disabledApiKeys: [
@@ -73,7 +73,7 @@ describe('渠道 Key 可调度状态', () => {
       ],
       keyStates: [{}, { cooldownUntil: later }, {}, { circuitState: 'open' }, {}],
     }, now)
-    expect(summary).toMatchObject({ schedulable: 1, total: 2 })
+    expect(summary).toMatchObject({ schedulable: 1, total: 6 })
     expect(summary.blocked.map(item => [item.key, item.issues.map(issue => issue.kind)])).toEqual([
       ['cool', ['cooldown']],
     ])

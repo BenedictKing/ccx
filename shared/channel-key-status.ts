@@ -58,7 +58,7 @@ export type KeyStatusItem = { key: string; issues: KeyIssue[] }
 export type KeySchedulability = {
   /** 现用且未暂停、当前可被调度的 Key 数 */
   schedulable: number
-  /** 现用且未暂停的 Key 数 */
+  /** 未暂停的 Key 数（含已拉黑，不与暂停计数重叠） */
   total: number
   /** 不可调度的 Key 及原因 */
   blocked: KeyStatusItem[]
@@ -117,6 +117,7 @@ export function channelKeySchedulability(channel: KeyRuntimeInput, now = Date.no
   const result: KeySchedulability = { schedulable: 0, total: 0, blocked: [], notes: [] }
   const channelCooling = isFuture(channel.channelCooldownUntil, now)
   const disabled = new Set((channel.disabledApiKeys || []).map(item => item.key))
+  result.total = disabled.size
   const seen = new Set<string>()
   ;(channel.apiKeys || []).forEach((key, index) => {
     const config = keyConfig(channel, key)

@@ -57,11 +57,11 @@ const mainLabelAria = computed(() => {
 })
 
 const mainLines = computed(() => {
-  const { schedulable, total, notes } = summary.value
+  const { schedulable, total, blocked, notes } = summary.value
   if (schedulable === total && notes.length === 0) return []
   return [
     t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) }),
-    ...notes.map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
+    ...[...blocked, ...notes].map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
   ]
 })
 
@@ -99,8 +99,14 @@ function recoverText(item: DisabledKeyInfo) {
           {{ mainLabel }} keys
         </button>
       </TooltipTrigger>
-      <TooltipContent v-if="mainLines.length" side="top" class="max-w-[360px] text-xs">
+      <TooltipContent v-if="mainLines.length || blacklisted.length" side="top" class="max-w-[360px] text-xs">
         <div v-for="(line, index) in mainLines" :key="index" :class="index > 0 && 'text-muted-foreground'">{{ line }}</div>
+        <template v-if="blacklisted.length">
+          <div class="font-semibold">{{ blacklistedTitle }}</div>
+          <div v-for="item in blacklisted" :key="item.key" class="text-muted-foreground">
+            {{ maskApiKey(item.key) }}：{{ t(disabledKeyReasonLabelKey(item.reason)) }} · {{ recoverText(item) }}
+          </div>
+        </template>
       </TooltipContent>
     </Tooltip>
 
@@ -139,27 +145,6 @@ function recoverText(item: DisabledKeyInfo) {
         <div class="font-semibold">{{ limitedTitle }}</div>
         <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">
           {{ maskApiKey(item.key) }}：{{ item.issues.map(issueText).join('；') }}
-        </div>
-      </TooltipContent>
-    </Tooltip>
-
-    <!-- 已拉黑的 Key：原因与恢复方式 -->
-    <Tooltip v-if="blacklisted.length" :delay-duration="300">
-      <TooltipTrigger as-child>
-        <button
-          type="button"
-          data-testid="blacklisted-keys-chip"
-          class="inline-flex items-center border border-rose-500/30 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300"
-          :aria-label="blacklistedTitle"
-          @click.stop="emit('edit')"
-        >
-          {{ blacklisted.length }}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top" class="max-w-[360px] text-xs">
-        <div class="font-semibold">{{ blacklistedTitle }}</div>
-        <div v-for="item in blacklisted" :key="item.key" class="text-muted-foreground">
-          {{ maskApiKey(item.key) }}：{{ t(disabledKeyReasonLabelKey(item.reason)) }} · {{ recoverText(item) }}
         </div>
       </TooltipContent>
     </Tooltip>
