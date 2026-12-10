@@ -140,15 +140,19 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 
 遇到客户端依赖这些行为时再补，需先更新规格并补流式/非流式测试。
 
-## [ ] Claude Code v2.1.341 上游协议/工具变更评估
+## [x] Claude Code v2.1.341 上游协议/工具变更评估
 
-`customHeadersHelper` 可为模型请求动态附加 HTTP 头，用于发送短期令牌；标准 `Authorization` / `x-api-key` 凭证仍使用 `apiKeyHelper`。原生 Messages 路径会复制未过滤的入站头。评估前置网关专用的凭证头在原生转发、渠道故障切换和日志中的去向，确保只送达预期接收方。
+`customHeadersHelper` 可为模型请求动态附加 HTTP 头，用于发送短期令牌；标准 `Authorization` / `x-api-key` 凭证仍使用 `apiKeyHelper`。
+
+评估完成（2026-12-10，隔离 CCX `v2.11.0-rc1` / `77262904`）：用 Claude Code 2.1.341 配置 helper 实发 Messages 请求，主渠道返回 503 后切换备用渠道成功。两个本地测试上游都收到附加头及各自配置的上游凭证；仅带附加头时，CCX 返回 401，未发起上游请求。开发模式开启请求详情日志时，测试头原值可见。仅供前置网关使用的短期令牌应在该层验证并移除，再转发给 CCX。
 
 来源：[v2.1.341 发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.341)、[Claude Code 网关接入文档](https://code.claude.com/docs/en/llm-gateway-connect.md#send-additional-headers)。
 
-## [ ] Codex rust-v0.175.0 上游协议/工具变更评估
+## [x] Codex rust-v0.175.0 上游协议/工具变更评估
 
 自定义提供方可选配置 `model_providers.<id>.usage_url`，供 Codex app-server 使用提供方自己的凭证读取当前用户的 UTC 月度美元消费和限额（典型路径为 `GET /v1/usage/me`）。CCX 尚无此端点；评估是否支持前先明确用户身份和计费口径，不能用渠道汇总替代用户消费。另核对 `/status` 所用的提供方限速信息在 Responses HTTP/SSE 和 WebSocket 路径上的回传边界。
+
+评估完成（2026-12-10，隔离 CCX `v2.11.0-rc1` / `77262904`）：Codex 0.175.0 的 `account/rateLimits/read` 指向 CCX 时收到 HTTP 404；指向本地测试上游时携带了配置的提供方凭证，并正确读出已用 $12.50、限额 $25.00、剩余 50%。普通 Responses 接入不需要配置 `usage_url`。原生 HTTP/SSE 保留上游 `x-codex-*` 限速头；原生 WebSocket 不转发上游握手中的限速头，但会转发 `codex.rate_limits` 消息。
 
 来源：[rust-v0.175.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[#65091](https://github.com/openai/codex/pull/65091)、[#65168](https://github.com/openai/codex/pull/65168)、[#65193](https://github.com/openai/codex/pull/65193)。
 
