@@ -9,9 +9,6 @@ context: fork
 
 # CCX 模型注册更新技能
 
-当用户输入包含以下关键词时触发：
-- "新模型"、"添加模型"、"model registry"、"模型注册"、"添加 claude"、"新 claude"、"model update"
-
 ## 执行流程
 
 ### 0. 收集模型信息
@@ -84,7 +81,7 @@ context: fork
 /sonnet-5/i,   // 新 Sonnet 5 放在 opus-4-7 之后、sonnet-4-7 之前
 ```
 
-**定位规则：** Claude 家族优先级从高到低为 `fable > opus > sonnet > haiku`，版本号大的在前。
+**定位规则：** 参照 `modelPriorityPatterns` 现有分组插入：4.7 及以后按家族排（`fable > mythos > opus > sonnet > haiku`，同家族版本号大的在前），4.6 及更早按代际分组（`opus-4-6, sonnet-4-6, haiku-4-6` 后接 4.5）。
 
 ### 4. 运行代码生成
 

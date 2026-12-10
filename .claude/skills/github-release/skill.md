@@ -9,14 +9,6 @@ context: fork
 
 # GitHub Release 发布技能
 
-## 触发条件
-
-当用户输入包含以下关键词时触发：
-
-- "发布公告"、"发布说明"、"release notes"
-- "发布 release"、"publish release"
-- "更新 draft"、"编辑 release"
-
 ## 执行步骤
 
 ### 1. 获取最新 tag 和检查所有 Draft Release
@@ -65,13 +57,10 @@ cat CHANGELOG.md
 
 根据 CHANGELOG 内容生成简洁的发布公告。
 
-> ⚠️ **【必须】发布公告格式要求**：
->
-> 1. 必须按类型分组（✨ 新功能 / 🐛 修复 / 🔧 改进）
-> 2. 如果某个分组没有实际内容，**直接忽略该分组**，不要输出占位文案
-> 3. **禁止**输出“本版本无新增功能”“无修复”“无改进”等空内容提示
-> 4. **必须在末尾包含 Full Changelog 链接**（从上次公开发布版本到最新版本）
-> 5. Full Changelog 链接前必须加 `---` 分隔线
+发布公告格式：
+
+1. 按类型分组（✨ 新功能 / 🐛 修复 / 🔧 改进）；没有内容的分组整组省略，不写"本版本无新增功能"之类的占位文案。
+2. 末尾先加 `---` 分隔线，再附 Full Changelog 链接，从上次公开发布版本到最新版本（不是上一个 Draft）。
 
 **标准格式**：
 
@@ -99,7 +88,6 @@ cat CHANGELOG.md
 
 - 合并多个小版本的内容到一个公告
 - 保持简洁，每个点一行
-- **【必须】Full Changelog 链接必须从上次公开发布版本到最新版本**（不是从上一个 Draft 版本）
 
 **内容精简规则（重要）**：
 
@@ -151,31 +139,10 @@ gh release create <tag> \
 
 ### 6. 验证 Release Assets 完整性
 
-发布后必须检查 assets 数量是否符合预期（当前项目预期 12 个文件：darwin/linux/windows × amd64/arm64 + 对应 sha256）。
+发布后核对 assets 是否齐全。预期清单以 `.github/workflows/release.yml` 各 job 的 `files:` 上传列表为准（CLI 二进制、桌面 DMG / setup.exe / Store MSIX / AppImage、对应 `.sha256`、`checksums-*.txt` 与 `.sigstore.json`），不要写死数量。
 
 ```bash
-# 检查 assets 数量
-gh release view <tag> --json assets --jq '.assets | length'
-
-# 列出所有 assets
 gh release view <tag> --json assets --jq '.assets[].name' | sort
-```
-
-**预期 assets 列表**（12 个）：
-
-```
-ccx-darwin-amd64
-ccx-darwin-amd64.sha256
-ccx-darwin-arm64
-ccx-darwin-arm64.sha256
-ccx-linux-amd64
-ccx-linux-amd64.sha256
-ccx-linux-arm64
-ccx-linux-arm64.sha256
-ccx-windows-amd64.exe
-ccx-windows-amd64.exe.sha256
-ccx-windows-arm64.exe
-ccx-windows-arm64.exe.sha256
 ```
 
 **如果 assets 不足**：
@@ -210,10 +177,7 @@ gh release view <tag> --json url,publishedAt,assets --jq '{url: .url, publishedA
 
 ## 输出格式
 
-> ⚠️ **【必须】严格遵循以下规则输出**
->
-> - 版本、状态、链接、发布内容、Full Changelog 不可省略
-> - `✨ 新功能 / 🐛 修复 / 🔧 改进` 作为标准样板保留，但**实际输出时空分组可忽略**
+输出包含版本、状态、链接、发布内容和 Full Changelog；空分组省略：
 
 ```
 📦 Release 发布完成！

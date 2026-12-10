@@ -28,7 +28,7 @@ wails3 build    # 构建桌面应用
 | 路径 | 职责 |
 |------|------|
 | `frontend/` | 桌面端 Vue 前端界面 |
-| `bindings/` | Wails 生成的前后端绑定 |
+| `frontend/bindings/` | Wails 生成的前后端绑定（`build/Taskfile.yml` 的 `generate:bindings`） |
 | `internal/` | 桌面端 Go 服务实现 |
 
 ## 桌面前端包管理
@@ -45,6 +45,6 @@ bun audit --registry=https://registry.npmjs.org --cwd frontend
 ## 注意事项
 
 - 默认假设用户可能已启动 Wails / Vite 开发进程，不要自动杀进程重启
-- 修改 Go 服务导出接口后，确认 `bindings/` 是否需要重新生成
+- 修改 Go 服务导出接口后，确认 `frontend/bindings/` 是否需要重新生成
 - 修改前端依赖优先进入 `frontend/` 使用 Bun 命令
 - 桌面端配置管理相关逻辑集中在 `internal/configservice/`

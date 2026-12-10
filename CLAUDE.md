@@ -104,7 +104,7 @@ Client -> backend :3000 ->
 | `QUIET_POLLING_LOGS` | true | 静默轮询日志 |
 | `MAX_REQUEST_BODY_SIZE_MB` | 50 | 请求体最大大小 |
 
-完整配置参考 `ENVIRONMENT.md` 与 `backend-go/.env.example`。
+完整配置参考 `docs/guide/environment.md` 与 `backend-go/.env.example`。
 
 ## 特性规格驱动
 

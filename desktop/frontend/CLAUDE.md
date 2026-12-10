@@ -56,6 +56,6 @@ bun audit --registry=https://registry.npmjs.org # 使用 npm 官方 registry 执
 
 ## 注意事项
 
-- 桌面前端依赖 Wails runtime 绑定，修改接口调用前先确认 `desktop/bindings/` 与后端服务定义
+- 桌面前端依赖 Wails runtime 绑定，修改接口调用前先确认 `desktop/frontend/bindings/` 与后端服务定义
 - 不要自动杀掉或重启用户已启动的 Wails / Vite 开发进程
 - 生产构建由桌面端构建流程消费，避免手动移动 `dist/` 产物

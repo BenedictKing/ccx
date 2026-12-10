@@ -11,13 +11,6 @@ context: fork
 
 ## 指令
 
-当用户输入包含以下关键词时，自动触发版本升级流程：
-
-### 中文触发条件
-
-- "升级版本"、"版本号"、"发布版本"、"更新版本"、"更新版本并提交"、"提交 git" → 执行版本升级
-- "bump"、"release" → 执行版本升级
-
 ### 参数说明
 
 - 无参数或 `patch`: patch 版本 +1
@@ -310,19 +303,20 @@ git push origin v{新版本号}
 
 ## GitHub Actions 集成
 
-当推送 `v*` 格式的 tag 时，会自动触发 `release.yml` workflow，在三平台并行编译：
+当推送 `v*` 格式的 tag 时，会自动触发 `release.yml` workflow（job 清单以该文件为准）：
 
-| Job               | Runner              | 产物                                                      |
-| ----------------- | ------------------- | --------------------------------------------------------- |
-| `build-macos`     | macos-latest        | `ccx-darwin-arm64`, `ccx-darwin-amd64`, DMG 安装包        |
-| `build-windows`   | windows-latest      | `ccx-windows-amd64.exe`, `ccx-windows-arm64.exe`, NSIS 安装包 |
-| `build-linux`     | ubuntu-latest       | `ccx-linux-amd64`, `ccx-linux-arm64`, AppImage            |
-| `build-linux-arm64-desktop` | ubuntu-24.04-arm | `CCX-Desktop-linux-arm64.AppImage`              |
-| `docker-build`    | ubuntu-latest       | Docker 镜像 (阿里云容器镜像服务, linux/amd64 + linux/arm64) |
+| Job | 产物 |
+| --- | --- |
+| `build-macos-backend` / `build-macos-desktop` / `notarize-macos-desktop` / `finalize-macos` | macOS CLI 与签名公证后的 DMG |
+| `build-windows` | Windows CLI、NSIS 安装包、Store MSIX |
+| `build-linux` / `build-linux-arm64-desktop` | Linux CLI 与 AppImage |
+| `finalize` | 收尾汇总 |
+
+Docker 镜像由独立的 `docker-build.yml` 负责。
 
 ### Concurrency 配置
 
-构建 job 使用独立的 concurrency group，确保三平台**并行编译**：
+workflow 级 concurrency group，同一 tag 的发布构建不会被取消：
 
 ```yaml
 concurrency:
