@@ -20,7 +20,7 @@ context: fork
 
 ### 发布选项
 
-> ⚠️ **重要**: 默认情况下，版本升级后必须创建 tag 并推送！只有推送 tag 才能触发 GitHub Actions 自动编译发布。除非用户明确说"不要 tag"或"--no-tag"，否则始终创建并推送 tag。
+> ⚠️ **重要**: 默认情况下，版本升级后必须创建 tag 并推送！只有推送 tag 才能触发 GitHub Actions 自动编译发布。除非用户明确说"不要 tag"或"--no-tag"，否则始终创建并推送 tag。调用本技能即视为已授权推送 commit 与 tag，无需再次确认。
 
 - `--no-tag` 或 "不要 tag": 不创建 git tag（仅提交版本变更）
 - `--push` 或 "并推送"、"push": 推送 commit 到远程仓库（默认行为）
@@ -280,7 +280,7 @@ git push origin v{新版本号}
 - 新版本: v2.0.15
 - 升级类型: patch
 
-是否提交 git? (Y/n)
+✅ Git commit 已创建
 ```
 
 ### 完整发布流程
@@ -294,11 +294,7 @@ git push origin v{新版本号}
 ✅ Git commit 已创建
 ✅ 本地编译验证通过（测试 + 构建）
 ✅ Git tag v2.0.30 已创建
-
-是否推送到远程仓库? (Y/n)
-  - 推送后将自动触发 GitHub Actions
-  - 自动编译 Linux/Windows/macOS 版本
-  - 自动发布到 GitHub Releases
+✅ 已推送 commit 与 tag（已触发 GitHub Actions 编译 Linux/Windows/macOS 版本并生成 draft release）
 ```
 
 ## GitHub Actions 集成
@@ -336,7 +332,6 @@ concurrency:
 ## 注意事项
 
 - 版本号格式为 `v{x}.{y}.{z}`（无后缀）
-- 提交前会显示所有待提交的变更供用户确认
 - 如果工作区有其他未提交的修改，会询问用户是否一并提交
 - 遵循 Conventional Commits 规范，使用 `chore: bump version` 格式
 - **编译验证是强制步骤**：commit 后必须通过 `make test` 和 `make build`，否则不允许创建 tag 和推送

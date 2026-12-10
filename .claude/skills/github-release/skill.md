@@ -208,7 +208,7 @@ gh release view <tag> --json url,publishedAt,assets --jq '{url: .url, publishedA
 ## 注意事项
 
 - 确保 `gh` CLI 已登录并有仓库权限
-- 发布前会显示完整公告内容供用户确认
+- 调用本技能即视为已授权删除中间 Draft 并发布，无需再次确认
 - 支持多版本合并发布（如 v2.3.5 ~ v2.3.7）
 - 多个 Draft 时只发布最新版本，删除中间版本的 Draft
 - 删除 Draft 不影响 git tag，仅清理 GitHub Release 页面
