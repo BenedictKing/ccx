@@ -131,12 +131,16 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 
 若出现输出不符合 schema 导致客户端解析失败，再评估：仅在 schema 满足 strict 约束（全部属性必填、各层 `additionalProperties: false`）时开启 strict。
 
-## [ ] 结构化输出：refusal 字段与反方向转换未处理
+## [x] 结构化输出：Messages 保留上游拒答
 
-以下两项不在 `4589e4cd` 范围内：
+Chat `message.refusal` / `delta.refusal` 和 Responses `refusal` 在流式与非流式下均转成文本并标记 `stop_reason: "refusal"`，明确拒答不触发空响应重试。本地 HTTP 回归见 `handlers/messages/refusal_test.go`。
 
-- OpenAI 结构化输出拒答时返回的 `message.refusal`（Chat）/ `refusal` 内容项（Responses），转回 Messages 时未映射，可能表现为空文本。
-- 反方向转换：Chat `response_format`、Responses `text.format`、Gemini `responseSchema`/`responseJsonSchema` 转给 Claude 上游时，未映射为 `output_config.format`。
+**关键提交：**
+- `c24ffffd` fix(messages): 保留 Chat 和 Responses 拒答并避免空响应重试
+
+## [ ] 结构化输出：反方向转换未处理
+
+Chat `response_format`、Responses `text.format`、Gemini `responseSchema`/`responseJsonSchema` 转给 Claude 上游时，未映射为 `output_config.format`。
 
 遇到客户端依赖这些行为时再补，需先更新规格并补流式/非流式测试。
 
