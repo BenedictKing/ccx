@@ -142,6 +142,17 @@ func (c ContextRoutingConfig) EffectiveUnknownSafeWindowTokens() int {
 // BuiltinAgentModelProfiles 返回 CCX 内置的下游 agent 模型知识库。
 func BuiltinAgentModelProfiles() map[string]AgentModelProfile {
 	return map[string]AgentModelProfile{
+		"gpt-6.3-astra": {
+			DisplayName:            "GPT-6.3 Astra",
+			ContextWindowTokens:    272000,
+			MaxContextWindowTokens: 1050000,
+			EffectiveContextRatio:  0.95,
+			AutoCompactRatio:       0.90,
+			TruncationMode:         "tokens",
+			TruncationLimit:        10000,
+			ReasoningEfforts:       []string{"low", "medium", "high", "xhigh", "max"},
+			SupportsPriorityTier:   true,
+		},
 		"gpt-6.2-sol": {
 			DisplayName:            "GPT-6.2 Sol",
 			ContextWindowTokens:    500000,

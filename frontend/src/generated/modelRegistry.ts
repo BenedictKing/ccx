@@ -903,6 +903,58 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json"
     ]
   },
+  "(?:^|[-/])gpt-6\\.3-astra(?=$|@)": {
+    "provider": "openai",
+    "displayName": "GPT-6.3 Astra",
+    "description": "Released 2026-12-11. Flagship reasoning model for complex coding, visual design and research; accepts text, image and audio input. Does not support reasoning effort none; use low instead. Supports Fast mode but not Ultrafast mode or Pro mode. Inputs above 272K tokens bill the full request at 2x input/cache and 1.5x output rates.",
+    "contextWindowTokens": 1050000,
+    "maxOutputTokens": 128000,
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "capabilities": {
+      "vision": true,
+      "toolCalls": true,
+      "jsonMode": true,
+      "reasoning": true,
+      "parallelFunctionCalling": true,
+      "webSearch": true,
+      "audioInput": true
+    },
+    "pricing": {
+      "unit": "per_1m_tokens_usd",
+      "currency": "USD",
+      "inputCacheMissPrice": 8,
+      "outputPrice": 40,
+      "inputCacheHitPrice": 0.4,
+      "tiers": [
+        {
+          "label": "short_context",
+          "inputTokensUpTo": 272000,
+          "inputCacheHitPrice": 0.4,
+          "inputCacheMissPrice": 8,
+          "outputPrice": 40
+        },
+        {
+          "label": "long_context",
+          "inputTokensAbove": 272000,
+          "inputTokensUpTo": 1050000,
+          "inputCacheHitPrice": 0.8,
+          "inputCacheMissPrice": 16,
+          "outputPrice": 60
+        }
+      ]
+    },
+    "sources": [
+      "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+      "https://openai.com/index/introducing-gpt-6-3-astra",
+      "https://developers.openai.com/api/docs/pricing"
+    ]
+  },
   "(?:^|[-/])gpt-6\\.2-sol(?=$|@)": {
     "provider": "openai",
     "displayName": "GPT-6.2 Sol",

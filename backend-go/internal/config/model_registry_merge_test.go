@@ -68,6 +68,7 @@ func TestResolveUpstreamCapabilityMergedFamiliesAndLegacyAliases(t *testing.T) {
 		{"gemini-3.6-flash", 1048576, 65536},
 		{"gemini-3.7-flash", 1048576, 65536},
 		{"gemini-3.8-flash", 1048576, 65536},
+		{"gpt-6.3-astra", 1050000, 128000},
 		{"gpt-6.2-sol", 1050000, 128000},
 		{"gpt-6.2-astra", 1050000, 128000},
 		{"gpt-6-astra", 1050000, 128000},
@@ -101,7 +102,7 @@ func TestResolveUpstreamCapabilityMergedFamiliesAndLegacyAliases(t *testing.T) {
 }
 
 func TestResolveUpstreamCapabilityLegacyMetadataFilled(t *testing.T) {
-	for _, model := range []string{"claude-haiku-4.5", "claude-sonnet-4.5", "claude-opus-4.6", "claude-opus-5", "claude-sonnet-5", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra"} {
+	for _, model := range []string{"claude-haiku-4.5", "claude-sonnet-4.5", "claude-opus-4.6", "claude-opus-5", "claude-sonnet-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra"} {
 		resolved := ResolveUpstreamCapability(model, nil, nil)
 		capability := resolved.Capability
 		if !resolved.Known || !capability.Capabilities["vision"] || !capability.Capabilities["toolCalls"] {

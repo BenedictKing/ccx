@@ -7,6 +7,7 @@ import { useEditChannelOptions } from './editChannelOptions'
 describe('useEditChannelOptions', () => {
   it('共享列表包含当前 GPT-5.6 和 GPT-6 Codex 源模型 ID', () => {
     expect(codexSourceModelNames).toEqual(expect.arrayContaining([
+      'gpt-6.3-astra',
       'gpt-6.2-astra',
       'gpt-6.2-sol',
       'gpt-6.1-sol',

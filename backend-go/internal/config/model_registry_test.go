@@ -39,6 +39,7 @@ func TestResolveAgentModelProfile_LatestBuiltins(t *testing.T) {
 		model, display string
 		context        int
 	}{
+		{"gpt-6.3-astra", "GPT-6.3 Astra", 272000},
 		{"gpt-6.2-sol", "GPT-6.2 Sol", 500000},
 		{"gpt-6.2-astra", "GPT-6.2 Astra", 272000},
 		{"claude-fable-5-2", "Claude Fable 5.2", 1000000},
@@ -59,6 +60,85 @@ func TestResolveAgentModelProfile_LatestBuiltins(t *testing.T) {
 				t.Fatalf("ContextWindowTokens = %d, want %d", profile.Profile.ContextWindowTokens, tt.context)
 			}
 		})
+	}
+}
+
+// GPT-6.3 Astra 与 astra 稳定别名共用后缀，必须命中更精确的专属条目，并沿用官方两档定价。
+func TestResolveUpstreamCapability_GPT63AstraBuiltin(t *testing.T) {
+	const wantPattern = `(?:^|[-/])gpt-6\.3-astra(?=$|@)`
+
+	for _, variant := range []string{"gpt-6.3-astra", "GPT-6.3-ASTRA", "openai/gpt-6.3-astra", "gpt-6.3-astra@custom"} {
+		t.Run(variant, func(t *testing.T) {
+			resolved := ResolveUpstreamCapability(variant, nil, nil)
+			capability := resolved.Capability
+			if !resolved.Known || resolved.Source != "builtin" || resolved.MatchedPattern != wantPattern {
+				t.Fatalf("resolved = %+v, want builtin match %q", resolved, wantPattern)
+			}
+			if capability.DisplayName != "GPT-6.3 Astra" {
+				t.Fatalf("DisplayName = %q, want GPT-6.3 Astra", capability.DisplayName)
+			}
+			if capability.ContextWindowTokens != 1050000 || capability.MaxOutputTokens != 128000 {
+				t.Fatalf("unexpected token limits: %+v", capability)
+			}
+			wantEfforts := []string{"low", "medium", "high", "xhigh", "max"}
+			if len(capability.ReasoningEfforts) != len(wantEfforts) {
+				t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
+			}
+			for i, effort := range wantEfforts {
+				if capability.ReasoningEfforts[i] != effort {
+					t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
+				}
+			}
+			for _, key := range []string{"vision", "audioInput", "toolCalls", "jsonMode", "webSearch"} {
+				if !capability.Capabilities[key] {
+					t.Errorf("Capabilities[%s] = false, want true", key)
+				}
+			}
+
+			pricing := capability.Pricing
+			if pricing == nil {
+				t.Fatal("missing registered pricing")
+			}
+			if pricing.Unit != "per_1m_tokens_usd" || pricing.Currency != "USD" {
+				t.Fatalf("unit/currency = %s/%s, want per_1m_tokens_usd/USD", pricing.Unit, pricing.Currency)
+			}
+			assertFloatPointerValue(t, pricing.InputCacheMissPrice, 8, "input price")
+			assertFloatPointerValue(t, pricing.InputCacheHitPrice, 0.4, "cache hit price")
+			assertFloatPointerValue(t, pricing.OutputPrice, 40, "output price")
+
+			if len(pricing.Tiers) != 2 {
+				t.Fatalf("len(Pricing.Tiers) = %d, want 2", len(pricing.Tiers))
+			}
+			shortTier, longTier := pricing.Tiers[0], pricing.Tiers[1]
+			if shortTier.InputTokensAbove != 0 || shortTier.InputTokensUpTo != 272000 {
+				t.Fatalf("short tier bounds = (%d, %d), want (0, 272000)", shortTier.InputTokensAbove, shortTier.InputTokensUpTo)
+			}
+			assertFloatPointerValue(t, shortTier.InputCacheMissPrice, 8, "Pricing.Tiers[0].InputCacheMissPrice")
+			assertFloatPointerValue(t, shortTier.InputCacheHitPrice, 0.4, "Pricing.Tiers[0].InputCacheHitPrice")
+			assertFloatPointerValue(t, shortTier.OutputPrice, 40, "Pricing.Tiers[0].OutputPrice")
+			if longTier.InputTokensAbove != 272000 || longTier.InputTokensUpTo != 1050000 {
+				t.Fatalf("long tier bounds = (%d, %d), want (272000, 1050000)", longTier.InputTokensAbove, longTier.InputTokensUpTo)
+			}
+			assertFloatPointerValue(t, longTier.InputCacheMissPrice, 16, "Pricing.Tiers[1].InputCacheMissPrice")
+			assertFloatPointerValue(t, longTier.InputCacheHitPrice, 0.8, "Pricing.Tiers[1].InputCacheHitPrice")
+			assertFloatPointerValue(t, longTier.OutputPrice, 60, "Pricing.Tiers[1].OutputPrice")
+		})
+	}
+
+	profile := ResolveAgentModelProfile("gpt-6.3-astra", nil)
+	if !profile.Known || profile.MatchedPattern != "gpt-6.3-astra" {
+		t.Fatalf("profile = %+v, want builtin gpt-6.3-astra", profile)
+	}
+	if profile.Profile.MaxContextWindowTokens != 1050000 || !profile.Profile.SupportsPriorityTier {
+		t.Fatalf("unexpected profile: %+v", profile.Profile)
+	}
+	if !containsString(profile.Profile.ReasoningEfforts, "max") || containsString(profile.Profile.ReasoningEfforts, "none") {
+		t.Fatalf("ReasoningEfforts = %v, want low~max without none", profile.Profile.ReasoningEfforts)
+	}
+
+	// 行业配置（如医疗版）有独立计费口径，不得被通用条目或 astra 别名误吃。
+	if resolved := ResolveUpstreamCapability("gpt-6.3-astra-healthcare", nil, nil); resolved.Known && resolved.Capability.DisplayName == "GPT-6.3 Astra" {
+		t.Errorf("unexpected partial match for gpt-6.3-astra-healthcare: %s", resolved.MatchedPattern)
 	}
 }
 
