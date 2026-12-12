@@ -1,0 +1,2 @@
+# scripts/generate-*.mjs 的生成文件，CI 逐字节校验；根目录 .prettierignore 在本目录下运行时不生效
+src/generated/

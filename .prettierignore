@@ -1,0 +1,21 @@
+# 依赖锁文件
+**/bun.lock
+**/package-lock.json
+**/pnpm-lock.yaml
+**/yarn.lock
+
+# 由 scripts/generate-model-registry.mjs 与 scripts/generate-channel-presets.mjs 生成，
+# CI（.github/workflows/pr-checks.yml）逐字节校验，格式化后会被判定为过期
+shared/model-registry/ccx_model_registry.json
+frontend/src/generated/
+desktop/frontend/src/generated/
+
+# Wails 绑定，由 desktop/build/Taskfile.yml 的 generate:bindings 重新生成
+desktop/frontend/bindings/
+
+# 测试夹具按原始数据保留
+**/testdata/
+
+# 构建产物与临时目录：只由子目录的 .gitignore 忽略，而 Prettier 只读取根目录的 .gitignore
+dist/
+backend-go/tmp/
