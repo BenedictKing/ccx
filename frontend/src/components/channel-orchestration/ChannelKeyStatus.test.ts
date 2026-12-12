@@ -46,12 +46,12 @@ function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> =
 }
 
 describe('ChannelKeyStatus', () => {
-  it('主徽标显示可调度/含拉黑的总数，仅单独显示受限计数', () => {
+  it('主徽标显示可调度/含拉黑的总数，不重复显示受限计数', () => {
     const wrapper = render()
     const chips = wrapper.findAll('.chip')
+    expect(chips).toHaveLength(1)
     expect(chips[0].text()).toBe('1/4')
     expect(chips[0].attributes('data-color')).toBe('warning')
-    expect(wrapper.get('[data-testid="limited-keys-chip"]').text()).toBe('1')
     expect(wrapper.find('[data-testid="blacklisted-keys-chip"]').exists()).toBe(false)
     expect(wrapper.find('.tooltip').exists()).toBe(false)
   })
@@ -61,6 +61,7 @@ describe('ChannelKeyStatus', () => {
     await wrapper.findAll('.chip')[0].element.parentElement!.dispatchEvent(new Event('mouseenter'))
     await nextTick()
     const text = wrapper.get('.tooltip').text()
+    expect(text).toContain('orchestration.keyStatus.limitedKeys{"count":1}')
     expect(text).toContain('orchestration.keyStatus.issue.cooldown')
     expect(text).toContain('orchestration.blacklistedKeys')
     expect(text).toContain('channelCard.blacklistReason.usage_limit')

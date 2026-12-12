@@ -12,8 +12,13 @@
         <v-icon start size="x-small">mdi-key</v-icon>
         {{ mainLabel }}
       </v-chip>
-      <v-tooltip v-if="hovered === 'main' && (mainLines.length || blacklisted.length)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
-        <div v-for="(line, index) in mainLines" :key="index" :class="index === 0 ? 'font-weight-bold' : 'text-caption'">{{ line }}</div>
+      <v-tooltip v-if="hovered === 'main' && (mainDescription || blacklisted.length)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
+        <div v-if="mainDescription" class="font-weight-bold">{{ mainDescription }}</div>
+        <template v-if="summary.blocked.length">
+          <div class="font-weight-bold">{{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}</div>
+          <div v-for="item in summary.blocked" :key="item.key" class="text-caption">{{ keyDetails(item) }}</div>
+        </template>
+        <div v-for="item in summary.notes" :key="item.key" class="text-caption">{{ keyDetails(item) }}</div>
         <template v-if="blacklisted.length">
           <div class="font-weight-bold">{{ t('orchestration.blacklistedKeys', { count: blacklisted.length }) }}</div>
           <div v-for="item in blacklisted" :key="item.key" class="text-caption">
@@ -32,19 +37,6 @@
         {{ t('orchestration.pausedKeys', { count: pausedCount }) }}
       </v-tooltip>
     </span>
-
-    <span v-if="summary.blocked.length" v-bind="hoverProps('limited')">
-      <v-chip size="x-small" color="warning" variant="tonal" data-testid="limited-keys-chip" @click="emit('edit')">
-        <v-icon start size="x-small">mdi-timer-sand</v-icon>
-        {{ summary.blocked.length }}
-      </v-chip>
-      <v-tooltip v-if="hovered === 'limited'" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
-        <div class="font-weight-bold">{{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}</div>
-        <div v-for="item in summary.blocked" :key="item.key" class="text-caption">
-          {{ maskApiKey(item.key) }}：{{ item.issues.map(issueText).join('；') }}
-        </div>
-      </v-tooltip>
-    </span>
   </div>
 </template>
 
@@ -61,6 +53,7 @@ import {
   pausedChannelApiKeyCount,
   uniqueDisabledApiKeys,
   type KeyIssue,
+  type KeyStatusItem,
 } from '../../utils/channelApiKeys'
 
 const props = defineProps<{
@@ -106,14 +99,15 @@ const mainColor = computed(() => {
   return props.muted ? 'grey' : undefined
 })
 
-const mainLines = computed(() => {
-  const { schedulable, total, blocked, notes } = summary.value
-  if (schedulable === total && notes.length === 0) return []
-  return [
-    t('orchestration.keyStatus.schedulable', { schedulable, total }),
-    ...[...blocked, ...notes].map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
-  ]
+const mainDescription = computed(() => {
+  const { schedulable, total, notes } = summary.value
+  if (schedulable === total && notes.length === 0) return ''
+  return t('orchestration.keyStatus.schedulable', { schedulable, total })
 })
+
+function keyDetails(item: KeyStatusItem): string {
+  return `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`
+}
 
 function issueText(issue: KeyIssue): string {
   return t(...keyIssueMessage(issue, props.now))

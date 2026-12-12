@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Hourglass, Key, Pause } from 'lucide-vue-next'
+import { Key, Pause } from 'lucide-vue-next'
 import { useLanguage } from '@/composables/useLanguage'
 import { maskApiKey } from '@/utils/api-key-mask'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -14,6 +14,7 @@ import {
   uniqueDisabledApiKeys,
   type I18nMessage,
   type KeyIssue,
+  type KeyStatusItem,
 } from '@/utils/channelKeyStatus'
 
 const props = defineProps<{
@@ -56,13 +57,10 @@ const mainLabelAria = computed(() => {
   return schedulable === total ? undefined : t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) })
 })
 
-const mainLines = computed(() => {
-  const { schedulable, total, blocked, notes } = summary.value
-  if (schedulable === total && notes.length === 0) return []
-  return [
-    t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) }),
-    ...[...blocked, ...notes].map(item => `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`),
-  ]
+const mainDescription = computed(() => {
+  const { schedulable, total, notes } = summary.value
+  if (schedulable === total && notes.length === 0) return ''
+  return t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) })
 })
 
 const limitedTitle = computed(() => t('orchestration.keyStatus.limitedKeys', { count: String(summary.value.blocked.length) }))
@@ -75,6 +73,10 @@ function text([key, params]: I18nMessage) {
 
 function issueText(issue: KeyIssue) {
   return text(keyIssueMessage(issue, Date.now()))
+}
+
+function keyDetails(item: KeyStatusItem): string {
+  return `${maskApiKey(item.key)}：${item.issues.map(issueText).join('；')}`
 }
 
 function recoverText(item: DisabledKeyInfo) {
@@ -99,8 +101,13 @@ function recoverText(item: DisabledKeyInfo) {
           {{ mainLabel }} keys
         </button>
       </TooltipTrigger>
-      <TooltipContent v-if="mainLines.length || blacklisted.length" side="top" class="max-w-[360px] text-xs">
-        <div v-for="(line, index) in mainLines" :key="index" :class="index > 0 && 'text-muted-foreground'">{{ line }}</div>
+      <TooltipContent v-if="mainDescription || blacklisted.length" side="top" class="max-w-[360px] text-xs">
+        <div v-if="mainDescription" class="font-semibold">{{ mainDescription }}</div>
+        <template v-if="summary.blocked.length">
+          <div class="font-semibold">{{ limitedTitle }}</div>
+          <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">{{ keyDetails(item) }}</div>
+        </template>
+        <div v-for="item in summary.notes" :key="item.key" class="text-muted-foreground">{{ keyDetails(item) }}</div>
         <template v-if="blacklisted.length">
           <div class="font-semibold">{{ blacklistedTitle }}</div>
           <div v-for="item in blacklisted" :key="item.key" class="text-muted-foreground">
@@ -125,28 +132,6 @@ function recoverText(item: DisabledKeyInfo) {
         </button>
       </TooltipTrigger>
       <TooltipContent side="top" class="text-xs">{{ pausedTitle }}</TooltipContent>
-    </Tooltip>
-
-    <!-- 暂不可调度：冷却、单 Key 熔断、远端状态异常 -->
-    <Tooltip v-if="summary.blocked.length" :delay-duration="300">
-      <TooltipTrigger as-child>
-        <button
-          type="button"
-          data-testid="limited-keys-chip"
-          class="inline-flex items-center gap-0.5 border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300"
-          :aria-label="limitedTitle"
-          @click.stop="emit('edit')"
-        >
-          <Hourglass class="h-3 w-3" />
-          {{ summary.blocked.length }}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top" class="max-w-[360px] text-xs">
-        <div class="font-semibold">{{ limitedTitle }}</div>
-        <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">
-          {{ maskApiKey(item.key) }}：{{ item.issues.map(issueText).join('；') }}
-        </div>
-      </TooltipContent>
     </Tooltip>
   </div>
 </template>
