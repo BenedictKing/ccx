@@ -117,16 +117,16 @@ mkcert -install
 
 Choose the certificate directory based on how CCX is deployed. For CCX Desktop installers, prefer the actual **Data dir** shown in **Gateway Monitor**; the table lists common defaults:
 
-| Scenario | Suggested certificate directory |
-| --- | --- |
-| Source development | `backend-go/.config/certs` |
-| CCX Desktop macOS installer | `~/Library/Application Support/ccx-desktop/certs` |
-| CCX Desktop Linux installer | `~/.local/state/ccx/certs` |
-| CCX Desktop Windows GitHub installer | `%APPDATA%\ccx-desktop\certs` |
-| CCX Desktop Windows Store/MSIX | `%LOCALAPPDATA%\Packages\<package-family>\LocalCache\Roaming\ccx-desktop\certs` |
-| Linux systemd service | `/etc/ccx/certs` |
-| macOS launchd manual service | `~/ccx/certs` |
-| Windows NSSM service | `C:\ccx\certs` |
+| Scenario                             | Suggested certificate directory                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------- |
+| Source development                   | `backend-go/.config/certs`                                                      |
+| CCX Desktop macOS installer          | `~/Library/Application Support/ccx-desktop/certs`                               |
+| CCX Desktop Linux installer          | `~/.local/state/ccx/certs`                                                      |
+| CCX Desktop Windows GitHub installer | `%APPDATA%\ccx-desktop\certs`                                                   |
+| CCX Desktop Windows Store/MSIX       | `%LOCALAPPDATA%\Packages\<package-family>\LocalCache\Roaming\ccx-desktop\certs` |
+| Linux systemd service                | `/etc/ccx/certs`                                                                |
+| macOS launchd manual service         | `~/ccx/certs`                                                                   |
+| Windows NSSM service                 | `C:\ccx\certs`                                                                  |
 
 For source development or macOS/Linux installers, replace `CERT_DIR` with the actual directory from the table. The example expands it to an absolute path; copy the expanded absolute path into `.env`:
 
@@ -185,28 +185,28 @@ Do not commit certificate private keys. The example `backend-go/.config/` direct
 
 Runtime settings saved from the tuning bench are persisted under `circuitBreaker` in `config.json` and take effect immediately as global defaults. The corresponding environment variables are startup fallback / legacy compatibility only; once the tuning bench saves the same field, `config.json` is authoritative at runtime:
 
-| Field | Default | Range | Description |
-| --- | --- | --- | --- |
-| `requestTimeoutMs` | `REQUEST_TIMEOUT` | `1000-300000` | Total timeout for non-streaming upstream requests. Applies only to non-streaming requests; streaming requests are controlled by response-header wait and stream health checks. |
+| Field                     | Default                          | Range         | Description                                                                                                                                                                              |
+| ------------------------- | -------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestTimeoutMs`        | `REQUEST_TIMEOUT`                | `1000-300000` | Total timeout for non-streaming upstream requests. Applies only to non-streaming requests; streaming requests are controlled by response-header wait and stream health checks.           |
 | `responseHeaderTimeoutMs` | `RESPONSE_HEADER_TIMEOUT * 1000` | `1000-300000` | Time to wait for upstream HTTP response headers after the connection is established. Keep normal channels short; prefer channel-level overrides for slow-start/local inference channels. |
 
 Channel config entries (`*Upstream[]` items in `config.json`) can override these global defaults:
 
-| Field | Default | Range | Description |
-| --- | --- | --- | --- |
-| `requestTimeoutMs` | `0` | `0` or `1000-300000` | Total timeout for non-streaming upstream requests. `0` or empty inherits the tuning-bench/env global value. |
-| `responseHeaderTimeoutMs` | `0` | `0` or `1000-300000` | Time to wait for upstream HTTP response headers after the connection is established. `0` or empty inherits the tuning-bench/env global value. |
+| Field                     | Default | Range                | Description                                                                                                                                   |
+| ------------------------- | ------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requestTimeoutMs`        | `0`     | `0` or `1000-300000` | Total timeout for non-streaming upstream requests. `0` or empty inherits the tuning-bench/env global value.                                   |
+| `responseHeaderTimeoutMs` | `0`     | `0` or `1000-300000` | Time to wait for upstream HTTP response headers after the connection is established. `0` or empty inherits the tuning-bench/env global value. |
 
 Runtime channel configuration is grouped by channel type:
 
-| Field | Description |
-| --- | --- |
-| `messagesUpstream` | Claude Messages semantic channels |
-| `responsesUpstream` | Codex/OpenAI Responses channels |
-| `chatUpstream` | OpenAI Chat Completions channels |
-| `geminiUpstream` | Gemini native protocol channels |
-| `imagesUpstream` | OpenAI Images channels |
-| `vectorsUpstream` | OpenAI-compatible Embeddings channels; `serviceType` is fixed to `openai` |
+| Field               | Description                                                               |
+| ------------------- | ------------------------------------------------------------------------- |
+| `messagesUpstream`  | Claude Messages semantic channels                                         |
+| `responsesUpstream` | Codex/OpenAI Responses channels                                           |
+| `chatUpstream`      | OpenAI Chat Completions channels                                          |
+| `geminiUpstream`    | Gemini native protocol channels                                           |
+| `imagesUpstream`    | OpenAI Images channels                                                    |
+| `vectorsUpstream`   | OpenAI-compatible Embeddings channels; `serviceType` is fixed to `openai` |
 
 Vectors channels do not include built-in default model candidates. Model names should come from your upstream Embeddings service: enter the Base URL and API key in the configuration UI to load `/models`, or type the model manually. Vectors model mapping can also redirect the client-provided `model` to the actual upstream model.
 
@@ -240,10 +240,10 @@ Vectors still do not support model connectivity tests; do not infer Embedding sp
 
 The runtime config file also supports stream health fields under `circuitBreaker`:
 
-| Field | Default | Range | Description |
-| --- | --- | --- | --- |
-| `streamFirstContentTimeoutMs` | `90000` | `5000-300000` | Time to wait for the first valid content after HTTP 200. |
-| `streamInactivityTimeoutMs` | `90000` | `1000-180000` | Idle time to wait for subsequent valid output after first content. |
+| Field                         | Default  | Range          | Description                                                                                                      |
+| ----------------------------- | -------- | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `streamFirstContentTimeoutMs` | `90000`  | `5000-300000`  | Time to wait for the first valid content after HTTP 200.                                                         |
+| `streamInactivityTimeoutMs`   | `90000`  | `1000-180000`  | Idle time to wait for subsequent valid output after first content.                                               |
 | `streamToolCallIdleTimeoutMs` | `300000` | `30000-300000` | Idle timeout while a tool call is pending; argument deltas, status events, and heartbeat frames reset the timer. |
 
 `streamToolCallIdleTimeoutMs` is a breaking field name. The old `streamToolCallTimeoutMs` field is no longer used, and this setting is not a total runtime limit for tool calls.
@@ -269,12 +269,12 @@ Priority: `--logdir` > `LOG_DIR` > default `logs`. `--config` does not implicitl
 
 项目采用标准的四级日志系统，等级从高到低：
 
-| 等级 | 值 | 说明 | 典型场景 |
-|------|----|----|---------|
-| `error` | 0 | 错误日志（最高优先级） | 致命错误、异常情况 |
-| `warn` | 1 | 警告日志 | 非致命问题、降级操作 |
-| `info` | 2 | 信息日志（默认） | 常规操作、状态变化 |
-| `debug` | 3 | 调试日志（最低优先级） | 详细调试信息、敏感数据 |
+| 等级    | 值  | 说明                   | 典型场景               |
+| ------- | --- | ---------------------- | ---------------------- |
+| `error` | 0   | 错误日志（最高优先级） | 致命错误、异常情况     |
+| `warn`  | 1   | 警告日志               | 非致命问题、降级操作   |
+| `info`  | 2   | 信息日志（默认）       | 常规操作、状态变化     |
+| `debug` | 3   | 调试日志（最低优先级） | 详细调试信息、敏感数据 |
 
 **等级控制规则**：设置 `LOG_LEVEL=info` 时，会输出 `error`、`warn`、`info` 级别的日志，但不输出 `debug` 级别。
 
@@ -283,125 +283,141 @@ Priority: `--logdir` > `LOG_DIR` > default `logs`. `--config` does not implicitl
 项目使用三种机制来控制日志输出：
 
 ##### 1. 显式等级控制（推荐）
+
 ```go
 // 代码示例
 if envCfg.ShouldLog("info") {
     log.Printf("🎯 使用上游: %s", upstream.Name)
 }
 ```
+
 - **适用场景**：通用信息输出
 - **控制变量**：`LOG_LEVEL`
 
 ##### 2. 开关控制（分类日志）
+
 ```go
 // 代码示例
 if envCfg.EnableRequestLogs {
     log.Printf("📥 收到请求: %s", c.Request.URL.Path)
 }
 ```
+
 - **适用场景**：请求/响应类日志
 - **控制变量**：`ENABLE_REQUEST_LOGS`、`ENABLE_RESPONSE_LOGS`
 
 ##### 3. 环境门控（开发专用）
+
 ```go
 // 代码示例
 if envCfg.EnableRequestLogs && envCfg.IsDevelopment() {
     log.Printf("📄 原始请求体:\n%s", formattedBody)
 }
 ```
+
 - **适用场景**：敏感/详细信息（请求体、请求头等）
 - **控制变量**：`ENV=development`
 
 #### 日志输出对照表
 
-| 日志内容 | 控制条件 | 等效等级 | 生产环境 | 开发环境 |
-|---------|---------|---------|---------|---------|
-| `📄 原始请求体` | `EnableRequestLogs && IsDevelopment()` | debug | ❌ 不输出 | ✅ 输出 |
-| `📋 实际请求头` | `EnableRequestLogs && IsDevelopment()` | debug | ❌ 不输出 | ✅ 输出 |
-| `📦 响应体` | `EnableResponseLogs && IsDevelopment()` | debug | ❌ 不输出 | ✅ 输出 |
-| `📥 收到请求` | `EnableRequestLogs` | info | ⚙️ 可配置 | ✅ 输出 |
-| `⏱️ 响应完成` | `EnableResponseLogs` | info | ⚙️ 可配置 | ✅ 输出 |
-| `🎯 使用上游` | `ShouldLog("info")` | info | ⚙️ 可配置 | ✅ 输出 |
-| `ℹ️ 客户端中断` | `ShouldLog("info")` | info | ⚙️ 可配置 | ✅ 输出 |
-| `⚠️ API密钥失败` | 无条件 | warn | ✅ 输出 | ✅ 输出 |
-| `💥 所有密钥失败` | 无条件 | error | ✅ 输出 | ✅ 输出 |
+| 日志内容          | 控制条件                                | 等效等级 | 生产环境  | 开发环境 |
+| ----------------- | --------------------------------------- | -------- | --------- | -------- |
+| `📄 原始请求体`   | `EnableRequestLogs && IsDevelopment()`  | debug    | ❌ 不输出 | ✅ 输出  |
+| `📋 实际请求头`   | `EnableRequestLogs && IsDevelopment()`  | debug    | ❌ 不输出 | ✅ 输出  |
+| `📦 响应体`       | `EnableResponseLogs && IsDevelopment()` | debug    | ❌ 不输出 | ✅ 输出  |
+| `📥 收到请求`     | `EnableRequestLogs`                     | info     | ⚙️ 可配置 | ✅ 输出  |
+| `⏱️ 响应完成`     | `EnableResponseLogs`                    | info     | ⚙️ 可配置 | ✅ 输出  |
+| `🎯 使用上游`     | `ShouldLog("info")`                     | info     | ⚙️ 可配置 | ✅ 输出  |
+| `ℹ️ 客户端中断`   | `ShouldLog("info")`                     | info     | ⚙️ 可配置 | ✅ 输出  |
+| `⚠️ API密钥失败`  | 无条件                                  | warn     | ✅ 输出   | ✅ 输出  |
+| `💥 所有密钥失败` | 无条件                                  | error    | ✅ 输出   | ✅ 输出  |
 
 #### 配置组合效果
 
 **开发环境 + 完整日志**：
+
 ```env
 ENV=development
 LOG_LEVEL=debug
 ENABLE_REQUEST_LOGS=true
 ENABLE_RESPONSE_LOGS=true
 ```
+
 - ✅ 输出所有日志，包括完整请求体、请求头、响应体
 - ✅ 适合本地开发调试
 - ⚠️ 可能包含敏感信息，不要在生产环境使用
 
 **生产环境 + 最小日志**：
+
 ```env
 ENV=production
 LOG_LEVEL=warn
 ENABLE_REQUEST_LOGS=false
 ENABLE_RESPONSE_LOGS=false
 ```
+
 - ✅ 只输出警告和错误
 - ✅ 最小性能影响
 - ✅ 不输出敏感信息
 - ⚠️ 排查问题时信息较少
 
 **生产环境 + 适度日志**（推荐）：
+
 ```env
 ENV=production
 LOG_LEVEL=info
 ENABLE_REQUEST_LOGS=true
 ENABLE_RESPONSE_LOGS=false
 ```
+
 - ✅ 输出基本请求信息（如 `📥 收到请求`）
 - ✅ 不输出详细内容（请求体、响应体等）
 - ✅ 平衡了可观测性和性能
 - ✅ 不泄露敏感信息
 
 **调试模式**：
+
 ```env
 ENV=development
 LOG_LEVEL=debug
 ENABLE_REQUEST_LOGS=true
 ENABLE_RESPONSE_LOGS=true
 ```
+
 - ✅ 最详细的日志输出
 - ✅ 查看完整的请求/响应数据流
 - ⚠️ 仅用于故障排查，排查完成后应恢复正常配置
 
 #### 性能影响说明
 
-| 配置 | CPU 影响 | 内存影响 | 磁盘 I/O |
-|-----|---------|---------|----------|
-| `LOG_LEVEL=error` | 极低 | 极低 | 极低 |
-| `LOG_LEVEL=warn` | 极低 | 极低 | 低 |
-| `LOG_LEVEL=info` | 低 | 低 | 中 |
-| `LOG_LEVEL=debug` | 中 | 中 | 高 |
-| `ENABLE_REQUEST_LOGS=true` | 低 | 低 | 中 |
-| `ENABLE_RESPONSE_LOGS=true` | 低-中 | 中-高 | 高 |
+| 配置                        | CPU 影响 | 内存影响 | 磁盘 I/O |
+| --------------------------- | -------- | -------- | -------- |
+| `LOG_LEVEL=error`           | 极低     | 极低     | 极低     |
+| `LOG_LEVEL=warn`            | 极低     | 极低     | 低       |
+| `LOG_LEVEL=info`            | 低       | 低       | 中       |
+| `LOG_LEVEL=debug`           | 中       | 中       | 高       |
+| `ENABLE_REQUEST_LOGS=true`  | 低       | 低       | 中       |
+| `ENABLE_RESPONSE_LOGS=true` | 低-中    | 中-高    | 高       |
 
 **生产环境建议**：
+
 - 日常运行：`LOG_LEVEL=info`，`ENABLE_RESPONSE_LOGS=false`
 - 故障排查：临时开启 `ENABLE_RESPONSE_LOGS=true`
 - 高负载场景：使用 `LOG_LEVEL=warn` 减少开销
 
 ### ENV 变量影响
 
-| 配置项 | `development` | `production` |
-|--------|---------------|--------------|
-| Gin 模式 | DebugMode | ReleaseMode |
-| `/admin/dev/info` | ✅ 开启 | ❌ 关闭 |
-| CORS | 宽松（localhost自动允许）| 严格 |
-| 日志 | 详细 | 最小 |
+| 配置项            | `development`             | `production` |
+| ----------------- | ------------------------- | ------------ |
+| Gin 模式          | DebugMode                 | ReleaseMode  |
+| `/admin/dev/info` | ✅ 开启                   | ❌ 关闭      |
+| CORS              | 宽松（localhost自动允许） | 严格         |
+| 日志              | 详细                      | 最小         |
 
 ## 配置文件内容
 
 ### frontend/.env
+
 ```env
 # 前端环境配置
 
@@ -417,6 +433,7 @@ VITE_PROXY_API_PATH=/v1
 ```
 
 ### frontend/.env.development
+
 ```env
 # 开发环境配置
 
@@ -435,6 +452,7 @@ VITE_APP_ENV=development
 ```
 
 ### frontend/.env.production
+
 ```env
 # 生产环境配置
 VITE_API_BASE_PATH=/api
@@ -443,6 +461,7 @@ VITE_APP_ENV=production
 ```
 
 ### backend-go/.env.example
+
 ```env
 # 服务器配置
 PORT=3688
@@ -510,6 +529,7 @@ server: {
 ## 环境切换
 
 ### 开发环境启动
+
 ```bash
 # 方式 1: 根目录启动（推荐）
 make dev
@@ -523,6 +543,7 @@ cd frontend && bun run dev
 ```
 
 ### 生产环境构建
+
 ```bash
 # 完整构建
 make build
@@ -540,6 +561,7 @@ docker-compose up -d
 ## 常见配置场景
 
 ### 场景1：更改后端端口到 8080
+
 ```env
 # backend-go/.env
 PORT=8080
@@ -549,12 +571,14 @@ VITE_BACKEND_URL=http://localhost:8080
 ```
 
 ### 场景2：使用远程后端服务
+
 ```env
 # frontend/.env.development
 VITE_BACKEND_URL=https://api.example.com
 ```
 
 ### 场景3：自定义前端开发端口
+
 ```env
 # frontend/.env.development
 VITE_FRONTEND_PORT=3000
@@ -563,6 +587,7 @@ VITE_FRONTEND_PORT=3000
 ### 场景4：生产环境配置
 
 #### 4.1 高性能模式（最小日志）
+
 ```env
 # backend-go/.env
 ENV=production
@@ -578,11 +603,13 @@ ENABLE_RESPONSE_LOGS=false
 
 ENABLE_WEB_UI=true
 ```
+
 - ✅ 适合：高并发场景、性能敏感应用
 - ✅ 特点：最低资源消耗，只记录警告和错误
 - ⚠️ 注意：排查问题时信息较少
 
 #### 4.2 标准模式（推荐）
+
 ```env
 # backend-go/.env
 ENV=production
@@ -597,11 +624,13 @@ ENABLE_RESPONSE_LOGS=false
 
 ENABLE_WEB_UI=true
 ```
+
 - ✅ 适合：大多数生产环境
 - ✅ 特点：平衡可观测性和性能，不泄露敏感信息
 - ✅ 优势：足够的信息用于监控和问题排查
 
 #### 4.3 调试模式（临时排查）
+
 ```env
 # backend-go/.env
 ENV=production
@@ -616,11 +645,13 @@ ENABLE_RESPONSE_LOGS=true
 
 ENABLE_WEB_UI=true
 ```
+
 - ⚠️ 适合：故障排查时临时启用
 - ⚠️ 注意：会输出完整响应内容，增加日志量
 - 🔄 建议：问题解决后立即恢复标准配置
 
 #### 4.4 开发环境配置
+
 ```env
 # backend-go/.env
 ENV=development
@@ -634,6 +665,7 @@ ENABLE_RESPONSE_LOGS=true
 
 ENABLE_WEB_UI=true
 ```
+
 - ✅ 适合：本地开发和调试
 - ✅ 特点：输出所有详细信息，包括请求体、响应体
 - ⚠️ 警告：包含敏感信息，仅限开发环境使用
@@ -662,6 +694,7 @@ console.log('🔗 API Configuration:', {
 ## 安全最佳实践
 
 ### 生成强密钥
+
 ```bash
 # 生成随机密钥
 PROXY_ACCESS_KEY=$(openssl rand -base64 32)
@@ -671,6 +704,7 @@ echo "管理密钥: $ADMIN_ACCESS_KEY"
 ```
 
 ### 生产环境配置清单
+
 ```bash
 # 1. 强密钥 (必须!)
 PROXY_ACCESS_KEY=<strong-random-proxy-key>
@@ -691,12 +725,15 @@ ENABLE_WEB_UI=true
 ### 日志安全建议
 
 #### 敏感信息保护
+
 项目已自动对以下信息进行脱敏处理：
+
 - ✅ API密钥：只显示前4位和后4位（如 `sk-a***b`）
 - ✅ Authorization 请求头：完全隐藏
 - ✅ x-api-key 请求头：完全隐藏
 
 #### 推荐配置
+
 ```bash
 # 生产环境：不输出详细内容
 ENV=production
@@ -710,6 +747,7 @@ ENABLE_RESPONSE_LOGS=true
 ```
 
 #### 日志存储注意事项
+
 1. **日志轮转**：定期清理旧日志，避免磁盘空间耗尽
 2. **访问控制**：限制日志文件的访问权限
    ```bash
@@ -719,6 +757,7 @@ ENABLE_RESPONSE_LOGS=true
 4. **合规要求**：根据数据保护法规（GDPR、CCPA等）管理日志
 
 #### 故障排查时的安全做法
+
 ```bash
 # ✅ 推荐：临时开启详细日志，排查完成后恢复
 ENABLE_RESPONSE_LOGS=true  # 临时启用
@@ -733,6 +772,7 @@ LOG_LEVEL=debug  # 可能泄露敏感信息
 ## 故障排除
 
 ### 问题：前端无法连接后端
+
 1. 检查后端是否在正确端口启动
    ```bash
    curl http://localhost:3000/health
@@ -741,16 +781,19 @@ LOG_LEVEL=debug  # 可能泄露敏感信息
 3. 查看浏览器控制台的API配置输出
 
 ### 问题：构建后API请求失败
+
 1. 确认生产环境配置了正确的反向代理或使用一体化部署
 2. 检查 `VITE_API_BASE_PATH` 设置
 3. 验证后端API路径匹配
 
 ### 问题：环境变量不生效
+
 1. 确认变量名以 `VITE_` 开头 (前端) 或在后端代码中正确读取
 2. 重启开发服务器
 3. 检查 `.env` 文件语法正确 (无多余空格、引号等)
 
 ### 问题：认证失败
+
 ```bash
 # 检查代理密钥设置
 echo $PROXY_ACCESS_KEY
@@ -766,15 +809,19 @@ curl -H "x-api-key: ${ADMIN_ACCESS_KEY:-$PROXY_ACCESS_KEY}" http://localhost:300
 ### 问题：日志输出过多或过少
 
 #### 日志过多（影响性能）
+
 **症状**：日志文件快速增长，磁盘空间不足，或系统性能下降
 
 **解决方案**：
+
 1. 降低日志等级
+
    ```env
    LOG_LEVEL=warn  # 从 info 或 debug 降级
    ```
 
 2. 关闭详细日志
+
    ```env
    ENABLE_REQUEST_LOGS=false
    ENABLE_RESPONSE_LOGS=false
@@ -798,15 +845,19 @@ curl -H "x-api-key: ${ADMIN_ACCESS_KEY:-$PROXY_ACCESS_KEY}" http://localhost:300
    ```
 
 #### 日志过少（排查困难）
+
 **症状**：出现问题时没有足够的日志信息
 
 **解决方案**：
+
 1. 提高日志等级
+
    ```env
    LOG_LEVEL=info  # 从 warn 提升
    ```
 
 2. 临时开启详细日志
+
    ```env
    ENABLE_REQUEST_LOGS=true
    ENABLE_RESPONSE_LOGS=true
@@ -819,11 +870,13 @@ curl -H "x-api-key: ${ADMIN_ACCESS_KEY:-$PROXY_ACCESS_KEY}" http://localhost:300
    ```
 
 #### 看不到请求体/响应体
+
 **症状**：日志中没有详细的请求/响应内容
 
 **原因**：详细内容只在开发环境 (`ENV=development`) 输出
 
 **解决方案**：
+
 ```env
 # 方案1：临时切换到开发模式（不推荐生产环境）
 ENV=development
@@ -839,14 +892,17 @@ echo $ENV  # 必须是 development
 ```
 
 **安全提醒**：
+
 - ⚠️ 请求体和响应体可能包含敏感信息（API密钥、用户数据等）
 - ⚠️ 生产环境建议关闭 `ENABLE_RESPONSE_LOGS`
 - ⚠️ 排查完成后立即恢复安全配置
 
 ### 问题：日志格式混乱
+
 **症状**：日志输出格式不统一或难以阅读
 
 **检查项**：
+
 1. 确认是否混用了多个日志系统
 2. 检查是否有第三方库输出了额外日志
 3. 验证环境变量是否正确加载

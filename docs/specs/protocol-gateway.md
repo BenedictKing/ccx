@@ -16,15 +16,15 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 
 ## 2. 协议与能力边界
 
-| 对外入口  | 当前端点与行为                                                                                                                                                  |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Messages  | `POST /v1/messages`；支持 Claude 原生及跨协议流式/非流式请求。`POST /v1/messages/count_tokens` 在本地估算并返回 `input_tokens`，不调用上游。                    |
-| Chat      | `POST /v1/chat/completions`；支持 OpenAI Chat 原生及与其他文本协议的转换。                                                                                      |
-| Responses | `POST /v1/responses`；`GET` 同路径仅接受 WebSocket Upgrade。`POST /v1/responses/compact` 使用上游原生 compact，或在非 Responses 上游/不支持场景走本地压缩流程。 |
+| 对外入口  | 当前端点与行为                                                                                                                                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Messages  | `POST /v1/messages`；支持 Claude 原生及跨协议流式/非流式请求。`POST /v1/messages/count_tokens` 在本地估算并返回 `input_tokens`，不调用上游。                                                                                                   |
+| Chat      | `POST /v1/chat/completions`；支持 OpenAI Chat 原生及与其他文本协议的转换。                                                                                                                                                                     |
+| Responses | `POST /v1/responses`；`GET` 同路径仅接受 WebSocket Upgrade。`POST /v1/responses/compact` 使用上游原生 compact，或在非 Responses 上游/不支持场景走本地压缩流程。                                                                                |
 | Gemini    | `POST /v1beta/models/*modelAction`；只接受 `generateContent` 与 `streamGenerateContent`，是否流式由 action 决定。其他 action（如 `countTokens`、`embedContent`）在选渠前返回 Gemini 风格 404 `NOT_FOUND`，不改写成生成请求，也不发起上游调用。 |
-| Images    | `POST /v1/images/generations \| edits \| variations`；保留 JSON 或 multipart 语义，操作类型记录为 `generations`、`edits`、`variations`。                        |
-| Vectors   | `POST /v1/embeddings`；要求非空 `model` 和合法 `input`，`dimensions` 若存在必须为正整数；只接受当前 OpenAI 兼容 serviceType。                                   |
-| Models    | `GET /v1/models`、`GET /v1/models/:model`；按渠道聚合或查询模型信息，模型能力可包含上下文与输出上限。                                                           |
+| Images    | `POST /v1/images/generations \| edits \| variations`；保留 JSON 或 multipart 语义，操作类型记录为 `generations`、`edits`、`variations`。                                                                                                       |
+| Vectors   | `POST /v1/embeddings`；要求非空 `model` 和合法 `input`，`dimensions` 若存在必须为正整数；只接受当前 OpenAI 兼容 serviceType。                                                                                                                  |
+| Models    | `GET /v1/models`、`GET /v1/models/:model`；按渠道聚合或查询模型信息，模型能力可包含上下文与输出上限。                                                                                                                                          |
 
 - 文本协议之间的转换由 provider/converter 执行；原生响应中的未知扩展字段和大整数不得因无条件 JSON 往返而丢失。
 - 跨协议改写路径统一使用开启 `UseNumber` 的 JSON 解码：工具参数、工具结果、扩展字段中的整数以 `json.Number` 保留，超过 2^53 的整数（如 `9007199254740993`）往返后不得变成相邻的 float64 可表示值；usage、索引及 `max_tokens`、`temperature`、`top_p` 等既有数值字段仍按原类型和口径读取。原生同协议透传不经过这组解码改写，继续遵守原始字节契约。
@@ -74,23 +74,23 @@ Responses 特殊流程：
 
 ## 4. 状态、异常与重试边界
 
-| 场景                                             | 必须行为                                                               |
-| ------------------------------------------------ | ---------------------------------------------------------------------- |
-| 鉴权失败、请求过大（含解压后超限）、JSON/multipart 非法 | 在选渠前终止，不产生上游尝试或渠道熔断样本。                           |
-| 无合格渠道、无可用 Key                           | 返回明确的无可用上游错误；候选过滤不伪造一次上游调用。                 |
-| 连接失败、可重试状态码、空响应、可识别的畸形响应 | 按故障分类在剩余 URL/Key/渠道和请求预算内 failover；保留每次尝试诊断。 |
-| 鉴权/权限/余额/模型缺失                          | 按 Key、Key×模型或渠道粒度处理，不能把所有 4xx 都当作可重试过载。      |
-| 流式首内容或活动超时                             | 响应尚未提交时可换尝试；已经向客户端提交后不得透明重放另一上游流。     |
-| 客户端取消或写回失败                             | 终止当前请求及可取消的上游读取，记录取消而非成功，不继续无界重试。     |
-| 提交后上游读错误或 error/response.failed 事件   | 不补写终态（Chat 不补 `[DONE]`，Responses 不合成 `response.completed`），按渠道故障记录。 |
-| Responses 原生透传缺少终态事件                   | 流正常结束却没有 `response.completed`/`response.incomplete`/`response.failed` 时按渠道故障记录，不合成 `response.completed`；已写出数据时补 `response.failed`。上游 `response.failed` 事件本身即失败终态，不再补第二个。 |
-| Responses 客户端在终态前断开                     | 停止写回，记为取消而非成功，不标记 Key 失败；终态已写出后的断开不影响成功记录。 |
-| Responses 原生 WS 握手失败                       | 可重试错误在握手前按预算换 Key、URL 或原生渠道；握手建立后发生错误只终止当前连接。 |
-| Messages 流内错误对象（OpenAI 兼容上游）         | 提交前按流内错误分类：拉黑类拉黑 Key 并 failover，请求侧错误终态 400，其余可 failover；全部失败时返回携带上游原始 message 的 Claude 风格错误体。 |
-| Messages 流内错误对象（Gemini 上游）             | 与 OpenAI 上游同一处理，Gemini 的 `error.status` 先归入同一词汇表；首块内容之后出现的错误不再被当作正常结束，不补 `message_stop`。             |
-| Gemini 非 generateContent 的 action             | 在选渠前返回 Gemini 风格 404 `NOT_FOUND`，不产生上游尝试。             |
-| 所有候选失败                                     | 返回最后有效错误及适当状态码；不得用空 200 掩盖失败。                  |
-| 跨协议上游 HTTP 错误                             | 保留状态码与原始 message，按入口协议的错误结构包装；原生路径错误体字节不变。 |
+| 场景                                                    | 必须行为                                                                                                                                                                                                                 |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 鉴权失败、请求过大（含解压后超限）、JSON/multipart 非法 | 在选渠前终止，不产生上游尝试或渠道熔断样本。                                                                                                                                                                             |
+| 无合格渠道、无可用 Key                                  | 返回明确的无可用上游错误；候选过滤不伪造一次上游调用。                                                                                                                                                                   |
+| 连接失败、可重试状态码、空响应、可识别的畸形响应        | 按故障分类在剩余 URL/Key/渠道和请求预算内 failover；保留每次尝试诊断。                                                                                                                                                   |
+| 鉴权/权限/余额/模型缺失                                 | 按 Key、Key×模型或渠道粒度处理，不能把所有 4xx 都当作可重试过载。                                                                                                                                                        |
+| 流式首内容或活动超时                                    | 响应尚未提交时可换尝试；已经向客户端提交后不得透明重放另一上游流。                                                                                                                                                       |
+| 客户端取消或写回失败                                    | 终止当前请求及可取消的上游读取，记录取消而非成功，不继续无界重试。                                                                                                                                                       |
+| 提交后上游读错误或 error/response.failed 事件           | 不补写终态（Chat 不补 `[DONE]`，Responses 不合成 `response.completed`），按渠道故障记录。                                                                                                                                |
+| Responses 原生透传缺少终态事件                          | 流正常结束却没有 `response.completed`/`response.incomplete`/`response.failed` 时按渠道故障记录，不合成 `response.completed`；已写出数据时补 `response.failed`。上游 `response.failed` 事件本身即失败终态，不再补第二个。 |
+| Responses 客户端在终态前断开                            | 停止写回，记为取消而非成功，不标记 Key 失败；终态已写出后的断开不影响成功记录。                                                                                                                                          |
+| Responses 原生 WS 握手失败                              | 可重试错误在握手前按预算换 Key、URL 或原生渠道；握手建立后发生错误只终止当前连接。                                                                                                                                       |
+| Messages 流内错误对象（OpenAI 兼容上游）                | 提交前按流内错误分类：拉黑类拉黑 Key 并 failover，请求侧错误终态 400，其余可 failover；全部失败时返回携带上游原始 message 的 Claude 风格错误体。                                                                         |
+| Messages 流内错误对象（Gemini 上游）                    | 与 OpenAI 上游同一处理，Gemini 的 `error.status` 先归入同一词汇表；首块内容之后出现的错误不再被当作正常结束，不补 `message_stop`。                                                                                       |
+| Gemini 非 generateContent 的 action                     | 在选渠前返回 Gemini 风格 404 `NOT_FOUND`，不产生上游尝试。                                                                                                                                                               |
+| 所有候选失败                                            | 返回最后有效错误及适当状态码；不得用空 200 掩盖失败。                                                                                                                                                                    |
+| 跨协议上游 HTTP 错误                                    | 保留状态码与原始 message，按入口协议的错误结构包装；原生路径错误体字节不变。                                                                                                                                             |
 
 - 一次请求共享总尝试次数和重试时间预算；同渠换 Key/URL 与跨渠道都受约束。已经交付正常长流后，预算不强制截断客户端响应。
 - 渠道发现、模型连通性测试、ping 和 compact 辅助调用具有独立 `requestSource`/调用角色，不进入默认正式代理分布。
@@ -109,27 +109,27 @@ Responses 特殊流程：
 
 ## 6. 验收标准
 
-| 场景                      | 必须结果                                                                                 |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| 六类原生 HTTP 请求        | 未启用改写时上游收到原始正文；响应状态、Content-Type 和扩展字段保留。                    |
-| 原生 SSE 与跨协议流       | 原生字节不被规范化；转换流事件顺序、工具 ID、终态和错误符合目标协议。                    |
-| 大整数与未知字段          | 需要 JSON 重写时不损失整数精度；原生未知字段不丢弃。                                     |
-| Responses HTTP/WS/compact | 每轮独立关联请求与终态；续轮字段保留；本地/上游 compact 分支及辅助调用口径正确。         |
-| 首内容前失败与提交后断流  | 前者可按预算 failover，后者不拼接其他上游响应；取消和失败终态准确。                      |
-| Images JSON/multipart     | 操作路径、模型映射、二进制 part 和 Content-Type 保留；URL 转 base64 遵守大小与安全限制。generations 的 OpenAI 与 `input.messages` 原生 Schema 分别按各自规则校验，非法形态在选渠前返回 400。 |
-| Vectors 请求与响应        | 非法 model/input/dimensions 返回 400；合法 fallback 不混向量空间，非法响应不当作成功。   |
-| 鉴权与查询参数            | CCX key 不泄露到上游，重复查询参数保留；非法代理认证在选渠前失败。                       |
-| 禁用响应压缩              | Messages HTTP/SSE 的假上游实际收到 `identity`；默认 HTTP 协商 gzip、SSE 不自动协商，客户端收到可读响应。 |
-| Chat 转 Responses 缓存用量 | 多轮 HTTP/SSE 的客户端用量包含缓存；原生 Responses 不重复加缓存，内部统计口径保持一致。 |
-| Messages 结构化输出        | `output_config.format` 与旧 `output_format` 在 Chat/Responses/Gemini 上游分别出现为 `response_format`、`text.format`、`responseJsonSchema`，流式与非流式请求一致，schema 内容不被改写；非 `json_schema` 类型不产生字段。 |
-| 通用模型列表               | 六类各选最多五个近期常用渠道；合并可用上游、配置的明确模型和通过原生测试的模型；保持路由隔离，重定向源名称本身不产生列表项。 |
-| Gemini action              | `generateContent`/`streamGenerateContent` 正常代理；`countTokens`、`embedContent` 及未知 action 返回 404 `NOT_FOUND`，上游零调用。 |
-| 非法 JSON 请求体           | Messages/Chat/Responses/Gemini 入口在选渠前返回 400 与各自协议的错误体；空请求体、count_tokens 与 compact 行为不变。 |
-| 提交后读错误与客户端断开   | Chat 不补 `[DONE]`、Responses 不合成 `response.completed` 并在已写出数据时补 `response.failed`，读错误和上游错误事件按失败记录；客户端断开按取消记录且不标记 Key 失败；转换路径正常 EOF 缺 `[DONE]` 仍补 `response.completed`。 |
-| 长思考首内容               | Messages 原生与 Chat→Claude 上游只有 thinking 增量时不再触发首字超时；thinking-only 完整流在 Messages 入口仍按空响应处理。 |
-| 压缩请求体                 | gzip/deflate/zstd 请求体解压后超过请求体上限时返回 413，解压读取量不超过上限 + 1 字节。 |
-| 跨协议上游错误体           | Messages 经 OpenAI 上游、Chat 经 Claude 上游、Responses 经 Claude 上游、Gemini 经 OpenAI 上游的 4xx 错误分别以 Claude、OpenAI、OpenAI、Gemini 错误结构返回，状态码与原始 message 不变；原生上游的错误体字节不变。 |
-| Messages 流内错误（OpenAI 上游） | 200 + `data:{"error":…}` 的认证/余额错误触发 Key 拉黑，`invalid_request_error`/`context_length_exceeded` 终态返回 Claude 风格 400；其余错误 failover，全部失败时客户端收到含上游原始 message 的 Claude 风格错误体，而非“空响应”503。 |
+| 场景                             | 必须结果                                                                                                                                                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 六类原生 HTTP 请求               | 未启用改写时上游收到原始正文；响应状态、Content-Type 和扩展字段保留。                                                                                                                                                                                                   |
+| 原生 SSE 与跨协议流              | 原生字节不被规范化；转换流事件顺序、工具 ID、终态和错误符合目标协议。                                                                                                                                                                                                   |
+| 大整数与未知字段                 | 需要 JSON 重写时不损失整数精度；原生未知字段不丢弃。                                                                                                                                                                                                                    |
+| Responses HTTP/WS/compact        | 每轮独立关联请求与终态；续轮字段保留；本地/上游 compact 分支及辅助调用口径正确。                                                                                                                                                                                        |
+| 首内容前失败与提交后断流         | 前者可按预算 failover，后者不拼接其他上游响应；取消和失败终态准确。                                                                                                                                                                                                     |
+| Images JSON/multipart            | 操作路径、模型映射、二进制 part 和 Content-Type 保留；URL 转 base64 遵守大小与安全限制。generations 的 OpenAI 与 `input.messages` 原生 Schema 分别按各自规则校验，非法形态在选渠前返回 400。                                                                            |
+| Vectors 请求与响应               | 非法 model/input/dimensions 返回 400；合法 fallback 不混向量空间，非法响应不当作成功。                                                                                                                                                                                  |
+| 鉴权与查询参数                   | CCX key 不泄露到上游，重复查询参数保留；非法代理认证在选渠前失败。                                                                                                                                                                                                      |
+| 禁用响应压缩                     | Messages HTTP/SSE 的假上游实际收到 `identity`；默认 HTTP 协商 gzip、SSE 不自动协商，客户端收到可读响应。                                                                                                                                                                |
+| Chat 转 Responses 缓存用量       | 多轮 HTTP/SSE 的客户端用量包含缓存；原生 Responses 不重复加缓存，内部统计口径保持一致。                                                                                                                                                                                 |
+| Messages 结构化输出              | `output_config.format` 与旧 `output_format` 在 Chat/Responses/Gemini 上游分别出现为 `response_format`、`text.format`、`responseJsonSchema`，流式与非流式请求一致，schema 内容不被改写；非 `json_schema` 类型不产生字段。                                                |
+| 通用模型列表                     | 六类各选最多五个近期常用渠道；合并可用上游、配置的明确模型和通过原生测试的模型；保持路由隔离，重定向源名称本身不产生列表项。                                                                                                                                            |
+| Gemini action                    | `generateContent`/`streamGenerateContent` 正常代理；`countTokens`、`embedContent` 及未知 action 返回 404 `NOT_FOUND`，上游零调用。                                                                                                                                      |
+| 非法 JSON 请求体                 | Messages/Chat/Responses/Gemini 入口在选渠前返回 400 与各自协议的错误体；空请求体、count_tokens 与 compact 行为不变。                                                                                                                                                    |
+| 提交后读错误与客户端断开         | Chat 不补 `[DONE]`、Responses 不合成 `response.completed` 并在已写出数据时补 `response.failed`，读错误和上游错误事件按失败记录；客户端断开按取消记录且不标记 Key 失败；转换路径正常 EOF 缺 `[DONE]` 仍补 `response.completed`。                                         |
+| 长思考首内容                     | Messages 原生与 Chat→Claude 上游只有 thinking 增量时不再触发首字超时；thinking-only 完整流在 Messages 入口仍按空响应处理。                                                                                                                                              |
+| 压缩请求体                       | gzip/deflate/zstd 请求体解压后超过请求体上限时返回 413，解压读取量不超过上限 + 1 字节。                                                                                                                                                                                 |
+| 跨协议上游错误体                 | Messages 经 OpenAI 上游、Chat 经 Claude 上游、Responses 经 Claude 上游、Gemini 经 OpenAI 上游的 4xx 错误分别以 Claude、OpenAI、OpenAI、Gemini 错误结构返回，状态码与原始 message 不变；原生上游的错误体字节不变。                                                       |
+| Messages 流内错误（OpenAI 上游） | 200 + `data:{"error":…}` 的认证/余额错误触发 Key 拉黑，`invalid_request_error`/`context_length_exceeded` 终态返回 Claude 风格 400；其余错误 failover，全部失败时客户端收到含上游原始 message 的 Claude 风格错误体，而非“空响应”503。                                    |
 | Messages 流内错误（Gemini 上游） | 200 + `data:{"error":{"status":"UNAUTHENTICATED",…}}` 触发 Key 拉黑并 failover；`RESOURCE_EXHAUSTED` 的配额文案按余额类拉黑；`UNAVAILABLE` 等其余错误 failover，全部失败时客户端收到含上游原始 message 的 Claude 风格错误体；首块内容之后出现的错误不再被当作正常结束。 |
 
 验收使用本地假上游覆盖 HTTP、SSE、WS 和 multipart，至少核对上游实际收到的字节/模型与客户端实际收到的事件；不只验证 handler 返回 200。

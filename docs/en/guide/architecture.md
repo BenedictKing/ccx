@@ -34,14 +34,14 @@ ccx/
 
 CCX 当前内建六类渠道，每类渠道拥有独立的调度、指标和日志空间：
 
-| 渠道类型 | 代理入口 | 管理入口 | 说明 |
-| --- | --- | --- | --- |
-| Messages | `/v1/messages` | `/api/messages/channels/*` | Claude Messages 语义 |
-| Chat | `/v1/chat/completions` | `/api/chat/channels/*` | OpenAI Chat Completions |
-| Responses | `/v1/responses`、`/v1/responses/compact` | `/api/responses/channels/*` | Codex/OpenAI Responses |
-| Gemini | `/v1beta/models/*` | `/api/gemini/channels/*` | Gemini 原生协议 |
-| Images | `/v1/images/generations`、`/v1/images/edits`、`/v1/images/variations` | `/api/images/channels/*` | OpenAI Images |
-| Vectors | `/v1/embeddings` | `/api/vectors/channels/*` | OpenAI Embeddings |
+| 渠道类型  | 代理入口                                                              | 管理入口                    | 说明                    |
+| --------- | --------------------------------------------------------------------- | --------------------------- | ----------------------- |
+| Messages  | `/v1/messages`                                                        | `/api/messages/channels/*`  | Claude Messages 语义    |
+| Chat      | `/v1/chat/completions`                                                | `/api/chat/channels/*`      | OpenAI Chat Completions |
+| Responses | `/v1/responses`、`/v1/responses/compact`                              | `/api/responses/channels/*` | Codex/OpenAI Responses  |
+| Gemini    | `/v1beta/models/*`                                                    | `/api/gemini/channels/*`    | Gemini 原生协议         |
+| Images    | `/v1/images/generations`、`/v1/images/edits`、`/v1/images/variations` | `/api/images/channels/*`    | OpenAI Images           |
+| Vectors   | `/v1/embeddings`                                                      | `/api/vectors/channels/*`   | OpenAI Embeddings       |
 
 大多数代理入口都支持 `/:routePrefix/...` 变体，用于为渠道配置附加自定义前缀。
 
@@ -59,6 +59,7 @@ Client
 ```
 
 分阶段说明：
+
 1. 中间件完成认证、CORS、压缩和请求日志处理。
 2. 各协议 handler 解析请求并选择对应渠道类型。
 3. 调度器根据渠道状态、优先级、促销期、Trace 亲和性和熔断状态选择上游。
@@ -68,31 +69,38 @@ Client
 ## 核心模块职责
 
 ### `internal/config/`
+
 - 维护 `.config/config.json`
 - 支持热重载与配置备份
 - 提供各渠道配置读写能力
 
 ### `internal/handlers/`
+
 - 承载 Messages、Chat、Responses、Gemini、Images、Vectors 代理与管理接口
 - 处理模型查询、模型连通性测试、日志查询、状态切换等管理请求
 
 ### `internal/providers/`
+
 - 封装上游 API 的请求构造与响应处理
 - 屏蔽 Claude、OpenAI、Gemini、Responses 等上游差异
 
 ### `internal/converters/`
+
 - 主要服务于 Responses 场景
 - 负责 Responses 与其他协议之间的结构转换
 
 ### `internal/scheduler/`
+
 - 多渠道选路核心
 - 管理优先级、促销期、Trace 亲和性、故障转移与恢复
 
 ### `internal/session/`
+
 - 为 Responses API 提供 `previous_response_id` 驱动的会话跟踪
 - 维护 Trace 亲和性所需的会话级信息
 
 ### `internal/metrics/`
+
 - 记录渠道指标、历史统计和请求日志
 - 支持独立的熔断状态、持久化和自动恢复调度
 
@@ -101,6 +109,7 @@ Client
 每类渠道有自己的 `MetricsManager` 与日志存储，避免不同协议互相污染健康状态。
 
 调度时会综合考虑：
+
 - 渠道配置状态（`active` / `suspended` / `disabled`）
 - 促销期
 - 优先级
@@ -198,6 +207,7 @@ CCX 提供三类核心可观测信息：
 ### Images 日志 `operation`
 
 Images 请求会在渠道日志中记录具体端点类型：
+
 - `generations`
 - `edits`
 - `variations`
@@ -214,16 +224,19 @@ Images 请求会在渠道日志中记录具体端点类型：
 ## 扩展点
 
 ### 添加新上游能力
+
 1. 在 `internal/providers/` 中扩展或新增上游适配实现
 2. 必要时在 `internal/converters/` 中补充协议转换
 3. 为对应渠道类型补齐 handler、管理接口和前端配置入口
 4. 将指标、日志和模型过滤纳入统一链路
 
 ### 调整调度策略
+
 - 修改 `internal/scheduler/`
 - 如涉及健康状态或恢复机制，同时检查 `internal/metrics/`
 
 ### 扩展管理界面
+
 - 修改 `frontend/src/components/` 与 `frontend/src/services/api.ts`
 - 如新增图标或 Vuetify 组件，需同步更新前端插件注册
 

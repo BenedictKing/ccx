@@ -14,11 +14,11 @@
 
 ### Responses 入口（推荐）
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `GitHub Copilot`（自定义） |
-| 服务类型 | `copilot` |
-| Base URL | `https://api.githubcopilot.com` |
+| 字段     | 值                                               |
+| -------- | ------------------------------------------------ |
+| 名称     | `GitHub Copilot`（自定义）                       |
+| 服务类型 | `copilot`                                        |
+| Base URL | `https://api.githubcopilot.com`                  |
 | API Keys | 上一步授权生成的 GitHub OAuth token（`gho_...`） |
 
 ### 配置建议
@@ -29,13 +29,13 @@
 
 ## 可用端点
 
-| 协议 | 端点 |
-|------|------|
-| Responses | `POST /responses` |
-| OpenAI Chat | `POST /chat/completions` |
-| Anthropic Messages | `POST /v1/messages` |
+| 协议                | 端点                              |
+| ------------------- | --------------------------------- |
+| Responses           | `POST /responses`                 |
+| OpenAI Chat         | `POST /chat/completions`          |
+| Anthropic Messages  | `POST /v1/messages`               |
 | Responses WebSocket | `ws:/responses`（需模型明确声明） |
-| Models | `GET /models` |
+| Models              | `GET /models`                     |
 
 每个模型支持的端点不同，以 `/models` 的 `supported_endpoints` 为准；不能因为模型名称是 Claude、GPT 或 Gemini 就推断协议。发现结果保留 `modelDetails`，文本渠道的模型连通性测试与实际请求共用同一个模型路由解析器。
 
@@ -43,14 +43,14 @@
 
 四类文本入口都可以使用 `serviceType: "copilot"`。CCX 先应用模型映射，再从实际模型声明的端点中选择协议：优先与客户端相同的协议，其次依次选择 Responses、Messages、Chat。请求转换和响应解析使用同一结果，Copilot 认证与渠道统计身份保持独立。
 
-| 场景 | CCX 行为 |
-|------|----------|
-| Responses → 支持 Responses 的模型 | 默认原生透传，接收原生 Responses SSE |
-| Responses → 仅支持 Messages/Chat 的模型 | 使用已有转换器，响应转回 Responses |
-| Chat/Messages → 支持相同协议的模型 | 使用原生协议，不经 Responses 中转 |
-| Gemini 或不匹配的客户端协议 | 转换为模型支持的实际协议 |
-| WebSocket → 声明 `ws:/responses` 的模型 | 使用原生 WebSocket v2，保留续轮字段与加密内容 |
-| WebSocket → 未声明 WS 的模型 | 使用已有 HTTP/SSE bridge；不可无损重建的续轮明确失败 |
+| 场景                                    | CCX 行为                                             |
+| --------------------------------------- | ---------------------------------------------------- |
+| Responses → 支持 Responses 的模型       | 默认原生透传，接收原生 Responses SSE                 |
+| Responses → 仅支持 Messages/Chat 的模型 | 使用已有转换器，响应转回 Responses                   |
+| Chat/Messages → 支持相同协议的模型      | 使用原生协议，不经 Responses 中转                    |
+| Gemini 或不匹配的客户端协议             | 转换为模型支持的实际协议                             |
+| WebSocket → 声明 `ws:/responses` 的模型 | 使用原生 WebSocket v2，保留续轮字段与加密内容        |
+| WebSocket → 未声明 WS 的模型            | 使用已有 HTTP/SSE bridge；不可无损重建的续轮明确失败 |
 
 无论从哪个入口进入，CCX 都会：
 
@@ -64,11 +64,11 @@
 
 GitHub Copilot 的可用模型取决于你的订阅与组织策略，请以诊断结果中 `/models` 返回为准。常见做法是把 Codex 客户端常用别名映射到 Copilot 模型名：
 
-| 源别名 | 目标模型（示例） |
-|--------|------------------|
-| `sol` | `gpt-5-codex` |
-| `astra` | `gpt-5` |
-| `luna` | `gpt-5-mini` |
+| 源别名  | 目标模型（示例） |
+| ------- | ---------------- |
+| `sol`   | `gpt-5-codex`    |
+| `astra` | `gpt-5`          |
+| `luna`  | `gpt-5-mini`     |
 
 实际可用模型名以「诊断 Copilot」结果中的 `Models` 返回为准，不要照抄示例。
 
@@ -92,7 +92,6 @@ GitHub Copilot 的可用模型取决于你的订阅与组织策略，请以诊�
 - **token exchange 返回 429/5xx**：GitHub 侧临时不可用，稍后重试。
 - **/models 返回 401/403**：通常是 `Copilot-Integration-Id` / Editor 版本头不匹配，或账号无对应权限。
 - **请求误加 `/v1`**：确认服务类型选择的是 `copilot`，该类型不会自动补 `/v1`。
-
 
 ## 注意事项
 

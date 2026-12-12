@@ -16,13 +16,13 @@ bun run preview   # 预览构建
 
 ## 核心组件
 
-| 组件 | 职责 |
-|------|------|
-| `App.vue` | 根组件，认证、布局、主题、模型连通性测试入口 |
-| `ChannelOrchestration.vue` | 渠道编排主界面 |
-| `AddChannelModal.vue` | 快速添加渠道对话框 |
-| `EditChannelModal.vue` | 渠道编辑对话框（模型映射、高级选项、模型过滤等，分区组件在 `edit-channel/`） |
-| `CapabilityTestDialog.vue` | 渠道模型连通性测试结果对话框（代码标识沿用 capability） |
+| 组件                       | 职责                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `App.vue`                  | 根组件，认证、布局、主题、模型连通性测试入口                                 |
+| `ChannelOrchestration.vue` | 渠道编排主界面                                                               |
+| `AddChannelModal.vue`      | 快速添加渠道对话框                                                           |
+| `EditChannelModal.vue`     | 渠道编辑对话框（模型映射、高级选项、模型过滤等，分区组件在 `edit-channel/`） |
+| `CapabilityTestDialog.vue` | 渠道模型连通性测试结果对话框（代码标识沿用 capability）                      |
 
 ## API 服务
 
@@ -45,6 +45,7 @@ bun run preview   # 预览构建
 **配置文件**: `src/plugins/vuetify.ts`
 
 **新增组件步骤**:
+
 1. 从 `vuetify/components/V<Component>` 添加导入
 2. 在 `createVuetify({ components: { ... } })` 中注册
 
@@ -56,13 +57,14 @@ import { VBadge } from 'vuetify/components/VBadge'
 export default createVuetify({
   components: {
     // ... 现有组件
-    VBadge,  // 新增
-  },
+    VBadge // 新增
+  }
   // ...
 })
 ```
 
 **常见组件路径**:
+
 - 布局: `VApp`, `VMain`, `VContainer`, `VRow`, `VCol` 等
 - 表单: `VTextField`, `VSelect`, `VSwitch`, `VBtn` 等
 - 反馈: `VAlert`, `VSnackbar`, `VDialog`, `VTooltip` 等
@@ -83,11 +85,12 @@ import { mdiNewIcon } from '@mdi/js'
 
 // 2. 映射
 const iconMap = {
-  'new-icon': mdiNewIcon,
+  'new-icon': mdiNewIcon
 }
 ```
 
 **使用方式**: 模板中使用 `mdi-xxx` 格式
+
 ```vue
 <v-icon>mdi-new-icon</v-icon>
 ```

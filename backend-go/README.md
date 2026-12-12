@@ -31,6 +31,7 @@ make build
 ```
 
 说明：
+
 - `make dev`：同时启动前端开发服务器和后端热重载
 - `make run`：构建前端并运行后端
 - `make build`：构建前端并编译后端
@@ -97,6 +98,7 @@ ccx --config ~/.config/ccx/config.json --statedir ~/.local/state/ccx --logdir ~/
 说明：`--config` 只改变配置文件位置；`--statedir` 会让 `metrics.db`、`thinking_cache.db`、`conversation_state.json`、`scheduled_recovery_state.json` 写入指定目录，未指定时保持默认 `.config`；`--logdir` 只影响日志目录，优先级高于 `LOG_DIR` 环境变量；`--backupdir` 指定配置备份目录，默认是配置文件同级的 `backups`。
 
 当前按渠道类型分组维护，例如：
+
 - `messagesUpstream`
 - `responsesUpstream`
 - `chatUpstream`
@@ -108,21 +110,21 @@ ccx --config ~/.config/ccx/config.json --statedir ~/.local/state/ccx --logdir ~/
 
 > 说明：以下代理入口通常都支持 `/:routePrefix/...` 变体，便于为渠道添加自定义路径前缀。
 
-| 端点 | 方法 | 说明 |
-| --- | --- | --- |
-| `/health` | GET | 健康检查（无需认证） |
-| `/v1/messages` | POST | Claude Messages API |
-| `/v1/messages/count_tokens` | POST | Messages Token 计数 |
-| `/v1/chat/completions` | POST | OpenAI Chat Completions API |
-| `/v1/responses` | POST | Codex/OpenAI Responses API |
-| `/v1/responses/compact` | POST | 精简版 Responses API |
-| `/v1/models` | GET | 聚合模型列表 |
-| `/v1/models/:model` | GET | 单模型详情 |
-| `/v1beta/models/{model}:generateContent` | POST | Gemini 原生协议 |
-| `/v1/images/generations` | POST | OpenAI Images 生成 |
-| `/v1/images/edits` | POST | OpenAI Images 编辑 |
-| `/v1/images/variations` | POST | OpenAI Images 变体 |
-| `/v1/embeddings` | POST | OpenAI Embeddings 向量 |
+| 端点                                     | 方法 | 说明                        |
+| ---------------------------------------- | ---- | --------------------------- |
+| `/health`                                | GET  | 健康检查（无需认证）        |
+| `/v1/messages`                           | POST | Claude Messages API         |
+| `/v1/messages/count_tokens`              | POST | Messages Token 计数         |
+| `/v1/chat/completions`                   | POST | OpenAI Chat Completions API |
+| `/v1/responses`                          | POST | Codex/OpenAI Responses API  |
+| `/v1/responses/compact`                  | POST | 精简版 Responses API        |
+| `/v1/models`                             | GET  | 聚合模型列表                |
+| `/v1/models/:model`                      | GET  | 单模型详情                  |
+| `/v1beta/models/{model}:generateContent` | POST | Gemini 原生协议             |
+| `/v1/images/generations`                 | POST | OpenAI Images 生成          |
+| `/v1/images/edits`                       | POST | OpenAI Images 编辑          |
+| `/v1/images/variations`                  | POST | OpenAI Images 变体          |
+| `/v1/embeddings`                         | POST | OpenAI Embeddings 向量      |
 
 ## 管理 API 概览
 
@@ -132,43 +134,43 @@ ccx --config ~/.config/ccx/config.json --statedir ~/.local/state/ccx --logdir ~/
 
 对于 `type ∈ messages | responses | chat | gemini | images | vectors`，存在以下通用模式：
 
-| 模式 | 方法 | 说明 |
-| --- | --- | --- |
-| `/api/{type}/channels` | GET / POST | 列表与创建渠道 |
-| `/api/{type}/channels/:id` | PUT / DELETE | 更新与删除渠道 |
-| `/api/{type}/channels/reorder` | POST | 拖拽排序后重排 |
-| `/api/{type}/channels/:id/status` | PATCH | 设置渠道状态 |
-| `/api/{type}/channels/:id/resume` | POST | 恢复渠道与相关运行时状态 |
-| `/api/{type}/channels/:id/promotion` | POST | 设置促销期 |
-| `/api/{type}/channels/:id/models` | POST | 查询单渠道上游模型列表 |
-| `/api/{type}/channels/:id/logs` | GET | 查询渠道日志 |
-| `/api/{type}/channels/metrics` | GET | 渠道指标概览 |
-| `/api/{type}/channels/metrics/history` | GET | 渠道历史指标 |
-| `/api/{type}/channels/:id/keys/metrics/history` | GET | 单渠道 key 历史指标 |
-| `/api/{type}/ping` | GET | 批量探测渠道连通性 |
-| `/api/{type}/ping/:id` | GET | 探测单个渠道 |
-| `/api/{type}/models/stats/history` | GET | 模型维度历史统计 |
+| 模式                                            | 方法         | 说明                     |
+| ----------------------------------------------- | ------------ | ------------------------ |
+| `/api/{type}/channels`                          | GET / POST   | 列表与创建渠道           |
+| `/api/{type}/channels/:id`                      | PUT / DELETE | 更新与删除渠道           |
+| `/api/{type}/channels/reorder`                  | POST         | 拖拽排序后重排           |
+| `/api/{type}/channels/:id/status`               | PATCH        | 设置渠道状态             |
+| `/api/{type}/channels/:id/resume`               | POST         | 恢复渠道与相关运行时状态 |
+| `/api/{type}/channels/:id/promotion`            | POST         | 设置促销期               |
+| `/api/{type}/channels/:id/models`               | POST         | 查询单渠道上游模型列表   |
+| `/api/{type}/channels/:id/logs`                 | GET          | 查询渠道日志             |
+| `/api/{type}/channels/metrics`                  | GET          | 渠道指标概览             |
+| `/api/{type}/channels/metrics/history`          | GET          | 渠道历史指标             |
+| `/api/{type}/channels/:id/keys/metrics/history` | GET          | 单渠道 key 历史指标      |
+| `/api/{type}/ping`                              | GET          | 批量探测渠道连通性       |
+| `/api/{type}/ping/:id`                          | GET          | 探测单个渠道             |
+| `/api/{type}/models/stats/history`              | GET          | 模型维度历史统计         |
 
 ### Key 管理模式
 
-| 模式 | 方法 | 说明 |
-| --- | --- | --- |
-| `/api/{type}/channels/:id/keys` | POST | 添加 API Key |
-| `/api/{type}/channels/:id/keys/:apiKey` | DELETE | 删除 API Key |
-| `/api/{type}/channels/:id/keys/:apiKey/top` | POST | 将 API Key 置顶 |
-| `/api/{type}/channels/:id/keys/:apiKey/bottom` | POST | 将 API Key 置底 |
-| `/api/{type}/channels/:id/keys/restore` | POST | 恢复被拉黑的 Key |
+| 模式                                           | 方法   | 说明             |
+| ---------------------------------------------- | ------ | ---------------- |
+| `/api/{type}/channels/:id/keys`                | POST   | 添加 API Key     |
+| `/api/{type}/channels/:id/keys/:apiKey`        | DELETE | 删除 API Key     |
+| `/api/{type}/channels/:id/keys/:apiKey/top`    | POST   | 将 API Key 置顶  |
+| `/api/{type}/channels/:id/keys/:apiKey/bottom` | POST   | 将 API Key 置底  |
+| `/api/{type}/channels/:id/keys/restore`        | POST   | 恢复被拉黑的 Key |
 
 ### 模型连通性测试接口
 
 模型连通性测试目前仅适用于 `messages`、`responses`、`chat`、`gemini` 四类文本协议渠道：
 
-| 模式 | 方法 | 说明 |
-| --- | --- | --- |
-| `/api/{type}/channels/:id/capability-snapshot` | GET | 查询最近模型连通性测试快照 |
-| `/api/{type}/channels/:id/capability-test` | POST | 启动模型连通性测试 |
-| `/api/{type}/channels/:id/capability-test/:jobId` | GET / DELETE | 查询或取消测试任务 |
-| `/api/{type}/channels/:id/capability-test/:jobId/retry` | POST | 重试单模型测试 |
+| 模式                                                    | 方法         | 说明                       |
+| ------------------------------------------------------- | ------------ | -------------------------- |
+| `/api/{type}/channels/:id/capability-snapshot`          | GET          | 查询最近模型连通性测试快照 |
+| `/api/{type}/channels/:id/capability-test`              | POST         | 启动模型连通性测试         |
+| `/api/{type}/channels/:id/capability-test/:jobId`       | GET / DELETE | 查询或取消测试任务         |
+| `/api/{type}/channels/:id/capability-test/:jobId/retry` | POST         | 重试单模型测试             |
 
 Images 与 Vectors 当前没有对应的 capability-test / snapshot 路由。
 
@@ -194,12 +196,12 @@ Images 与 Vectors 当前没有对应的 capability-test / snapshot 路由。
 
 `internal/scheduler/channel_scheduler.go` 的 `SelectChannel` 按以下顺序决策，命中即返回：
 
-| 顺序 | 机制 | Reason | 作用域 | 持久化 | 说明 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 促销期（Promotion） | `promotion_priority` | 全局 | 持久（带过期时间） | 处于促销时间窗口的渠道。**绕过健康检查**，给促销渠道一次尝试机会 |
-| 2 | Trace 亲和性 | `trace_affinity` | per-user + per-kind | 内存 | 同用户粘性。**但会被更高优先级渠道覆盖**：若存在 `priority` 更高的健康渠道，亲和性失效 |
-| 3 | 优先级排序 | `priority_order` | 全局 | 持久 | 按渠道 `priority` 字段从小到大遍历，选第一个健康、`active`、未熔断的渠道 |
-| 4 | 降级兜底 | `fallback_*` | 全局 | - | 所有健康渠道都失败时，选失败率最低的作为最后尝试 |
+| 顺序 | 机制                | Reason               | 作用域              | 持久化             | 说明                                                                                   |
+| ---- | ------------------- | -------------------- | ------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| 1    | 促销期（Promotion） | `promotion_priority` | 全局                | 持久（带过期时间） | 处于促销时间窗口的渠道。**绕过健康检查**，给促销渠道一次尝试机会                       |
+| 2    | Trace 亲和性        | `trace_affinity`     | per-user + per-kind | 内存               | 同用户粘性。**但会被更高优先级渠道覆盖**：若存在 `priority` 更高的健康渠道，亲和性失效 |
+| 3    | 优先级排序          | `priority_order`     | 全局                | 持久               | 按渠道 `priority` 字段从小到大遍历，选第一个健康、`active`、未熔断的渠道               |
+| 4    | 降级兜底            | `fallback_*`         | 全局                | -                  | 所有健康渠道都失败时，选失败率最低的作为最后尝试                                       |
 
 各机制之间的关系要点：
 
@@ -222,6 +224,7 @@ Images 与 Vectors 当前没有对应的 capability-test / snapshot 路由。
 渠道日志由 `backend-go/internal/metrics/channel_log.go` 定义，前端日志弹窗会直接展示其中的关键字段。
 
 常见字段包括：
+
 - `status`：请求生命周期状态，如 `pending`、`connecting`、`streaming`、`completed`、`failed`、`cancelled`
 - `statusCode`：上游响应状态码
 - `requestSource`：请求来源，如正式代理流量或模型连通性测试流量
@@ -231,6 +234,7 @@ Images 与 Vectors 当前没有对应的 capability-test / snapshot 路由。
 ### Images `operation`
 
 Images 请求会额外记录 `operation`，用于区分具体端点：
+
 - `generations`
 - `edits`
 - `variations`
@@ -250,6 +254,7 @@ Images 请求会额外记录 `operation`，用于区分具体端点：
 - 运行时变量：`backend-go/version.go`
 
 构建时会通过 `-ldflags` 注入：
+
 - `Version`
 - `BuildTime`
 - `GitCommit`

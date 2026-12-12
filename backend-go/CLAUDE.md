@@ -24,6 +24,7 @@ make deps
 ## API 总览
 
 ### 代理入口
+
 - `GET /health`
 - `POST /v1/messages`
 - `POST /v1/messages/count_tokens`
@@ -39,6 +40,7 @@ make deps
 - `POST /v1/embeddings`
 
 ### 管理入口
+
 - `/api/messages/channels/*`
 - `/api/chat/channels/*`
 - `/api/responses/channels/*`
@@ -47,13 +49,16 @@ make deps
 - `/api/vectors/channels/*`
 
 ### 模型连通性测试
+
 模型连通性测试接口仅适用于 `messages`、`chat`、`responses`、`gemini`。
 Images 与 Vectors 当前没有 capability-test / snapshot 路由。
 
 ## 关键实现点
 
 ### 渠道类型
+
 当前正式支持六类渠道：
+
 - `messages`
 - `chat`
 - `responses`
@@ -62,6 +67,7 @@ Images 与 Vectors 当前没有 capability-test / snapshot 路由。
 - `vectors`
 
 ### Provider 接口
+
 所有上游服务实现 `internal/providers/Provider` 接口：
 
 ```go
@@ -74,15 +80,15 @@ type Provider interface {
 
 ### 核心模块
 
-| 模块 | 职责 |
-| --- | --- |
-| `internal/handlers/` | 代理与管理接口处理器 |
-| `internal/providers/` | 上游适配 |
-| `internal/converters/` | Responses 协议转换 |
-| `internal/scheduler/` | 多渠道调度 |
-| `internal/session/` | 会话与 Trace 亲和性 |
-| `internal/config/` | 配置管理与热重载 |
-| `internal/metrics/` | 指标、日志、持久化 |
+| 模块                   | 职责                 |
+| ---------------------- | -------------------- |
+| `internal/handlers/`   | 代理与管理接口处理器 |
+| `internal/providers/`  | 上游适配             |
+| `internal/converters/` | Responses 协议转换   |
+| `internal/scheduler/`  | 多渠道调度           |
+| `internal/session/`    | 会话与 Trace 亲和性  |
+| `internal/config/`     | 配置管理与热重载     |
+| `internal/metrics/`    | 指标、日志、持久化   |
 
 ## 日志规范
 
@@ -97,6 +103,7 @@ log.Printf("[Component-Action] 消息内容: %v", value)
 渠道日志模型定义于 `internal/metrics/channel_log.go`。
 
 关键字段包括：
+
 - `status`
 - `statusCode`
 - `requestSource`
@@ -105,17 +112,20 @@ log.Printf("[Component-Action] 消息内容: %v", value)
 - `keyMask`
 
 对于 Images 渠道，还会额外记录：
+
 - `operation`：`generations` / `edits` / `variations`
 
 ## 扩展指南
 
 ### 添加新上游能力
+
 1. 在 `internal/providers/` 中新增或扩展 provider
 2. 在需要时补充 `internal/converters/` 的协议转换
 3. 接入对应 handler、调度与前端配置
 4. 将指标、日志与模型过滤纳入统一链路
 
 ### 调整调度逻辑
+
 - 修改 `internal/scheduler/`
 - 如涉及熔断、恢复或日志，联动检查 `internal/metrics/`
 - 调度优先级链路（Override → Promotion → Trace 亲和 → 优先级排序 → 降级）说明见 [README.md#调度优先级链路](README.md#调度优先级链路)
