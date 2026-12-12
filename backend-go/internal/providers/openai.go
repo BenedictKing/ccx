@@ -415,6 +415,9 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 				Text: text,
 			})
 		}
+		if msg.Refusal != "" {
+			claudeResp.Content = append(claudeResp.Content, types.ClaudeContent{Type: "text", Text: msg.Refusal})
+		}
 
 		// 添加工具调用
 		for _, toolCall := range msg.ToolCalls {
@@ -435,7 +438,9 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 		}
 
 		// 设置停止原因
-		if len(msg.ToolCalls) > 0 {
+		if msg.Refusal != "" {
+			claudeResp.StopReason = "refusal"
+		} else if len(msg.ToolCalls) > 0 {
 			claudeResp.StopReason = "tool_use"
 		} else {
 			claudeResp.StopReason = converters.OpenAIFinishReasonToAnthropic(choice.FinishReason)
@@ -483,6 +488,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 		toolCallAccumulator := make(map[int]*ToolCallAccumulator)
 		toolUseStopEmitted := false
 		hasToolCalls := false
+		hasRefusal := false
 		messageStartSent := false
 		stopReason := ""
 		var streamUsage map[string]interface{}
@@ -642,10 +648,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				continue
 			}
 
-			delta, ok := choice["delta"].(map[string]interface{})
-			if !ok {
-				continue
-			}
+			delta, _ := choice["delta"].(map[string]interface{})
 
 			// 提取模型名称（用于 message_start）
 			model := ""
@@ -674,6 +677,12 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				for _, part := range contentParts {
 					emitTextDelta(model, part)
 				}
+			}
+
+			if refusal, _ := delta["refusal"].(string); refusal != "" {
+				flushThinkTagDrain(model)
+				emitTextDelta(model, refusal)
+				hasRefusal = true
 			}
 
 			// 处理工具调用（跳过空数组，vLLM 等上游可能在每个 delta 都带 tool_calls:[]）
@@ -791,6 +800,14 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 			return
 		}
 
+		if hasRefusal {
+			stopReason = "refusal"
+		}
+		// content_filter 可能只返回终态，不带任何文本。
+		if stopReason == "refusal" && !messageStartSent {
+			eventChan <- buildMessageStartEvent(lastModel)
+			messageStartSent = true
+		}
 		if messageStartSent {
 			if stopReason == "" {
 				stopReason = "end_turn"

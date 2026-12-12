@@ -353,6 +353,9 @@ func HasClaudeSemanticContent(event string) bool {
 		}
 
 		if delta, ok := data["delta"].(map[string]interface{}); ok {
+			if data["type"] == "message_delta" && delta["stop_reason"] == "refusal" {
+				return true
+			}
 			if deltaType, _ := delta["type"].(string); deltaType == "input_json_delta" {
 				return true
 			}

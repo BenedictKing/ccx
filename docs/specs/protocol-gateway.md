@@ -29,6 +29,7 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 - 文本协议之间的转换由 provider/converter 执行；原生响应中的未知扩展字段和大整数不得因无条件 JSON 往返而丢失。
 - 跨协议改写路径统一使用开启 `UseNumber` 的 JSON 解码：工具参数、工具结果、扩展字段中的整数以 `json.Number` 保留，超过 2^53 的整数（如 `9007199254740993`）往返后不得变成相邻的 float64 可表示值；usage、索引及 `max_tokens`、`temperature`、`top_p` 等既有数值字段仍按原类型和口径读取。原生同协议透传不经过这组解码改写，继续遵守原始字节契约。
 - Messages 结构化输出：GA 字段 `output_config.format` 优先，缺失时兼容旧 beta 顶层 `output_format`；仅 `type: "json_schema"` 且 `schema` 为 JSON 对象时转换，schema 字节原样保留（不经工具 schema 清洗）。Chat 写入 `response_format: {type: "json_schema", json_schema: {name: "output", schema}}`，Responses 写入 `text.format: {type: "json_schema", name: "output", schema}`，Gemini 写入 `generationConfig.responseMimeType: "application/json"` 与 `responseJsonSchema`（标准 JSON Schema，接受 `additionalProperties`）。转换路径不设置 `strict`，上游按自身能力约束输出；不支持 JSON Schema 输出的上游会以 4xx 拒绝并按普通错误处理，不静默丢弃字段。Claude 原生路径透传原字段；其他 format 类型及其他入口方向的结构化输出转换不在当前范围。
+- Messages 转接 Chat 或 Responses 时，`message.refusal`、`delta.refusal` 或 Responses 的 `refusal` 内容转成文本，结束原因为 `stop_reason: "refusal"`。拒答不是 schema 结果，不包装成 JSON。流式拒答按内容块输出一次，终态快照只补缺失文本；仅有明确内容过滤终态时也不按空响应重试。真正的空回答仍按原规则处理。
 - Responses WebSocket 每个文本消息是独立的 `response.create` 逻辑请求；非文本或非法消息明确关闭。原生 WS、HTTP/SSE bridge 的选择取决于实际上游模型端点能力，不能把连接握手计为成功推理。
 - Responses 原生 WebSocket 在上游握手前允许按请求预算和错误分类尝试其他 Key、BaseURL 或原生渠道。每次拨号独立记录为同一轮的上游尝试。显式渠道、加密来源和子代理池约束与 HTTP 一致。握手建立后固定渠道、地址和 Key，后续读写失败只关闭当前连接，不重放。非原生上游经 HTTP/SSE bridge，沿用 HTTP 在响应提交前的 failover 与提交后不切换规则。
 - Images 的 generations 按请求 Schema 分流校验：OpenAI 形态必须含顶层 `model`、`prompt`；通义千问等原生形态以非空 `input.messages` 数组承载提示词，不强制顶层 `prompt`，缺省 `model` 时使用与 edits/variations 相同的实现默认值。空 `input.messages`、`input` 非对象或 `messages` 非数组都不算有效提示词，仍按 OpenAI 形态报错。edits/variations 缺省模型使用当前实现默认值。
@@ -134,6 +135,8 @@ Responses 特殊流程：
 验收使用本地假上游覆盖 HTTP、SSE、WS 和 multipart，至少核对上游实际收到的字节/模型与客户端实际收到的事件；不只验证 handler 返回 200。
 
 ## 7. 实现与测试索引
+
+- Messages 拒答：`providers/openai.go`、`providers/responses.go`，空响应判定见 `handlers/common/empty_response.go` 和 `stream_processor.go`。`handlers/messages/refusal_test.go` 使用本地 HTTP 上游验证流式、非流式和 Fuzzy 开关下的请求次数与响应，真实账号另验。
 
 - 路由注册：`backend-go/main.go`。
 - 通用模型列表：`messages/models.go`、`messages/models_collection.go`；用量排序见 `metrics/routing_channel_usage.go`，原生测试来源见 `capability_snapshot_store.go`。本地回归覆盖 72 小时时间窗、并行查询、部分故障、测试结果过期、路由隔离及重定向源名称不生成列表项；真实上游未复测。

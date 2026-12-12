@@ -20,13 +20,13 @@ var ErrEmptyNonStreamResponse = errors.New("upstream returned empty non-stream r
 // IsClaudeResponseEmpty 判定 Claude Messages 非流式响应是否在语义上为空。
 // 规则：
 //   - content 为空或全部为无文本 text 块，且
-//   - 不包含 tool_use / thinking 等语义块
+//   - 不包含 tool_use / thinking 等语义块，且不是明确拒答
 func IsClaudeResponseEmpty(resp *types.ClaudeResponse) bool {
 	if resp == nil {
 		return true
 	}
-	if len(resp.Content) == 0 {
-		return true
+	if resp.StopReason == "refusal" {
+		return false
 	}
 	for _, block := range resp.Content {
 		switch block.Type {

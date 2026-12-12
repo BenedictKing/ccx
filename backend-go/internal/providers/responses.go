@@ -630,6 +630,7 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 		claudeResp.ID = id
 	}
 
+	hasRefusal := false
 	if output, ok := responsesResp["output"].([]interface{}); ok {
 		for _, rawItem := range output {
 			item, ok := rawItem.(map[string]interface{})
@@ -648,7 +649,12 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 						if !ok {
 							continue
 						}
-						if text, ok := block["text"].(string); ok && text != "" {
+						text := toString(block["text"])
+						if block["type"] == "refusal" {
+							hasRefusal = true
+							text = toString(block["refusal"])
+						}
+						if text != "" {
 							claudeResp.Content = append(claudeResp.Content, types.ClaudeContent{Type: "text", Text: text})
 						}
 					}
@@ -704,7 +710,9 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 			break
 		}
 	}
-	if hasToolUse {
+	if hasRefusal {
+		claudeResp.StopReason = "refusal"
+	} else if hasToolUse {
 		claudeResp.StopReason = "tool_use"
 	} else if status, _ := responsesResp["status"].(string); status == "incomplete" {
 		claudeResp.StopReason = responsesIncompleteStopReason(responsesResp)
@@ -789,6 +797,60 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 			if textBlockStarted {
 				emitJSON("content_block_stop", map[string]interface{}{"index": textBlockIndex})
 				textBlockStarted = false
+			}
+		}
+
+		emitTextDelta := func(delta string) {
+			ensureMessageStart()
+			if thinkingBlockStarted {
+				emitJSON("content_block_stop", map[string]interface{}{"index": thinkingBlockIndex})
+				thinkingBlockStarted = false
+			}
+			if !textBlockStarted {
+				textBlockIndex = blockIndex
+				blockIndex++
+				emitJSON("content_block_start", map[string]interface{}{
+					"index":         textBlockIndex,
+					"content_block": map[string]interface{}{"type": "text", "text": ""},
+				})
+				textBlockStarted = true
+			}
+			if delta != "" {
+				emitJSON("content_block_delta", map[string]interface{}{
+					"index": textBlockIndex,
+					"delta": map[string]interface{}{"type": "text_delta", "text": delta},
+				})
+			}
+		}
+
+		// 同一拒答可能先发增量，再由 part、item 和 completed 重复提供完整快照。
+		refusals := make(map[[2]int]*strings.Builder)
+		emitRefusal := func(outputIndex, contentIndex int, text string, snapshot bool) {
+			key := [2]int{outputIndex, contentIndex}
+			sent := refusals[key]
+			if sent == nil {
+				sent = &strings.Builder{}
+				refusals[key] = sent
+			}
+			if snapshot {
+				var ok bool
+				text, ok = strings.CutPrefix(text, sent.String())
+				if !ok {
+					return
+				}
+			}
+			if text != "" {
+				sent.WriteString(text)
+				emitTextDelta(text)
+			}
+		}
+		emitItemRefusals := func(outputIndex int, item map[string]interface{}) {
+			content, _ := item["content"].([]interface{})
+			for i, raw := range content {
+				part, _ := raw.(map[string]interface{})
+				if part["type"] == "refusal" {
+					emitRefusal(outputIndex, i, toString(part["refusal"]), true)
+				}
 			}
 		}
 
@@ -906,11 +968,14 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 			stopReason = "tool_use"
 		}
 
-		finalizeCompletedToolStates := func(response map[string]interface{}) {
+		finalizeOutput := func(response map[string]interface{}) {
 			output, _ := response["output"].([]interface{})
-			for _, rawItem := range output {
-				item, ok := rawItem.(map[string]interface{})
-				if !ok || toString(item["type"]) != "function_call" {
+			for i, rawItem := range output {
+				item, _ := rawItem.(map[string]interface{})
+				if item["type"] == "message" {
+					emitItemRefusals(i, item)
+				}
+				if item["type"] != "function_call" {
 					continue
 				}
 				state := lookupToolState(map[string]interface{}{"item_id": item["id"]}, item)
@@ -1044,26 +1109,20 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 					"delta": map[string]interface{}{"type": "thinking_delta", "thinking": delta},
 				})
 			case "response.output_text.delta":
-				ensureMessageStart()
-				if thinkingBlockStarted {
-					emitJSON("content_block_stop", map[string]interface{}{"index": thinkingBlockIndex})
-					thinkingBlockStarted = false
-				}
-				if !textBlockStarted {
-					textBlockIndex = blockIndex
-					blockIndex++
-					emitJSON("content_block_start", map[string]interface{}{
-						"index":         textBlockIndex,
-						"content_block": map[string]interface{}{"type": "text", "text": ""},
-					})
-					textBlockStarted = true
-				}
-				delta := toString(data["delta"])
-				if delta != "" {
-					emitJSON("content_block_delta", map[string]interface{}{
-						"index": textBlockIndex,
-						"delta": map[string]interface{}{"type": "text_delta", "text": delta},
-					})
+				emitTextDelta(toString(data["delta"]))
+			case "response.refusal.delta", "response.refusal.done", "response.content_part.done":
+				outputIndex, _ := responseOutputIndex(data)
+				contentIndex, _ := converters.JSONInt(data["content_index"])
+				switch eventType {
+				case "response.refusal.delta":
+					emitRefusal(outputIndex, contentIndex, toString(data["delta"]), false)
+				case "response.refusal.done":
+					emitRefusal(outputIndex, contentIndex, toString(data["refusal"]), true)
+				case "response.content_part.done":
+					part, _ := data["part"].(map[string]interface{})
+					if part["type"] == "refusal" {
+						emitRefusal(outputIndex, contentIndex, toString(part["refusal"]), true)
+					}
 				}
 			case "response.output_item.added":
 				item, _ := data["item"].(map[string]interface{})
@@ -1092,7 +1151,10 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 				}
 			case "response.output_item.done":
 				item, _ := data["item"].(map[string]interface{})
-				if toString(item["type"]) == "function_call" {
+				if item["type"] == "message" {
+					outputIndex, _ := responseOutputIndex(data)
+					emitItemRefusals(outputIndex, item)
+				} else if item["type"] == "function_call" {
 					state := lookupToolState(data, item)
 					if state == nil {
 						state = startToolState(data, item)
@@ -1134,8 +1196,10 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 					latestCacheTTL = v
 				}
 				status := toString(response["status"])
-				finalizeCompletedToolStates(response)
-				if status == "incomplete" || eventType == "response.incomplete" {
+				finalizeOutput(response)
+				if len(refusals) > 0 {
+					stopReason = "refusal"
+				} else if status == "incomplete" || eventType == "response.incomplete" {
 					stopReason = responsesIncompleteStopReason(response)
 				}
 				closeOpenContentBlocks()

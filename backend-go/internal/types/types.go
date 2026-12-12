@@ -158,6 +158,7 @@ type OpenAIRequest struct {
 type OpenAIMessage struct {
 	Role             string           `json:"role"`
 	Content          interface{}      `json:"content"` // string、图文 content 数组或 null
+	Refusal          string           `json:"refusal,omitempty"`
 	ReasoningContent string           `json:"reasoning_content,omitempty"`
 	Reasoning        string           `json:"reasoning,omitempty"` // vLLM 兼容：新版 vLLM 使用 reasoning 而非 reasoning_content
 	ToolCalls        []OpenAIToolCall `json:"tool_calls,omitempty"`
