@@ -1,5 +1,10 @@
 import { ref } from 'vue'
-import { GetEnvFile, SaveEnvFile, DetectEditors, OpenEnvFileInEditor } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
+import {
+  GetEnvFile,
+  SaveEnvFile,
+  DetectEditors,
+  OpenEnvFileInEditor
+} from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 import { useLanguage } from '@/composables/useLanguage'
 
 type EnvFileState = {
@@ -36,7 +41,7 @@ const loadEnvFile = async () => {
   envError.value = ''
   envMessage.value = ''
   try {
-    const data = await GetEnvFile() as EnvFileState
+    const data = (await GetEnvFile()) as EnvFileState
     envFile.value = data
     envContent.value = data.content || ''
   } catch (error) {
@@ -66,7 +71,7 @@ const saveEnvFile = async (content?: string) => {
 const loadEditors = async () => {
   editorsLoading.value = true
   try {
-    const list = await DetectEditors() as EditorInfo[]
+    const list = (await DetectEditors()) as EditorInfo[]
     editors.value = list ?? []
   } catch {
     editors.value = []
@@ -105,6 +110,6 @@ export function useEnvFile() {
     loadEnvFile,
     saveEnvFile,
     loadEditors,
-    openInEditor,
+    openInEditor
   }
 }

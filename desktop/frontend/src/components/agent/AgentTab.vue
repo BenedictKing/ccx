@@ -23,7 +23,7 @@ const {
   recentFailedLogsDiagnosticSummary,
   recentFailedLogsDiagnosticSuggestions,
   codexTroubleshootingLoading,
-  runCodexTroubleshooting,
+  runCodexTroubleshooting
 } = useResponsesDiagnostics()
 const {
   agentStatuses,
@@ -74,7 +74,7 @@ const {
   codexSessionTargetProvider,
   showMigrateDialog,
   confirmMigrate,
-  closeMigrateDialog,
+  closeMigrateDialog
 } = useAgentConfig()
 
 onMounted(() => {

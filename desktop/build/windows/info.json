@@ -1,15 +1,15 @@
 {
-	"fixed": {
-		"file_version": "0.1.0"
-	},
-	"info": {
-		"0000": {
-			"ProductVersion": "0.1.0",
-			"CompanyName": "CCX",
-			"FileDescription": "CCX Desktop",
-			"LegalCopyright": "© 2026, CCX",
-			"ProductName": "CCX Desktop",
-			"Comments": "CCX desktop service supervisor"
-		}
-	}
+  "fixed": {
+    "file_version": "0.1.0"
+  },
+  "info": {
+    "0000": {
+      "ProductVersion": "0.1.0",
+      "CompanyName": "CCX",
+      "FileDescription": "CCX Desktop",
+      "LegalCopyright": "© 2026, CCX",
+      "ProductName": "CCX Desktop",
+      "Comments": "CCX desktop service supervisor"
+    }
+  }
 }

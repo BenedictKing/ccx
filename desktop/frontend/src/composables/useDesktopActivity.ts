@@ -1,9 +1,6 @@
 import { computed, ref } from 'vue'
 import type { TabValue } from '@/types'
-import {
-  DEFAULT_CONSOLE_SELECTION,
-  type ConsoleSelection,
-} from '@/composables/useConsoleSelection'
+import { DEFAULT_CONSOLE_SELECTION, type ConsoleSelection } from '@/composables/useConsoleSelection'
 
 const windowVisible = ref(true)
 const activeTab = ref<TabValue>('status')
@@ -33,6 +30,6 @@ export function useDesktopActivity() {
     consoleSelection,
     isChannelPageActive,
     isStatusActive,
-    isConsoleChannelsActive,
+    isConsoleChannelsActive
   }
 }

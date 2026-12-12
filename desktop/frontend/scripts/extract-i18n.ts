@@ -18,18 +18,18 @@ mkdirSync(outDir, { recursive: true })
 // 提取 en：static keys + preset EN keys
 const enData = {
   ...messages.en,
-  ...presetMessages.en,
+  ...presetMessages.en
 }
 
 // 提取 zh-CN：static keys only（preset zh-CN 为空，fallback 到 Go）
 const zhCNData = {
   ...messages['zh-CN'],
-  ...presetMessages['zh-CN'],
+  ...presetMessages['zh-CN']
 }
 
 const files = {
   'en.json': enData,
-  'zh-CN.json': zhCNData,
+  'zh-CN.json': zhCNData
 }
 
 for (const [filename, data] of Object.entries(files)) {

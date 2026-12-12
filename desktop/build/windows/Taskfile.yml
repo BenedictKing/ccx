@@ -60,7 +60,7 @@ tasks:
       GOOS: windows
       CGO_ENABLED: 0
       GOARCH: '{{.ARCH}}'
-      PRODUCTION: "false"
+      PRODUCTION: 'false'
 
   package:
     summary: Packages a production build of the application
@@ -106,7 +106,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
           BUILD_VERSION:
             ref: .BUILD_VERSION
           BUILD_TIME:
@@ -116,7 +116,7 @@ tasks:
     cmds:
       # Create the Microsoft WebView2 bootstrapper if it doesn't exist
       - wails3 generate webview2bootstrapper -dir "{{.ROOT_DIR}}/build/windows/nsis"
-      - | 
+      - |
         {{if eq OS "windows"}}
         makensis /INPUTCHARSET UTF8 -DARG_WAILS_{{.ARG_FLAG}}_BINARY="{{.ROOT_DIR}}\{{.BIN_DIR}}\{{.APP_NAME}}.exe" project.nsi
         {{else}}
@@ -148,7 +148,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
           BUILD_VERSION:
             ref: .BUILD_VERSION
           BUILD_TIME:

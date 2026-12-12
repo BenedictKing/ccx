@@ -9,7 +9,7 @@ import { useLanguage } from '@/composables/useLanguage'
 import {
   createEmbeddingCapabilityRow,
   normalizeSelectableString,
-  type EmbeddingCapabilityRow,
+  type EmbeddingCapabilityRow
 } from '@/utils/channel-payload'
 
 const props = defineProps<{
@@ -46,7 +46,7 @@ const normalizedUnsetValue = '__ccx_embedding_normalized_unset__'
 const normalizedOptions = computed(() => [
   { label: t('addChannel.embeddingNormalizedUnknown'), value: normalizedUnsetValue },
   { label: t('addChannel.embeddingNormalizedTrue'), value: 'true' },
-  { label: t('addChannel.embeddingNormalizedFalse'), value: 'false' },
+  { label: t('addChannel.embeddingNormalizedFalse'), value: 'false' }
 ])
 
 function normalizedSelectValue(value: EmbeddingCapabilityRow['normalized']) {
@@ -55,7 +55,7 @@ function normalizedSelectValue(value: EmbeddingCapabilityRow['normalized']) {
 
 function normalizeSelectedValue(value: unknown): EmbeddingCapabilityRow['normalized'] {
   const selected = String(value)
-  return selected === normalizedUnsetValue ? '' : selected as EmbeddingCapabilityRow['normalized']
+  return selected === normalizedUnsetValue ? '' : (selected as EmbeddingCapabilityRow['normalized'])
 }
 
 function updateRows(rows: EmbeddingCapabilityRow[]) {
@@ -140,9 +140,13 @@ function selectNewModel(model: string) {
 
     <!-- Existing rows -->
     <div v-if="rows.length" class="space-y-2.5">
-      <div class="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+      <div
+        class="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60"
+      >
         <span>{{ t('addChannel.embeddingCompatibilityConfigured') }}</span>
-        <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-primary">{{ rows.length }}</span>
+        <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-primary">{{
+          rows.length
+        }}</span>
       </div>
 
       <div
@@ -153,7 +157,9 @@ function selectNewModel(model: string) {
         <!-- Row header -->
         <div class="flex items-center justify-between gap-3 border-b border-border/50 bg-muted/30 px-3 py-2">
           <div class="flex min-w-0 items-center gap-2">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary">
+            <span
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary"
+            >
               {{ modelInitial(row.model) }}
             </span>
             <div class="shrink-0 truncate font-mono text-xs font-bold text-foreground">
@@ -175,42 +181,50 @@ function selectNewModel(model: string) {
         <div class="grid gap-3 p-3">
           <div class="grid gap-2 sm:grid-cols-2">
             <div class="space-y-1">
-              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.embeddingCapabilityModelLabel') }}</Label>
+              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                t('addChannel.embeddingCapabilityModelLabel')
+              }}</Label>
               <Input
                 :model-value="row.model"
                 class="h-8 font-mono text-xs"
                 :placeholder="t('addChannel.embeddingCapabilityModelPlaceholder')"
-                @update:model-value="(val) => updateRow(index, { model: String(val || '') })"
+                @update:model-value="val => updateRow(index, { model: String(val || '') })"
               />
             </div>
             <div class="space-y-1">
-              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.embeddingSpaceIdLabel') }}</Label>
+              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                t('addChannel.embeddingSpaceIdLabel')
+              }}</Label>
               <Input
                 :model-value="row.embeddingSpaceId"
                 class="h-8 text-xs"
                 :placeholder="t('addChannel.embeddingSpaceIdPlaceholder')"
-                @update:model-value="(val) => updateRow(index, { embeddingSpaceId: String(val || '') })"
+                @update:model-value="val => updateRow(index, { embeddingSpaceId: String(val || '') })"
               />
             </div>
           </div>
 
           <div class="grid gap-2 sm:grid-cols-3">
             <div class="space-y-1">
-              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.embeddingDimensionsLabel') }}</Label>
+              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                t('addChannel.embeddingDimensionsLabel')
+              }}</Label>
               <Input
                 :model-value="row.dimensions ?? ''"
                 type="number"
                 min="1"
                 step="1"
                 class="h-8 text-xs"
-                @update:model-value="(val) => updateRow(index, { dimensions: val as string | number })"
+                @update:model-value="val => updateRow(index, { dimensions: val as string | number })"
               />
             </div>
             <div class="space-y-1">
-              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.embeddingNormalizedLabel') }}</Label>
+              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                t('addChannel.embeddingNormalizedLabel')
+              }}</Label>
               <Select
                 :model-value="normalizedSelectValue(row.normalized)"
-                @update:model-value="(val) => updateRow(index, { normalized: normalizeSelectedValue(val) })"
+                @update:model-value="val => updateRow(index, { normalized: normalizeSelectedValue(val) })"
               >
                 <SelectTrigger class="h-8 w-full text-xs">
                   <SelectValue />
@@ -223,12 +237,14 @@ function selectNewModel(model: string) {
               </Select>
             </div>
             <div class="space-y-1 sm:col-span-1">
-              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.embeddingSupportedDimensionsLabel') }}</Label>
+              <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                t('addChannel.embeddingSupportedDimensionsLabel')
+              }}</Label>
               <Input
                 :model-value="row.supportedDimensionsText"
                 class="h-8 text-xs"
                 :placeholder="t('addChannel.embeddingSupportedDimensionsPlaceholder')"
-                @update:model-value="(val) => updateRow(index, { supportedDimensionsText: String(val || '') })"
+                @update:model-value="val => updateRow(index, { supportedDimensionsText: String(val || '') })"
               />
             </div>
           </div>
@@ -237,7 +253,9 @@ function selectNewModel(model: string) {
     </div>
 
     <!-- Add new model row -->
-    <div class="grid gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/[0.03] p-3 md:grid-cols-[1fr_auto] md:items-end">
+    <div
+      class="grid gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/[0.03] p-3 md:grid-cols-[1fr_auto] md:items-end"
+    >
       <div class="relative min-w-0 space-y-1">
         <Label class="text-xs font-semibold text-muted-foreground">
           {{ t('addChannel.embeddingCapabilityModelLabel') }}
@@ -248,7 +266,12 @@ function selectNewModel(model: string) {
           :placeholder="t('addChannel.embeddingCapabilityModelPlaceholder')"
           @focus="focusModelInput('new')"
           @blur="closeModelDropdownSoon"
-          @update:model-value="(val) => { newModel = String(val || ''); activeModelInputId = 'new' }"
+          @update:model-value="
+            val => {
+              newModel = String(val || '')
+              activeModelInputId = 'new'
+            }
+          "
           @keydown.enter.prevent="addRow"
         />
         <div

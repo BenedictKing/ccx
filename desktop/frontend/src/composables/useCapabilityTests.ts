@@ -9,7 +9,7 @@ import type {
   CapabilityModelJobResult,
   CapabilityLifecycle,
   CapabilityOutcome,
-  Channel,
+  Channel
 } from '@/services/admin-api'
 import { getChannelTypeApi } from '@/utils/channel-type-api'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
@@ -30,7 +30,7 @@ const POLL_INTERVAL = 1000
 const RETRY_PENDING_MS = 1000
 const DEFAULT_CAPABILITY_TEST_RPM = 30
 const BASE_PROTOCOL_ORDER = ['messages', 'responses', 'chat', 'gemini'] as const
-type CapabilityChannelKind = typeof BASE_PROTOCOL_ORDER[number]
+type CapabilityChannelKind = (typeof BASE_PROTOCOL_ORDER)[number]
 type CopyToTabResult = { ok: true } | { ok: false; message: string }
 const MANAGED_CHANNEL_TYPES = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const
 
@@ -42,9 +42,43 @@ function translate(key: string, fallback: string): string {
 const PLACEHOLDER_MODELS: Record<string, string[]> = {
   // 修改此处时需要同步后端 backend-go/internal/handlers/capability_probe_models.go
   messages: ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
-  chat: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'codex-auto-review'],
-  responses: ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'codex-auto-review'],
-  gemini: ['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'],
+  chat: [
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'gpt-6-astra',
+    'gpt-6-sol',
+    'gpt-6-luna',
+    'gpt-5.6-sol',
+    'codex-auto-review'
+  ],
+  responses: [
+    'gpt-6.3-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-sol',
+    'gpt-6.1-sol',
+    'gpt-6.1-terra',
+    'gpt-6-astra',
+    'gpt-6-sol',
+    'gpt-6-luna',
+    'gpt-5.6-sol',
+    'codex-auto-review'
+  ],
+  gemini: [
+    'gemini-4-hydrogen',
+    'gemini-4-argon',
+    'gemini-4-carbon',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-pro-preview',
+    'gemini-3-pro-preview',
+    'gemini-3-flash-preview',
+    'gemini-3.1-flash-lite'
+  ]
 }
 
 function isCapabilityChannelKind(value: string): value is CapabilityChannelKind {
@@ -64,7 +98,11 @@ function isCapabilityProtocol(protocol: string): boolean {
   return false
 }
 
-function buildCapabilityModels(protocol: string, status: CapabilityModelJobResult['status'], models?: string[]): CapabilityModelJobResult[] {
+function buildCapabilityModels(
+  protocol: string,
+  status: CapabilityModelJobResult['status'],
+  models?: string[]
+): CapabilityModelJobResult[] {
   const now = new Date().toISOString()
   const targetModels = models ?? getPlaceholderModelsForProtocol(protocol)
   return targetModels.map(model => ({
@@ -75,7 +113,7 @@ function buildCapabilityModels(protocol: string, status: CapabilityModelJobResul
     success: false,
     latency: 0,
     streamingSupported: false,
-    testedAt: now,
+    testedAt: now
   }))
 }
 
@@ -90,10 +128,11 @@ function getPlaceholderModelsForProtocol(protocol: string): string[] {
 function buildCapabilityProtocolResult(
   protocol: string,
   status: CapabilityProtocolJobResult['status'],
-  models?: string[],
+  models?: string[]
 ): CapabilityProtocolJobResult {
   const now = new Date().toISOString()
-  const modelStatus: CapabilityModelJobResult['status'] = status === 'running' ? 'running' : status === 'queued' ? 'queued' : 'idle'
+  const modelStatus: CapabilityModelJobResult['status'] =
+    status === 'running' ? 'running' : status === 'queued' ? 'queued' : 'idle'
   const modelResults = buildCapabilityModels(protocol, modelStatus, models)
   return {
     protocol,
@@ -107,7 +146,7 @@ function buildCapabilityProtocolResult(
     modelResults,
     successCount: 0,
     attemptedModels: modelResults.length,
-    testedAt: now,
+    testedAt: now
   }
 }
 
@@ -119,7 +158,7 @@ function toRetryingCapabilityModel(modelResult: CapabilityModelJobResult): Capab
     outcome: 'unknown',
     success: false,
     error: undefined,
-    reason: undefined,
+    reason: undefined
   }
 }
 
@@ -142,7 +181,7 @@ function getCapabilityRedirectGroupModels(test: CapabilityProtocolJobResult, mod
 
 function getCapabilityModelEventTime(modelResult: CapabilityModelJobResult): number {
   const timestamps = [modelResult.startedAt, modelResult.testedAt]
-    .map(value => value ? Date.parse(value) : Number.NaN)
+    .map(value => (value ? Date.parse(value) : Number.NaN))
     .filter(Number.isFinite)
   return timestamps.length > 0 ? Math.max(...timestamps) : 0
 }
@@ -178,7 +217,11 @@ function applyCapabilityRedirectGroupState(test: CapabilityProtocolJobResult): C
 
   const latestByActual = new Map<string, CapabilityModelJobResult>()
   for (const [actualModel, groupResults] of groupsByActual.entries()) {
-    if (groupResults.length < 2 && !groupResults.some(result => result.actualModel && result.actualModel !== result.model)) continue
+    if (
+      groupResults.length < 2 &&
+      !groupResults.some(result => result.actualModel && result.actualModel !== result.model)
+    )
+      continue
     latestByActual.set(actualModel, pickLatestCapabilityGroupResult(groupResults))
   }
   if (latestByActual.size === 0) return test
@@ -190,7 +233,8 @@ function applyCapabilityRedirectGroupState(test: CapabilityProtocolJobResult): C
     return {
       ...latestResult,
       model: modelResult.model,
-      actualModel: modelResult.actualModel || (actualModel !== modelResult.model ? actualModel : latestResult.actualModel),
+      actualModel:
+        modelResult.actualModel || (actualModel !== modelResult.model ? actualModel : latestResult.actualModel)
     }
   })
 
@@ -198,7 +242,9 @@ function applyCapabilityRedirectGroupState(test: CapabilityProtocolJobResult): C
     ...test,
     modelResults,
     attemptedModels: modelResults.filter(modelResult => (modelResult.status as string) !== 'idle').length,
-    successCount: modelResults.filter(modelResult => modelResult.status === 'success' || modelResult.outcome === 'success').length,
+    successCount: modelResults.filter(
+      modelResult => modelResult.status === 'success' || modelResult.outcome === 'success'
+    ).length
   }
 }
 
@@ -214,16 +260,18 @@ function markCapabilityModelRetrying(job: CapabilityTestJob, protocol: string, m
         return toRetryingCapabilityModel(modelResult)
       })
       if (!existingModels.has(model)) {
-        modelResults.push(toRetryingCapabilityModel({
-          model,
-          status: 'idle',
-          lifecycle: 'pending',
-          outcome: 'unknown',
-          success: false,
-          latency: 0,
-          streamingSupported: false,
-          testedAt: new Date().toISOString(),
-        }))
+        modelResults.push(
+          toRetryingCapabilityModel({
+            model,
+            status: 'idle',
+            lifecycle: 'pending',
+            outcome: 'unknown',
+            success: false,
+            latency: 0,
+            streamingSupported: false,
+            testedAt: new Date().toISOString()
+          })
+        )
       }
       return applyCapabilityRedirectGroupState({
         ...test,
@@ -233,16 +281,16 @@ function markCapabilityModelRetrying(job: CapabilityTestJob, protocol: string, m
         success: false,
         error: undefined,
         reason: undefined,
-        modelResults,
+        modelResults
       })
-    }),
+    })
   }
 }
 
 function applyCapabilityRetryPending(
   job: CapabilityTestJob,
   pendingMap: Record<string, number>,
-  now: number,
+  now: number
 ): CapabilityTestJob {
   return {
     ...job,
@@ -275,9 +323,9 @@ function applyCapabilityRetryPending(
         success: false,
         error: undefined,
         reason: undefined,
-        modelResults,
+        modelResults
       }
-    }),
+    })
   }
 }
 
@@ -286,18 +334,31 @@ function isIdleCapabilityTest(test: CapabilityProtocolJobResult): boolean {
 }
 
 function isActiveCapabilityTest(test: CapabilityProtocolJobResult): boolean {
-  return !isIdleCapabilityTest(test) && test.lifecycle !== 'cancelled' && test.lifecycle !== 'done' && (test.lifecycle === 'active' || test.status === 'running')
+  return (
+    !isIdleCapabilityTest(test) &&
+    test.lifecycle !== 'cancelled' &&
+    test.lifecycle !== 'done' &&
+    (test.lifecycle === 'active' || test.status === 'running')
+  )
 }
 
 function isPendingCapabilityTest(test: CapabilityProtocolJobResult): boolean {
-  return !isIdleCapabilityTest(test) && test.lifecycle !== 'cancelled' && test.lifecycle !== 'done' && (test.lifecycle === 'pending' || test.status === 'queued')
+  return (
+    !isIdleCapabilityTest(test) &&
+    test.lifecycle !== 'cancelled' &&
+    test.lifecycle !== 'done' &&
+    (test.lifecycle === 'pending' || test.status === 'queued')
+  )
 }
 
 function isSuccessfulCapabilityTest(test: CapabilityProtocolJobResult): boolean {
   return test.success || test.outcome === 'success'
 }
 
-function mergeCapabilityProtocolResult(baseTest: CapabilityProtocolJobResult, incomingTest: CapabilityProtocolJobResult): CapabilityProtocolJobResult {
+function mergeCapabilityProtocolResult(
+  baseTest: CapabilityProtocolJobResult,
+  incomingTest: CapabilityProtocolJobResult
+): CapabilityProtocolJobResult {
   const modelResultsByModel = new Map<string, CapabilityModelJobResult>()
   for (const modelResult of baseTest.modelResults ?? []) {
     modelResultsByModel.set(modelResult.model, modelResult)
@@ -312,7 +373,9 @@ function mergeCapabilityProtocolResult(baseTest: CapabilityProtocolJobResult, in
     ...incomingTest,
     modelResults,
     attemptedModels: modelResults.filter(modelResult => (modelResult.status as string) !== 'idle').length,
-    successCount: modelResults.filter(modelResult => modelResult.status === 'success' || modelResult.outcome === 'success').length,
+    successCount: modelResults.filter(
+      modelResult => modelResult.status === 'success' || modelResult.outcome === 'success'
+    ).length
   })
 }
 
@@ -326,8 +389,8 @@ function normalizeCapabilityTests(tests: CapabilityProtocolJobResult[]): Capabil
   }
 
   const compositeTests = Array.from(testsByProtocol.values()).filter(test => test.protocol.includes('->'))
-  const baseTests = BASE_PROTOCOL_ORDER.map(protocol =>
-    testsByProtocol.get(protocol) ?? buildCapabilityProtocolResult(protocol, 'idle')
+  const baseTests = BASE_PROTOCOL_ORDER.map(
+    protocol => testsByProtocol.get(protocol) ?? buildCapabilityProtocolResult(protocol, 'idle')
   )
 
   return [...compositeTests, ...baseTests]
@@ -341,7 +404,7 @@ function buildCapabilityProgress(tests: CapabilityProtocolJobResult[]) {
     successModels: 0,
     failedModels: 0,
     skippedModels: 0,
-    completedModels: 0,
+    completedModels: 0
   }
 
   for (const test of tests) {
@@ -392,7 +455,9 @@ function getCapabilityAggregateState(tests: CapabilityProtocolJobResult[]): {
     return { status: 'queued', lifecycle: 'pending', outcome: 'unknown', activeOperations: 0 }
   }
 
-  const cancelledCount = nonIdleTests.filter(test => test.lifecycle === 'cancelled' || test.outcome === 'cancelled').length
+  const cancelledCount = nonIdleTests.filter(
+    test => test.lifecycle === 'cancelled' || test.outcome === 'cancelled'
+  ).length
   if (cancelledCount === nonIdleTests.length) {
     return { status: 'cancelled', lifecycle: 'cancelled', outcome: 'cancelled', activeOperations: 0 }
   }
@@ -406,7 +471,7 @@ function getCapabilityAggregateState(tests: CapabilityProtocolJobResult[]): {
     status: 'completed',
     lifecycle: 'done',
     outcome: successCount === nonIdleTests.length ? 'success' : 'partial',
-    activeOperations: 0,
+    activeOperations: 0
   }
 }
 
@@ -429,30 +494,26 @@ function buildCapabilityIdleJob(channelType: string, channelId: number, channelN
     totalDuration: 0,
     updatedAt: now,
     targetProtocols: [...BASE_PROTOCOL_ORDER],
-    progress: buildCapabilityProgress(tests),
+    progress: buildCapabilityProgress(tests)
   }
 }
 
 function mergeCapabilityJob(baseJob: CapabilityTestJob, incomingJob: CapabilityTestJob): CapabilityTestJob {
-  const tests = normalizeCapabilityTests([
-    ...baseJob.tests,
-    ...incomingJob.tests,
-  ])
+  const tests = normalizeCapabilityTests([...baseJob.tests, ...incomingJob.tests])
   const aggregate = getCapabilityAggregateState(tests)
-  const protocolsInIncoming = incomingJob.tests
-    .map(test => test.protocol)
-    .filter(isCapabilityProtocol)
+  const protocolsInIncoming = incomingJob.tests.map(test => test.protocol).filter(isCapabilityProtocol)
   const protocolJobIds = { ...(baseJob.protocolJobIds ?? {}), ...(incomingJob.protocolJobIds ?? {}) }
   const protocolJobRefs = { ...(baseJob.protocolJobRefs ?? {}), ...(incomingJob.protocolJobRefs ?? {}) }
 
   if (incomingJob.jobId) {
     for (const protocol of protocolsInIncoming) {
-      const incomingProtocolJobId = incomingJob.protocolJobRefs?.[protocol]?.jobId || incomingJob.protocolJobIds?.[protocol] || incomingJob.jobId
+      const incomingProtocolJobId =
+        incomingJob.protocolJobRefs?.[protocol]?.jobId || incomingJob.protocolJobIds?.[protocol] || incomingJob.jobId
       protocolJobIds[protocol] = incomingProtocolJobId
       protocolJobRefs[protocol] = incomingJob.protocolJobRefs?.[protocol] ?? {
         jobId: incomingProtocolJobId,
         channelKind: incomingJob.channelKind as CapabilityChannelKind,
-        channelId: incomingJob.channelId,
+        channelId: incomingJob.channelId
       }
     }
   }
@@ -470,12 +531,14 @@ function mergeCapabilityJob(baseJob: CapabilityTestJob, incomingJob: CapabilityT
     compatibleProtocols: tests.filter(isSuccessfulCapabilityTest).map(test => test.protocol),
     progress: buildCapabilityProgress(tests),
     targetProtocols: [...BASE_PROTOCOL_ORDER],
-    updatedAt: incomingJob.updatedAt || baseJob.updatedAt || new Date().toISOString(),
+    updatedAt: incomingJob.updatedAt || baseJob.updatedAt || new Date().toISOString()
   }
 }
 
 function getCapabilitySnapshotJobId(snapshot: CapabilitySnapshot): string {
-  const activeProtocol = snapshot.tests.find(test => test.lifecycle === 'active' || test.lifecycle === 'pending')?.protocol
+  const activeProtocol = snapshot.tests.find(
+    test => test.lifecycle === 'active' || test.lifecycle === 'pending'
+  )?.protocol
   if (activeProtocol) {
     return snapshot.protocolJobRefs?.[activeProtocol]?.jobId || snapshot.protocolJobIds?.[activeProtocol] || ''
   }
@@ -486,7 +549,7 @@ function buildCapabilityJobFromSnapshot(
   snapshotValue: CapabilitySnapshot,
   channelType: string,
   channelId: number,
-  channelName: string,
+  channelName: string
 ): CapabilityTestJob {
   const baseJob = buildCapabilityIdleJob(channelType, channelId, channelName)
   const snapshotJobId = getCapabilitySnapshotJobId(snapshotValue)
@@ -502,13 +565,20 @@ function buildCapabilityJobFromSnapshot(
     progress: snapshotValue.progress,
     lifecycle: snapshotValue.lifecycle,
     outcome: snapshotValue.outcome,
-    status: snapshotValue.lifecycle === 'active' ? 'running' : snapshotValue.lifecycle === 'cancelled' ? 'cancelled' : snapshotValue.lifecycle === 'done' ? 'completed' : 'queued',
+    status:
+      snapshotValue.lifecycle === 'active'
+        ? 'running'
+        : snapshotValue.lifecycle === 'cancelled'
+          ? 'cancelled'
+          : snapshotValue.lifecycle === 'done'
+            ? 'completed'
+            : 'queued',
     updatedAt: snapshotValue.updatedAt,
-    snapshotUpdatedAt: snapshotValue.updatedAt,
+    snapshotUpdatedAt: snapshotValue.updatedAt
   }
   return {
     ...mergeCapabilityJob(baseJob, snapshotJob),
-    snapshotUpdatedAt: snapshotValue.updatedAt,
+    snapshotUpdatedAt: snapshotValue.updatedAt
   }
 }
 
@@ -525,7 +595,11 @@ function collectActiveJobIds(job: CapabilityTestJob | null): string[] {
       if (jobId) seen.add(jobId)
     }
   }
-  if (seen.size === 0 && job.jobId && job.tests.some(test => isActiveCapabilityTest(test) || isPendingCapabilityTest(test))) {
+  if (
+    seen.size === 0 &&
+    job.jobId &&
+    job.tests.some(test => isActiveCapabilityTest(test) || isPendingCapabilityTest(test))
+  ) {
     seen.add(job.jobId)
   }
   return Array.from(seen)
@@ -540,7 +614,7 @@ function markCapabilityModelCancelled(modelResult: CapabilityModelJobResult): Ca
       outcome: 'cancelled',
       success: false,
       reason: 'cancelled',
-      error: 'cancelled',
+      error: 'cancelled'
     }
   }
   if (modelResult.lifecycle === 'pending' || modelResult.status === 'queued') {
@@ -550,7 +624,7 @@ function markCapabilityModelCancelled(modelResult: CapabilityModelJobResult): Ca
       lifecycle: 'done',
       outcome: 'unknown',
       success: false,
-      reason: 'not_run',
+      reason: 'not_run'
     }
   }
   return modelResult
@@ -567,7 +641,7 @@ function markActiveCapabilityTestsCancelled(job: CapabilityTestJob): CapabilityT
       outcome: 'cancelled' as const,
       reason: 'cancelled',
       success: false,
-      modelResults: (test.modelResults ?? []).map(markCapabilityModelCancelled),
+      modelResults: (test.modelResults ?? []).map(markCapabilityModelCancelled)
     }
   })
   const aggregate = getCapabilityAggregateState(tests)
@@ -581,7 +655,7 @@ function markActiveCapabilityTestsCancelled(job: CapabilityTestJob): CapabilityT
     compatibleProtocols: tests.filter(isSuccessfulCapabilityTest).map(test => test.protocol),
     progress: buildCapabilityProgress(tests),
     updatedAt: now,
-    finishedAt: aggregate.lifecycle === 'cancelled' || aggregate.lifecycle === 'done' ? now : job.finishedAt,
+    finishedAt: aggregate.lifecycle === 'cancelled' || aggregate.lifecycle === 'done' ? now : job.finishedAt
   }
 }
 
@@ -609,19 +683,26 @@ export function useCapabilityTests() {
   async function startTest(
     channelType: string,
     channelId: number,
-    options?: { targetProtocols?: string[]; models?: string[]; rpm?: number; previousJobId?: string; sourceTab?: string },
+    options?: {
+      targetProtocols?: string[]
+      models?: string[]
+      rpm?: number
+      previousJobId?: string
+      sourceTab?: string
+    }
   ) {
     loading.value = true
     clearError()
     try {
       const resp = await api.post<CapabilityTestJobStartResponse>(
         `/api/${channelType}/channels/${channelId}/capability-test`,
-        options,
+        options
       )
       if (resp.job) {
-        const baseJob = activeJob.value && activeJob.value.channelId === channelId
-          ? activeJob.value
-          : buildCapabilityIdleJob(channelType, channelId, resp.job.channelName || '')
+        const baseJob =
+          activeJob.value && activeJob.value.channelId === channelId
+            ? activeJob.value
+            : buildCapabilityIdleJob(channelType, channelId, resp.job.channelName || '')
         activeJob.value = mergeCapabilityJob(baseJob, resp.job)
       }
       if (resp.jobId) {
@@ -647,7 +728,7 @@ export function useCapabilityTests() {
     channelId: number,
     protocol: string,
     models?: string[],
-    rpm?: number,
+    rpm?: number
   ) {
     const currentJob = activeJob.value ?? buildCapabilityIdleJob(channelType, channelId, '')
     activeJob.value = mergeCapabilityJob(currentJob, {
@@ -658,14 +739,14 @@ export function useCapabilityTests() {
       outcome: 'unknown',
       tests: [buildCapabilityProtocolResult(protocol, 'queued', models)],
       targetProtocols: [protocol],
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     })
     return startTest(channelType, channelId, {
       targetProtocols: [protocol],
       models,
       rpm: rpm ?? DEFAULT_CAPABILITY_TEST_RPM,
       sourceTab: channelType,
-      previousJobId: getPreviousJobId(protocol),
+      previousJobId: getPreviousJobId(protocol)
     })
   }
 
@@ -676,9 +757,14 @@ export function useCapabilityTests() {
         : `/api/${channelType}/channels/${channelId}/capability-snapshot`
       snapshot.value = await api.get<CapabilitySnapshot>(url)
       const snapshotJob = applyCapabilityRetryPending(
-        buildCapabilityJobFromSnapshot(snapshot.value, channelType, channelId, channelName || activeJob.value?.channelName || ''),
+        buildCapabilityJobFromSnapshot(
+          snapshot.value,
+          channelType,
+          channelId,
+          channelName || activeJob.value?.channelName || ''
+        ),
         retryPendingUntil.value,
-        Date.now(),
+        Date.now()
       )
       activeJob.value = snapshotJob
       if (!isCapabilityJobTerminal(snapshotJob)) {
@@ -693,13 +779,12 @@ export function useCapabilityTests() {
   }
 
   async function fetchJobStatus(channelType: string, channelId: number, jobId: string) {
-    const job = await api.get<CapabilityTestJob>(
-      `/api/${channelType}/channels/${channelId}/capability-test/${jobId}`,
-    )
+    const job = await api.get<CapabilityTestJob>(`/api/${channelType}/channels/${channelId}/capability-test/${jobId}`)
     const incomingJob = applyCapabilityRetryPending(job, retryPendingUntil.value, Date.now())
-    const baseJob = activeJob.value && activeJob.value.channelId === channelId && activeJob.value.channelKind === job.channelKind
-      ? activeJob.value
-      : buildCapabilityIdleJob(channelType, channelId, job.channelName || '')
+    const baseJob =
+      activeJob.value && activeJob.value.channelId === channelId && activeJob.value.channelKind === job.channelKind
+        ? activeJob.value
+        : buildCapabilityIdleJob(channelType, channelId, job.channelName || '')
     activeJob.value = mergeCapabilityJob(baseJob, incomingJob)
     if (activeJob.value && !isCapabilityJobTerminal(activeJob.value)) {
       for (const activeJobId of collectActiveJobIds(activeJob.value)) {
@@ -759,9 +844,9 @@ export function useCapabilityTests() {
   }
 
   function getPreviousJobId(protocol: string): string | undefined {
-    return activeJob.value?.protocolJobRefs?.[protocol]?.jobId ||
-      activeJob.value?.protocolJobIds?.[protocol] ||
-      undefined
+    return (
+      activeJob.value?.protocolJobRefs?.[protocol]?.jobId || activeJob.value?.protocolJobIds?.[protocol] || undefined
+    )
   }
 
   // ── 取消 ──
@@ -800,7 +885,7 @@ export function useCapabilityTests() {
 
     try {
       const results = await Promise.allSettled(
-        jobIds.map(jobId => api.del(`/api/${channelType}/channels/${channelId}/capability-test/${jobId}`)),
+        jobIds.map(jobId => api.del(`/api/${channelType}/channels/${channelId}/capability-test/${jobId}`))
       )
       results.forEach((result, index) => {
         if (result.status === 'rejected') {
@@ -833,15 +918,9 @@ export function useCapabilityTests() {
   }
 
   /** 指定协议+模型 retry（WebUI 的 retryCapabilityModel） */
-  async function retryModelForProtocol(
-    channelType: string,
-    channelId: number,
-    protocol: string,
-    model: string,
-  ) {
+  async function retryModelForProtocol(channelType: string, channelId: number, protocol: string, model: string) {
     const modelGroup = getRetryModelGroup(protocol, model)
-    const jobId = activeJob.value?.protocolJobRefs?.[protocol]?.jobId ||
-      activeJob.value?.protocolJobIds?.[protocol]
+    const jobId = activeJob.value?.protocolJobRefs?.[protocol]?.jobId || activeJob.value?.protocolJobIds?.[protocol]
     if (!jobId) {
       // 没有 jobId 则启动一个只测该模型的协议测试
       return startProtocolTest(channelType, channelId, protocol, modelGroup)
@@ -855,10 +934,7 @@ export function useCapabilityTests() {
       activeJob.value = markCapabilityModelRetrying(activeJob.value, protocol, model)
     }
     try {
-      await api.post(
-        `/api/${channelType}/channels/${channelId}/capability-test/${jobId}/retry`,
-        { protocol, model },
-      )
+      await api.post(`/api/${channelType}/channels/${channelId}/capability-test/${jobId}/retry`, { protocol, model })
     } catch (e) {
       for (const retryModel of modelGroup) {
         delete retryPendingUntil.value[`${protocol}:${retryModel}`]
@@ -869,7 +945,10 @@ export function useCapabilityTests() {
       // 单模型重测的 409 覆盖「任务仍在运行」和「模型不可重测」：后端不带错误码，
       // 按状态码与操作给出提示并读回任务状态，不启动新的重测，也不伪装成功。
       if (e instanceof AdminApiError && e.status === 409) {
-        notice.value = translate('capability.retryConflict', '当前状态不可重测（任务仍在运行或模型不可重测），已刷新任务状态')
+        notice.value = translate(
+          'capability.retryConflict',
+          '当前状态不可重测（任务仍在运行或模型不可重测），已刷新任务状态'
+        )
         try {
           await fetchJobStatus(channelType, channelId, jobId)
         } catch {
@@ -906,7 +985,7 @@ export function useCapabilityTests() {
     sourceChannelType: string,
     channelId: number,
     targetProtocol: string,
-    serviceProtocol = targetProtocol,
+    serviceProtocol = targetProtocol
   ): Promise<CopyToTabResult> {
     if (!isManagedChannelType(sourceChannelType)) {
       return { ok: false, message: `不支持的源协议: ${sourceChannelType}` }
@@ -939,7 +1018,7 @@ export function useCapabilityTests() {
         'suspendReason',
         'promotionUntil',
         'disabledApiKeys',
-        'historicalApiKeys',
+        'historicalApiKeys'
       ])
       const payloadRecord = payload as Record<string, unknown>
       for (const [k, v] of Object.entries(sourceChannel)) {
@@ -1049,7 +1128,7 @@ export function useCapabilityTests() {
     lifecycle,
     outcome,
     isActive,
-    state,
+    state
   }
 }
 

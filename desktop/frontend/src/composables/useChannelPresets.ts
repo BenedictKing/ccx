@@ -1,14 +1,9 @@
 import { ref, computed } from 'vue'
-import type {
-  ProviderPreset,
-  ProviderKeyAsset,
-  CreateChannelRequest,
-  CreateChannelResult,
-} from '@/types'
+import type { ProviderPreset, ProviderKeyAsset, CreateChannelRequest, CreateChannelResult } from '@/types'
 import {
   GetProviderPresets,
   GetProviderKeyAssets,
-  CreateCCXChannelFromPreset,
+  CreateCCXChannelFromPreset
 } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 
 const presets = ref<ProviderPreset[]>([])
@@ -35,7 +30,7 @@ const loadChannelPresets = async (target?: string) => {
   try {
     const [nextPresets, nextAssets] = await Promise.all([
       GetProviderPresets(typeof target === 'string' ? target : '') as Promise<ProviderPreset[]>,
-      GetProviderKeyAssets() as Promise<ProviderKeyAsset[]>,
+      GetProviderKeyAssets() as Promise<ProviderKeyAsset[]>
     ])
     presets.value = nextPresets
     keyAssets.value = nextAssets
@@ -51,7 +46,7 @@ const createChannel = async (request: CreateChannelRequest, options: { reloadPre
   error.value = ''
   result.value = null
   try {
-    result.value = await CreateCCXChannelFromPreset({
+    result.value = (await CreateCCXChannelFromPreset({
       provider: request.provider,
       target: request.target || '',
       planId: request.planId || '',
@@ -59,8 +54,8 @@ const createChannel = async (request: CreateChannelRequest, options: { reloadPre
       apiKey: request.apiKey || '',
       name: request.name || '',
       description: request.description || '',
-      proxyUrl: request.proxyUrl || '',
-    }) as CreateChannelResult
+      proxyUrl: request.proxyUrl || ''
+    })) as CreateChannelResult
     if (options.reloadPresets !== false) {
       await loadChannelPresets(request.target)
     }
@@ -82,6 +77,6 @@ export function useChannelPresets() {
     error,
     result,
     loadChannelPresets,
-    createChannel,
+    createChannel
   }
 }

@@ -28,7 +28,7 @@ export function buildBaseConfigs(channel: PoolSource): APIKeyConfig[] {
 /** 按 key 去重（保留首次出现），并由 configs 派生 apiKeys。 */
 function toPool(configs: APIKeyConfig[]): MergedKeyPool {
   const seen = new Set<string>()
-  const deduped = configs.filter((c) => {
+  const deduped = configs.filter(c => {
     if (!c.key || seen.has(c.key)) return false
     seen.add(c.key)
     return true
@@ -46,9 +46,10 @@ export function mergeAccount(channel: PoolSource, token: string, login: string):
   const base = buildBaseConfigs(channel)
   let idx = base.findIndex(c => c.name && c.name === login)
   if (idx < 0) idx = base.findIndex(c => c.key === token)
-  const merged = idx >= 0
-    ? base.map((c, i) => (i === idx ? { ...c, key: token, name: login } : c))
-    : [...base, { key: token, name: login }]
+  const merged =
+    idx >= 0
+      ? base.map((c, i) => (i === idx ? { ...c, key: token, name: login } : c))
+      : [...base, { key: token, name: login }]
   return toPool(merged)
 }
 

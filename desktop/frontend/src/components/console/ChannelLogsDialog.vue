@@ -44,7 +44,8 @@ async function fetchLogs(options: { silent?: boolean } = {}) {
   else loading.value = true
   error.value = ''
 
-  fetchPromise = api.get<ChannelLogsResponse>(`/api/${props.channelType}/channels/${props.channelId}/logs`)
+  fetchPromise = api
+    .get<ChannelLogsResponse>(`/api/${props.channelType}/channels/${props.channelId}/logs`)
     .then(data => {
       logs.value = data.logs || []
     })
@@ -124,15 +125,23 @@ function statusColorClass(code: number) {
 
 function requestStatusText(status: string) {
   switch (status) {
-    case 'pending': return t('channelLogs.status.pending')
-    case 'connecting': return t('channelLogs.status.connecting')
-    case 'first_byte': return t('channelLogs.status.firstByte')
-    case 'streaming': return t('channelLogs.status.streaming')
-    case 'completed': return t('channelLogs.status.completed')
-    case 'failed': return t('channelLogs.status.failed')
+    case 'pending':
+      return t('channelLogs.status.pending')
+    case 'connecting':
+      return t('channelLogs.status.connecting')
+    case 'first_byte':
+      return t('channelLogs.status.firstByte')
+    case 'streaming':
+      return t('channelLogs.status.streaming')
+    case 'completed':
+      return t('channelLogs.status.completed')
+    case 'failed':
+      return t('channelLogs.status.failed')
     case 'cancelled':
-    case 'canceled': return t('channelLogs.status.cancelled')
-    default: return status || '—'
+    case 'canceled':
+      return t('channelLogs.status.cancelled')
+    default:
+      return status || '—'
   }
 }
 
@@ -142,13 +151,20 @@ function isInProgress(status: string) {
 
 function interfaceTypeClass(type: string) {
   switch (type.toLowerCase()) {
-    case 'messages': return 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300'
-    case 'chat': return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-    case 'responses': return 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300'
-    case 'gemini': return 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300'
-    case 'images': return 'border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-300'
-    case 'vectors': return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
-    default: return 'border-border bg-muted/30 text-muted-foreground'
+    case 'messages':
+      return 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300'
+    case 'chat':
+      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+    case 'responses':
+      return 'border-teal-500/30 bg-teal-500/10 text-teal-700 dark:text-teal-300'
+    case 'gemini':
+      return 'border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300'
+    case 'images':
+      return 'border-pink-500/30 bg-pink-500/10 text-pink-700 dark:text-pink-300'
+    case 'vectors':
+      return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+    default:
+      return 'border-border bg-muted/30 text-muted-foreground'
   }
 }
 
@@ -164,7 +180,7 @@ function calculateDurations(log: ChannelLogEntry) {
   return {
     connectMs: connected && Number.isFinite(connected) ? connected - start : null,
     firstByteMs: firstByte && Number.isFinite(firstByte) ? firstByte - start : null,
-    totalMs: completed && Number.isFinite(completed) ? completed - start : null,
+    totalMs: completed && Number.isFinite(completed) ? completed - start : null
   }
 }
 
@@ -182,7 +198,12 @@ function formatTokensPerSecond(value: number) {
 }
 
 function hasUsage(log: ChannelLogEntry) {
-  return (log.inputTokens || 0) > 0 || (log.outputTokens || 0) > 0 || (log.cacheReadTokens || 0) > 0 || (log.cacheCreationTokens || 0) > 0
+  return (
+    (log.inputTokens || 0) > 0 ||
+    (log.outputTokens || 0) > 0 ||
+    (log.cacheReadTokens || 0) > 0 ||
+    (log.cacheCreationTokens || 0) > 0
+  )
 }
 
 function hasCache(log: ChannelLogEntry) {
@@ -194,7 +215,10 @@ function cacheWriteTtlSplit(log: ChannelLogEntry) {
   const fiveMinute = log.cacheCreation5mTokens || 0
   const oneHour = log.cacheCreation1hTokens || 0
   if (fiveMinute <= 0 && oneHour <= 0) return ''
-  return t('channelLogs.cacheWriteTtlSplit', { fiveMinute: formatTokenCount(fiveMinute), oneHour: formatTokenCount(oneHour) })
+  return t('channelLogs.cacheWriteTtlSplit', {
+    fiveMinute: formatTokenCount(fiveMinute),
+    oneHour: formatTokenCount(oneHour)
+  })
 }
 
 function cacheWriteTitle(log: ChannelLogEntry) {
@@ -249,14 +273,20 @@ function latencyClass(log: ChannelLogEntry) {
 
 function requestStatusDotClass(status: string) {
   switch (status) {
-    case 'completed': return 'bg-emerald-500'
-    case 'failed': return 'bg-rose-500'
+    case 'completed':
+      return 'bg-emerald-500'
+    case 'failed':
+      return 'bg-rose-500'
     case 'cancelled':
     case 'canceled':
-    case 'connecting': return 'bg-amber-500'
-    case 'streaming': return 'bg-cyan-500'
-    case 'first_byte': return 'bg-primary'
-    default: return 'bg-muted-foreground'
+    case 'connecting':
+      return 'bg-amber-500'
+    case 'streaming':
+      return 'bg-cyan-500'
+    case 'first_byte':
+      return 'bg-primary'
+    default:
+      return 'bg-muted-foreground'
   }
 }
 
@@ -297,9 +327,12 @@ function displayedReasoningEffort(log: ChannelLogEntry) {
 
 function reasoningEffortClass(effort: string) {
   const value = effort.toLowerCase()
-  if (value === 'none' || value === 'disabled' || value === 'false') return 'border-border bg-muted/30 text-muted-foreground'
-  if (value === 'minimal' || value === 'low') return 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
-  if (value === 'high' || value === 'xhigh' || value === 'max') return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+  if (value === 'none' || value === 'disabled' || value === 'false')
+    return 'border-border bg-muted/30 text-muted-foreground'
+  if (value === 'minimal' || value === 'low')
+    return 'border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300'
+  if (value === 'high' || value === 'xhigh' || value === 'max')
+    return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
   if (value.startsWith('budget=')) return 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300'
   return 'border-primary/30 bg-primary/10 text-primary'
 }
@@ -312,22 +345,29 @@ function formatTime(ts: string) {
   }
 }
 
-const { pause, resume } = useIntervalFn(() => {
-  if (shouldPoll.value) fetchLogs({ silent: true })
-}, 3000, { immediate: false })
+const { pause, resume } = useIntervalFn(
+  () => {
+    if (shouldPoll.value) fetchLogs({ silent: true })
+  },
+  3000,
+  { immediate: false }
+)
 
-watch(() => props.open, (isOpen) => {
-  if (isOpen) {
-    logs.value = []
-    expandedKey.value = null
-    resume()
-    window.addEventListener('keydown', onKeyDown)
-    void fetchLogs()
-  } else {
-    pause()
-    window.removeEventListener('keydown', onKeyDown)
+watch(
+  () => props.open,
+  isOpen => {
+    if (isOpen) {
+      logs.value = []
+      expandedKey.value = null
+      resume()
+      window.addEventListener('keydown', onKeyDown)
+      void fetchLogs()
+    } else {
+      pause()
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }
-})
+)
 
 watch([() => props.channelId, () => props.channelType], () => {
   if (!props.open) return
@@ -336,7 +376,7 @@ watch([() => props.channelId, () => props.channelType], () => {
   void fetchLogs()
 })
 
-watch(shouldPoll, (polling) => {
+watch(shouldPoll, polling => {
   if (polling) resume()
   else pause()
 })
@@ -356,21 +396,16 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <Transition name="fade">
-      <div
-        v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center"
-      >
+      <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')" />
 
-        <div class="relative z-10 flex h-[85vh] max-h-[85vh] w-[90vw] max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div
+          class="relative z-10 flex h-[85vh] max-h-[85vh] w-[90vw] max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        >
           <div class="flex shrink-0 items-center justify-between border-b border-border p-4">
             <div class="flex min-w-0 items-center gap-2">
-              <h3 class="truncate text-sm font-semibold">
-                {{ t('channelLogs.title') }}: {{ channelName }}
-              </h3>
-              <Badge variant="secondary" class="text-[10px]">
-                {{ logs.length }} {{ t('console.logs.entries') }}
-              </Badge>
+              <h3 class="truncate text-sm font-semibold">{{ t('channelLogs.title') }}: {{ channelName }}</h3>
+              <Badge variant="secondary" class="text-[10px]"> {{ logs.length }} {{ t('console.logs.entries') }} </Badge>
               <Badge v-if="refreshing" variant="outline" class="text-[10px]">
                 <Loader2 class="h-3 w-3 animate-spin" />
                 {{ t('common.refreshing') }}
@@ -379,7 +414,10 @@ onBeforeUnmount(() => {
             <div class="flex items-center gap-2">
               <Button variant="ghost" size="icon-sm" @click="emit('close')" class="relative group">
                 <X class="h-4 w-4" />
-                <span class="absolute -bottom-6 right-0 text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">Esc</span>
+                <span
+                  class="absolute -bottom-6 right-0 text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap"
+                  >Esc</span
+                >
               </Button>
             </div>
           </div>
@@ -393,13 +431,19 @@ onBeforeUnmount(() => {
               {{ error }}
             </div>
 
-            <div v-else-if="logs.length === 0" class="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
+            <div
+              v-else-if="logs.length === 0"
+              class="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground"
+            >
               <List class="h-10 w-10" />
               {{ t('channelLogs.empty') }}
             </div>
 
             <ScrollArea v-else type="auto" class="h-full min-h-0 w-full">
-              <div class="log-columns sticky top-0 z-10 grid grid-cols-[48px_minmax(0,1fr)_56px] gap-3 border-b border-border bg-card/95 px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground backdrop-blur" aria-hidden="true">
+              <div
+                class="log-columns sticky top-0 z-10 grid grid-cols-[48px_minmax(0,1fr)_56px] gap-3 border-b border-border bg-card/95 px-4 py-1.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground backdrop-blur"
+                aria-hidden="true"
+              >
                 <span />
                 <div class="log-summary-grid">
                   <span>{{ t('channelLogs.col.time') }}</span>
@@ -411,7 +455,11 @@ onBeforeUnmount(() => {
                 <span />
               </div>
               <div class="divide-y divide-border">
-                <div v-for="(log, index) in logs" :key="getLogCopyKey(log, index)" :class="{ 'bg-destructive/5': log.status === 'failed' }">
+                <div
+                  v-for="(log, index) in logs"
+                  :key="getLogCopyKey(log, index)"
+                  :class="{ 'bg-destructive/5': log.status === 'failed' }"
+                >
                   <div
                     role="button"
                     tabindex="0"
@@ -436,13 +484,23 @@ onBeforeUnmount(() => {
                     >
                       000
                     </span>
-                    <span v-else class="inline-flex justify-center border border-border bg-muted/30 px-1.5 py-0.5 font-mono text-xs font-bold text-muted-foreground">-</span>
+                    <span
+                      v-else
+                      class="inline-flex justify-center border border-border bg-muted/30 px-1.5 py-0.5 font-mono text-xs font-bold text-muted-foreground"
+                      >-</span
+                    >
 
                     <div class="min-w-0 space-y-2">
                       <div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
-                        <span v-if="log.originalModel && log.originalModel !== log.model" class="text-muted-foreground">{{ log.originalModel }} →</span>
+                        <span v-if="log.originalModel && log.originalModel !== log.model" class="text-muted-foreground"
+                          >{{ log.originalModel }} →</span
+                        >
                         <span class="truncate font-semibold">{{ log.model }}</span>
-                        <span v-if="log.interfaceType" class="inline-flex border px-1.5 py-0.5 text-[10px] font-bold uppercase" :class="interfaceTypeClass(log.interfaceType)">
+                        <span
+                          v-if="log.interfaceType"
+                          class="inline-flex border px-1.5 py-0.5 text-[10px] font-bold uppercase"
+                          :class="interfaceTypeClass(log.interfaceType)"
+                        >
                           {{ log.interfaceType }}
                         </span>
                         <span
@@ -453,16 +511,28 @@ onBeforeUnmount(() => {
                         >
                           {{ reasoningEffortLabel(log) }}
                         </span>
-                        <span v-if="log.agentRole === 'subagent'" class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
+                        <span
+                          v-if="log.agentRole === 'subagent'"
+                          class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300"
+                        >
                           SUBAGENT
                         </span>
-                        <span v-else-if="log.agentRole === 'main'" class="inline-flex border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                        <span
+                          v-else-if="log.agentRole === 'main'"
+                          class="inline-flex border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300"
+                        >
                           MAIN
                         </span>
-                        <span v-if="log.requestSource === 'capability_test'" class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                        <span
+                          v-if="log.requestSource === 'capability_test'"
+                          class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300"
+                        >
                           {{ t('channelLogs.sourceCapabilityTest') }}
                         </span>
-                        <span v-if="log.isRetry" class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                        <span
+                          v-if="log.isRetry"
+                          class="inline-flex border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300"
+                        >
                           {{ t('channelLogs.retry') }}
                         </span>
                       </div>
@@ -471,8 +541,13 @@ onBeforeUnmount(() => {
                         <div class="log-cell">
                           <span class="log-cell__label">{{ t('channelLogs.col.time') }}</span>
                           <span class="font-mono tabular-nums">{{ formatTime(log.timestamp) }}</span>
-                          <span v-if="log.status" class="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <span class="h-1.5 w-1.5 rounded-full" :class="requestStatusDotClass(log.status)" />{{ requestStatusText(log.status) }}
+                          <span
+                            v-if="log.status"
+                            class="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                          >
+                            <span class="h-1.5 w-1.5 rounded-full" :class="requestStatusDotClass(log.status)" />{{
+                              requestStatusText(log.status)
+                            }}
                           </span>
                         </div>
 
@@ -494,37 +569,83 @@ onBeforeUnmount(() => {
                         <div class="log-cell">
                           <span class="log-cell__label">{{ t('channelLogs.col.tokens') }}</span>
                           <template v-if="hasUsage(log)">
-                            <span class="font-mono tabular-nums" :title="t('channelLogs.tokensDetail', { input: formatTokenCount(log.inputTokens || 0), output: formatTokenCount(log.outputTokens || 0) })">
-                              {{ formatTokenCount(log.inputTokens || 0) }} <span class="text-muted-foreground">/</span> {{ formatTokenCount(log.outputTokens || 0) }}
+                            <span
+                              class="font-mono tabular-nums"
+                              :title="
+                                t('channelLogs.tokensDetail', {
+                                  input: formatTokenCount(log.inputTokens || 0),
+                                  output: formatTokenCount(log.outputTokens || 0)
+                                })
+                              "
+                            >
+                              {{ formatTokenCount(log.inputTokens || 0) }} <span class="text-muted-foreground">/</span>
+                              {{ formatTokenCount(log.outputTokens || 0) }}
                             </span>
-                            <span v-if="hasCache(log)" class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground">
+                            <span
+                              v-if="hasCache(log)"
+                              class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground"
+                            >
                               <span>{{ t('channelLogs.cache') }}</span>
-                              <span v-if="(log.cacheReadTokens || 0) > 0" class="inline-flex items-center gap-0.5" :title="t('channelLogs.cacheReadDetail', { tokens: formatTokenCount(log.cacheReadTokens!) })">
-                                <span class="border border-cyan-500/30 bg-cyan-500/10 px-0.5 text-[9px] font-bold text-cyan-700 dark:text-cyan-300">R</span>{{ formatTokenCount(log.cacheReadTokens!) }}
+                              <span
+                                v-if="(log.cacheReadTokens || 0) > 0"
+                                class="inline-flex items-center gap-0.5"
+                                :title="
+                                  t('channelLogs.cacheReadDetail', { tokens: formatTokenCount(log.cacheReadTokens!) })
+                                "
+                              >
+                                <span
+                                  class="border border-cyan-500/30 bg-cyan-500/10 px-0.5 text-[9px] font-bold text-cyan-700 dark:text-cyan-300"
+                                  >R</span
+                                >{{ formatTokenCount(log.cacheReadTokens!) }}
                               </span>
-                              <span v-if="(log.cacheCreationTokens || 0) > 0" class="inline-flex items-center gap-0.5" :title="cacheWriteTitle(log)">
-                                <span class="border border-violet-500/30 bg-violet-500/10 px-0.5 text-[9px] font-bold text-violet-700 dark:text-violet-300">W</span>{{ formatTokenCount(log.cacheCreationTokens!) }}
+                              <span
+                                v-if="(log.cacheCreationTokens || 0) > 0"
+                                class="inline-flex items-center gap-0.5"
+                                :title="cacheWriteTitle(log)"
+                              >
+                                <span
+                                  class="border border-violet-500/30 bg-violet-500/10 px-0.5 text-[9px] font-bold text-violet-700 dark:text-violet-300"
+                                  >W</span
+                                >{{ formatTokenCount(log.cacheCreationTokens!) }}
                               </span>
                             </span>
                           </template>
                           <template v-else-if="fallbackContextTokens(log) > 0">
-                            <span class="font-mono tabular-nums" :title="t('channelLogs.estimatedContextTokensDetail')">≈ {{ formatTokenCount(fallbackContextTokens(log)) }}</span>
-                            <span class="text-[11px] text-muted-foreground">{{ t('channelLogs.estimatedContextTokens') }}</span>
+                            <span class="font-mono tabular-nums" :title="t('channelLogs.estimatedContextTokensDetail')"
+                              >≈ {{ formatTokenCount(fallbackContextTokens(log)) }}</span
+                            >
+                            <span class="text-[11px] text-muted-foreground">{{
+                              t('channelLogs.estimatedContextTokens')
+                            }}</span>
                           </template>
                           <span v-else class="text-muted-foreground">—</span>
                         </div>
 
                         <div class="log-cell">
                           <span class="log-cell__label">{{ t('channelLogs.col.cost') }}</span>
-                          <span v-if="(log.costUSD || 0) > 0" class="font-mono font-semibold tabular-nums" :title="costTitle(log)">${{ formatCost(log.costUSD!) }}</span>
-                          <span v-else class="text-muted-foreground" :title="hasUsage(log) ? t('channelLogs.costUnpriced') : undefined">—</span>
+                          <span
+                            v-if="(log.costUSD || 0) > 0"
+                            class="font-mono font-semibold tabular-nums"
+                            :title="costTitle(log)"
+                            >${{ formatCost(log.costUSD!) }}</span
+                          >
+                          <span
+                            v-else
+                            class="text-muted-foreground"
+                            :title="hasUsage(log) ? t('channelLogs.costUnpriced') : undefined"
+                            >—</span
+                          >
                         </div>
 
                         <div class="log-cell" :class="latencyClass(log)">
                           <span class="log-cell__label">{{ t('channelLogs.col.latency') }}</span>
                           <span v-if="calculateDurations(log)?.firstByteMs != null" class="flex gap-1.5">
-                            <span class="text-[11px] text-muted-foreground">{{ t('channelLogs.duration.firstByte') }}</span>
-                            <span class="font-mono font-semibold tabular-nums">{{ formatDurationSeconds(calculateDurations(log)!.firstByteMs!) }}</span>
+                            <span class="text-[11px] text-muted-foreground">{{
+                              t('channelLogs.duration.firstByte')
+                            }}</span>
+                            <span class="font-mono font-semibold tabular-nums">{{
+                              formatDurationSeconds(calculateDurations(log)!.firstByteMs!)
+                            }}</span>
                           </span>
                           <span class="flex gap-1.5">
                             <span class="text-[11px] text-muted-foreground">{{ t('channelLogs.duration.total') }}</span>
@@ -533,7 +654,10 @@ onBeforeUnmount(() => {
                         </div>
                       </div>
 
-                      <div v-if="log.errorInfo?.trim() && expandedKey !== getLogCopyKey(log, index)" class="truncate text-[11px] text-destructive">
+                      <div
+                        v-if="log.errorInfo?.trim() && expandedKey !== getLogCopyKey(log, index)"
+                        class="truncate text-[11px] text-destructive"
+                      >
                         {{ log.errorInfo }}
                       </div>
                     </div>
@@ -543,44 +667,97 @@ onBeforeUnmount(() => {
                         variant="ghost"
                         size="icon-sm"
                         class="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                        :class="{ 'text-emerald-600 opacity-100 dark:text-emerald-300': copiedLogKey === getLogCopyKey(log, index) }"
-                        :title="copiedLogKey === getLogCopyKey(log, index) ? t('channelLogs.copiedEntry') : t('channelLogs.copyEntry')"
+                        :class="{
+                          'text-emerald-600 opacity-100 dark:text-emerald-300':
+                            copiedLogKey === getLogCopyKey(log, index)
+                        }"
+                        :title="
+                          copiedLogKey === getLogCopyKey(log, index)
+                            ? t('channelLogs.copiedEntry')
+                            : t('channelLogs.copyEntry')
+                        "
                         :aria-label="t('channelLogs.copyEntry')"
                         @click.stop="copyLogEntry(log, index)"
                       >
                         <Check v-if="copiedLogKey === getLogCopyKey(log, index)" class="h-3.5 w-3.5" />
                         <Copy v-else class="h-3.5 w-3.5" />
                       </Button>
-                      <ChevronDown class="h-4 w-4 text-muted-foreground transition-transform" :class="{ 'rotate-180': expandedKey === getLogCopyKey(log, index) }" />
+                      <ChevronDown
+                        class="h-4 w-4 text-muted-foreground transition-transform"
+                        :class="{ 'rotate-180': expandedKey === getLogCopyKey(log, index) }"
+                      />
                     </div>
                   </div>
 
-                  <div v-if="expandedKey === getLogCopyKey(log, index)" :id="`channel-log-details-${index}`" class="log-details bg-primary/[0.035]">
-                    <div v-if="log.errorInfo?.trim()" class="mb-3 whitespace-pre-wrap break-all border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                  <div
+                    v-if="expandedKey === getLogCopyKey(log, index)"
+                    :id="`channel-log-details-${index}`"
+                    class="log-details bg-primary/[0.035]"
+                  >
+                    <div
+                      v-if="log.errorInfo?.trim()"
+                      class="mb-3 whitespace-pre-wrap break-all border-l-2 border-destructive bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                    >
                       {{ log.errorInfo }}
                     </div>
                     <div class="log-detail-grid">
                       <section class="log-detail-section">
                         <div class="log-detail-title">{{ t('channelLogs.details.request') }}</div>
                         <dl class="log-detail-list">
-                          <div v-if="log.requestId" class="log-detail-row"><dt>{{ t('channelLogs.requestId') }}</dt><dd class="font-mono">{{ log.requestId }}</dd></div>
-                          <div v-if="log.operation" class="log-detail-row"><dt>{{ t('channelLogs.operation') }}</dt><dd>{{ log.operation }}</dd></div>
-                          <div v-if="log.keyMask" class="log-detail-row"><dt>{{ t('channelLogs.key') }}</dt><dd class="font-mono">{{ log.keyMask }}</dd></div>
-                          <div v-if="log.baseUrl" class="log-detail-row"><dt>{{ t('channelLogs.baseUrl') }}</dt><dd class="font-mono">{{ log.baseUrl }}</dd></div>
-                          <div v-if="log.subagentPolicyApplied" class="log-detail-row"><dt>{{ t('channelLogs.subagentPolicy') }}</dt><dd>{{ t('channelLogs.subagentPoolApplied') }}</dd></div>
-                          <div v-if="log.selectionReason" class="log-detail-row"><dt>{{ t('channelLogs.selectionReason') }}</dt><dd>{{ log.selectionReason }}</dd></div>
+                          <div v-if="log.requestId" class="log-detail-row">
+                            <dt>{{ t('channelLogs.requestId') }}</dt>
+                            <dd class="font-mono">{{ log.requestId }}</dd>
+                          </div>
+                          <div v-if="log.operation" class="log-detail-row">
+                            <dt>{{ t('channelLogs.operation') }}</dt>
+                            <dd>{{ log.operation }}</dd>
+                          </div>
+                          <div v-if="log.keyMask" class="log-detail-row">
+                            <dt>{{ t('channelLogs.key') }}</dt>
+                            <dd class="font-mono">{{ log.keyMask }}</dd>
+                          </div>
+                          <div v-if="log.baseUrl" class="log-detail-row">
+                            <dt>{{ t('channelLogs.baseUrl') }}</dt>
+                            <dd class="font-mono">{{ log.baseUrl }}</dd>
+                          </div>
+                          <div v-if="log.subagentPolicyApplied" class="log-detail-row">
+                            <dt>{{ t('channelLogs.subagentPolicy') }}</dt>
+                            <dd>{{ t('channelLogs.subagentPoolApplied') }}</dd>
+                          </div>
+                          <div v-if="log.selectionReason" class="log-detail-row">
+                            <dt>{{ t('channelLogs.selectionReason') }}</dt>
+                            <dd>{{ log.selectionReason }}</dd>
+                          </div>
                         </dl>
                       </section>
 
                       <section class="log-detail-section">
                         <div class="log-detail-title">{{ t('channelLogs.details.timing') }}</div>
                         <dl class="log-detail-list">
-                          <div v-if="calculateDurations(log)?.connectMs != null" class="log-detail-row"><dt>{{ t('channelLogs.duration.connect') }}</dt><dd>{{ formatDurationSeconds(calculateDurations(log)!.connectMs!) }}</dd></div>
-                          <div v-if="calculateDurations(log)?.firstByteMs != null" class="log-detail-row"><dt>{{ t('channelLogs.duration.firstByte') }}</dt><dd>{{ formatDurationSeconds(calculateDurations(log)!.firstByteMs!) }}</dd></div>
-                          <div class="log-detail-row"><dt>{{ t('channelLogs.duration.total') }}</dt><dd>{{ formatDurationSeconds(calculateDurations(log)?.totalMs ?? log.durationMs) }}</dd></div>
-                          <div v-if="log.firstContentLatencyMs" class="log-detail-row"><dt>{{ t('channelLogs.duration.firstContent') }}</dt><dd>{{ formatDurationSeconds(log.firstContentLatencyMs) }}</dd></div>
-                          <div v-if="log.maxStreamIdleMs" class="log-detail-row"><dt>{{ t('channelLogs.duration.maxStreamIdle') }}</dt><dd>{{ formatDurationSeconds(log.maxStreamIdleMs) }}</dd></div>
-                          <div v-if="log.maxToolCallIdleMs" class="log-detail-row"><dt>{{ t('channelLogs.duration.maxToolCallIdle') }}</dt><dd>{{ formatDurationSeconds(log.maxToolCallIdleMs) }}</dd></div>
+                          <div v-if="calculateDurations(log)?.connectMs != null" class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.connect') }}</dt>
+                            <dd>{{ formatDurationSeconds(calculateDurations(log)!.connectMs!) }}</dd>
+                          </div>
+                          <div v-if="calculateDurations(log)?.firstByteMs != null" class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.firstByte') }}</dt>
+                            <dd>{{ formatDurationSeconds(calculateDurations(log)!.firstByteMs!) }}</dd>
+                          </div>
+                          <div class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.total') }}</dt>
+                            <dd>{{ formatDurationSeconds(calculateDurations(log)?.totalMs ?? log.durationMs) }}</dd>
+                          </div>
+                          <div v-if="log.firstContentLatencyMs" class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.firstContent') }}</dt>
+                            <dd>{{ formatDurationSeconds(log.firstContentLatencyMs) }}</dd>
+                          </div>
+                          <div v-if="log.maxStreamIdleMs" class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.maxStreamIdle') }}</dt>
+                            <dd>{{ formatDurationSeconds(log.maxStreamIdleMs) }}</dd>
+                          </div>
+                          <div v-if="log.maxToolCallIdleMs" class="log-detail-row">
+                            <dt>{{ t('channelLogs.duration.maxToolCallIdle') }}</dt>
+                            <dd>{{ formatDurationSeconds(log.maxToolCallIdleMs) }}</dd>
+                          </div>
                         </dl>
                       </section>
 
@@ -588,22 +765,64 @@ onBeforeUnmount(() => {
                         <div class="log-detail-title">{{ t('channelLogs.details.tokens') }}</div>
                         <dl class="log-detail-list">
                           <template v-if="hasTokenDetails(log)">
-                            <div class="log-detail-row"><dt>{{ t('channelLogs.input') }}</dt><dd>{{ formatTokenCount(log.inputTokens || 0) }}</dd></div>
-                            <div class="log-detail-row"><dt>{{ t('channelLogs.output') }}</dt><dd>{{ formatTokenCount(log.outputTokens || 0) }}</dd></div>
+                            <div class="log-detail-row">
+                              <dt>{{ t('channelLogs.input') }}</dt>
+                              <dd>{{ formatTokenCount(log.inputTokens || 0) }}</dd>
+                            </div>
+                            <div class="log-detail-row">
+                              <dt>{{ t('channelLogs.output') }}</dt>
+                              <dd>{{ formatTokenCount(log.outputTokens || 0) }}</dd>
+                            </div>
                           </template>
-                          <div v-if="fallbackContextTokens(log) > 0" class="log-detail-row" :title="t('channelLogs.estimatedContextTokensDetail')"><dt>{{ t('channelLogs.estimatedContextTokens') }}</dt><dd>{{ formatTokenCount(fallbackContextTokens(log)) }}</dd></div>
+                          <div
+                            v-if="fallbackContextTokens(log) > 0"
+                            class="log-detail-row"
+                            :title="t('channelLogs.estimatedContextTokensDetail')"
+                          >
+                            <dt>{{ t('channelLogs.estimatedContextTokens') }}</dt>
+                            <dd>{{ formatTokenCount(fallbackContextTokens(log)) }}</dd>
+                          </div>
                           <div
                             v-if="log.contextTokens && log.contextTokens !== (log.inputTokens || 0)"
                             class="log-detail-row"
-                            :title="t('channelLogs.contextTokensDetail', { input: formatTokenCount(log.inputTokens || 0), cacheCreation: formatTokenCount(log.cacheCreationTokens || 0), cacheRead: formatTokenCount(log.cacheReadTokens || 0) })"
+                            :title="
+                              t('channelLogs.contextTokensDetail', {
+                                input: formatTokenCount(log.inputTokens || 0),
+                                cacheCreation: formatTokenCount(log.cacheCreationTokens || 0),
+                                cacheRead: formatTokenCount(log.cacheReadTokens || 0)
+                              })
+                            "
                           >
-                            <dt>{{ t('channelLogs.contextTokens') }}</dt><dd>{{ formatTokenCount(log.contextTokens) }}</dd>
+                            <dt>{{ t('channelLogs.contextTokens') }}</dt>
+                            <dd>{{ formatTokenCount(log.contextTokens) }}</dd>
                           </div>
-                          <div v-if="(log.cacheReadTokens || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.cacheRead') }}</dt><dd>{{ formatTokenCount(log.cacheReadTokens!) }}</dd></div>
-                          <div v-if="(log.cacheCreationTokens || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.cacheWrite') }}</dt><dd>{{ formatTokenCount(log.cacheCreationTokens!) }}<template v-if="cacheWriteTtlSplit(log)">（{{ cacheWriteTtlSplit(log) }}）</template></dd></div>
-                          <div v-if="log.tokensPerSecond" class="log-detail-row"><dt>TPS</dt><dd>{{ formatTokensPerSecond(log.tokensPerSecond) }}</dd></div>
-                          <div v-if="(log.costUSD || 0) > 0" class="log-detail-row" :title="t('channelLogs.costDetail')"><dt>{{ t('channelLogs.col.cost') }}</dt><dd>${{ formatCost(log.costUSD!) }}</dd></div>
-                          <div v-if="(log.costCNY || 0) > 0" class="log-detail-row"><dt>{{ t('channelLogs.costCNY') }}</dt><dd>¥{{ formatCost(log.costCNY!) }}</dd></div>
+                          <div v-if="(log.cacheReadTokens || 0) > 0" class="log-detail-row">
+                            <dt>{{ t('channelLogs.cacheRead') }}</dt>
+                            <dd>{{ formatTokenCount(log.cacheReadTokens!) }}</dd>
+                          </div>
+                          <div v-if="(log.cacheCreationTokens || 0) > 0" class="log-detail-row">
+                            <dt>{{ t('channelLogs.cacheWrite') }}</dt>
+                            <dd>
+                              {{ formatTokenCount(log.cacheCreationTokens!)
+                              }}<template v-if="cacheWriteTtlSplit(log)">（{{ cacheWriteTtlSplit(log) }}）</template>
+                            </dd>
+                          </div>
+                          <div v-if="log.tokensPerSecond" class="log-detail-row">
+                            <dt>TPS</dt>
+                            <dd>{{ formatTokensPerSecond(log.tokensPerSecond) }}</dd>
+                          </div>
+                          <div
+                            v-if="(log.costUSD || 0) > 0"
+                            class="log-detail-row"
+                            :title="t('channelLogs.costDetail')"
+                          >
+                            <dt>{{ t('channelLogs.col.cost') }}</dt>
+                            <dd>${{ formatCost(log.costUSD!) }}</dd>
+                          </div>
+                          <div v-if="(log.costCNY || 0) > 0" class="log-detail-row">
+                            <dt>{{ t('channelLogs.costCNY') }}</dt>
+                            <dd>¥{{ formatCost(log.costCNY!) }}</dd>
+                          </div>
                         </dl>
                       </section>
                     </div>
@@ -620,7 +839,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .log-summary-grid {
   display: grid;
-  grid-template-columns: minmax(84px, 0.9fr) minmax(72px, 0.75fr) minmax(150px, 1.5fr) minmax(96px, 1fr) minmax(104px, 1fr);
+  grid-template-columns: minmax(84px, 0.9fr) minmax(72px, 0.75fr) minmax(150px, 1.5fr) minmax(96px, 1fr) minmax(
+      104px,
+      1fr
+    );
   gap: 12px;
 }
 .log-cell {

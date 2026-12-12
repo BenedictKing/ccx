@@ -4,7 +4,7 @@ import {
   GenerateProxyAccessKey,
   GetEnvFile,
   SaveEnvFile,
-  StartService,
+  StartService
 } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 import { detectEnvNewline, parseEnvFile, serializeEnvFile } from '@/lib/env-file'
 import { useLanguage } from '@/composables/useLanguage'
@@ -100,6 +100,6 @@ export function useSetup() {
     pendingTab,
     checkSetup,
     confirmSetup,
-    regenerateKey,
+    regenerateKey
   }
 }

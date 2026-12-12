@@ -12,7 +12,11 @@ import ProviderForm from '@/components/agent/ProviderForm.vue'
 import type { AgentPlatform, AgentConfigStatus, AgentProvider } from '@/types'
 import { useLanguage } from '@/composables/useLanguage'
 
-interface EditorInfo { id: string; name: string; path: string }
+interface EditorInfo {
+  id: string
+  name: string
+  path: string
+}
 
 const props = defineProps<{
   platform: AgentPlatform
@@ -89,7 +93,7 @@ const mimoCodexPlanOptions = [
   { label: t('agent.planPayAsYouGo'), value: 'https://api.xiaomimimo.com/v1' },
   { label: t('agent.planChina'), value: 'https://token-plan-cn.xiaomimimo.com/v1' },
   { label: t('agent.planSingapore'), value: 'https://token-plan-sgp.xiaomimimo.com/v1' },
-  { label: t('agent.planEurope'), value: 'https://token-plan-ams.xiaomimimo.com/v1' },
+  { label: t('agent.planEurope'), value: 'https://token-plan-ams.xiaomimimo.com/v1' }
 ]
 
 const codexKeyRequired = computed(() => {
@@ -98,8 +102,8 @@ const codexKeyRequired = computed(() => {
 })
 
 // OpenAI 直连勾选「我有自己的 API Key」后必须输入；第三方 provider 始终必填
-const codexKeyMandatory = computed(() =>
-  codexKeyRequired.value || (props.selectedCodexProvider === 'openai' && showCodexOwnKey.value),
+const codexKeyMandatory = computed(
+  () => codexKeyRequired.value || (props.selectedCodexProvider === 'openai' && showCodexOwnKey.value)
 )
 
 // API Key 输入框 placeholder：OpenAI 直连无可复用 saved key，勾选即必填
@@ -110,15 +114,29 @@ const codexKeyPlaceholder = computed(() => {
   if (props.savedProviderKeys?.[`codex:${props.selectedCodexProvider}`]) {
     return t('agent.codexPlaceholderSaved')
   }
-  return codexKeyRequired.value
-    ? t('agent.codexPlaceholderRequired')
-    : t('agent.codexPlaceholderWriteOnly')
+  return codexKeyRequired.value ? t('agent.codexPlaceholderRequired') : t('agent.codexPlaceholderWriteOnly')
 })
 
 // 支持快捷模式/插件模式切换的 provider 列表
 const codexHasMode = computed(() => {
   const p = props.selectedCodexProvider
-  return p === 'ccx' || p === 'deepseek' || p === 'mimo' || p === 'dashscope' || p === 'kimi' || p === 'glm' || p === 'minimax' || p === 'opencode-zen' || p === 'opencode-go' || p === 'xfyun' || p === 'tencent-lkeap' || p === 'volc-ark' || p === 'qianfan' || p === 'modelscope' || p === 'openrouter'
+  return (
+    p === 'ccx' ||
+    p === 'deepseek' ||
+    p === 'mimo' ||
+    p === 'dashscope' ||
+    p === 'kimi' ||
+    p === 'glm' ||
+    p === 'minimax' ||
+    p === 'opencode-zen' ||
+    p === 'opencode-go' ||
+    p === 'xfyun' ||
+    p === 'tencent-lkeap' ||
+    p === 'volc-ark' ||
+    p === 'qianfan' ||
+    p === 'modelscope' ||
+    p === 'openrouter'
+  )
 })
 
 const badgeClass = computed(() => {
@@ -146,8 +164,10 @@ const openingFile = ref('')
 
 onMounted(async () => {
   try {
-    editors.value = (await DetectEditors()) as EditorInfo[] ?? []
-  } catch { editors.value = [] }
+    editors.value = ((await DetectEditors()) as EditorInfo[]) ?? []
+  } catch {
+    editors.value = []
+  }
 })
 
 const openFileInEditor = async (editorPath: string, filePath: string) => {
@@ -155,8 +175,11 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
   openingFile.value = filePath
   try {
     await OpenFileInEditor(editorPath, filePath)
-  } catch { /* ignore */ }
-  finally { openingFile.value = '' }
+  } catch {
+    /* ignore */
+  } finally {
+    openingFile.value = ''
+  }
 }
 </script>
 
@@ -174,21 +197,48 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
 
     <CardContent class="space-y-4">
       <div class="space-y-2 text-sm">
-        <div v-for="detail in [
-          { label: t('agent.currentProvider'), value: (platform === 'codex' ? codexProviderLabel : platform === 'opencode' ? openCodeProviderLabel : claudeProviderLabel)?.(agentStatus?.provider) || agentStatus?.provider || t('agent.notSet') },
-          { label: t('agent.currentUrl'), value: agentStatus?.currentBaseUrl || t('agent.notSet') },
-          { label: t('agent.targetUrl'), value: platform === 'claude' ? claudeTargetBaseUrl?.() : platform === 'opencode' ? openCodeTargetBaseUrl?.() : codexTargetBaseUrl?.() },
-        ]" :key="detail.label" class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3">
+        <div
+          v-for="detail in [
+            {
+              label: t('agent.currentProvider'),
+              value:
+                (platform === 'codex'
+                  ? codexProviderLabel
+                  : platform === 'opencode'
+                    ? openCodeProviderLabel
+                    : claudeProviderLabel)?.(agentStatus?.provider) ||
+                agentStatus?.provider ||
+                t('agent.notSet')
+            },
+            { label: t('agent.currentUrl'), value: agentStatus?.currentBaseUrl || t('agent.notSet') },
+            {
+              label: t('agent.targetUrl'),
+              value:
+                platform === 'claude'
+                  ? claudeTargetBaseUrl?.()
+                  : platform === 'opencode'
+                    ? openCodeTargetBaseUrl?.()
+                    : codexTargetBaseUrl?.()
+            }
+          ]"
+          :key="detail.label"
+          class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3"
+        >
           <span class="text-muted-foreground">{{ detail.label }}</span>
           <div class="min-w-0 text-right">
-            <code class="inline-block max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all">{{ detail.value }}</code>
+            <code class="inline-block max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all">{{
+              detail.value
+            }}</code>
           </div>
         </div>
         <!-- 配置文件 — 带编辑器打开按钮 -->
         <div class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3">
           <span class="text-muted-foreground">{{ t('agent.configPath') }}</span>
           <div class="flex min-w-0 items-center justify-end gap-2">
-            <code class="inline-block min-w-0 max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all">{{ agentStatus?.configPath || '--' }}</code>
+            <code
+              class="inline-block min-w-0 max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all"
+              >{{ agentStatus?.configPath || '--' }}</code
+            >
             <div v-if="agentStatus?.configPath && editors.length > 0" class="relative shrink-0">
               <Button
                 variant="ghost"
@@ -203,7 +253,13 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
                 v-if="editors.length > 1"
                 class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 :disabled="openingFile === agentStatus.configPath"
-                @change="($event.target as HTMLSelectElement).value && openFileInEditor(($event.target as HTMLSelectElement).value, agentStatus!.configPath!); ($event.target as HTMLSelectElement).selectedIndex = 0"
+                @change="
+                  $event => {
+                    ;($event.target as HTMLSelectElement).value &&
+                      openFileInEditor(($event.target as HTMLSelectElement).value, agentStatus!.configPath!)
+                    ;($event.target as HTMLSelectElement).selectedIndex = 0
+                  }
+                "
               >
                 <option value="" disabled selected></option>
                 <option v-for="ed in editors" :key="ed.id" :value="ed.path">{{ ed.name }}</option>
@@ -215,7 +271,10 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
         <div v-if="agentStatus?.authPath" class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3">
           <span class="text-muted-foreground">{{ t('agent.authPath') }}</span>
           <div class="flex min-w-0 items-center justify-end gap-2">
-            <code class="inline-block min-w-0 max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all">{{ agentStatus.authPath }}</code>
+            <code
+              class="inline-block min-w-0 max-w-full rounded bg-secondary px-2 py-0.5 text-right text-xs break-all"
+              >{{ agentStatus.authPath }}</code
+            >
             <div v-if="editors.length > 0" class="relative shrink-0">
               <Button
                 variant="ghost"
@@ -230,7 +289,13 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
                 v-if="editors.length > 1"
                 class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 :disabled="openingFile === agentStatus.authPath"
-                @change="($event.target as HTMLSelectElement).value && openFileInEditor(($event.target as HTMLSelectElement).value, agentStatus!.authPath!); ($event.target as HTMLSelectElement).selectedIndex = 0"
+                @change="
+                  $event => {
+                    ;($event.target as HTMLSelectElement).value &&
+                      openFileInEditor(($event.target as HTMLSelectElement).value, agentStatus!.authPath!)
+                    ;($event.target as HTMLSelectElement).selectedIndex = 0
+                  }
+                "
               >
                 <option value="" disabled selected></option>
                 <option v-for="ed in editors" :key="ed.id" :value="ed.path">{{ ed.name }}</option>
@@ -246,7 +311,8 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
               data-testid="agent-backup"
               class="inline-block max-w-full rounded px-2 py-0.5 text-right text-xs break-all"
               :class="agentStatus?.hasState ? 'bg-secondary' : 'bg-secondary/50 text-muted-foreground'"
-            >{{ backupText }}</code>
+              >{{ backupText }}</code
+            >
           </div>
         </div>
       </div>
@@ -271,7 +337,13 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
           <select
             :value="selectedCodexProvider"
             class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            @change="emit('update:codexOpenAIUseOwnKey', false); emit('update:codexOpenAIKey', ''); emit('update:selectedCodexProvider', ($event.target as HTMLSelectElement).value as AgentProvider)"
+            @change="
+              $event => {
+                emit('update:codexOpenAIUseOwnKey', false)
+                emit('update:codexOpenAIKey', '')
+                emit('update:selectedCodexProvider', ($event.target as HTMLSelectElement).value as AgentProvider)
+              }
+            "
           >
             <option value="ccx">{{ t('agent.provider.localGateway') }}</option>
             <option value="openai">{{ t('agent.provider.openaiDirect') }}</option>
@@ -298,11 +370,7 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
             class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             @change="emit('update:selectedMimoCodexPlan', ($event.target as HTMLSelectElement).value)"
           >
-            <option
-              v-for="opt in mimoCodexPlanOptions"
-              :key="opt.value"
-              :value="opt.value"
-            >
+            <option v-for="opt in mimoCodexPlanOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
             </option>
           </select>
@@ -313,7 +381,11 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
             <button
               type="button"
               class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
-              :class="codexMode === 'quick' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+              :class="
+                codexMode === 'quick'
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
               @click="emit('update:codexMode', 'quick')"
             >
               {{ t('agent.codexQuickMode') }}
@@ -321,7 +393,11 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
             <button
               type="button"
               class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
-              :class="codexMode === 'plugin' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+              :class="
+                codexMode === 'plugin'
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              "
               @click="emit('update:codexMode', 'plugin')"
             >
               {{ t('agent.codexPluginMode') }}
@@ -352,13 +428,20 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
               type="checkbox"
               class="h-3 w-3 rounded border-input accent-primary cursor-pointer"
               :checked="showCodexOwnKey"
-              @change="emit('update:codexOpenAIUseOwnKey', ($event.target as HTMLInputElement).checked); if (!($event.target as HTMLInputElement).checked) emit('update:codexOpenAIKey', '')"
-            >
+              @change="
+                $event => {
+                  emit('update:codexOpenAIUseOwnKey', ($event.target as HTMLInputElement).checked)
+                  if (!($event.target as HTMLInputElement).checked) emit('update:codexOpenAIKey', '')
+                }
+              "
+            />
             {{ t('agent.hasOwnApiKey') }}
           </label>
         </div>
         <div v-if="selectedCodexProvider !== 'ccx' && (codexKeyRequired || showCodexOwnKey)" class="space-y-1.5">
-          <Label class="text-xs text-muted-foreground">API Key <span v-if="codexKeyMandatory" class="text-destructive">*</span></Label>
+          <Label class="text-xs text-muted-foreground"
+            >API Key <span v-if="codexKeyMandatory" class="text-destructive">*</span></Label
+          >
           <Input
             type="password"
             autocomplete="off"
@@ -375,7 +458,9 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
           <select
             :value="selectedOpenCodeProvider"
             class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            @change="emit('update:selectedOpenCodeProvider', ($event.target as HTMLSelectElement).value as AgentProvider)"
+            @change="
+              emit('update:selectedOpenCodeProvider', ($event.target as HTMLSelectElement).value as AgentProvider)
+            "
           >
             <option value="ccx">{{ t('agent.provider.localGateway') }}</option>
             <option value="deepseek">{{ t('agent.provider.deepseekDirect') }}</option>
@@ -402,17 +487,17 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
             class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             @change="emit('update:selectedMimoOpenCodePlan', ($event.target as HTMLSelectElement).value)"
           >
-            <option
-              v-for="opt in mimoCodexPlanOptions"
-              :key="opt.value"
-              :value="opt.value"
-            >
+            <option v-for="opt in mimoCodexPlanOptions" :key="opt.value" :value="opt.value">
               {{ opt.label }}
             </option>
           </select>
         </div>
         <button
-          v-if="selectedOpenCodeProvider && selectedOpenCodeProvider !== 'ccx' && providerConsoleLinks[selectedOpenCodeProvider]"
+          v-if="
+            selectedOpenCodeProvider &&
+            selectedOpenCodeProvider !== 'ccx' &&
+            providerConsoleLinks[selectedOpenCodeProvider]
+          "
           type="button"
           class="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
           @click="openProviderConsole(selectedOpenCodeProvider)"
@@ -425,7 +510,11 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
           <Input
             type="password"
             autocomplete="off"
-            :placeholder="savedProviderKeys?.[`codex:${selectedOpenCodeProvider}`] ? t('agent.codexPlaceholderSaved') : t('agent.codexPlaceholderRequired')"
+            :placeholder="
+              savedProviderKeys?.[`codex:${selectedOpenCodeProvider}`]
+                ? t('agent.codexPlaceholderSaved')
+                : t('agent.codexPlaceholderRequired')
+            "
             :model-value="openCodeOpenAIKey || ''"
             @update:model-value="emit('update:openCodeOpenAIKey', String($event))"
           />
@@ -434,16 +523,24 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
 
       <p v-if="agentStatus?.lastError" class="text-sm text-destructive-foreground">{{ agentStatus.lastError }}</p>
 
-      <div v-if="platform === 'codex' && (codexDiagnosticVisible || responsesChannelDiagnosticVisible || recentFailedLogsDiagnosticVisible)" class="rounded-lg border border-border/60 bg-secondary/20 px-3 py-3">
+      <div
+        v-if="
+          platform === 'codex' &&
+          (codexDiagnosticVisible || responsesChannelDiagnosticVisible || recentFailedLogsDiagnosticVisible)
+        "
+        class="rounded-lg border border-border/60 bg-secondary/20 px-3 py-3"
+      >
         <p class="text-xs text-muted-foreground leading-relaxed">{{ t('agent.codexDiagnosticIntro') }}</p>
       </div>
 
       <div
         v-if="platform === 'codex' && codexDiagnosticVisible"
         class="rounded-lg border px-3 py-3 space-y-2"
-        :class="codexDiagnosticSeverity === 'warn'
-          ? 'border-amber-500/30 bg-amber-500/8'
-          : 'border-emerald-500/30 bg-emerald-500/8'"
+        :class="
+          codexDiagnosticSeverity === 'warn'
+            ? 'border-amber-500/30 bg-amber-500/8'
+            : 'border-emerald-500/30 bg-emerald-500/8'
+        "
       >
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-semibold">{{ t('agent.codexDiagnosticLayerConfig') }}</h4>
@@ -451,7 +548,9 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
         <p class="text-xs text-muted-foreground leading-relaxed">{{ codexDiagnosticSummary }}</p>
         <div class="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3 text-xs">
           <span class="text-muted-foreground">{{ t('agent.codexDiagnosticAuthMode') }}</span>
-          <code class="inline-block max-w-full rounded bg-secondary px-2 py-0.5 text-right break-all">{{ agentStatus?.authMode || t('agent.notSet') }}</code>
+          <code class="inline-block max-w-full rounded bg-secondary px-2 py-0.5 text-right break-all">{{
+            agentStatus?.authMode || t('agent.notSet')
+          }}</code>
         </div>
         <ul v-if="codexDiagnosticSuggestions && codexDiagnosticSuggestions.length > 0" class="space-y-1 pt-1">
           <li
@@ -468,15 +567,20 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
       <div
         v-if="platform === 'codex' && responsesChannelDiagnosticVisible"
         class="rounded-lg border px-3 py-3 space-y-2"
-        :class="responsesChannelDiagnosticSeverity === 'warn'
-          ? 'border-cyan-500/30 bg-cyan-500/8'
-          : 'border-emerald-500/30 bg-emerald-500/8'"
+        :class="
+          responsesChannelDiagnosticSeverity === 'warn'
+            ? 'border-cyan-500/30 bg-cyan-500/8'
+            : 'border-emerald-500/30 bg-emerald-500/8'
+        "
       >
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-semibold">{{ t('agent.codexDiagnosticLayerChannels') }}</h4>
         </div>
         <p class="text-xs text-muted-foreground leading-relaxed">{{ responsesChannelDiagnosticSummary }}</p>
-        <ul v-if="responsesChannelDiagnosticSuggestions && responsesChannelDiagnosticSuggestions.length > 0" class="space-y-1 pt-1">
+        <ul
+          v-if="responsesChannelDiagnosticSuggestions && responsesChannelDiagnosticSuggestions.length > 0"
+          class="space-y-1 pt-1"
+        >
           <li
             v-for="(suggestion, i) in responsesChannelDiagnosticSuggestions"
             :key="`responses-${i}`"
@@ -491,15 +595,20 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
       <div
         v-if="platform === 'codex' && recentFailedLogsDiagnosticVisible"
         class="rounded-lg border px-3 py-3 space-y-2"
-        :class="recentFailedLogsDiagnosticSeverity === 'warn'
-          ? 'border-rose-500/30 bg-rose-500/8'
-          : 'border-emerald-500/30 bg-emerald-500/8'"
+        :class="
+          recentFailedLogsDiagnosticSeverity === 'warn'
+            ? 'border-rose-500/30 bg-rose-500/8'
+            : 'border-emerald-500/30 bg-emerald-500/8'
+        "
       >
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-semibold">{{ t('agent.codexDiagnosticLayerLogs') }}</h4>
         </div>
         <p class="text-xs text-muted-foreground leading-relaxed">{{ recentFailedLogsDiagnosticSummary }}</p>
-        <ul v-if="recentFailedLogsDiagnosticSuggestions && recentFailedLogsDiagnosticSuggestions.length > 0" class="space-y-1 pt-1">
+        <ul
+          v-if="recentFailedLogsDiagnosticSuggestions && recentFailedLogsDiagnosticSuggestions.length > 0"
+          class="space-y-1 pt-1"
+        >
           <li
             v-for="(suggestion, i) in recentFailedLogsDiagnosticSuggestions"
             :key="`logs-${i}`"
@@ -518,10 +627,22 @@ const openFileInEditor = async (editorPath: string, filePath: string) => {
         <Button size="sm" variant="secondary" :disabled="!canRestore" @click="emit('restore')">
           {{ t('agent.restoreConfig') }}
         </Button>
-        <Button v-if="platform === 'codex'" size="sm" variant="secondary" :disabled="configLoading || codexTroubleshootingLoading" @click="emit('troubleshoot')">
+        <Button
+          v-if="platform === 'codex'"
+          size="sm"
+          variant="secondary"
+          :disabled="configLoading || codexTroubleshootingLoading"
+          @click="emit('troubleshoot')"
+        >
           {{ codexTroubleshootingLoading ? t('agent.codexTroubleshooting') : t('agent.codexTroubleshoot') }}
         </Button>
-        <Button v-if="platform === 'codex'" size="sm" variant="outline" :disabled="configLoading || migrateLoading" @click="emit('migrate')">
+        <Button
+          v-if="platform === 'codex'"
+          size="sm"
+          variant="outline"
+          :disabled="configLoading || migrateLoading"
+          @click="emit('migrate')"
+        >
           {{ t('agent.migrateSessions') }}
         </Button>
       </div>

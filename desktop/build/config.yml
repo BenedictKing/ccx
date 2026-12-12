@@ -2,13 +2,13 @@
 version: '3'
 
 info:
-  companyName: "CCX"
-  productName: "CCX Desktop"
-  productIdentifier: "com.benedictking.ccx"
-  description: "Desktop shell for the CCX core gateway service."
-  copyright: "(c) 2026, CCX"
-  comments: "CCX desktop service supervisor"
-  version: "1.0.0"
+  companyName: 'CCX'
+  productName: 'CCX Desktop'
+  productIdentifier: 'com.benedictking.ccx'
+  description: 'Desktop shell for the CCX core gateway service.'
+  copyright: '(c) 2026, CCX'
+  comments: 'CCX desktop service supervisor'
+  version: '1.0.0'
 
 dev_mode:
   root_path: .
@@ -25,7 +25,7 @@ dev_mode:
       - .gitignore
       - .gitkeep
     watched_extension:
-      - "*.go"
+      - '*.go'
     git_ignore: true
   executes:
     - cmd: wails3 task common:install:frontend:deps

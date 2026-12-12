@@ -145,6 +145,6 @@ export function useModelAutocomplete(options: Options) {
     showSourceDropdown,
     hideSourceDropdown,
     selectSourceModel,
-    selectTargetModel,
+    selectTargetModel
   }
 }

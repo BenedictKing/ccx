@@ -16,27 +16,32 @@ const channelsByType = ref({
         serviceType: 'openai',
         baseUrl: 'https://example.test',
         apiKeys: [],
-        status: 'active',
-      },
+        status: 'active'
+      }
     ],
-    current: 0,
+    current: 0
   },
   chat: { channels: [], current: 0 },
   images: { channels: [], current: 0 },
   vectors: { channels: [], current: 0 },
   responses: { channels: [], current: 0 },
-  gemini: { channels: [], current: 0 },
+  gemini: { channels: [], current: 0 }
 })
 const regularActivity = [{ channelIndex: 0, segments: {}, totalSegs: 150, rpm: 9, tpm: 0 }]
 const subagentActivity = [{ channelIndex: 0, segments: {}, totalSegs: 150, rpm: 1, tpm: 0 }]
 const subagentPanelActivity = vi.fn()
 const dashboardCache = ref({
-  messages: { metrics: [], stats: { multiChannelMode: false }, recentActivity: regularActivity, subagentRecentActivity: subagentActivity },
+  messages: {
+    metrics: [],
+    stats: { multiChannelMode: false },
+    recentActivity: regularActivity,
+    subagentRecentActivity: subagentActivity
+  },
   chat: { metrics: [], stats: undefined, recentActivity: [] },
   images: { metrics: [], stats: undefined, recentActivity: [] },
   vectors: { metrics: [], stats: undefined, recentActivity: [] },
   responses: { metrics: [], stats: undefined, recentActivity: [] },
-  gemini: { metrics: [], stats: undefined, recentActivity: [] },
+  gemini: { metrics: [], stats: undefined, recentActivity: [] }
 })
 const apiGet = vi.fn()
 const deleteChannel = vi.fn().mockResolvedValue(undefined)
@@ -50,28 +55,28 @@ const listStatusByType = ref<Record<string, { loaded: boolean; error: string }>>
   images: { loaded: false, error: '' },
   vectors: { loaded: false, error: '' },
   responses: { loaded: false, error: '' },
-  gemini: { loaded: false, error: '' },
+  gemini: { loaded: false, error: '' }
 })
 const chartUpdateData = vi.fn()
 const chartSetLoading = vi.fn()
 
 vi.mock('@/composables/useStatus', () => ({
-  useStatus: () => ({ status }),
+  useStatus: () => ({ status })
 }))
 
 vi.mock('@/composables/useDesktopActivity', () => ({
-  useDesktopActivity: () => ({ isConsoleChannelsActive }),
+  useDesktopActivity: () => ({ isConsoleChannelsActive })
 }))
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string) => key })
 }))
 
 vi.mock('@/composables/useAdminApi', () => ({
   useAdminApi: () => ({
     get: apiGet,
-    put: vi.fn().mockResolvedValue(undefined),
-  }),
+    put: vi.fn().mockResolvedValue(undefined)
+  })
 }))
 
 vi.mock('@/composables/useConsoleChannels', () => ({
@@ -86,26 +91,26 @@ vi.mock('@/composables/useConsoleChannels', () => ({
     setChannelStatus: vi.fn().mockResolvedValue(undefined),
     resumeChannel,
     promoteChannel,
-    reorderChannels: vi.fn().mockResolvedValue(undefined),
-  }),
+    reorderChannels: vi.fn().mockResolvedValue(undefined)
+  })
 }))
 
 vi.mock('@/components/ui/button', () => ({
   Button: defineComponent({
     props: {
-      disabled: { type: Boolean, default: false },
+      disabled: { type: Boolean, default: false }
     },
     setup(props, { attrs, slots }) {
       return () => h('button', { ...attrs, disabled: props.disabled }, slots.default?.())
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/ui/input', () => ({
   Input: defineComponent({
     props: {
       modelValue: { type: String, default: '' },
-      placeholder: { type: String, default: '' },
+      placeholder: { type: String, default: '' }
     },
     emits: ['update:modelValue'],
     setup(props, { emit, attrs }) {
@@ -114,48 +119,48 @@ vi.mock('@/components/ui/input', () => ({
           ...attrs,
           value: props.modelValue,
           placeholder: props.placeholder,
-          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value),
+          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLInputElement).value)
         })
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/ui/alert', () => ({
   Alert: defineComponent({
     setup(_props, { slots }) {
       return () => h('div', { role: 'alert' }, [slots.default?.(), slots.action?.()])
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/ui/skeleton', () => ({
   Skeleton: defineComponent({
     setup() {
       return () => h('div', { 'data-testid': 'skeleton' })
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/console/SubagentRoutingPanel.vue', () => ({
   default: defineComponent({
     props: {
       type: { type: String, required: true },
-      activity: { type: Array, default: undefined },
+      activity: { type: Array, default: undefined }
     },
     setup(props) {
       return () => {
         subagentPanelActivity(props.activity)
         return h('div', { 'data-testid': 'subagent-panel' })
       }
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/console/ChannelCard.vue', () => ({
   default: defineComponent({
     props: {
       channel: { type: Object, required: true },
-      expanded: { type: Boolean, default: false },
+      expanded: { type: Boolean, default: false }
     },
     emits: ['toggle', 'delete', 'capability', 'promote', 'edit'],
     setup(props, { emit }) {
@@ -167,11 +172,11 @@ vi.mock('@/components/console/ChannelCard.vue', () => ({
           h('button', { type: 'button', onClick: () => emit('delete') }, 'delete'),
           h('button', { type: 'button', onClick: () => emit('edit') }, 'edit'),
           h('button', { type: 'button', onClick: () => emit('capability') }, 'addChannel.testCapability'),
-          h('button', { type: 'button', onClick: () => emit('promote') }, 'orchestration.promotion'),
+          h('button', { type: 'button', onClick: () => emit('promote') }, 'orchestration.promotion')
         ])
       }
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/console/ChannelEditDialog.vue', () => ({
@@ -179,24 +184,24 @@ vi.mock('@/components/console/ChannelEditDialog.vue', () => ({
     emits: ['channelDeleted'],
     setup(_props, { emit }) {
       return () => h('button', { type: 'button', onClick: () => emit('channelDeleted') }, 'trigger.channelDeleted')
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/components/console/ChannelLogsDialog.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div') }),
+  default: defineComponent({ setup: () => () => h('div') })
 }))
 
 vi.mock('@/components/console/CapabilityTestDialog.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div', 'capability.title') }),
+  default: defineComponent({ setup: () => () => h('div', 'capability.title') })
 }))
 
 vi.mock('@/components/console/CircuitBreakerDialog.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div') }),
+  default: defineComponent({ setup: () => () => h('div') })
 }))
 
 vi.mock('@/components/console/charts/KeyTrendChart.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div', { 'data-testid': 'key-trend-chart' }) }),
+  default: defineComponent({ setup: () => () => h('div', { 'data-testid': 'key-trend-chart' }) })
 }))
 
 vi.mock('@/components/console/charts/GlobalStatsChart.vue', () => ({
@@ -204,18 +209,22 @@ vi.mock('@/components/console/charts/GlobalStatsChart.vue', () => ({
     props: {
       apiType: { type: String, required: true },
       chartInterval: { type: String, default: undefined },
-      compact: { type: Boolean, default: false },
+      compact: { type: Boolean, default: false }
     },
     emits: ['refresh'],
     setup(_props, { emit, expose }) {
       expose({
         updateData: chartUpdateData,
-        setLoading: chartSetLoading,
+        setLoading: chartSetLoading
       })
       return () =>
-        h('button', { type: 'button', 'data-testid': 'global-stats-chart', onClick: () => emit('refresh', '6h') }, 'chart')
-    },
-  }),
+        h(
+          'button',
+          { type: 'button', 'data-testid': 'global-stats-chart', onClick: () => emit('refresh', '6h') },
+          'chart'
+        )
+    }
+  })
 }))
 
 describe('ChannelManager', () => {
@@ -352,9 +361,9 @@ describe('ChannelManager', () => {
   })
 
   it('Key 趋势请求带浏览器时区', async () => {
-    apiGet.mockImplementation((path: string) => Promise.resolve(
-      path.includes('/keys/metrics/history') ? { keys: [] } : { fuzzyModeEnabled: false },
-    ))
+    apiGet.mockImplementation((path: string) =>
+      Promise.resolve(path.includes('/keys/metrics/history') ? { keys: [] } : { fuzzyModeEnabled: false })
+    )
     mountChannelManager()
     await nextTick()
 
@@ -414,15 +423,17 @@ describe('ChannelManager', () => {
       listStatusByType.value.chat = { loaded: false, error: 'offline' }
       refreshChannels.mockImplementation(async () => {
         listStatusByType.value.chat = { loaded: true, error: '' }
-        channelsByType.value.chat.channels = [{
-          index: 0,
-          channelUid: 'uid-chat',
-          name: 'chat-channel',
-          serviceType: 'openai',
-          baseUrl: 'https://example.test',
-          apiKeys: [],
-          status: 'active',
-        }] as never
+        channelsByType.value.chat.channels = [
+          {
+            index: 0,
+            channelUid: 'uid-chat',
+            name: 'chat-channel',
+            serviceType: 'openai',
+            baseUrl: 'https://example.test',
+            apiKeys: [],
+            status: 'active'
+          }
+        ] as never
       })
       mountChannelManager('chat')
       await nextTick()
@@ -462,11 +473,13 @@ describe('ChannelManager', () => {
 
   function mountChannelManager(type: ManagedChannelType = 'messages') {
     currentType = ref(type)
-    app = createApp(defineComponent({
-      setup() {
-        return () => h(ChannelManager, { type: currentType.value })
-      },
-    }))
+    app = createApp(
+      defineComponent({
+        setup() {
+          return () => h(ChannelManager, { type: currentType.value })
+        }
+      })
+    )
     app.mount(root)
   }
 
@@ -477,8 +490,7 @@ describe('ChannelManager', () => {
   }
 
   function clickButton(text: string) {
-    const button = [...root.querySelectorAll('button')]
-      .find(item => item.textContent?.trim() === text)
+    const button = [...root.querySelectorAll('button')].find(item => item.textContent?.trim() === text)
     expect(button).toBeTruthy()
     button!.click()
   }
@@ -499,8 +511,8 @@ function createStatsResponse(dataPoints: Array<Record<string, unknown>> = []) {
       totalOutputTokens: 0,
       totalCacheReadTokens: 0,
       totalCacheCreationTokens: 0,
-      intervalSeconds: 300,
-    },
+      intervalSeconds: 300
+    }
   }
 }
 

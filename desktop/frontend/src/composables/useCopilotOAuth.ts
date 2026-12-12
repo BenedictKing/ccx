@@ -3,7 +3,7 @@ import {
   COPILOT_OAUTH_DEVICE_CODE_PATH,
   COPILOT_OAUTH_TOKEN_PATH,
   type CopilotDeviceCodeResponse,
-  type CopilotTokenResponse,
+  type CopilotTokenResponse
 } from '@/services/admin-api'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { openExternalLink } from '@/lib/external-link'
@@ -67,7 +67,7 @@ export function useCopilotOAuth(existingApiKeys: Ref<string[]>, t: Translator, g
     try {
       const token = await adminApi.post<CopilotTokenResponse>(COPILOT_OAUTH_TOKEN_PATH, {
         deviceCode: copilotDeviceCode.value,
-        proxyUrl: getProxyUrl().trim() || undefined,
+        proxyUrl: getProxyUrl().trim() || undefined
       })
       if (token.accessToken) {
         if (!existingApiKeys.value.includes(token.accessToken)) existingApiKeys.value.push(token.accessToken)
@@ -111,7 +111,7 @@ export function useCopilotOAuth(existingApiKeys: Ref<string[]>, t: Translator, g
     copilotOAuthSuccess.value = false
     try {
       const device = await adminApi.post<CopilotDeviceCodeResponse>(COPILOT_OAUTH_DEVICE_CODE_PATH, {
-        proxyUrl: getProxyUrl().trim() || undefined,
+        proxyUrl: getProxyUrl().trim() || undefined
       })
       copilotDeviceCode.value = device.deviceCode
       copilotUserCode.value = device.userCode
@@ -146,6 +146,6 @@ export function useCopilotOAuth(existingApiKeys: Ref<string[]>, t: Translator, g
     clearCopilotCopyTimer,
     copyCopilotUserCode,
     startCopilotOAuth,
-    openCopilotAuthorization,
+    openCopilotAuthorization
   }
 }

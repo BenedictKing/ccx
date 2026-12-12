@@ -29,10 +29,18 @@ const draft = {
 }
 function channelView() {
   const channels = ['Match A', 'Hidden', 'Match B'].map((channelName, index) => ({
-    channelUid: String(index), channelIndex: index, channelName, serviceType: 'responses', enabled: true,
+    channelUid: String(index),
+    channelIndex: index,
+    channelName,
+    serviceType: 'responses',
+    enabled: true,
     status: index === 0 ? 'suspended' : 'active'
   }))
-  return { ...draft, channels, policy: { channels: channels.map(channel => ({ channelUid: channel.channelUid, enabled: true })) } }
+  return {
+    ...draft,
+    channels,
+    policy: { channels: channels.map(channel => ({ channelUid: channel.channelUid, enabled: true })) }
+  }
 }
 
 async function setInput(input: HTMLInputElement, value: string) {
@@ -66,7 +74,9 @@ describe('SubagentRoutingPanel', () => {
   const button = (container: HTMLElement, text: string) =>
     [...container.querySelectorAll('button')].find(item => item.textContent?.includes(text))
   const rows = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('[draggable]')]
-  const switches = (container: HTMLElement) => [...container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')]
+  const switches = (container: HTMLElement) => [
+    ...container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')
+  ]
 
   it('未激活草稿可直接启用，启用后按钮消失', async () => {
     get.mockResolvedValue(draft)
@@ -74,7 +84,10 @@ describe('SubagentRoutingPanel', () => {
     const container = await renderPanel()
     button(container, 'subagentRouting.activate')!.click()
     await flush()
-    expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', { revision: 'r1', policy: draft.policy })
+    expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
+      revision: 'r1',
+      policy: draft.policy
+    })
     expect(button(container, 'subagentRouting.activate')).toBeUndefined()
   })
 
@@ -91,7 +104,8 @@ describe('SubagentRoutingPanel', () => {
     const search = container.querySelector<HTMLInputElement>('input[placeholder="orchestration.searchPlaceholder"]')!
     await setInput(search, 'Match')
     expect(rows(container).map(row => row.textContent)).toEqual([
-      expect.stringContaining('Match A'), expect.stringContaining('Match B')
+      expect.stringContaining('Match A'),
+      expect.stringContaining('Match B')
     ])
     expect(rows(container).every(row => row.getAttribute('draggable') === 'false')).toBe(true)
     expect(put).not.toHaveBeenCalled()
@@ -107,16 +121,29 @@ describe('SubagentRoutingPanel', () => {
     button(container, 'subagentRouting.activate')!.click()
     await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1', policy: { channels: [
-        { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
-      ] }
+      revision: 'r1',
+      policy: {
+        channels: [
+          { channelUid: '0', enabled: true },
+          { channelUid: '2', enabled: true }
+        ]
+      }
     })
   })
 
   it('拖拽放下后立即按新序列自动保存', async () => {
     const view = channelView()
     get.mockResolvedValue(view)
-    put.mockImplementation((_url, body) => Promise.resolve({ ...view, activated: true, policy: body.policy, channels: body.policy.channels.map((entry: { channelUid: string }) => view.channels.find(channel => channel.channelUid === entry.channelUid)) }))
+    put.mockImplementation((_url, body) =>
+      Promise.resolve({
+        ...view,
+        activated: true,
+        policy: body.policy,
+        channels: body.policy.channels.map((entry: { channelUid: string }) =>
+          view.channels.find(channel => channel.channelUid === entry.channelUid)
+        )
+      })
+    )
     const container = await renderPanel()
     const row = (name: string) => rows(container).find(item => item.textContent?.includes(name))!
     row('Match A').dispatchEvent(new Event('dragstart'))
@@ -124,12 +151,19 @@ describe('SubagentRoutingPanel', () => {
     row('Hidden').dispatchEvent(new Event('drop'))
     await flush()
     expect(put).toHaveBeenCalledWith('/api/responses/channels/subagent-routing', {
-      revision: 'r1', policy: { channels: [
-        { channelUid: '1', enabled: true }, { channelUid: '0', enabled: true }, { channelUid: '2', enabled: true }
-      ] }
+      revision: 'r1',
+      policy: {
+        channels: [
+          { channelUid: '1', enabled: true },
+          { channelUid: '0', enabled: true },
+          { channelUid: '2', enabled: true }
+        ]
+      }
     })
     expect(rows(container).map(item => item.textContent)).toEqual([
-      expect.stringContaining('Hidden'), expect.stringContaining('Match A'), expect.stringContaining('Match B')
+      expect.stringContaining('Hidden'),
+      expect.stringContaining('Match A'),
+      expect.stringContaining('Match B')
     ])
   })
 
@@ -147,7 +181,12 @@ describe('SubagentRoutingPanel', () => {
   it('保存期间锁定开关、拖动和重新加载，失败后回滚并提示', async () => {
     get.mockResolvedValue({ ...channelView(), activated: true })
     let rejectSave!: (error: Error) => void
-    put.mockImplementation(() => new Promise((_, reject) => { rejectSave = reject }))
+    put.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectSave = reject
+        })
+    )
     const container = await renderPanel()
     switches(container)[0].click()
     await nextTick()
@@ -218,12 +257,12 @@ describe('SubagentRoutingPanel', () => {
           successCount: 2 - failureCount,
           failureCount,
           inputTokens: 0,
-          outputTokens: 0,
-        },
+          outputTokens: 0
+        }
       },
       totalSegs: 150,
       rpm: 2,
-      tpm: 0,
+      tpm: 0
     })
     get.mockResolvedValue(channelView())
     const container = await renderPanel([makeActivity(0), makeActivity(2, 2)])
@@ -235,7 +274,8 @@ describe('SubagentRoutingPanel', () => {
   })
   it('仅在视图相关渠道字段变化时后台刷新，错误提示可关闭', async () => {
     get.mockResolvedValue(channelView())
-    const makeChannel = (status: string) => ({ channelUid: '1', index: 1, name: 'Hidden', serviceType: 'responses', status }) as unknown as Channel
+    const makeChannel = (status: string) =>
+      ({ channelUid: '1', index: 1, name: 'Hidden', serviceType: 'responses', status }) as unknown as Channel
     const channels = ref<Channel[]>([makeChannel('active')])
     const container = document.createElement('div')
     document.body.append(container)

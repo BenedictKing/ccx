@@ -13,7 +13,7 @@ export function useChannelEditSectionNav(t: Translator, dialogRef: Ref<HTMLEleme
     { id: 'auth', label: t('channelEditor.nav.auth') },
     { id: 'redirect', label: t('channelEditor.nav.redirect') },
     { id: 'advanced', label: t('channelEditor.nav.advanced') },
-    { id: 'custom', label: t('channelEditor.nav.custom') },
+    { id: 'custom', label: t('channelEditor.nav.custom') }
   ])
 
   function scrollToSection(id: string) {
@@ -84,6 +84,6 @@ export function useChannelEditSectionNav(t: Translator, dialogRef: Ref<HTMLEleme
     setSectionRef,
     updateActiveSectionFromScroll,
     bindScrollRoot,
-    unbindScrollRoot,
+    unbindScrollRoot
   }
 }

@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type {
-  Channel,
-  ChannelMetrics,
-  ChannelRecentActivity,
-  TimeWindowStats,
-} from '@/services/admin-api'
+import type { Channel, ChannelMetrics, ChannelRecentActivity, TimeWindowStats } from '@/services/admin-api'
 import { useLanguage } from '@/composables/useLanguage'
 import { openExternalLink } from '@/lib/external-link'
 import { Badge } from '@/components/ui/badge'
@@ -17,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import {
   AlertTriangle,
@@ -39,32 +34,35 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
-  Zap,
+  Zap
 } from 'lucide-vue-next'
 import ActivityChart from './ActivityChart.vue'
 import ChannelKeyStatus from './ChannelKeyStatus.vue'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
-const props = withDefaults(defineProps<{
-  channel: Channel
-  metrics?: ChannelMetrics
-  activity?: ChannelRecentActivity
-  priority?: number
-  inactive?: boolean
-  expanded?: boolean
-  supportsCapability?: boolean
-  canMoveTop?: boolean
-  canMoveBottom?: boolean
-  canPing?: boolean
-  pinging?: boolean
-}>(), {
-  priority: 0,
-  inactive: false,
-  expanded: false,
-  supportsCapability: true,
-  canMoveTop: false,
-  canMoveBottom: false,
-})
+const props = withDefaults(
+  defineProps<{
+    channel: Channel
+    metrics?: ChannelMetrics
+    activity?: ChannelRecentActivity
+    priority?: number
+    inactive?: boolean
+    expanded?: boolean
+    supportsCapability?: boolean
+    canMoveTop?: boolean
+    canMoveBottom?: boolean
+    canPing?: boolean
+    pinging?: boolean
+  }>(),
+  {
+    priority: 0,
+    inactive: false,
+    expanded: false,
+    supportsCapability: true,
+    canMoveTop: false,
+    canMoveBottom: false
+  }
+)
 
 const emit = defineEmits<{
   edit: []
@@ -96,7 +94,7 @@ const serviceTypeClass = computed(() => {
     openai: 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300',
     claude: 'border-orange-500/25 bg-orange-500/10 text-orange-700 dark:text-orange-300',
     gemini: 'border-purple-500/25 bg-purple-500/10 text-purple-700 dark:text-purple-300',
-    responses: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    responses: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
   }
   return map[props.channel.serviceType] || map.openai
 })
@@ -105,30 +103,30 @@ const statusConfig = computed(() => {
   if (isDisabled.value) {
     return {
       label: t('status.disabled'),
-      dot: 'bg-muted-foreground',
+      dot: 'bg-muted-foreground'
     }
   }
   if (isCircuitOpen.value) {
     return {
       label: t('status.tripped'),
-      dot: 'bg-rose-500 animate-pulse',
+      dot: 'bg-rose-500 animate-pulse'
     }
   }
   if (isCircuitProbing.value) {
     return {
       label: t('status.probing'),
-      dot: 'bg-sky-500 animate-pulse',
+      dot: 'bg-sky-500 animate-pulse'
     }
   }
   if (isSuspended.value) {
     return {
       label: t('status.paused'),
-      dot: 'bg-amber-500',
+      dot: 'bg-amber-500'
     }
   }
   return {
     label: t('status.normal'),
-    dot: 'bg-emerald-500',
+    dot: 'bg-emerald-500'
   }
 })
 
@@ -137,7 +135,7 @@ const circuitDisplay = computed(() => {
   if (state === 'open') {
     return {
       label: t('status.tripped'),
-      class: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+      class: 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300'
     }
   }
   return null
@@ -149,7 +147,7 @@ const circuitBadge = computed(() => {
   if (isCircuitProbing.value) {
     return {
       label: t('status.probing'),
-      class: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+      class: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300'
     }
   }
   return null
@@ -198,7 +196,7 @@ const cacheHitRate = computed(() => {
   if (!shouldShowCacheHitRate(stats)) return null
   const inputTokens = stats.inputTokens ?? 0
   const cacheReadTokens = stats.cacheReadTokens ?? 0
-  return stats.cacheHitRate ?? (cacheReadTokens / (inputTokens + cacheReadTokens) * 100)
+  return stats.cacheHitRate ?? (cacheReadTokens / (inputTokens + cacheReadTokens)) * 100
 })
 
 const cacheHitRateClass = computed(() => {
@@ -233,7 +231,7 @@ const cacheWriteWarning = computed(() => {
   const cacheCreationTokens = stats.cacheCreationTokens ?? 0
   const denom = inputTokens + cacheReadTokens
   if (denom <= 0 || cacheCreationTokens < CACHE_WRITE_WARNING_MIN_TOKENS) return false
-  return (cacheCreationTokens / denom) >= CACHE_WRITE_WARNING_RATIO
+  return cacheCreationTokens / denom >= CACHE_WRITE_WARNING_RATIO
 })
 
 function shouldShowCacheHitRate(stats?: TimeWindowStats): stats is TimeWindowStats {
@@ -250,9 +248,14 @@ function formatTokenCount(value: number) {
 }
 
 const groupMultiplierLabel = computed(() => formatGroupMultiplier(props.channel.groupMultiplier))
-const groupMultiplierTitle = computed(() => props.channel.siteGroup
-  ? t('orchestration.groupMultiplierWithGroup', { ratio: groupMultiplierLabel.value ?? '', group: props.channel.siteGroup })
-  : t('orchestration.groupMultiplier', { ratio: groupMultiplierLabel.value ?? '' }))
+const groupMultiplierTitle = computed(() =>
+  props.channel.siteGroup
+    ? t('orchestration.groupMultiplierWithGroup', {
+        ratio: groupMultiplierLabel.value ?? '',
+        group: props.channel.siteGroup
+      })
+    : t('orchestration.groupMultiplier', { ratio: groupMultiplierLabel.value ?? '' })
+)
 
 const websiteUrl = computed(() => {
   if (props.channel.website) return props.channel.website
@@ -272,8 +275,10 @@ const baseUrlText = computed(() => {
 async function copyChannelInfo() {
   const lines = [
     ...(props.channel.baseUrls?.length ? props.channel.baseUrls : [props.channel.baseUrl]),
-    ...(props.channel.apiKeys ?? []),
-  ].map(item => item?.trim()).filter(Boolean)
+    ...(props.channel.apiKeys ?? [])
+  ]
+    .map(item => item?.trim())
+    .filter(Boolean)
   await navigator.clipboard?.writeText(lines.join('\n'))
 }
 
@@ -286,7 +291,8 @@ function handleCardClick(event: MouseEvent) {
   if (props.inactive) return
   const target = event.target as HTMLElement | null
   if (!target) return
-  if (target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"], [data-no-card-toggle]')) return
+  if (target.closest('button, a, input, textarea, select, [role="button"], [role="menuitem"], [data-no-card-toggle]'))
+    return
   emit('toggle')
 }
 </script>
@@ -298,7 +304,7 @@ function handleCardClick(event: MouseEvent) {
       'bg-card/75 hover:bg-card dark:bg-card/55 dark:hover:bg-card/80',
       'overflow-hidden',
       inactive ? 'border-dashed border-border/80 opacity-80' : 'border-border',
-      circuitDisplay ? 'ring-1 ring-rose-500/20' : '',
+      circuitDisplay ? 'ring-1 ring-rose-500/20' : ''
     ]"
     @click="handleCardClick"
   >
@@ -332,7 +338,11 @@ function handleCardClick(event: MouseEvent) {
         <Badge
           v-if="groupMultiplierLabel"
           class="shrink-0 border text-[10px] tabular-nums"
-          :class="channel.groupMultiplier === 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-border bg-secondary/60 text-secondary-foreground'"
+          :class="
+            channel.groupMultiplier === 0
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+              : 'border-border bg-secondary/60 text-secondary-foreground'
+          "
           :title="groupMultiplierTitle"
         >
           {{ groupMultiplierLabel }}
@@ -401,8 +411,15 @@ function handleCardClick(event: MouseEvent) {
         <Loader2 v-if="pinging" class="h-3 w-3 shrink-0 animate-spin" />
         <Gauge v-else class="h-3 w-3 shrink-0" />
         <span aria-live="polite" class="truncate">
-          {{ pinging ? t('channelPing.running') : channel.latency === null ? t('channelPing.failed') :
-            channel.latency === undefined ? t('channelPing.single') : t('channelPing.milliseconds', { value: String(channel.latency) }) }}
+          {{
+            pinging
+              ? t('channelPing.running')
+              : channel.latency === null
+                ? t('channelPing.failed')
+                : channel.latency === undefined
+                  ? t('channelPing.single')
+                  : t('channelPing.milliseconds', { value: String(channel.latency) })
+          }}
         </span>
       </button>
       <div v-if="channel.description" class="truncate text-[11px] text-muted-foreground" :title="channel.description">
@@ -421,7 +438,9 @@ function handleCardClick(event: MouseEvent) {
         <svg
           class="w-3 h-3 transition-transform"
           :class="{ 'rotate-180': expanded }"
-          fill="none" stroke="currentColor" viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
         >
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
         </svg>

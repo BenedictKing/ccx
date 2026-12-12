@@ -6,13 +6,13 @@ const adminApi = vi.hoisted(() => ({
   post: vi.fn(),
   put: vi.fn(),
   patch: vi.fn(),
-  del: vi.fn(),
+  del: vi.fn()
 }))
 
 const channelTypes = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors'] as const
 
 vi.mock('@/composables/useAdminApi', () => ({
-  useAdminApi: () => adminApi,
+  useAdminApi: () => adminApi
 }))
 
 describe('getChannelTypeApi', () => {
@@ -24,7 +24,7 @@ describe('getChannelTypeApi', () => {
     await getChannelTypeApi('vectors').addApiKey(2, 'sk-test')
 
     expect(adminApi.post).toHaveBeenCalledWith('/api/vectors/channels/2/keys', {
-      apiKey: 'sk-test',
+      apiKey: 'sk-test'
     })
   })
 
@@ -58,7 +58,10 @@ describe('getChannelTypeApi', () => {
     expect(adminApi.get).toHaveBeenCalledWith(`/api/${channelType}/channels`)
     expect(adminApi.post).toHaveBeenNthCalledWith(1, `/api/${channelType}/channels`, channel)
     expect(adminApi.put).toHaveBeenCalledWith(`/api/${channelType}/channels/4`, update)
-    expect(adminApi.del).toHaveBeenNthCalledWith(1, `/api/${channelType}/channels/4?expectedChannelUid=uid+%2F%3F%26%3D`)
+    expect(adminApi.del).toHaveBeenNthCalledWith(
+      1,
+      `/api/${channelType}/channels/4?expectedChannelUid=uid+%2F%3F%26%3D`
+    )
     expect(adminApi.post).toHaveBeenNthCalledWith(2, `/api/${channelType}/channels/4/keys`, { apiKey: key })
     expect(adminApi.del).toHaveBeenNthCalledWith(2, `/api/${channelType}/channels/4/keys/sk%2Fa%2Bb`)
     expect(adminApi.post).toHaveBeenNthCalledWith(3, `/api/${channelType}/channels/4/keys/restore`, { apiKey: key })
@@ -88,7 +91,8 @@ describe('getChannelTypeApi', () => {
 
   it('运行环境给不出时区时回退 UTC', async () => {
     const { historyQuery } = await import('./history-query')
-    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
       .mockReturnValue({ timeZone: '' } as Intl.ResolvedDateTimeFormatOptions)
     try {
       expect(historyQuery('6h', '5m')).toBe('duration=6h&interval=5m&timezone=UTC')

@@ -4,7 +4,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
-import { AlertCircle, ArrowDownToLine, Bot, CheckCircle2, Code2, Gem, Info, MessageSquare, Sparkles, Tag } from 'lucide-vue-next'
+import {
+  AlertCircle,
+  ArrowDownToLine,
+  Bot,
+  CheckCircle2,
+  Code2,
+  Gem,
+  Info,
+  MessageSquare,
+  Sparkles,
+  Tag
+} from 'lucide-vue-next'
 import { useLanguage } from '@/composables/useLanguage'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
 
@@ -37,28 +48,28 @@ const serviceMetaMap: Record<string, ServiceMeta> = {
   openai: {
     icon: Bot,
     iconClass: 'text-blue-500',
-    badgeClass: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300',
+    badgeClass: 'border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300'
   },
   claude: {
     icon: MessageSquare,
     iconClass: 'text-orange-500',
-    badgeClass: 'border-orange-500/30 bg-orange-500/10 text-orange-600 dark:text-orange-300',
+    badgeClass: 'border-orange-500/30 bg-orange-500/10 text-orange-600 dark:text-orange-300'
   },
   gemini: {
     icon: Gem,
     iconClass: 'text-purple-500',
-    badgeClass: 'border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-300',
+    badgeClass: 'border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-300'
   },
   responses: {
     icon: Sparkles,
     iconClass: 'text-emerald-500',
-    badgeClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+    badgeClass: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
   },
   copilot: {
     icon: Code2,
     iconClass: 'text-slate-600 dark:text-slate-300',
-    badgeClass: 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-200',
-  },
+    badgeClass: 'border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-200'
+  }
 }
 const serviceMeta = computed<ServiceMeta>(() => serviceMetaMap[props.serviceType] || serviceMetaMap.openai)
 const isCopilot = computed(() => props.serviceType === 'copilot')
@@ -72,7 +83,7 @@ const isCopilot = computed(() => props.serviceType === 'copilot')
       rows="10"
       class="!field-sizing-none min-h-[14rem] font-mono text-xs"
       :placeholder="t('addChannel.quickInputPlaceholder')"
-      @update:model-value="(val) => emit('update:quick-input', val as string)"
+      @update:model-value="val => emit('update:quick-input', val as string)"
       @paste="emit('quick-paste', $event.clipboardData?.getData('text/plain') || '')"
     />
 
@@ -122,9 +133,12 @@ const isCopilot = computed(() => props.serviceType === 'copilot')
                 {{ t('channelEditor.basic.serviceType.label') }}
               </div>
               <div class="flex-1" />
-              <Select :model-value="serviceType" @update:model-value="(val) => emit('update:service-type', String(val))">
+              <Select :model-value="serviceType" @update:model-value="val => emit('update:service-type', String(val))">
                 <SelectTrigger class="h-7 w-auto border-0 bg-transparent p-0 shadow-none focus:ring-0">
-                  <SelectValue :placeholder="t('channelEditor.basic.serviceType.placeholder')" class="text-xs font-semibold" />
+                  <SelectValue
+                    :placeholder="t('channelEditor.basic.serviceType.placeholder')"
+                    class="text-xs font-semibold"
+                  />
                 </SelectTrigger>
                 <SelectContent class="min-w-[180px] max-w-[220px]">
                   <SelectItem v-for="opt in serviceTypeOptions" :key="opt.value" :value="opt.value">
@@ -163,11 +177,7 @@ const isCopilot = computed(() => props.serviceType === 'copilot')
               <div class="flex-1 min-w-0">
                 <div class="text-sm font-medium">{{ t('addChannel.newChannelPlacementLabel') }}</div>
               </div>
-              <Switch
-                :model-value="newChannelPlacement === 'bottom'"
-                readonly
-                class="pointer-events-none shrink-0"
-              />
+              <Switch :model-value="newChannelPlacement === 'bottom'" readonly class="pointer-events-none shrink-0" />
             </div>
           </div>
         </div>

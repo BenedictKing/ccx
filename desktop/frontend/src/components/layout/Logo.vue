@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = withDefaults(defineProps<{
-  size?: number | string
-  animated?: boolean
-}>(), {
-  size: 24,
-  animated: true
-})
+const props = withDefaults(
+  defineProps<{
+    size?: number | string
+    animated?: boolean
+  }>(),
+  {
+    size: 24,
+    animated: true
+  }
+)
 
 const sizeStyle = computed(() => {
   const s = typeof props.size === 'number' ? `${props.size}px` : props.size
@@ -17,13 +20,7 @@ const sizeStyle = computed(() => {
 
 <template>
   <div class="ccx-desktop-logo relative shrink-0 flex items-center justify-center select-none" :style="sizeStyle">
-    <svg
-      viewBox="0 0 100 100"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      class="w-full h-full"
-      aria-hidden="true"
-    >
+    <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full" aria-hidden="true">
       <defs>
         <!-- 终端网关流光渐变线：由 CSS 变量按明暗主题切换 -->
         <linearGradient id="desktop-gateway-flow" x1="18%" y1="28%" x2="82%" y2="72%">
@@ -56,10 +53,30 @@ const sizeStyle = computed(() => {
 
       <!-- 1. Sidebar 主题自适应圆角底 -->
       <rect x="5" y="5" width="90" height="90" rx="22" fill="url(#desktop-gateway-bg)" />
-      <rect x="7.5" y="7.5" width="85" height="85" rx="20" fill="none" stroke="var(--logo-border)" stroke-width="0.9" opacity="0.42" />
+      <rect
+        x="7.5"
+        y="7.5"
+        width="85"
+        height="85"
+        rx="20"
+        fill="none"
+        stroke="var(--logo-border)"
+        stroke-width="0.9"
+        opacity="0.42"
+      />
 
       <!-- 2. 玻璃终端窗口 -->
-      <rect x="15" y="20" width="70" height="62" rx="14" fill="url(#desktop-gateway-panel)" stroke="var(--logo-panel-border)" stroke-width="1.4" opacity="0.98" />
+      <rect
+        x="15"
+        y="20"
+        width="70"
+        height="62"
+        rx="14"
+        fill="url(#desktop-gateway-panel)"
+        stroke="var(--logo-panel-border)"
+        stroke-width="1.4"
+        opacity="0.98"
+      />
       <path d="M 19 32 H 81" stroke="var(--logo-divider)" stroke-width="0.8" opacity="0.22" />
       <circle cx="25" cy="26.5" r="2.3" fill="var(--logo-dot-green)" />
       <circle cx="32" cy="26.5" r="2.3" fill="var(--logo-dot-blue)" opacity="0.82" />
@@ -73,8 +90,20 @@ const sizeStyle = computed(() => {
       </g>
 
       <!-- 4. 底部网关状态线与在线节点 -->
-      <path d="M 22 74 H 50" stroke="var(--logo-status-green)" stroke-width="2.6" stroke-linecap="round" opacity="0.56" />
-      <path d="M 55 74 H 68" stroke="var(--logo-status-blue)" stroke-width="2.6" stroke-linecap="round" opacity="0.46" />
+      <path
+        d="M 22 74 H 50"
+        stroke="var(--logo-status-green)"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        opacity="0.56"
+      />
+      <path
+        d="M 55 74 H 68"
+        stroke="var(--logo-status-blue)"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        opacity="0.46"
+      />
       <g :class="{ 'animate-gateway-pulse': animated }">
         <circle cx="76" cy="74" r="2.4" fill="var(--logo-online)" />
         <circle cx="76" cy="74" r="5.5" stroke="var(--logo-online)" stroke-width="1.1" opacity="0.28" />
@@ -130,7 +159,8 @@ const sizeStyle = computed(() => {
 
 /* 在线网关节点呼吸脉冲 */
 @keyframes gateway-pulse {
-  0%, 100% {
+  0%,
+  100% {
     transform: scale(0.92);
     transform-origin: 76px 74px;
     opacity: 0.82;

@@ -29,12 +29,12 @@ const mimoPlanOptions = [
   { label: t('agent.planPayAsYouGo'), value: 'https://api.xiaomimimo.com/anthropic' },
   { label: t('agent.planChina'), value: 'https://token-plan-cn.xiaomimimo.com/anthropic' },
   { label: t('agent.planSingapore'), value: 'https://token-plan-sgp.xiaomimimo.com/anthropic' },
-  { label: t('agent.planEurope'), value: 'https://token-plan-ams.xiaomimimo.com/anthropic' },
+  { label: t('agent.planEurope'), value: 'https://token-plan-ams.xiaomimimo.com/anthropic' }
 ]
 
 const dashScopePlanOptions = [
   { label: t('agent.planPayAsYouGo'), value: 'https://dashscope.aliyuncs.com/apps/anthropic' },
-  { label: t('agent.planSubscription'), value: 'https://coding.dashscope.aliyuncs.com/apps/anthropic' },
+  { label: t('agent.planSubscription'), value: 'https://coding.dashscope.aliyuncs.com/apps/anthropic' }
 ]
 
 const onProviderChange = (e: Event) => {
@@ -44,7 +44,7 @@ const onProviderChange = (e: Event) => {
 const onKeyChange = (value: string | number) => {
   emit('update:providerKeys', {
     ...props.providerKeys,
-    [props.selectedProvider]: String(value),
+    [props.selectedProvider]: String(value)
   })
 }
 
@@ -60,10 +60,18 @@ const onDashScopePlanChange = (e: Event) => {
 }
 
 const keyPlaceholder = (provider: AgentProvider) => {
-  if (provider === 'mimo' && props.selectedMimoPlan && props.savedProviderKeys[`claude:${provider}:${props.selectedMimoPlan}`]) {
+  if (
+    provider === 'mimo' &&
+    props.selectedMimoPlan &&
+    props.savedProviderKeys[`claude:${provider}:${props.selectedMimoPlan}`]
+  ) {
     return t('agent.placeholderSaved')
   }
-  if (provider === 'dashscope' && props.selectedDashScopePlan && props.savedProviderKeys[`claude:${provider}:${props.selectedDashScopePlan}`]) {
+  if (
+    provider === 'dashscope' &&
+    props.selectedDashScopePlan &&
+    props.savedProviderKeys[`claude:${provider}:${props.selectedDashScopePlan}`]
+  ) {
     return t('agent.placeholderSaved')
   }
   if (props.savedProviderKeys[`claude:${provider}`]) {
@@ -122,11 +130,7 @@ const keyPlaceholder = (provider: AgentProvider) => {
         class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         @change="onMimoPlanChange"
       >
-        <option
-          v-for="opt in mimoPlanOptions"
-          :key="opt.value || '__custom__'"
-          :value="opt.value"
-        >
+        <option v-for="opt in mimoPlanOptions" :key="opt.value || '__custom__'" :value="opt.value">
           {{ opt.label }}
         </option>
       </select>
@@ -139,11 +143,7 @@ const keyPlaceholder = (provider: AgentProvider) => {
         class="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         @change="onDashScopePlanChange"
       >
-        <option
-          v-for="opt in dashScopePlanOptions"
-          :key="opt.value"
-          :value="opt.value"
-        >
+        <option v-for="opt in dashScopePlanOptions" :key="opt.value" :value="opt.value">
           {{ opt.label }}
         </option>
       </select>
@@ -159,6 +159,5 @@ const keyPlaceholder = (provider: AgentProvider) => {
         @update:model-value="onKeyChange"
       />
     </div>
-
   </div>
 </template>

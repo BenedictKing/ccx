@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeAdvancedChannelOptions, supportsAdvancedChannelOptions, supportsReasoningMapping } from './channel-advanced-options'
+import {
+  normalizeAdvancedChannelOptions,
+  supportsAdvancedChannelOptions,
+  supportsReasoningMapping
+} from './channel-advanced-options'
 
 describe('channel-advanced-options', () => {
   it('为 Claude 保留 reasoningMapping，但不保留 OpenAI 专属选项', () => {

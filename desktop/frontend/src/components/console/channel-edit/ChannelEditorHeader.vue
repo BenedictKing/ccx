@@ -18,16 +18,13 @@ const { t } = useLanguage()
 </script>
 
 <template>
-  <div class="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 bg-card/50 p-5 backdrop-blur-sm">
+  <div
+    class="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 bg-card/50 p-5 backdrop-blur-sm"
+  >
     <div class="min-w-0 space-y-1">
-      <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-primary/80">
-        {{ channelType }} CHANNEL
-      </div>
+      <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-primary/80">{{ channelType }} CHANNEL</div>
       <h3 class="text-xl font-bold tracking-tight">
-        {{ isEditMode
-          ? t('channelEditor.title.edit')
-          : t('channelEditor.title.create')
-        }}
+        {{ isEditMode ? t('channelEditor.title.edit') : t('channelEditor.title.create') }}
       </h3>
     </div>
 

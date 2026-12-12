@@ -26,10 +26,34 @@
           @click="selectedView = view.value"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path v-if="view.value === 'traffic'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-            <path v-else-if="view.value === 'tokens'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            <path v-else-if="view.value === 'cache'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+            <path
+              v-if="view.value === 'traffic'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
+            />
+            <path
+              v-else-if="view.value === 'tokens'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+            <path
+              v-else-if="view.value === 'cache'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+            <path
+              v-else
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
+            />
           </svg>
           {{ t(view.label) }}
         </button>
@@ -49,7 +73,7 @@
           :class="{
             'text-accent': summary.avgSuccessRate >= 95,
             'text-warning': summary.avgSuccessRate >= 80 && summary.avgSuccessRate < 95,
-            'text-destructive': summary.avgSuccessRate < 80,
+            'text-destructive': summary.avgSuccessRate < 80
           }"
         >
           {{ summary.avgSuccessRate.toFixed(1) }}%
@@ -78,7 +102,9 @@
       >
         <div class="text-xs text-muted-foreground font-medium mb-1">{{ t('chart.totalCost') }}</div>
         <div class="text-sm font-semibold">${{ formatCost(summary.totalCostUSD || 0) }}</div>
-        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-[10px] text-muted-foreground">{{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}</div>
+        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-[10px] text-muted-foreground">
+          {{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}
+        </div>
       </div>
     </div>
 
@@ -134,8 +160,8 @@ const props = withDefaults(
     loading: false,
     duration: '1h',
     summary: null,
-    chartInterval: undefined,
-  },
+    chartInterval: undefined
+  }
 )
 
 const emit = defineEmits<{
@@ -156,8 +182,16 @@ const gridBorder = computed(() => (isDark.value ? 'rgba(255,255,255,0.1)' : 'rgb
 
 // Key color palette - supports up to 10 keys
 const KEY_COLORS = [
-  '#3b82f6', '#f97316', '#10b981', '#8b5cf6', '#ec4899',
-  '#eab308', '#06b6d4', '#f43f5e', '#84cc16', '#6366f1',
+  '#3b82f6',
+  '#f97316',
+  '#10b981',
+  '#8b5cf6',
+  '#ec4899',
+  '#eab308',
+  '#06b6d4',
+  '#f43f5e',
+  '#84cc16',
+  '#6366f1'
 ]
 
 // View and duration mode
@@ -171,7 +205,8 @@ type ChartSeriesMeta = {
   direction?: SeriesDirection
   data: ChartSeriesPoint[]
 }
-const isDuration = (value?: string): value is Duration => !!value && ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(value)
+const isDuration = (value?: string): value is Duration =>
+  !!value && ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(value)
 const selectedView = ref<ViewMode>('traffic')
 const selectedDuration = ref<Duration>(isDuration(props.duration) ? props.duration : '1h')
 
@@ -185,25 +220,28 @@ const durationOptions = computed(() => [
   { label: t('chart.90d'), value: '90d' as Duration },
   { label: t('chart.180d'), value: '180d' as Duration },
   { label: t('chart.365d'), value: '365d' as Duration },
-  { label: t('chart.thisyear'), value: 'thisyear' as Duration },
+  { label: t('chart.thisyear'), value: 'thisyear' as Duration }
 ])
 
 const viewOptions = computed(() => [
   { label: 'chart.traffic', value: 'traffic' as ViewMode },
   { label: 'chart.tokens', value: 'tokens' as ViewMode },
   { label: 'chart.cacheRw', value: 'cache' as ViewMode },
-  { label: 'chart.cost', value: 'cost' as ViewMode },
+  { label: 'chart.cost', value: 'cost' as ViewMode }
 ])
 
-watch(selectedDuration, (duration) => {
+watch(selectedDuration, duration => {
   emit('refresh', duration)
 })
 
-watch(() => props.duration, (duration) => {
-  if (isDuration(duration) && duration !== selectedDuration.value) {
-    selectedDuration.value = duration
+watch(
+  () => props.duration,
+  duration => {
+    if (isDuration(duration) && duration !== selectedDuration.value) {
+      selectedDuration.value = duration
+    }
   }
-})
+)
 
 const hasData = computed(() => {
   if (!props.data?.length) return false
@@ -220,7 +258,7 @@ const hasData = computed(() => {
 })
 
 const xLabelFormat = computed(() =>
-  ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value) ? 'MM-dd HH:mm' : 'HH:mm',
+  ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value) ? 'MM-dd HH:mm' : 'HH:mm'
 )
 
 // Failure rate background bands
@@ -230,13 +268,13 @@ const AGGREGATION_INTERVALS: Record<string, number> = {
   '1h': 60000,
   '6h': 300000,
   '24h': 900000,
-  'today': 300000,
+  today: 300000,
   '7d': 3600000,
   '30d': 14400000,
   '90d': 43200000,
   '180d': 86400000,
   '365d': 172800000,
-  'thisyear': 43200000,
+  thisyear: 43200000
 }
 
 const getAggregationInterval = (duration: string): number => {
@@ -251,13 +289,14 @@ const firstNonEmptyTimestamp = computed(() => {
   props.data.forEach(keyData => {
     if (!keyData.dataPoints?.length) return
     keyData.dataPoints.forEach(dp => {
-      const hasVisibleData = selectedView.value === 'traffic'
-        ? dp.requestCount > 0
-        : selectedView.value === 'cost'
-          ? (dp.costUSD || 0) > 0
-          : selectedView.value === 'tokens'
-            ? dp.inputTokens > 0 || dp.outputTokens > 0
-            : dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
+      const hasVisibleData =
+        selectedView.value === 'traffic'
+          ? dp.requestCount > 0
+          : selectedView.value === 'cost'
+            ? (dp.costUSD || 0) > 0
+            : selectedView.value === 'tokens'
+              ? dp.inputTokens > 0 || dp.outputTokens > 0
+              : dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
       if (hasVisibleData) {
         const ts = new Date(dp.timestamp).getTime()
         if (ts < earliest) earliest = ts
@@ -274,7 +313,6 @@ const xaxisMin = computed(() => {
   const interval = getAggregationInterval(selectedDuration.value)
   return ts - interval
 })
-
 
 const getFailureOpacity = (failureRate: number): number => {
   const minOpacity = 0.03
@@ -305,7 +343,7 @@ const failureAnnotations = computed(() => {
   const rates = Array.from(timeMap.entries())
     .map(([timestamp, d]) => ({
       timestamp,
-      failureRate: d.totalRequests > 0 ? d.totalFailures / d.totalRequests : 0,
+      failureRate: d.totalRequests > 0 ? d.totalFailures / d.totalRequests : 0
     }))
     .sort((a, b) => a.timestamp - b.timestamp)
 
@@ -331,7 +369,7 @@ const failureAnnotations = computed(() => {
         opacity: getFailureOpacity(point.failureRate),
         borderColor: 'transparent',
         borderWidth: 0,
-        label: { text: '' },
+        label: { text: '' }
       }
     })
 })
@@ -395,7 +433,10 @@ function buildChartSeries(): ChartSeriesMeta[] {
 
   if (mode === 'traffic' || mode === 'cost') {
     return props.data
-      .filter(keyData => keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'cost' ? (dp.costUSD || 0) : dp.requestCount), 0) > 0)
+      .filter(
+        keyData =>
+          keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'cost' ? dp.costUSD || 0 : dp.requestCount), 0) > 0
+      )
       .map((keyData, index) => {
         const keyName = getDisplayName(keyData)
         return {
@@ -403,8 +444,8 @@ function buildChartSeries(): ChartSeriesMeta[] {
           color: getSeriesColor(keyData, index),
           data: keyData.dataPoints.map(dp => ({
             x: new Date(dp.timestamp).getTime(),
-            y: mode === 'cost' ? (dp.costUSD || 0) : dp.requestCount,
-          })),
+            y: mode === 'cost' ? dp.costUSD || 0 : dp.requestCount
+          }))
         }
       })
   }
@@ -416,8 +457,14 @@ function buildChartSeries(): ChartSeriesMeta[] {
   props.data.forEach((keyData, index) => {
     const keyName = getDisplayName(keyData)
     const color = getSeriesColor(keyData, index)
-    const inTotal = keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens), 0)
-    const outTotal = keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens), 0)
+    const inTotal = keyData.dataPoints.reduce(
+      (sum, dp) => sum + (mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens),
+      0
+    )
+    const outTotal = keyData.dataPoints.reduce(
+      (sum, dp) => sum + (mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens),
+      0
+    )
 
     if (inTotal > 0) {
       result.push({
@@ -426,8 +473,8 @@ function buildChartSeries(): ChartSeriesMeta[] {
         direction: 'in',
         data: keyData.dataPoints.map(dp => ({
           x: new Date(dp.timestamp).getTime(),
-          y: mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens,
-        })),
+          y: mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens
+        }))
       })
     }
 
@@ -438,8 +485,8 @@ function buildChartSeries(): ChartSeriesMeta[] {
         direction: 'out',
         data: keyData.dataPoints.map(dp => ({
           x: new Date(dp.timestamp).getTime(),
-          y: mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens,
-        })),
+          y: mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens
+        }))
       })
     }
   })
@@ -453,7 +500,7 @@ const chartSeries = computed(() => chartSeriesData.value.map(({ name, data }) =>
 // Helper: get dash array (solid for forward, dashed for reverse)
 function getDashArray(): number | number[] {
   if (selectedView.value === 'traffic' || selectedView.value === 'cost') return 0
-  const dashArray = chartSeriesData.value.map(series => series.direction === 'out' ? 5 : 0)
+  const dashArray = chartSeriesData.value.map(series => (series.direction === 'out' ? 5 : 0))
   return dashArray.length > 0 ? dashArray : 0
 }
 
@@ -470,10 +517,10 @@ function getYaxisConfig() {
     return {
       labels: {
         formatter: (val: number) => formatAxisValue(val, mode),
-        style: { fontSize: '11px', colors: textColor.value },
+        style: { fontSize: '11px', colors: textColor.value }
       },
       min: 0,
-      forceNiceScale: true,
+      forceNiceScale: true
     }
   }
 
@@ -484,10 +531,10 @@ function getYaxisConfig() {
     return {
       labels: {
         formatter: (val: number) => formatAxisValue(val, mode),
-        style: { fontSize: '11px', colors: textColor.value },
+        style: { fontSize: '11px', colors: textColor.value }
       },
       min: 0,
-      forceNiceScale: true,
+      forceNiceScale: true
     }
   }
 
@@ -497,11 +544,11 @@ function getYaxisConfig() {
       show: true,
       labels: {
         formatter: (val: number) => formatAxisValue(val, mode),
-        style: { fontSize: '11px', colors: textColor.value },
+        style: { fontSize: '11px', colors: textColor.value }
       },
       min: 0,
-      forceNiceScale: true,
-    },
+      forceNiceScale: true
+    }
   ]
 
   if (inNames[0] && outNames[0]) {
@@ -511,15 +558,17 @@ function getYaxisConfig() {
       show: true,
       labels: {
         formatter: (val: number) => formatAxisValue(val, mode),
-        style: { fontSize: '11px', colors: textColor.value },
+        style: { fontSize: '11px', colors: textColor.value }
       },
       min: 0,
-      forceNiceScale: true,
+      forceNiceScale: true
     })
   }
 
   inNames.slice(1).forEach(name => axes.push({ seriesName: name, show: false, min: 0, forceNiceScale: true }))
-  outNames.slice(inNames[0] ? 1 : 0).forEach(name => axes.push({ seriesName: name, show: false, min: 0, forceNiceScale: true }))
+  outNames
+    .slice(inNames[0] ? 1 : 0)
+    .forEach(name => axes.push({ seriesName: name, show: false, min: 0, forceNiceScale: true }))
 
   return axes
 }
@@ -535,13 +584,13 @@ const chartOptions = computed<ApexOptions>(() => {
       fontFamily: 'inherit',
       defaultLocale: 'en',
       stacked: selectedView.value === 'traffic' || selectedView.value === 'cost',
-      animations: { enabled: false },
+      animations: { enabled: false }
     },
     theme: { mode: isDark.value ? 'dark' : 'light' },
     colors: getChartColors(),
     fill: {
       type: 'gradient',
-      gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.08, stops: [0, 90, 100] },
+      gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.08, stops: [0, 90, 100] }
     },
     dataLabels: { enabled: false },
     stroke: { curve: 'smooth', width: 2, dashArray: getDashArray() },
@@ -552,16 +601,16 @@ const chartOptions = computed<ApexOptions>(() => {
       labels: {
         datetimeUTC: false,
         format: xLabelFormat.value,
-        style: { fontSize: '11px', colors: textColor.value },
+        style: { fontSize: '11px', colors: textColor.value }
       },
       axisBorder: { show: false },
-      axisTicks: { show: false },
+      axisTicks: { show: false }
     },
     yaxis: getYaxisConfig(),
     tooltip: {
       x: { format: 'MM-dd HH:mm' },
       y: { formatter: (val: number) => formatTooltipValue(val, selectedView.value) },
-      custom: selectedView.value === 'traffic' && keyCount > 1 ? buildTrafficTooltip : undefined,
+      custom: selectedView.value === 'traffic' && keyCount > 1 ? buildTrafficTooltip : undefined
     },
     annotations: { xaxis: failureAnnotations.value },
     legend: {
@@ -570,8 +619,8 @@ const chartOptions = computed<ApexOptions>(() => {
       horizontalAlign: 'right',
       fontSize: '11px',
       markers: { size: 4 },
-      labels: { colors: textColor.value },
-    },
+      labels: { colors: textColor.value }
+    }
   }
 })
 
@@ -585,7 +634,7 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
-    minute: '2-digit',
+    minute: '2-digit'
   })
 
   const interval = getAggregationInterval(selectedDuration.value)
@@ -616,9 +665,9 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
         (acc, dp) => ({
           success: acc.success + dp.successCount,
           failure: acc.failure + dp.failureCount,
-          total: acc.total + dp.requestCount,
+          total: acc.total + dp.requestCount
         }),
-        { success: 0, failure: 0, total: 0 },
+        { success: 0, failure: 0, total: 0 }
       )
 
       if (aggregated.total > 0) {
@@ -626,7 +675,7 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
           displayName: escapeHtml(getDisplayName(keyData)),
           total: aggregated.total,
           failure: aggregated.failure,
-          color: getSeriesColor(keyData, keyIndex),
+          color: getSeriesColor(keyData, keyIndex)
         })
         grandTotal += aggregated.total
         grandFailure += aggregated.failure

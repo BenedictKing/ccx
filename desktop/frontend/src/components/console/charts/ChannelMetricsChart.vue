@@ -20,23 +20,13 @@
       <!-- Request count area chart -->
       <div>
         <div class="text-xs text-muted-foreground font-medium mb-1">{{ t('chart.requests') }}</div>
-        <VueApexCharts
-          type="area"
-          height="120"
-          :options="requestCountOptions"
-          :series="requestCountSeries"
-        />
+        <VueApexCharts type="area" height="120" :options="requestCountOptions" :series="requestCountSeries" />
       </div>
 
       <!-- Success rate line chart -->
       <div>
         <div class="text-xs text-muted-foreground font-medium mb-1">{{ t('chart.successRate') }}</div>
-        <VueApexCharts
-          type="line"
-          height="120"
-          :options="successRateOptions"
-          :series="successRateSeries"
-        />
+        <VueApexCharts type="line" height="120" :options="successRateOptions" :series="successRateSeries" />
       </div>
     </div>
   </div>
@@ -60,8 +50,8 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
-    duration: '6h',
-  },
+    duration: '6h'
+  }
 )
 
 const { theme } = useTheme()
@@ -81,9 +71,7 @@ const hasData = computed(() => {
   return props.data.some(dp => dp.requestCount > 0)
 })
 
-const xLabelFormat = computed(() =>
-  props.duration === '7d' || props.duration === '30d' ? 'MM-dd HH:mm' : 'HH:mm',
-)
+const xLabelFormat = computed(() => (props.duration === '7d' || props.duration === '30d' ? 'MM-dd HH:mm' : 'HH:mm'))
 
 const baseChartOptions = computed<ApexOptions>(() => ({
   chart: {
@@ -92,28 +80,28 @@ const baseChartOptions = computed<ApexOptions>(() => ({
     background: 'transparent',
     fontFamily: 'inherit',
     defaultLocale: 'en',
-    sparkline: { enabled: false },
+    sparkline: { enabled: false }
   },
   theme: { mode: isDark.value ? 'dark' : 'light' },
   grid: {
     borderColor: gridBorder.value,
     strokeDashArray: 3,
-    padding: { left: 10, right: 10 },
+    padding: { left: 10, right: 10 }
   },
   xaxis: {
     type: 'datetime',
     labels: {
       datetimeUTC: false,
       format: xLabelFormat.value,
-      style: { fontSize: '10px', colors: textColor.value },
+      style: { fontSize: '10px', colors: textColor.value }
     },
     axisBorder: { show: false },
-    axisTicks: { show: false },
+    axisTicks: { show: false }
   },
   yaxis: { labels: { style: { fontSize: '10px', colors: textColor.value } } },
   tooltip: { x: { format: 'MM-dd HH:mm' } },
   legend: { show: false },
-  stroke: { curve: 'smooth', width: 2 },
+  stroke: { curve: 'smooth', width: 2 }
 }))
 
 const requestCountOptions = computed<ApexOptions>(() => ({
@@ -121,16 +109,16 @@ const requestCountOptions = computed<ApexOptions>(() => ({
   colors: [chartColor],
   fill: {
     type: 'gradient',
-    gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1, stops: [0, 90, 100] },
+    gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.1, stops: [0, 90, 100] }
   },
   yaxis: {
     min: 0,
     labels: {
       formatter: (val: number) => Math.round(val).toString(),
-      style: { fontSize: '10px', colors: textColor.value },
-    },
+      style: { fontSize: '10px', colors: textColor.value }
+    }
   },
-  dataLabels: { enabled: false },
+  dataLabels: { enabled: false }
 }))
 
 const successRateOptions = computed<ApexOptions>(() => ({
@@ -141,11 +129,11 @@ const successRateOptions = computed<ApexOptions>(() => ({
     max: 100,
     labels: {
       formatter: (val: number) => `${val.toFixed(0)}%`,
-      style: { fontSize: '10px', colors: textColor.value },
-    },
+      style: { fontSize: '10px', colors: textColor.value }
+    }
   },
   dataLabels: { enabled: false },
-  markers: { size: 2, hover: { size: 4 } },
+  markers: { size: 2, hover: { size: 4 } }
 }))
 
 const requestCountSeries = computed(() => {
@@ -155,9 +143,9 @@ const requestCountSeries = computed(() => {
       name: t('chart.requests'),
       data: props.data.map(dp => ({
         x: new Date(dp.timestamp).getTime(),
-        y: dp.requestCount,
-      })),
-    },
+        y: dp.requestCount
+      }))
+    }
   ]
 })
 
@@ -170,9 +158,9 @@ const successRateSeries = computed(() => {
         .filter(dp => dp.requestCount > 0)
         .map(dp => ({
           x: new Date(dp.timestamp).getTime(),
-          y: dp.successRate,
-        })),
-    },
+          y: dp.successRate
+        }))
+    }
   ]
 })
 </script>

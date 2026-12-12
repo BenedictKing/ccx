@@ -36,7 +36,7 @@ const { theme, setTheme } = useTheme()
 const themeOptions = computed(() => [
   { value: 'auto' as const, icon: Monitor, label: t('sidebar.themeAuto') },
   { value: 'dark' as const, icon: Moon, label: t('sidebar.themeDark') },
-  { value: 'light' as const, icon: Sun, label: t('sidebar.themeLight') },
+  { value: 'light' as const, icon: Sun, label: t('sidebar.themeLight') }
 ])
 
 const versionInfo = ref<VersionInfo | null>(null)
@@ -45,7 +45,8 @@ const canInstallInAppUpdate = computed(() => !!versionInfo.value?.supportsInAppU
 
 // Store 分发由 Store 接管更新通道，桌面端不应再展示 GitHub release 胶囊
 const showUpdateBadge = computed(
-  () => !isStoreDistribution.value && releaseInfo.value?.status === 'update-available' && !!releaseInfo.value?.releaseUrl
+  () =>
+    !isStoreDistribution.value && releaseInfo.value?.status === 'update-available' && !!releaseInfo.value?.releaseUrl
 )
 
 const handleOpenRelease = () => {
@@ -93,7 +94,7 @@ const menuItems = computed<MenuItem[]>(() => [
   { id: 'channels', label: t('nav.channels'), icon: Network, desc: t('nav.channelsDesc') },
   { id: 'subscriptions', label: t('nav.subscriptions'), icon: CreditCard, desc: t('nav.subscriptionsDesc') },
   { id: 'env', label: t('nav.env'), icon: Sliders, desc: t('nav.envDesc') },
-  { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, desc: t('nav.dashboardDesc') },
+  { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, desc: t('nav.dashboardDesc') }
 ])
 
 const primaryMenuItems = computed(() => menuItems.value.slice(0, 5))
@@ -129,7 +130,9 @@ const handleDaemonAction = async () => {
       <div class="flex items-center gap-2.5 mt-2.5">
         <!-- 引入全新设计的高能自旋转 AI 路由发光核心 Logo，上调尺寸到 32px 凸显精美细节 -->
         <Logo :size="32" />
-        <span class="text-sm font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-foreground to-muted-foreground">
+        <span
+          class="text-sm font-bold tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-foreground to-muted-foreground"
+        >
           CCX CONTROL
         </span>
       </div>
@@ -163,7 +166,9 @@ const handleDaemonAction = async () => {
           />
           <div class="flex flex-col min-w-0">
             <span class="text-sm font-medium leading-tight">{{ item.label }}</span>
-            <span class="text-[10px] text-muted-foreground mt-0.5 truncate group-hover:text-foreground transition-colors">
+            <span
+              class="text-[10px] text-muted-foreground mt-0.5 truncate group-hover:text-foreground transition-colors"
+            >
               {{ item.desc }}
             </span>
           </div>
@@ -198,7 +203,9 @@ const handleDaemonAction = async () => {
           />
           <div class="flex flex-col min-w-0">
             <span class="text-sm font-medium leading-tight">{{ item.label }}</span>
-            <span class="text-[10px] text-muted-foreground mt-0.5 truncate group-hover:text-foreground transition-colors">
+            <span
+              class="text-[10px] text-muted-foreground mt-0.5 truncate group-hover:text-foreground transition-colors"
+            >
               {{ item.desc }}
             </span>
           </div>
@@ -287,9 +294,7 @@ const handleDaemonAction = async () => {
                 :title="opt.label"
                 :class="[
                   'px-1.5 py-0.5 rounded transition-all duration-200 cursor-pointer',
-                  theme === opt.value
-                    ? 'bg-primary/15 text-primary'
-                    : 'text-muted-foreground hover:text-foreground'
+                  theme === opt.value ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:text-foreground'
                 ]"
               >
                 <component :is="opt.icon" class="w-2.5 h-2.5" />
@@ -317,7 +322,13 @@ const handleDaemonAction = async () => {
                     ? 'bg-secondary text-muted-foreground border-border'
                     : 'bg-secondary text-foreground border-border cursor-pointer hover:bg-card hover:border-primary/30 hover:text-primary'
                 ]"
-                :title="isStoreDistribution ? t('sidebar.versionHintStore') : showUpdateBadge ? '' : t('sidebar.versionClickCheck')"
+                :title="
+                  isStoreDistribution
+                    ? t('sidebar.versionHintStore')
+                    : showUpdateBadge
+                      ? ''
+                      : t('sidebar.versionClickCheck')
+                "
                 @click="handleVersionClick"
               >
                 <Loader2 v-if="isChecking" class="w-2.5 h-2.5 animate-spin" />

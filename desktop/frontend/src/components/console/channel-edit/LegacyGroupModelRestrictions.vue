@@ -32,7 +32,7 @@ async function restore(record: DisabledGroupModelInfo) {
     await adminApi.post(`/api/${props.channelKind}/channels/${props.channelId}/keys/group-model/restore`, {
       apiKey: record.key || undefined,
       quotaGroup: record.quotaGroup || undefined,
-      model: record.model,
+      model: record.model
     })
     localRestored.value = new Set([...localRestored.value, policyKey])
   } catch (cause) {
@@ -49,9 +49,15 @@ async function restore(record: DisabledGroupModelInfo) {
     <div class="text-[10px] font-medium text-amber-700 dark:text-amber-300">
       {{ t('channelCard.disabledGroupModels') }} ({{ visible.length }})
     </div>
-    <div v-for="record in visible" :key="groupModelPolicyKey(record)" class="flex items-center justify-between gap-2 text-xs">
+    <div
+      v-for="record in visible"
+      :key="groupModelPolicyKey(record)"
+      class="flex items-center justify-between gap-2 text-xs"
+    >
       <div class="flex min-w-0 items-center gap-1.5">
-        <span class="rounded bg-secondary px-1.5 py-0.5">{{ record.quotaGroup || t('channelCard.independentKey') }}</span>
+        <span class="rounded bg-secondary px-1.5 py-0.5">{{
+          record.quotaGroup || t('channelCard.independentKey')
+        }}</span>
         <code v-if="!record.quotaGroup && record.key" class="text-muted-foreground">{{ maskApiKey(record.key) }}</code>
         <span class="font-medium">{{ record.model }}</span>
       </div>

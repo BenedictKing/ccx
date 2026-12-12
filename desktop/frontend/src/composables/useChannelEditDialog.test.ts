@@ -9,17 +9,17 @@ vi.mock('@/composables/useConsoleChannels', () => ({
     saveChannel,
     restoreApiKey: vi.fn(),
     removeApiKey: vi.fn(),
-    channelsByType: { value: {} },
-  }),
+    channelsByType: { value: {} }
+  })
 }))
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string) => key })
 }))
 vi.mock('@/composables/useAdminApi', () => ({
-  useAdminApi: () => ({ get: vi.fn().mockResolvedValue({}), post: vi.fn().mockResolvedValue({}) }),
+  useAdminApi: () => ({ get: vi.fn().mockResolvedValue({}), post: vi.fn().mockResolvedValue({}) })
 }))
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
-  GetAdminAccessKey: async () => 'test-key',
+  GetAdminAccessKey: async () => 'test-key'
 }))
 
 const { useChannelEditDialog } = await import('./useChannelEditDialog')
@@ -32,19 +32,21 @@ const channel: Channel = {
   baseUrl: 'https://example.test',
   apiKeys: ['sk-a'],
   defaultCapability: { contextWindowTokens: 200000 },
-  allowUnknownContext: true,
+  allowUnknownContext: true
 } as Channel
 
 function mountDialog(props: { channel: Channel | null }) {
   let dialog!: ReturnType<typeof useChannelEditDialog>
   const emit = vi.fn()
   const root = document.createElement('div')
-  const app = createApp(defineComponent({
-    setup() {
-      dialog = useChannelEditDialog({ channel: props.channel, channelType: 'messages' }, emit)
-      return () => h('div')
-    },
-  }))
+  const app = createApp(
+    defineComponent({
+      setup() {
+        dialog = useChannelEditDialog({ channel: props.channel, channelType: 'messages' }, emit)
+        return () => h('div')
+      }
+    })
+  )
   app.mount(root)
   return { dialog, emit, unmount: () => app.unmount() }
 }
@@ -58,7 +60,11 @@ describe('useChannelEditDialog 提交', () => {
 
   it('保存在途时重复触发只发出一次保存，失败后可重试', async () => {
     let fail!: (error: Error) => void
-    saveChannel.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject }))
+    saveChannel.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject
+      })
+    )
     const { dialog, unmount } = mountDialog({ channel })
     cleanup = unmount
     await nextTick()

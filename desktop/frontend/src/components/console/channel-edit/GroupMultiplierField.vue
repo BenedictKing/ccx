@@ -30,17 +30,21 @@ const api = useAdminApi()
 
 // 站点公示充值价格只作参考：展示并提供一键采用，不自动写入渠道。
 const siteRechargePrice = ref<number | null>(null)
-watch(() => props.siteAccountUid, async uid => {
-  siteRechargePrice.value = null
-  if (!uid) return
-  try {
-    const { accounts } = await api.get<{ accounts: SiteAccount[] }>('/api/siteaccess/accounts')
-    if (props.siteAccountUid !== uid) return
-    siteRechargePrice.value = accounts.find(account => account.uid === uid)?.siteRechargePrice ?? null
-  } catch {
-    // 参考值读取失败不影响渠道编辑。
-  }
-}, { immediate: true })
+watch(
+  () => props.siteAccountUid,
+  async uid => {
+    siteRechargePrice.value = null
+    if (!uid) return
+    try {
+      const { accounts } = await api.get<{ accounts: SiteAccount[] }>('/api/siteaccess/accounts')
+      if (props.siteAccountUid !== uid) return
+      siteRechargePrice.value = accounts.find(account => account.uid === uid)?.siteRechargePrice ?? null
+    } catch {
+      // 参考值读取失败不影响渠道编辑。
+    }
+  },
+  { immediate: true }
+)
 
 function toOptionalNumber(value: string | number | undefined) {
   return value == null || value === '' ? null : Number(value)
@@ -52,7 +56,10 @@ function toOptionalNumber(value: string | number | undefined) {
   <div class="space-y-1.5">
     <div class="flex items-center gap-2">
       <Label class="text-xs font-semibold text-muted-foreground">{{ t('channelEditor.auth.groupMultiplier') }}</Label>
-      <span v-if="siteGroup" class="rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[10px] font-semibold">
+      <span
+        v-if="siteGroup"
+        class="rounded-full border border-border bg-secondary/60 px-2 py-0.5 text-[10px] font-semibold"
+      >
         {{ t('channelEditor.group.siteGroup') }}: {{ siteGroup }}
       </span>
     </div>
@@ -72,7 +79,9 @@ function toOptionalNumber(value: string | number | undefined) {
       {{ t('channelEditor.group.splitHint') }}
     </p>
 
-    <Label class="block pt-1 text-xs font-semibold text-muted-foreground">{{ t('channelEditor.auth.rechargeRate') }}</Label>
+    <Label class="block pt-1 text-xs font-semibold text-muted-foreground">{{
+      t('channelEditor.auth.rechargeRate')
+    }}</Label>
     <Input
       :model-value="rechargeRate ?? ''"
       :placeholder="String(DEFAULT_RECHARGE_RATE)"

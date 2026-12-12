@@ -12,7 +12,7 @@ const diagnosticMessageKeyMap: Record<string, Parameters<ReturnType<typeof useLa
   'codex.plugin_missing_bearer': 'agent.codexDiagnosticCodePluginMissingBearer',
   'codex.legacy_incomplete': 'agent.codexDiagnosticCodeLegacyIncomplete',
   'codex.config_polluted': 'agent.codexDiagnosticCodeConfigPolluted',
-  'codex.auth_unreadable': 'agent.codexDiagnosticCodeAuthUnreadable',
+  'codex.auth_unreadable': 'agent.codexDiagnosticCodeAuthUnreadable'
 }
 
 // 模块级共享状态：同一页面内多次使用 composable 时复用排障缓存。
@@ -37,7 +37,9 @@ export function useResponsesDiagnostics() {
   const codexUsesLocalGateway = computed(() => codexStatus.value?.provider === 'ccx')
 
   async function refreshRecentFailedLogs() {
-    const activeChannels = responsesChannels.value.filter(channel => channel.status === 'active' || channel.status === '' || channel.status === undefined)
+    const activeChannels = responsesChannels.value.filter(
+      channel => channel.status === 'active' || channel.status === '' || channel.status === undefined
+    )
     if (activeChannels.length === 0) {
       recentFailedLogs.value = []
       recentFailedLogsLoaded.value = true
@@ -47,16 +49,18 @@ export function useResponsesDiagnostics() {
 
     try {
       const logResults = await Promise.all(
-        activeChannels.map(async (channel) => {
+        activeChannels.map(async channel => {
           const response = await api.get<ChannelLogsResponse>(`/api/responses/channels/${channel.index}/logs`)
           return Array.isArray(response.logs) ? response.logs : []
-        }),
+        })
       )
       recentFailedLogs.value = logResults
         .flat()
-        .filter((log) => {
+        .filter(log => {
           const status = String(log.status || '').toLowerCase()
-          const errorInfo = String(log.errorInfo || '').toLowerCase().trim()
+          const errorInfo = String(log.errorInfo || '')
+            .toLowerCase()
+            .trim()
           const isClientCancelled = status === 'cancelled' || status === 'canceled' || errorInfo === 'client canceled'
           if (isClientCancelled) return false
 
@@ -141,7 +145,7 @@ export function useResponsesDiagnostics() {
 
   // 磁盘上实际的模式：plugin 或 quick（新式 openai_base_url 的 status.mode 为空串，视为 quick）
   const currentCodexMode = computed<'quick' | 'plugin'>(() =>
-    codexStatus.value?.mode === 'plugin' ? 'plugin' : 'quick',
+    codexStatus.value?.mode === 'plugin' ? 'plugin' : 'quick'
   )
 
   // 模式不一致：磁盘配置和 UI 选择的模式不匹配
@@ -150,13 +154,18 @@ export function useResponsesDiagnostics() {
     if (!status) return false
     // 仅当 provider 是 CCX 或支持模式切换的第三方时检查
     const provider = status.provider
-    const hasMode = provider === 'ccx' || provider === 'dashscope'
-      || provider === 'opencode-zen' || provider === 'opencode-go' || provider === 'xfyun'
+    const hasMode =
+      provider === 'ccx' ||
+      provider === 'dashscope' ||
+      provider === 'opencode-zen' ||
+      provider === 'opencode-go' ||
+      provider === 'xfyun'
     if (!hasMode) return false
     return currentCodexMode.value !== codexMode.value
   })
 
-  const modeLabel = (mode: 'quick' | 'plugin') => mode === 'plugin' ? t('agent.codexPluginMode') : t('agent.codexQuickMode')
+  const modeLabel = (mode: 'quick' | 'plugin') =>
+    mode === 'plugin' ? t('agent.codexPluginMode') : t('agent.codexQuickMode')
 
   const codexDiagnosticSeverity = computed<'ok' | 'warn'>(() => {
     const current = codexStatus.value
@@ -172,7 +181,7 @@ export function useResponsesDiagnostics() {
     if (codexModeMismatch.value) {
       return t('agent.codexDiagnosticCodeModeMismatch', {
         currentMode: modeLabel(currentCodexMode.value),
-        targetMode: modeLabel(codexMode.value),
+        targetMode: modeLabel(codexMode.value)
       })
     }
     if (current.configConsistent === false) {
@@ -201,7 +210,12 @@ export function useResponsesDiagnostics() {
   })
 
   const responsesChannelDiagnosticVisible = computed(() => {
-    return codexTroubleshootingRequested.value && codexUsesLocalGateway.value && status.value.running && responsesChannelsLoaded.value
+    return (
+      codexTroubleshootingRequested.value &&
+      codexUsesLocalGateway.value &&
+      status.value.running &&
+      responsesChannelsLoaded.value
+    )
   })
 
   const responsesMetricByIndex = (index: number) => responsesMetrics.value.find(metric => metric.channelIndex === index)
@@ -215,17 +229,23 @@ export function useResponsesDiagnostics() {
       return t('agent.responsesDiagnosticNoChannel')
     }
 
-    const activeChannels = channels.filter(channel => channel.status === 'active' || channel.status === '' || channel.status === undefined)
+    const activeChannels = channels.filter(
+      channel => channel.status === 'active' || channel.status === '' || channel.status === undefined
+    )
     if (activeChannels.length === 0) {
       return t('agent.responsesDiagnosticAllDisabled')
     }
 
-    const channelsWithoutKeys = activeChannels.filter(channel => !Array.isArray(channel.apiKeys) || channel.apiKeys.length === 0)
+    const channelsWithoutKeys = activeChannels.filter(
+      channel => !Array.isArray(channel.apiKeys) || channel.apiKeys.length === 0
+    )
     if (channelsWithoutKeys.length === activeChannels.length) {
       return t('agent.responsesDiagnosticNoApiKeys')
     }
 
-    const circuitOpenChannels = activeChannels.filter(channel => responsesMetricByIndex(channel.index)?.circuitState === 'open')
+    const circuitOpenChannels = activeChannels.filter(
+      channel => responsesMetricByIndex(channel.index)?.circuitState === 'open'
+    )
     if (circuitOpenChannels.length === activeChannels.length && activeChannels.length > 0) {
       return t('agent.responsesDiagnosticCircuitOpen')
     }
@@ -240,10 +260,16 @@ export function useResponsesDiagnostics() {
     const channels = responsesChannels.value
     if (channels.length === 0) return 'warn'
 
-    const activeChannels = channels.filter(channel => channel.status === 'active' || channel.status === '' || channel.status === undefined)
+    const activeChannels = channels.filter(
+      channel => channel.status === 'active' || channel.status === '' || channel.status === undefined
+    )
     if (activeChannels.length === 0) return 'warn'
     if (activeChannels.every(channel => !Array.isArray(channel.apiKeys) || channel.apiKeys.length === 0)) return 'warn'
-    if (activeChannels.length > 0 && activeChannels.every(channel => responsesMetricByIndex(channel.index)?.circuitState === 'open')) return 'warn'
+    if (
+      activeChannels.length > 0 &&
+      activeChannels.every(channel => responsesMetricByIndex(channel.index)?.circuitState === 'open')
+    )
+      return 'warn'
 
     return 'ok'
   })
@@ -257,7 +283,9 @@ export function useResponsesDiagnostics() {
       return [t('agent.responsesDiagnosticSuggestedCreate')]
     }
 
-    const activeChannels = channels.filter(channel => channel.status === 'active' || channel.status === '' || channel.status === undefined)
+    const activeChannels = channels.filter(
+      channel => channel.status === 'active' || channel.status === '' || channel.status === undefined
+    )
     if (activeChannels.length === 0) {
       return [t('agent.responsesDiagnosticSuggestedEnable')]
     }
@@ -266,7 +294,10 @@ export function useResponsesDiagnostics() {
       return [t('agent.responsesDiagnosticSuggestedAddKey')]
     }
 
-    if (activeChannels.length > 0 && activeChannels.every(channel => responsesMetricByIndex(channel.index)?.circuitState === 'open')) {
+    if (
+      activeChannels.length > 0 &&
+      activeChannels.every(channel => responsesMetricByIndex(channel.index)?.circuitState === 'open')
+    ) {
       return [t('agent.responsesDiagnosticSuggestedResume')]
     }
 
@@ -274,10 +305,12 @@ export function useResponsesDiagnostics() {
   })
 
   const recentFailedLogsDiagnosticVisible = computed(() => {
-    return codexTroubleshootingRequested.value
-      && codexUsesLocalGateway.value
-      && status.value.running
-      && recentFailedLogsLoaded.value
+    return (
+      codexTroubleshootingRequested.value &&
+      codexUsesLocalGateway.value &&
+      status.value.running &&
+      recentFailedLogsLoaded.value
+    )
   })
 
   const recentFailedLogsDiagnosticSummary = computed(() => {
@@ -352,6 +385,6 @@ export function useResponsesDiagnostics() {
     recentFailedLogsDiagnosticSummary,
     recentFailedLogsDiagnosticSuggestions,
     codexTroubleshootingLoading,
-    runCodexTroubleshooting,
+    runCodexTroubleshooting
   }
 }

@@ -1,7 +1,17 @@
 export type EnvEntry =
   | { type: 'empty'; raw: string }
   | { type: 'comment'; raw: string }
-  | { type: 'pair'; raw: string; key: string; value: string; exportPrefix: boolean; quote: 'none' | 'single' | 'double'; inlineComment: string; prefix: string; separator: string }
+  | {
+      type: 'pair'
+      raw: string
+      key: string
+      value: string
+      exportPrefix: boolean
+      quote: 'none' | 'single' | 'double'
+      inlineComment: string
+      prefix: string
+      separator: string
+    }
   | { type: 'raw'; raw: string }
 
 // 与后端进程加载 .env（godotenv）及 Desktop Go 端 envfile.Parse 一致：键值可用 = 或 : 分隔，
@@ -18,7 +28,7 @@ export function parseEnvFile(content: string): EnvEntry[] {
     lines.pop()
   }
 
-  return lines.map((line) => {
+  return lines.map(line => {
     if (line.trim() === '') return { type: 'empty', raw: line }
     if (line.trimStart().startsWith('#')) return { type: 'comment', raw: line }
 
@@ -35,7 +45,7 @@ export function parseEnvFile(content: string): EnvEntry[] {
       value: parseEnvValue(valuePart),
       exportPrefix: Boolean(match[2]),
       quote: detectQuote(valuePart),
-      inlineComment,
+      inlineComment
     }
   })
 }
@@ -52,10 +62,10 @@ export function serializeEnvFile(
   entries: EnvEntry[],
   values: Record<string, string>,
   supportedKeys: string[],
-  newline = '\n',
+  newline = '\n'
 ) {
   const remainingKeys = new Set(supportedKeys)
-  const lines = entries.map((entry) => {
+  const lines = entries.map(entry => {
     if (entry.type !== 'pair' || !(entry.key in values)) return entry.raw
 
     remainingKeys.delete(entry.key)
@@ -64,8 +74,8 @@ export function serializeEnvFile(
   })
 
   const additions = supportedKeys
-    .filter((key) => remainingKeys.has(key))
-    .map((key) => `${key}=${formatEnvValue(values[key] ?? '')}`)
+    .filter(key => remainingKeys.has(key))
+    .map(key => `${key}=${formatEnvValue(values[key] ?? '')}`)
 
   if (additions.length > 0) {
     if (lines.length > 0 && lines[lines.length - 1].trim() !== '') {
@@ -115,7 +125,7 @@ function splitInlineComment(rawValue: string) {
       }
       return {
         valuePart: rawValue.slice(0, commentStart),
-        inlineComment: rawValue.slice(commentStart),
+        inlineComment: rawValue.slice(commentStart)
       }
     }
   }

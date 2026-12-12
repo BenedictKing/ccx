@@ -5,15 +5,20 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import type { Channel, ChannelMetrics } from '@/services/admin-api'
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string) => key })
 }))
 vi.mock('@/lib/external-link', () => ({ openExternalLink: vi.fn() }))
 vi.mock('./ActivityChart.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div') }),
+  default: defineComponent({ setup: () => () => h('div') })
 }))
 // 下拉菜单依赖 reka-ui 弹层，这里展开为普通容器，便于断言菜单项是否渲染。
 vi.mock('@/components/ui/dropdown-menu', () => {
-  const passthrough = defineComponent({ setup: (_props, { slots }) => () => h('div', slots.default?.()) })
+  const passthrough = defineComponent({
+    setup:
+      (_props, { slots }) =>
+      () =>
+        h('div', slots.default?.())
+  })
   return {
     DropdownMenu: passthrough,
     DropdownMenuContent: passthrough,
@@ -21,7 +26,7 @@ vi.mock('@/components/ui/dropdown-menu', () => {
     DropdownMenuItem: passthrough,
     DropdownMenuLabel: passthrough,
     DropdownMenuSeparator: passthrough,
-    DropdownMenuTrigger: passthrough,
+    DropdownMenuTrigger: passthrough
   }
 })
 
@@ -32,7 +37,7 @@ const channel = {
   serviceType: 'openai',
   baseUrl: 'https://example.test',
   apiKeys: ['sk-a'],
-  status: 'active',
+  status: 'active'
 } as Channel
 
 let cleanup: (() => void) | undefined
@@ -44,9 +49,11 @@ afterEach(() => {
 async function render(metrics?: Partial<ChannelMetrics>, status: Channel['status'] = 'active') {
   const root = document.createElement('div')
   document.body.append(root)
-  const app = createApp(() => h(TooltipProvider, null, {
-    default: () => h(ChannelCard, { channel: { ...channel, status }, metrics: metrics as ChannelMetrics | undefined }),
-  }))
+  const app = createApp(() =>
+    h(TooltipProvider, null, {
+      default: () => h(ChannelCard, { channel: { ...channel, status }, metrics: metrics as ChannelMetrics | undefined })
+    })
+  )
   app.mount(root)
   cleanup = () => {
     app.unmount()
@@ -80,7 +87,7 @@ describe('ChannelCard 熔断状态', () => {
 
   it.each([
     ['closed', { circuitState: 'closed' as const }],
-    ['无指标', undefined],
+    ['无指标', undefined]
   ])('%s 时不显示熔断徽标，按渠道人工状态显示', async (_name, metrics) => {
     const normal = await render(metrics)
     expect(badge(normal)).toBeNull()

@@ -54,46 +54,50 @@ const emit = defineEmits<{
   'update:visionFallbackModel': [value: string]
   'update:visionFallbackReasoningEffort': [value: ReasoningEffort | '']
   'update:supportedModelsText': [value: string]
-  'addModelMappingRow': []
-  'removeModelMappingRow': [id: number]
-  'updateMappingRow': [id: number, field: keyof ModelMappingRow, value: any]
-  'syncUpstreamModels': []
-  'applyPreset': [name: string]
-  'showTargetDropdown': [inputId: string, currentValue: string]
-  'hideTargetDropdown': []
-  'selectTargetModel': [inputId: string, model: string]
-  'handleTargetFocus': []
+  addModelMappingRow: []
+  removeModelMappingRow: [id: number]
+  updateMappingRow: [id: number, field: keyof ModelMappingRow, value: any]
+  syncUpstreamModels: []
+  applyPreset: [name: string]
+  showTargetDropdown: [inputId: string, currentValue: string]
+  hideTargetDropdown: []
+  selectTargetModel: [inputId: string, model: string]
+  handleTargetFocus: []
   'target-edit-start': []
   'target-edit-end': []
-  'appendSupportedModelFilter': [filter: string]
-  'showSourceDropdown': [inputId: string, currentValue: string]
-  'hideSourceDropdown': []
-  'selectSourceModel': [inputId: string, model: string]
+  appendSupportedModelFilter: [filter: string]
+  showSourceDropdown: [inputId: string, currentValue: string]
+  hideSourceDropdown: []
+  selectSourceModel: [inputId: string, model: string]
 }>()
 
 const { t } = useLanguage()
 
 const hasNoVisionRows = computed(() => props.modelMappingRows.some(row => row.noVision && row.target.trim()))
 const isSupportedModelSelected = (filter: string) => props.selectedSupportedModelSet.has(filter)
-const stableInputFocusClass = 'focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-primary/60 focus-visible:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.2)]'
+const stableInputFocusClass =
+  'focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-primary/60 focus-visible:shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.2)]'
 const isSameModel = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 const sourceDropdownRef = ref<HTMLDivElement | null>(null)
 const targetDropdownRefs = ref<Record<string, HTMLDivElement | null>>({})
 
 // 当源模型下拉列表打开时，自动滚动到选中项
-watch(() => props.showSourceSuggestions && props.activeSourceInputId === 'new-source', (isOpen) => {
-  if (isOpen && props.newModelMapping.source) {
-    nextTick(() => {
-      const container = sourceDropdownRef.value
-      if (!container) return
-      const selectedButton = container.querySelector('[data-selected="true"]') as HTMLElement
-      if (selectedButton) {
-        selectedButton.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      }
-    })
+watch(
+  () => props.showSourceSuggestions && props.activeSourceInputId === 'new-source',
+  isOpen => {
+    if (isOpen && props.newModelMapping.source) {
+      nextTick(() => {
+        const container = sourceDropdownRef.value
+        if (!container) return
+        const selectedButton = container.querySelector('[data-selected="true"]') as HTMLElement
+        if (selectedButton) {
+          selectedButton.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        }
+      })
+    }
   }
-})
+)
 
 function setTargetDropdownRef(inputId: string, el: Element | ComponentPublicInstance | null) {
   const element = el instanceof Element ? el : el?.$el
@@ -101,15 +105,18 @@ function setTargetDropdownRef(inputId: string, el: Element | ComponentPublicInst
 }
 
 // 当目标模型下拉列表打开时，按当前输入框自动滚动到选中项。
-watch(() => props.showTargetSuggestions && props.activeTargetInputId, (inputId) => {
-  if (!inputId) return
-  nextTick(() => {
-    const container = targetDropdownRefs.value[inputId]
-    if (!container) return
-    const selectedButton = container.querySelector('[data-selected="true"]') as HTMLElement | null
-    selectedButton?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  })
-})
+watch(
+  () => props.showTargetSuggestions && props.activeTargetInputId,
+  inputId => {
+    if (!inputId) return
+    nextTick(() => {
+      const container = targetDropdownRefs.value[inputId]
+      if (!container) return
+      const selectedButton = container.querySelector('[data-selected="true"]') as HTMLElement | null
+      selectedButton?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }
+)
 
 function toSelectValue(effort: ReasoningEffort | ''): string {
   return effort === '' ? props.DEFAULT_SELECT_VALUE : effort
@@ -121,7 +128,9 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl border border-primary/20 bg-gradient-to-b from-primary/[0.02] to-transparent p-5 shadow-sm">
+  <section
+    class="space-y-4 rounded-xl border border-primary/20 bg-gradient-to-b from-primary/[0.02] to-transparent p-5 shadow-sm"
+  >
     <div class="border-b border-border/40 pb-2">
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-3">
@@ -129,7 +138,9 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
             <ArrowLeftRight class="h-4 w-4 text-primary" />
             {{ t('channelEditor.mapping.redirect.title') }}
           </h4>
-          <span class="shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+          <span
+            class="shrink-0 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary"
+          >
             {{ t('addChannel.autoConvertModelNames') }}
           </span>
         </div>
@@ -143,7 +154,12 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
     </div>
 
     <div
-      v-if="showModelMappingPresets || showMessagesOpenAIChannelPresets || showClaudeChannelPresets || showCodexResponsesPresets"
+      v-if="
+        showModelMappingPresets ||
+        showMessagesOpenAIChannelPresets ||
+        showClaudeChannelPresets ||
+        showCodexResponsesPresets
+      "
       class="flex flex-wrap items-center gap-1.5"
     >
       <div class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
@@ -193,7 +209,9 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
 
     <!-- 已有映射列表 -->
     <div v-if="modelMappingRows.length" class="space-y-2.5">
-      <div class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 px-1">
+      <div
+        class="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60 px-1"
+      >
         <span>{{ t('channelEditor.mapping.configured.label') }}</span>
         <span class="rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 font-mono text-primary">
           {{ modelMappingRows.length }}
@@ -207,7 +225,9 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
           class="group grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border border-border/60 bg-background/50 p-2 shadow-2xs transition-all hover:border-primary/30 hover:bg-background/80"
         >
           <!-- SOURCE -->
-          <div class="min-w-0 rounded-lg border border-border/50 bg-muted/40 px-3 py-1.5 h-10 flex flex-col justify-center">
+          <div
+            class="min-w-0 rounded-lg border border-border/50 bg-muted/40 px-3 py-1.5 h-10 flex flex-col justify-center"
+          >
             <span class="text-[8px] font-bold tracking-wider text-muted-foreground/50 leading-none">SOURCE</span>
             <span class="truncate font-mono text-xs font-semibold text-foreground mt-0.5" :title="row.source">
               {{ row.source }}
@@ -216,7 +236,9 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
 
           <!-- Arrow -->
           <div class="flex justify-center">
-            <span class="flex size-7 items-center justify-center rounded-full border border-primary/10 bg-primary/5 text-primary/70 transition-colors group-hover:border-primary/30 group-hover:bg-primary/10">
+            <span
+              class="flex size-7 items-center justify-center rounded-full border border-primary/10 bg-primary/5 text-primary/70 transition-colors group-hover:border-primary/30 group-hover:bg-primary/10"
+            >
               <ArrowRight class="h-3.5 w-3.5" />
             </span>
           </div>
@@ -228,11 +250,22 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
               :model-value="row.target"
               :class="[
                 'h-8 w-full rounded-lg border border-border/70 bg-background px-2.5 font-mono text-xs outline-none transition-colors',
-                stableInputFocusClass,
+                stableInputFocusClass
               ]"
               placeholder="target-model"
-              @update:model-value="(val) => { emit('updateMappingRow', row.id, 'target', val as string); emit('showTargetDropdown', `row-${index}`, val as string) }"
-              @focus="emit('target-edit-start'); emit('handleTargetFocus'); emit('showTargetDropdown', `row-${index}`, row.target)"
+              @update:model-value="
+                val => {
+                  emit('updateMappingRow', row.id, 'target', val as string)
+                  emit('showTargetDropdown', `row-${index}`, val as string)
+                }
+              "
+              @focus="
+                () => {
+                  emit('target-edit-start')
+                  emit('handleTargetFocus')
+                  emit('showTargetDropdown', `row-${index}`, row.target)
+                }
+              "
               @blur="emit('hideTargetDropdown')"
             />
             <div
@@ -256,12 +289,16 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
 
           <!-- VERBOSITY (Reasoning) -->
           <div v-if="supportsReasoningMappingOptions" class="space-y-0.5">
-            <span class="text-[8px] font-bold tracking-wider text-muted-foreground/50 block pl-1">{{ t('channelEditor.mapping.reasoningEffort.label') }}</span>
+            <span class="text-[8px] font-bold tracking-wider text-muted-foreground/50 block pl-1">{{
+              t('channelEditor.mapping.reasoningEffort.label')
+            }}</span>
             <Select
               :model-value="toSelectValue(row.reasoning)"
-              @update:model-value="(val) => emit('updateMappingRow', row.id, 'reasoning', fromSelectValue(val as string))"
+              @update:model-value="val => emit('updateMappingRow', row.id, 'reasoning', fromSelectValue(val as string))"
             >
-              <SelectTrigger class="h-8 rounded-lg border border-border/70 bg-background/60 px-2.5 text-xs text-muted-foreground hover:text-foreground">
+              <SelectTrigger
+                class="h-8 rounded-lg border border-border/70 bg-background/60 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -310,8 +347,19 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
               :model-value="visionFallbackModel"
               :class="['h-9 w-full font-mono text-xs', stableInputFocusClass]"
               :placeholder="t('addChannel.visionFallbackPlaceholder')"
-              @update:model-value="(val) => { emit('update:visionFallbackModel', val as string); emit('showTargetDropdown', 'vision-fallback', val as string) }"
-              @focus="emit('target-edit-start'); emit('handleTargetFocus'); emit('showTargetDropdown', 'vision-fallback', visionFallbackModel)"
+              @update:model-value="
+                val => {
+                  emit('update:visionFallbackModel', val as string)
+                  emit('showTargetDropdown', 'vision-fallback', val as string)
+                }
+              "
+              @focus="
+                () => {
+                  emit('target-edit-start')
+                  emit('handleTargetFocus')
+                  emit('showTargetDropdown', 'vision-fallback', visionFallbackModel)
+                }
+              "
               @blur="emit('hideTargetDropdown')"
             />
             <div
@@ -326,7 +374,12 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
                 :data-selected="isSameModel(model, visionFallbackModel)"
                 class="flex w-full items-center rounded-md px-2 py-1.5 text-left font-mono text-xs text-popover-foreground hover:bg-accent hover:text-accent-foreground"
                 :class="isSameModel(model, visionFallbackModel) ? 'bg-primary/10 text-primary' : ''"
-                @mousedown.prevent="emit('update:visionFallbackModel', model); emit('hideTargetDropdown')"
+                @mousedown.prevent="
+                  () => {
+                    emit('update:visionFallbackModel', model)
+                    emit('hideTargetDropdown')
+                  }
+                "
               >
                 {{ model }}
               </button>
@@ -339,9 +392,11 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
           </Label>
           <Select
             :model-value="toSelectValue(visionFallbackReasoningEffort)"
-            @update:model-value="(val) => emit('update:visionFallbackReasoningEffort', fromSelectValue(val as string))"
+            @update:model-value="val => emit('update:visionFallbackReasoningEffort', fromSelectValue(val as string))"
           >
-            <SelectTrigger class="h-9 rounded-lg border border-border/70 bg-background/60 px-3 text-xs text-muted-foreground">
+            <SelectTrigger
+              class="h-9 rounded-lg border border-border/70 bg-background/60 px-3 text-xs text-muted-foreground"
+            >
               <SelectValue :placeholder="t('channelEditor.compat.selectDefault')" />
             </SelectTrigger>
             <SelectContent>
@@ -367,11 +422,21 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
             :model-value="newModelMapping.source"
             :class="[
               'h-9 w-full rounded-lg border border-primary/20 bg-background px-3 font-mono text-xs outline-none transition-colors',
-              stableInputFocusClass,
+              stableInputFocusClass
             ]"
             :placeholder="t('channelEditor.mapping.source.placeholder')"
-            @update:model-value="(val) => { emit('update:newModelMapping', { source: val as string }); emit('showSourceDropdown', 'new-source', val as string) }"
-            @focus="emit('syncUpstreamModels'); emit('showSourceDropdown', 'new-source', newModelMapping.source)"
+            @update:model-value="
+              val => {
+                emit('update:newModelMapping', { source: val as string })
+                emit('showSourceDropdown', 'new-source', val as string)
+              }
+            "
+            @focus="
+              () => {
+                emit('syncUpstreamModels')
+                emit('showSourceDropdown', 'new-source', newModelMapping.source)
+              }
+            "
             @blur="emit('hideSourceDropdown')"
           />
           <div
@@ -403,11 +468,22 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
             :model-value="newModelMapping.target"
             :class="[
               'h-9 w-full rounded-lg border border-primary/20 bg-background px-3 font-mono text-xs outline-none transition-colors',
-              stableInputFocusClass,
+              stableInputFocusClass
             ]"
             :placeholder="targetModelPlaceholder"
-            @update:model-value="(val) => { emit('update:newModelMapping', { target: val as string }); emit('showTargetDropdown', 'new', val as string) }"
-            @focus="emit('target-edit-start'); emit('handleTargetFocus'); emit('showTargetDropdown', 'new', newModelMapping.target)"
+            @update:model-value="
+              val => {
+                emit('update:newModelMapping', { target: val as string })
+                emit('showTargetDropdown', 'new', val as string)
+              }
+            "
+            @focus="
+              () => {
+                emit('target-edit-start')
+                emit('handleTargetFocus')
+                emit('showTargetDropdown', 'new', newModelMapping.target)
+              }
+            "
             @blur="emit('hideTargetDropdown')"
           />
           <div
@@ -434,9 +510,13 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
           </Label>
           <Select
             :model-value="toSelectValue(newModelMapping.reasoning)"
-            @update:model-value="(val) => emit('update:newModelMapping', { reasoning: fromSelectValue(val as string) as any })"
+            @update:model-value="
+              val => emit('update:newModelMapping', { reasoning: fromSelectValue(val as string) as any })
+            "
           >
-            <SelectTrigger class="h-9 rounded-lg border border-primary/20 bg-background px-3 text-xs text-muted-foreground">
+            <SelectTrigger
+              class="h-9 rounded-lg border border-primary/20 bg-background px-3 text-xs text-muted-foreground"
+            >
               <SelectValue :placeholder="t('channelEditor.compat.selectDefault')" />
             </SelectTrigger>
             <SelectContent>
@@ -475,7 +555,7 @@ function fromSelectValue(value: string): ReasoningEffort | '' {
         :placeholder="t('addChannel.supportedModelsPlaceholder')"
         class="w-full min-h-[64px] font-mono text-xs"
         :class="supportedModelsError ? 'border-destructive/40 focus-visible:ring-destructive/20' : ''"
-        @update:model-value="(val) => emit('update:supportedModelsText', val as string)"
+        @update:model-value="val => emit('update:supportedModelsText', val as string)"
       />
       <p class="text-[10px] leading-4" :class="supportedModelsError ? 'text-destructive' : 'text-muted-foreground'">
         {{ supportedModelsError || t('addChannel.supportedModelsHint') }}

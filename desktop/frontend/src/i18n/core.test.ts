@@ -50,11 +50,7 @@ describe('JSON locale files', () => {
   })
 
   it('includes known critical keys', () => {
-    const requiredKeys = [
-      'common.gatewayLabel',
-      'nav.status',
-      'env.fieldMin',
-    ]
+    const requiredKeys = ['common.gatewayLabel', 'nav.status', 'env.fieldMin']
     for (const key of requiredKeys) {
       expect((en as Record<string, string>)[key]).toBeTruthy()
       expect((zhCN as Record<string, string>)[key]).toBeTruthy()

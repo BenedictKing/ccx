@@ -37,7 +37,7 @@ describe('syncBaseUrlsFormState', () => {
   it('Copilot Base URL 不应因空版本前缀被清空', () => {
     expect(syncBaseUrlsFormState('https://api.githubcopilot.com', 'copilot')).toEqual({
       baseUrl: 'https://api.githubcopilot.com',
-      baseUrls: [],
+      baseUrls: []
     })
   })
 })

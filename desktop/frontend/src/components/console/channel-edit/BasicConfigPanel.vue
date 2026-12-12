@@ -52,7 +52,7 @@ function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
           class="h-9"
           :placeholder="t('channelEditor.basic.name.placeholder')"
           :class="{ 'border-destructive': errors.name }"
-          @update:model-value="(val) => updateField('name', val as string)"
+          @update:model-value="val => updateField('name', val as string)"
         />
         <p v-if="errors.name" class="text-[10px] text-destructive">{{ errors.name }}</p>
       </div>
@@ -82,16 +82,21 @@ function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
         <Label class="text-xs font-semibold text-muted-foreground">
           {{ t('channelEditor.basic.baseUrl.label') }} <span class="text-destructive">*</span>
         </Label>
-        <span class="origin-right scale-95 text-[10px] text-muted-foreground/80">{{ t('channelEditor.basic.multiLineFailover') }}</span>
+        <span class="origin-right scale-95 text-[10px] text-muted-foreground/80">{{
+          t('channelEditor.basic.multiLineFailover')
+        }}</span>
       </div>
       <Textarea
         :model-value="form.baseUrlsText"
         :placeholder="t('channelEditor.basic.baseUrl.placeholder')"
         class="min-h-[74px] w-full rounded-lg border border-input bg-background/50 px-3 py-2 font-mono text-xs leading-relaxed shadow-inner outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
         :class="{ 'border-destructive': errors.baseUrl }"
-        @update:model-value="(val) => updateField('baseUrlsText', val as string)"
+        @update:model-value="val => updateField('baseUrlsText', val as string)"
       />
-      <div v-if="expectedRequestUrls.length && !errors.baseUrl" class="space-y-1 rounded-md border border-border/30 bg-accent/40 px-2 py-1">
+      <div
+        v-if="expectedRequestUrls.length && !errors.baseUrl"
+        class="space-y-1 rounded-md border border-border/30 bg-accent/40 px-2 py-1"
+      >
         <div
           v-for="item in expectedRequestUrls"
           :key="`${item.baseUrl || ''}-${item.expectedUrl}`"
@@ -112,7 +117,7 @@ function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
         :model-value="form.website"
         class="h-9"
         :placeholder="t('channelEditor.basic.website.placeholder')"
-        @update:model-value="(val) => updateField('website', val as string)"
+        @update:model-value="val => updateField('website', val as string)"
       />
     </div>
 
@@ -123,7 +128,7 @@ function updateField<K extends keyof FormData>(key: K, value: FormData[K]) {
         rows="3"
         class="min-h-[84px] resize-none"
         :placeholder="t('addChannel.descriptionHint')"
-        @update:model-value="(val) => updateField('description', val as string)"
+        @update:model-value="val => updateField('description', val as string)"
       />
       <p class="text-[10px] leading-4 text-muted-foreground">{{ t('addChannel.descriptionHint') }}</p>
     </div>

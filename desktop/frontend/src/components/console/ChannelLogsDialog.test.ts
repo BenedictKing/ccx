@@ -10,10 +10,14 @@ vi.mock('@/composables/useAdminApi', () => ({ useAdminApi: () => ({ get }) }))
 const { passthrough } = await vi.hoisted(async () => {
   const vue = await import('vue')
   return {
-    passthrough: (tag: string) => vue.defineComponent({
-      inheritAttrs: false,
-      setup: (_, { slots, attrs }) => () => vue.h(tag, attrs, slots.default?.())
-    })
+    passthrough: (tag: string) =>
+      vue.defineComponent({
+        inheritAttrs: false,
+        setup:
+          (_, { slots, attrs }) =>
+          () =>
+            vue.h(tag, attrs, slots.default?.())
+      })
   }
 })
 vi.mock('@/components/ui/button', () => ({ Button: passthrough('button') }))
@@ -22,11 +26,30 @@ vi.mock('@/components/ui/badge', () => ({ Badge: passthrough('span') }))
 vi.mock('@/components/ui/skeleton', () => ({ Skeleton: passthrough('div') }))
 
 const log = {
-  requestId: 'req-1', timestamp: '2026-12-01T10:00:00Z', model: 'sonnet', statusCode: 200, durationMs: 3200,
-  inputTokens: 1200, outputTokens: 340, cacheReadTokens: 800, cacheCreationTokens: 50, tokensPerSecond: 42.5,
-  isStream: true, costUSD: 0.0123, costCNY: 0.09, success: true, keyMask: 'sk-***1', baseUrl: 'https://upstream.test',
-  errorInfo: '', isRetry: false, status: 'completed', selectionReason: 'priority', selectionTraceSummary: 'highest priority',
-  startTime: '2026-12-01T10:00:00Z', firstByteAt: '2026-12-01T10:00:01.5Z', completedAt: '2026-12-01T10:00:03.2Z'
+  requestId: 'req-1',
+  timestamp: '2026-12-01T10:00:00Z',
+  model: 'sonnet',
+  statusCode: 200,
+  durationMs: 3200,
+  inputTokens: 1200,
+  outputTokens: 340,
+  cacheReadTokens: 800,
+  cacheCreationTokens: 50,
+  tokensPerSecond: 42.5,
+  isStream: true,
+  costUSD: 0.0123,
+  costCNY: 0.09,
+  success: true,
+  keyMask: 'sk-***1',
+  baseUrl: 'https://upstream.test',
+  errorInfo: '',
+  isRetry: false,
+  status: 'completed',
+  selectionReason: 'priority',
+  selectionTraceSummary: 'highest priority',
+  startTime: '2026-12-01T10:00:00Z',
+  firstByteAt: '2026-12-01T10:00:01.5Z',
+  completedAt: '2026-12-01T10:00:03.2Z'
 }
 
 const cleanups: (() => void)[] = []
@@ -97,6 +120,9 @@ describe('Desktop 渠道日志', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     body.querySelector<HTMLButtonElement>('button[aria-label="channelLogs.copyEntry"]')!.click()
     await Promise.resolve()
-    expect(JSON.parse(writeText.mock.calls[0]![0]!)).toMatchObject({ requestId: 'req-1', selectionTraceSummary: 'highest priority' })
+    expect(JSON.parse(writeText.mock.calls[0]![0]!)).toMatchObject({
+      requestId: 'req-1',
+      selectionTraceSummary: 'highest priority'
+    })
   })
 })

@@ -12,7 +12,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   pendingText: '',
-  retryEnabled: true,
+  retryEnabled: true
 })
 
 const emit = defineEmits<{
@@ -27,7 +27,12 @@ const modelResults = computed(() => props.test.modelResults ?? [])
 const shouldShowPendingPlaceholder = computed(() => {
   if (modelResults.value.length > 0) return false
   if (props.test.lifecycle === 'cancelled' || props.test.outcome === 'cancelled') return false
-  return props.test.lifecycle === 'active' || props.test.lifecycle === 'pending' || props.test.status === 'running' || props.test.status === 'queued'
+  return (
+    props.test.lifecycle === 'active' ||
+    props.test.lifecycle === 'pending' ||
+    props.test.status === 'running' ||
+    props.test.status === 'queued'
+  )
 })
 
 // 是否显示"details unavailable"
@@ -38,8 +43,10 @@ const shouldShowDetailsUnavailable = computed(() => {
 })
 
 function getModelBadgeClasses(result: CapabilityModelJobResult) {
-  const base = 'relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono cursor-default select-none'
-  if (result.status === 'success') return `${base} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20`
+  const base =
+    'relative inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono cursor-default select-none'
+  if (result.status === 'success')
+    return `${base} bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20`
   if (result.status === 'failed') {
     const retry = props.retryEnabled && canRetry(result)
     return `${base} bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/20 ${retry ? 'cursor-pointer hover:border-blue-500/40 hover:bg-blue-500/10' : ''}`
@@ -48,7 +55,8 @@ function getModelBadgeClasses(result: CapabilityModelJobResult) {
     const retry = props.retryEnabled && canRetry(result)
     return `${base} bg-muted/20 text-muted-foreground border border-border ${retry ? 'cursor-pointer hover:border-blue-500/40 hover:bg-blue-500/10' : ''}`
   }
-  if (result.status === 'running') return `${base} bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/20`
+  if (result.status === 'running')
+    return `${base} bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/20`
   if (result.status === 'queued') return `${base} bg-muted/30 text-muted-foreground border border-border`
   // idle / skipped / cancelled
   const retry = props.retryEnabled && canRetry(result)
@@ -56,13 +64,17 @@ function getModelBadgeClasses(result: CapabilityModelJobResult) {
 }
 
 function canRetry(result: CapabilityModelJobResult) {
-  return result.status === 'failed' || result.status === 'idle' || result.status === 'skipped' || result.lifecycle === 'cancelled' || result.outcome === 'cancelled'
+  return (
+    result.status === 'failed' ||
+    result.status === 'idle' ||
+    result.status === 'skipped' ||
+    result.lifecycle === 'cancelled' ||
+    result.outcome === 'cancelled'
+  )
 }
 
 function getRetryHint(result: CapabilityModelJobResult) {
-  return result.status === 'idle'
-    ? t('capability.testModel')
-    : t('capability.retryModel')
+  return result.status === 'idle' ? t('capability.testModel') : t('capability.retryModel')
 }
 
 function isRedirected(result: CapabilityModelJobResult) {
@@ -71,7 +83,8 @@ function isRedirected(result: CapabilityModelJobResult) {
 
 function getModelTooltipView(result: CapabilityModelJobResult) {
   if (result.status === 'success') return 'success'
-  if (!isModelCancelledOrSkipped(result) && (result.status === 'running' || result.status === 'queued')) return 'pending'
+  if (!isModelCancelledOrSkipped(result) && (result.status === 'running' || result.status === 'queued'))
+    return 'pending'
   return 'failed'
 }
 
@@ -105,7 +118,7 @@ const tooltipState = reactive({
   hoveredKey: '',
   x: 0,
   y: 0,
-  placement: 'top' as 'top' | 'bottom',
+  placement: 'top' as 'top' | 'bottom'
 })
 
 function showTooltip(event: MouseEvent | FocusEvent, result: CapabilityModelJobResult) {
@@ -171,22 +184,10 @@ onBeforeUnmount(hideTooltip)
       >
         <span>{{ result.model }}</span>
         <ArrowRight v-if="isRedirected(result)" class="h-3 w-3 text-muted-foreground" />
-        <CheckCircle2
-          v-if="result.status === 'success'"
-          class="h-3 w-3"
-        />
-        <XCircle
-          v-else-if="result.status === 'failed'"
-          class="h-3 w-3"
-        />
-        <Loader2
-          v-else-if="isModelPending(result)"
-          class="h-3 w-3 animate-spin"
-        />
-        <Clock
-          v-else
-          class="h-3 w-3"
-        />
+        <CheckCircle2 v-if="result.status === 'success'" class="h-3 w-3" />
+        <XCircle v-else-if="result.status === 'failed'" class="h-3 w-3" />
+        <Loader2 v-else-if="isModelPending(result)" class="h-3 w-3 animate-spin" />
+        <Clock v-else class="h-3 w-3" />
       </div>
     </div>
 

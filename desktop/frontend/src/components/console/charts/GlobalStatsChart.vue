@@ -25,11 +25,20 @@
           @click="refreshData"
         >
           <svg v-if="!isLoading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
           </svg>
           <svg v-else class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
           </svg>
         </button>
       </div>
@@ -46,9 +55,27 @@
           @click="selectedView = view.value"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path v-if="view.value === 'traffic'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-            <path v-else-if="view.value === 'tokens'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+            <path
+              v-if="view.value === 'traffic'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
+            />
+            <path
+              v-else-if="view.value === 'tokens'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+            <path
+              v-else
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
+            />
           </svg>
           {{ view.label }}
         </button>
@@ -68,7 +95,7 @@
           :class="{
             'text-accent': summary.avgSuccessRate >= 95,
             'text-warning': summary.avgSuccessRate >= 80 && summary.avgSuccessRate < 95,
-            'text-destructive': summary.avgSuccessRate < 80,
+            'text-destructive': summary.avgSuccessRate < 80
           }"
         >
           {{ summary.avgSuccessRate.toFixed(1) }}%
@@ -97,39 +124,48 @@
       >
         <div class="text-xs text-muted-foreground font-medium mb-1">{{ t('chart.totalCost') }}</div>
         <div class="text-sm font-semibold">${{ formatCost(summary.totalCostUSD || 0) }}</div>
-        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-[10px] text-muted-foreground">{{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}</div>
+        <div v-if="(summary.totalCostCNY || 0) > 0" class="text-[10px] text-muted-foreground">
+          {{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }}
+        </div>
       </div>
     </div>
 
     <!-- Compact summary (single line) -->
     <div v-if="summary && compact" class="flex items-center gap-3 mb-2 text-xs">
-      <span><strong>{{ formatNumber(summary.totalRequests) }}</strong> {{ t('chart.requestUnit') }}</span>
+      <span
+        ><strong>{{ formatNumber(summary.totalRequests) }}</strong> {{ t('chart.requestUnit') }}</span
+      >
       <span
         :class="{
           'text-accent': summary.avgSuccessRate >= 95,
           'text-warning': summary.avgSuccessRate >= 80 && summary.avgSuccessRate < 95,
-          'text-destructive': summary.avgSuccessRate < 80,
+          'text-destructive': summary.avgSuccessRate < 80
         }"
       >
         <strong>{{ summary.avgSuccessRate.toFixed(1) }}%</strong> {{ t('chart.successRate') }}
       </span>
-      <span><strong>{{ formatNumber(summary.totalInputTokens) }}</strong> {{ t('chart.input') }}</span>
-      <span><strong>{{ formatNumber(summary.totalOutputTokens) }}</strong> {{ t('chart.output') }}</span>
+      <span
+        ><strong>{{ formatNumber(summary.totalInputTokens) }}</strong> {{ t('chart.input') }}</span
+      >
+      <span
+        ><strong>{{ formatNumber(summary.totalOutputTokens) }}</strong> {{ t('chart.output') }}</span
+      >
       <span v-if="summary.totalCacheReadTokens > 0 || summary.totalCacheCreationTokens > 0">
-        <strong>{{ formatNumber(summary.totalCacheReadTokens) }}/{{ formatNumber(summary.totalCacheCreationTokens) }}</strong> Cache R/W
+        <strong
+          >{{ formatNumber(summary.totalCacheReadTokens) }}/{{ formatNumber(summary.totalCacheCreationTokens) }}</strong
+        >
+        Cache R/W
       </span>
       <span v-if="(summary.totalCostUSD || 0) > 0">
         <strong>${{ formatCost(summary.totalCostUSD || 0) }}</strong> {{ t('chart.totalCost') }}
-        <span v-if="(summary.totalCostCNY || 0) > 0" class="text-muted-foreground">({{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }})</span>
+        <span v-if="(summary.totalCostCNY || 0) > 0" class="text-muted-foreground"
+          >({{ t('chart.totalCostCNY', { amount: formatCost(summary.totalCostCNY || 0) }) }})</span
+        >
       </span>
     </div>
 
     <!-- Loading state -->
-    <div
-      v-if="isLoading"
-      class="flex items-center justify-center"
-      :style="{ height: chartHeight + 'px' }"
-    >
+    <div v-if="isLoading" class="flex items-center justify-center" :style="{ height: chartHeight + 'px' }">
       <div class="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
     </div>
 
@@ -174,8 +210,8 @@ const props = withDefaults(
   }>(),
   {
     compact: false,
-    chartInterval: undefined,
-  },
+    chartInterval: undefined
+  }
 )
 
 const emit = defineEmits<{
@@ -194,7 +230,11 @@ const loadSavedPreferences = (apiType: string) => {
   const savedDuration = localStorage.getItem(getStorageKey(apiType, 'duration')) as Duration | null
   return {
     view: savedView && ['traffic', 'tokens', 'cost'].includes(savedView) ? savedView : 'traffic',
-    duration: savedDuration && ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(savedDuration) ? savedDuration : '6h'
+    duration:
+      savedDuration &&
+      ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(savedDuration)
+        ? savedDuration
+        : '6h'
   }
 }
 
@@ -219,7 +259,11 @@ const savedPrefs = loadSavedPreferences(props.apiType)
 const selectedView = ref<ViewMode>(savedPrefs.view)
 const selectedDuration = ref<Duration>(savedPrefs.duration)
 const isLoading = ref(false)
-const historyData = ref<{ dataPoints: GlobalHistoryDataPoint[], summary: GlobalStatsSummary | null, modelDataPoints?: Record<string, ModelHistoryDataPoint[]> } | null>(null)
+const historyData = ref<{
+  dataPoints: GlobalHistoryDataPoint[]
+  summary: GlobalStatsSummary | null
+  modelDataPoints?: Record<string, ModelHistoryDataPoint[]>
+} | null>(null)
 
 const chartHeight = computed(() => (props.compact ? 180 : 260))
 
@@ -233,17 +277,21 @@ const durationOptions = computed(() => [
   { label: t('chart.90d'), value: '90d' as Duration },
   { label: t('chart.180d'), value: '180d' as Duration },
   { label: t('chart.365d'), value: '365d' as Duration },
-  { label: t('chart.thisyear'), value: 'thisyear' as Duration },
+  { label: t('chart.thisyear'), value: 'thisyear' as Duration }
 ])
 
 const viewOptions = computed(() => [
   { label: t('chart.traffic'), value: 'traffic' as ViewMode },
   { label: t('chart.tokens'), value: 'tokens' as ViewMode },
-  { label: t('chart.cost'), value: 'cost' as ViewMode },
+  { label: t('chart.cost'), value: 'cost' as ViewMode }
 ])
 
 // Expose data for parent to update
-const updateData = (data: GlobalHistoryDataPoint[], summary: GlobalStatsSummary | null, modelDataPoints?: Record<string, ModelHistoryDataPoint[]>) => {
+const updateData = (
+  data: GlobalHistoryDataPoint[],
+  summary: GlobalStatsSummary | null,
+  modelDataPoints?: Record<string, ModelHistoryDataPoint[]>
+) => {
   historyData.value = { dataPoints: data, summary, modelDataPoints }
 }
 
@@ -256,54 +304,64 @@ const setLoading = (loading: boolean) => {
 }
 
 // Watchers
-watch(selectedDuration, (newVal) => {
+watch(selectedDuration, newVal => {
   savePreference(props.apiType, 'duration', newVal)
   refreshData()
 })
 
-watch(selectedView, (newVal) => {
+watch(selectedView, newVal => {
   savePreference(props.apiType, 'viewMode', newVal)
 })
 
-watch(() => props.apiType, (newApiType) => {
-  // Load preferences for the new apiType
-  const prefs = loadSavedPreferences(newApiType)
-  selectedView.value = prefs.view
-  selectedDuration.value = prefs.duration
-  refreshData()
-})
+watch(
+  () => props.apiType,
+  newApiType => {
+    // Load preferences for the new apiType
+    const prefs = loadSavedPreferences(newApiType)
+    selectedView.value = prefs.view
+    selectedDuration.value = prefs.duration
+    refreshData()
+  }
+)
 
 defineExpose({
   updateData,
   setLoading,
-  refreshData,
+  refreshData
 })
 
 // Chart colors
 const chartColors = {
   traffic: {
-    primary: '#3b82f6',    // Blue for requests
+    primary: '#3b82f6' // Blue for requests
   },
   tokens: {
-    input: '#8b5cf6',      // Purple for input
-    output: '#f97316',     // Orange for output
-    cacheRead: '#10b981',  // Green for cache read
-    cacheWrite: '#06b6d4'  // Cyan for cache write
+    input: '#8b5cf6', // Purple for input
+    output: '#f97316', // Orange for output
+    cacheRead: '#10b981', // Green for cache read
+    cacheWrite: '#06b6d4' // Cyan for cache write
   }
 }
 
 // Model color palette
 const modelColors = [
-  '#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444',
-  '#06b6d4', '#ec4899', '#84cc16', '#f59e0b', '#6366f1'
+  '#3b82f6',
+  '#10b981',
+  '#f97316',
+  '#8b5cf6',
+  '#ef4444',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#f59e0b',
+  '#6366f1'
 ]
 
 const summary = computed<GlobalStatsSummary | null>(() => historyData.value?.summary || null)
 
 const hasData = computed(() => {
   if (!historyData.value?.dataPoints) return false
-  return historyData.value.dataPoints.length > 0 &&
-    historyData.value.dataPoints.some(dp => dp.requestCount > 0)
+  return historyData.value.dataPoints.length > 0 && historyData.value.dataPoints.some(dp => dp.requestCount > 0)
 })
 
 const hasCacheData = computed(() => {
@@ -315,7 +373,11 @@ const sortedModels = computed(() => {
   const models = historyData.value?.modelDataPoints
   if (!models) return []
   return Object.entries(models)
-    .map(([name, points]) => ({ name, points, total: points.reduce((s: number, p: ModelHistoryDataPoint) => s + p.requestCount, 0) }))
+    .map(([name, points]) => ({
+      name,
+      points,
+      total: points.reduce((s: number, p: ModelHistoryDataPoint) => s + p.requestCount, 0)
+    }))
     .filter(m => m.total > 0)
     .sort((a, b) => b.total - a.total)
 })
@@ -328,16 +390,16 @@ const FAILURE_RATE_THRESHOLD = 0.1 // 10%
 // Aggregation interval settings (kept consistent with the backend)
 // Keep each default range under 200 buckets.
 const AGGREGATION_INTERVALS: Record<Duration, number> = {
-  '1h': 60000,          // 1 minute
-  '6h': 300000,         // 5 minutes
-  '24h': 900000,        // 15 minutes
-  'today': 300000,       // 5 minutes fallback
-  '7d': 3600000,        // 1 hour
-  '30d': 14400000,      // 4 hours
-  '90d': 43200000,      // 12 hours
-  '180d': 86400000,     // 24 hours
-  '365d': 172800000,    // 48 hours
-  'thisyear': 43200000  // 12 hours fallback
+  '1h': 60000, // 1 minute
+  '6h': 300000, // 5 minutes
+  '24h': 900000, // 15 minutes
+  today: 300000, // 5 minutes fallback
+  '7d': 3600000, // 1 hour
+  '30d': 14400000, // 4 hours
+  '90d': 43200000, // 12 hours
+  '180d': 86400000, // 24 hours
+  '365d': 172800000, // 48 hours
+  thisyear: 43200000 // 12 hours fallback
 }
 
 const getAggregationInterval = (duration: Duration): number => {
@@ -356,7 +418,6 @@ const timePointFailureRates = computed(() => {
       failureRate: dp.requestCount > 0 ? dp.failureCount / dp.requestCount : 0
     }))
 })
-
 
 // Calculate opacity based on failure rate
 const getFailureOpacity = (failureRate: number): number => {
@@ -406,11 +467,12 @@ const firstNonEmptyTimestamp = computed(() => {
   if (!historyData.value?.dataPoints?.length) return undefined
   let earliest = Infinity
   historyData.value.dataPoints.forEach(dp => {
-    const hasVisibleData = selectedView.value === 'traffic'
-      ? dp.requestCount > 0
-      : selectedView.value === 'cost'
-        ? (dp.costUSD || 0) > 0
-        : dp.inputTokens > 0 || dp.outputTokens > 0 || dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
+    const hasVisibleData =
+      selectedView.value === 'traffic'
+        ? dp.requestCount > 0
+        : selectedView.value === 'cost'
+          ? (dp.costUSD || 0) > 0
+          : dp.inputTokens > 0 || dp.outputTokens > 0 || dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
     if (hasVisibleData) {
       const ts = new Date(dp.timestamp).getTime()
       if (ts < earliest) earliest = ts
@@ -453,7 +515,9 @@ const chartOptions = computed<ApexOptions>(() => {
 
   const textColor = isDark.value ? '#9ca3af' : '#6b7280'
   const gridBorder = isDark.value ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'
-  const xLabelFormat = ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value) ? 'MM-dd HH:mm' : 'HH:mm'
+  const xLabelFormat = ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value)
+    ? 'MM-dd HH:mm'
+    : 'HH:mm'
 
   return {
     chart: {
@@ -469,11 +533,17 @@ const chartOptions = computed<ApexOptions>(() => {
     theme: {
       mode: isDark.value ? 'dark' : 'light'
     },
-    colors: mode === 'traffic' || mode === 'cost'
-      ? multiModelColors
-      : hasCacheData.value
-        ? [chartColors.tokens.input, chartColors.tokens.output, chartColors.tokens.cacheRead, chartColors.tokens.cacheWrite]
-        : [chartColors.tokens.input, chartColors.tokens.output],
+    colors:
+      mode === 'traffic' || mode === 'cost'
+        ? multiModelColors
+        : hasCacheData.value
+          ? [
+              chartColors.tokens.input,
+              chartColors.tokens.output,
+              chartColors.tokens.cacheRead,
+              chartColors.tokens.cacheWrite
+            ]
+          : [chartColors.tokens.input, chartColors.tokens.output],
     fill: {
       type: 'gradient' as const,
       gradient: {
@@ -506,50 +576,54 @@ const chartOptions = computed<ApexOptions>(() => {
       axisBorder: { show: false },
       axisTicks: { show: false }
     },
-    yaxis: mode === 'tokens' ? (() => {
-      const axes: any[] = [
-        {
-          seriesName: t('chart.inputTokens'),
-          labels: {
-            formatter: (val: number) => formatNumber(val),
-            style: { fontSize: '11px', colors: textColor }
+    yaxis:
+      mode === 'tokens'
+        ? (() => {
+            const axes: any[] = [
+              {
+                seriesName: t('chart.inputTokens'),
+                labels: {
+                  formatter: (val: number) => formatNumber(val),
+                  style: { fontSize: '11px', colors: textColor }
+                },
+                min: 0
+              },
+              {
+                seriesName: t('chart.outputTokens'),
+                opposite: true,
+                labels: {
+                  formatter: (val: number) => formatNumber(val),
+                  style: { fontSize: '11px', colors: textColor }
+                },
+                min: 0
+              }
+            ]
+            if (hasCacheData.value) {
+              axes.push(
+                { seriesName: 'Cache Read', show: false, min: 0 },
+                { seriesName: 'Cache Write', show: false, min: 0 }
+              )
+            }
+            return axes
+          })()
+        : {
+            labels: {
+              formatter: (val: number) => (mode === 'cost' ? '$' + formatCost(val) : Math.round(val).toString()),
+              style: { fontSize: '11px', colors: textColor }
+            },
+            min: 0
           },
-          min: 0
-        },
-        {
-          seriesName: t('chart.outputTokens'),
-          opposite: true,
-          labels: {
-            formatter: (val: number) => formatNumber(val),
-            style: { fontSize: '11px', colors: textColor }
-          },
-          min: 0
-        }
-      ]
-      if (hasCacheData.value) {
-        axes.push(
-          { seriesName: 'Cache Read', show: false, min: 0 },
-          { seriesName: 'Cache Write', show: false, min: 0 }
-        )
-      }
-      return axes
-    })() : {
-      labels: {
-        formatter: (val: number) => mode === 'cost' ? '$' + formatCost(val) : Math.round(val).toString(),
-        style: { fontSize: '11px', colors: textColor }
-      },
-      min: 0
-    },
     tooltip: {
       x: {
         format: 'MM-dd HH:mm'
       },
       y: {
-        formatter: (val: number) => mode === 'traffic'
-          ? `${Math.round(val)} ${t('chart.requestUnit')}`
-          : mode === 'cost'
-            ? `$${formatCost(val)}`
-            : `${formatNumber(val)} ${t('chart.tokenUnit')}`
+        formatter: (val: number) =>
+          mode === 'traffic'
+            ? `${Math.round(val)} ${t('chart.requestUnit')}`
+            : mode === 'cost'
+              ? `$${formatCost(val)}`
+              : `${formatNumber(val)} ${t('chart.tokenUnit')}`
       },
       custom: mode === 'traffic' ? buildTrafficTooltip : undefined
     },
@@ -593,7 +667,7 @@ const buildTrafficTooltip = ({ dataPointIndex }: any): string => {
       if (!mdp || mdp.requestCount === 0) return
       const color = modelColors[idx % modelColors.length]
       const hasModelFailure = mdp.failureCount > 0
-      const failRate = mdp.requestCount > 0 ? (mdp.failureCount / mdp.requestCount * 100).toFixed(0) : '0'
+      const failRate = mdp.requestCount > 0 ? ((mdp.failureCount / mdp.requestCount) * 100).toFixed(0) : '0'
       html += `<div style="display: flex; align-items: center; margin: 4px 0;">`
       html += `<span style="width: 10px; height: 10px; border-radius: 50%; background: ${color}; margin-right: 6px;"></span>`
       html += `<span style="flex: 1;">${escapeHtml(model.name)}</span>`
@@ -604,7 +678,7 @@ const buildTrafficTooltip = ({ dataPointIndex }: any): string => {
       html += `</div>`
     })
     // Totals row
-    const grandFailureRate = dp.requestCount > 0 ? (dp.failureCount / dp.requestCount * 100).toFixed(1) : '0'
+    const grandFailureRate = dp.requestCount > 0 ? ((dp.failureCount / dp.requestCount) * 100).toFixed(1) : '0'
     html += `<div style="border-top: 1px solid rgba(128,128,128,0.3); margin-top: 6px; padding-top: 6px; font-weight: 600;">`
     html += `<span>${t('chart.total')}: ${dp.requestCount} ${t('chart.requestUnit')}</span>`
     if (hasFailure) {
@@ -613,7 +687,7 @@ const buildTrafficTooltip = ({ dataPointIndex }: any): string => {
     html += `</div>`
   } else {
     // Single-series fallback mode
-    const failureRate = dp.requestCount > 0 ? (dp.failureCount / dp.requestCount * 100).toFixed(1) : '0'
+    const failureRate = dp.requestCount > 0 ? ((dp.failureCount / dp.requestCount) * 100).toFixed(1) : '0'
     html += `<div style="display: flex; align-items: center; margin: 4px 0;">`
     html += `<span style="width: 10px; height: 10px; border-radius: 50%; background: #3b82f6; margin-right: 6px;"></span>`
     html += `<span style="flex: 1;">${t('chart.totalRequests')}</span>`

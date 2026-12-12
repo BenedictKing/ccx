@@ -6,8 +6,8 @@ import ModelCapabilityPanel from './ModelCapabilityPanel.vue'
 
 vi.mock('@/composables/useLanguage', () => ({
   useLanguage: () => ({
-    t: (key: string) => key,
-  }),
+    t: (key: string) => key
+  })
 }))
 
 describe('ModelCapabilityPanel', () => {
@@ -30,7 +30,7 @@ describe('ModelCapabilityPanel', () => {
       mappedTargetModels: [],
       fetchingModels: false,
       fetchModelsError: '',
-      error: '',
+      error: ''
     })
     app.mount(root)
 

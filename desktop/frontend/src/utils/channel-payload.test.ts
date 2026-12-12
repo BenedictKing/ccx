@@ -76,12 +76,12 @@ describe('buildChannelPayload', () => {
       noVision: false,
       noVisionModels: [],
       visionFallbackModel: '',
-      ...overrides,
+      ...overrides
     })
     const original = {
       apiKeys: ['sk-a', 'sk-b'],
       defaultCapability: { contextWindowTokens: 200000, maxOutputTokens: 32000 },
-      allowUnknownContext: true,
+      allowUnknownContext: true
     }
 
     it('新建渠道仍提交空默认能力，不带 Key 基线', () => {
@@ -92,21 +92,27 @@ describe('buildChannelPayload', () => {
     })
 
     it('编辑未改动默认能力时不提交，避免清掉后台写入的值', () => {
-      const result = buildChannelPayload(form({
-        defaultContextWindowTokens: 200000,
-        defaultMaxOutputTokens: 32000,
-        allowUnknownContext: true,
-      }), { original })
+      const result = buildChannelPayload(
+        form({
+          defaultContextWindowTokens: 200000,
+          defaultMaxOutputTokens: 32000,
+          allowUnknownContext: true
+        }),
+        { original }
+      )
       expect(result).not.toHaveProperty('defaultCapability')
       expect(result).not.toHaveProperty('allowUnknownContext')
     })
 
     it('编辑改动默认能力或未知上下文开关时提交新值', () => {
-      const result = buildChannelPayload(form({
-        defaultContextWindowTokens: 128000,
-        defaultMaxOutputTokens: 32000,
-        allowUnknownContext: false,
-      }), { original })
+      const result = buildChannelPayload(
+        form({
+          defaultContextWindowTokens: 128000,
+          defaultMaxOutputTokens: 32000,
+          allowUnknownContext: false
+        }),
+        { original }
+      )
       expect(result.defaultCapability).toEqual({ contextWindowTokens: 128000, maxOutputTokens: 32000 })
       expect(result.allowUnknownContext).toBe(false)
     })

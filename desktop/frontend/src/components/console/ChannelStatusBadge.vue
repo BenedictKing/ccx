@@ -16,10 +16,13 @@ const { t } = useLanguage()
 const display = computed(() => {
   const s = props.status || 'active'
   if (s === 'disabled') return { variant: 'destructive' as const, label: t('status.disabled'), dot: 'bg-rose-500' }
-  if (props.circuitState === 'open') return { variant: 'destructive' as const, label: t('status.tripped'), dot: 'bg-rose-500 animate-pulse' }
-  if (props.circuitState === 'half_open') return { variant: 'outline' as const, label: t('status.probing'), dot: 'bg-sky-500 animate-pulse' }
+  if (props.circuitState === 'open')
+    return { variant: 'destructive' as const, label: t('status.tripped'), dot: 'bg-rose-500 animate-pulse' }
+  if (props.circuitState === 'half_open')
+    return { variant: 'outline' as const, label: t('status.probing'), dot: 'bg-sky-500 animate-pulse' }
   if (s === 'suspended') return { variant: 'secondary' as const, label: t('status.paused'), dot: 'bg-amber-500' }
-  if (s === 'error') return { variant: 'destructive' as const, label: s.charAt(0).toUpperCase() + s.slice(1), dot: 'bg-rose-500' }
+  if (s === 'error')
+    return { variant: 'destructive' as const, label: s.charAt(0).toUpperCase() + s.slice(1), dot: 'bg-rose-500' }
   return { variant: 'default' as const, label: t('status.normal'), dot: 'bg-emerald-500' }
 })
 </script>

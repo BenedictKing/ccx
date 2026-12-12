@@ -18,9 +18,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:newHeader': [value: Partial<HeaderRow>]
-  'addHeaderRow': []
-  'removeHeaderRow': [id: number]
-  'updateHeaderRow': [id: number, field: 'key' | 'value', value: string]
+  addHeaderRow: []
+  removeHeaderRow: [id: number]
+  updateHeaderRow: [id: number, field: 'key' | 'value', value: string]
 }>()
 
 const { t } = useLanguage()
@@ -69,7 +69,7 @@ const { t } = useLanguage()
           :model-value="newHeader.key"
           class="h-9 w-full font-mono text-xs"
           :placeholder="t('addChannel.headerNameLabel')"
-          @update:model-value="(val) => emit('update:newHeader', { key: val as string })"
+          @update:model-value="val => emit('update:newHeader', { key: val as string })"
           @keydown.enter.prevent="emit('addHeaderRow')"
         />
       </div>
@@ -81,7 +81,7 @@ const { t } = useLanguage()
           :model-value="newHeader.value"
           class="h-9 w-full font-mono text-xs"
           :placeholder="t('addChannel.headerValueLabel')"
-          @update:model-value="(val) => emit('update:newHeader', { value: val as string })"
+          @update:model-value="val => emit('update:newHeader', { value: val as string })"
           @keydown.enter.prevent="emit('addHeaderRow')"
         />
       </div>

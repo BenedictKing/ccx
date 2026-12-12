@@ -57,11 +57,7 @@ export function deduplicateEquivalentBaseUrls(urls: string[], serviceType: Servi
   return result
 }
 
-export function buildExpectedRequestUrl(
-  serviceType: ServiceType,
-  endpoint: string,
-  rawBaseUrl: string
-): string {
+export function buildExpectedRequestUrl(serviceType: ServiceType, endpoint: string, rawBaseUrl: string): string {
   const { normalized, hasHash } = normalizeBaseUrl(rawBaseUrl)
   if (!normalized) return ''
   if (hasHash || versionSuffixPattern.test(normalized)) {

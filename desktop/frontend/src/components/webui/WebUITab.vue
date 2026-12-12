@@ -31,10 +31,7 @@ const postProxyAccessKey = async () => {
     const targetOrigin = new URL(iframeSrc.value).origin
     // 重试发送：web UI 的 onMounted 可能尚未注册 message 监听器
     for (let i = 0; i < 5; i++) {
-      iframeRef.value.contentWindow?.postMessage(
-        { type: 'ccx-desktop-auth', accessKey },
-        targetOrigin,
-      )
+      iframeRef.value.contentWindow?.postMessage({ type: 'ccx-desktop-auth', accessKey }, targetOrigin)
       await new Promise(r => setTimeout(r, 200))
     }
   } catch {

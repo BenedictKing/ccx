@@ -21,13 +21,13 @@ let messageTimer: ReturnType<typeof setTimeout> | null = null
 const activePreset = ref('balanced')
 const form = reactive({
   windowSize: 20,
-  failureThreshold: 0.70,
+  failureThreshold: 0.7,
   consecutiveFailuresThreshold: 5,
   requestTimeoutMs: 300000,
   responseHeaderTimeoutMs: 120000,
   streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
   streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
-  streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs,
+  streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
 })
 
 const sliderStyle = (value: number, min: number, max: number) => {
@@ -38,16 +38,69 @@ const sliderStyle = (value: number, min: number, max: number) => {
 // 预设向更宽松方向平移一档：原温和→均衡、原均衡→激进、原激进移除（需手动自定义）
 // 新增更宽松的温和策略，降低新用户误熔断概率
 const presets = [
-  { key: 'gentle', labelKey: 'env.runtimeCbPresetGentle' as const, windowSize: 50, failureThreshold: 0.85, consecutiveFailuresThreshold: 10, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 300000, streamFirstContentTimeoutMs: streamTimeoutPresets.gentle.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.gentle.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.gentle.toolCallIdleMs },
-  { key: 'balanced', labelKey: 'env.runtimeCbPresetBalanced' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs },
-  { key: 'aggressive', labelKey: 'env.runtimeCbPresetAggressive' as const, windowSize: 10, failureThreshold: 0.50, consecutiveFailuresThreshold: 3, requestTimeoutMs: 120000, responseHeaderTimeoutMs: 60000, streamFirstContentTimeoutMs: streamTimeoutPresets.aggressive.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.aggressive.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.aggressive.toolCallIdleMs },
-  { key: 'custom', labelKey: 'env.runtimeCbPresetCustom' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs },
+  {
+    key: 'gentle',
+    labelKey: 'env.runtimeCbPresetGentle' as const,
+    windowSize: 50,
+    failureThreshold: 0.85,
+    consecutiveFailuresThreshold: 10,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 300000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.gentle.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.gentle.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.gentle.toolCallIdleMs
+  },
+  {
+    key: 'balanced',
+    labelKey: 'env.runtimeCbPresetBalanced' as const,
+    windowSize: 20,
+    failureThreshold: 0.7,
+    consecutiveFailuresThreshold: 5,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 120000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
+  },
+  {
+    key: 'aggressive',
+    labelKey: 'env.runtimeCbPresetAggressive' as const,
+    windowSize: 10,
+    failureThreshold: 0.5,
+    consecutiveFailuresThreshold: 3,
+    requestTimeoutMs: 120000,
+    responseHeaderTimeoutMs: 60000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.aggressive.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.aggressive.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.aggressive.toolCallIdleMs
+  },
+  {
+    key: 'custom',
+    labelKey: 'env.runtimeCbPresetCustom' as const,
+    windowSize: 20,
+    failureThreshold: 0.7,
+    consecutiveFailuresThreshold: 5,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 120000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
+  }
 ]
 
 const matchPreset = () => {
   for (const p of presets) {
     if (p.key === 'custom') continue
-    if (form.windowSize === p.windowSize && form.failureThreshold === p.failureThreshold && form.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold && form.requestTimeoutMs === p.requestTimeoutMs && form.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs && form.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs && form.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs && form.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs) {
+    if (
+      form.windowSize === p.windowSize &&
+      form.failureThreshold === p.failureThreshold &&
+      form.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold &&
+      form.requestTimeoutMs === p.requestTimeoutMs &&
+      form.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs &&
+      form.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs &&
+      form.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs &&
+      form.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs
+    ) {
       activePreset.value = p.key
       return
     }
@@ -55,7 +108,7 @@ const matchPreset = () => {
   activePreset.value = 'custom'
 }
 
-const applyPreset = (preset: typeof presets[number]) => {
+const applyPreset = (preset: (typeof presets)[number]) => {
   if (preset.key === 'custom') return
   form.windowSize = preset.windowSize
   form.failureThreshold = preset.failureThreshold
@@ -123,18 +176,26 @@ const fetchConfig = async () => {
   try {
     const adminKey = await GetAdminAccessKey()
     const resp = await fetch(url, {
-      headers: { 'x-api-key': adminKey },
+      headers: { 'x-api-key': adminKey }
     })
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
     const data = await resp.json()
     form.windowSize = data.windowSize ?? 20
-    form.failureThreshold = data.failureThreshold ?? 0.70
+    form.failureThreshold = data.failureThreshold ?? 0.7
     form.consecutiveFailuresThreshold = data.consecutiveFailuresThreshold ?? 5
     form.requestTimeoutMs = data.requestTimeoutMs && data.requestTimeoutMs >= 1000 ? data.requestTimeoutMs : 300000
-    form.responseHeaderTimeoutMs = data.responseHeaderTimeoutMs && data.responseHeaderTimeoutMs >= 1000 ? data.responseHeaderTimeoutMs : 120000
-    form.streamFirstContentTimeoutMs = data.streamFirstContentTimeoutMs && data.streamFirstContentTimeoutMs >= 5000 ? data.streamFirstContentTimeoutMs : 90000
-    form.streamInactivityTimeoutMs = data.streamInactivityTimeoutMs && data.streamInactivityTimeoutMs >= 1000 ? data.streamInactivityTimeoutMs : 90000
-    form.streamToolCallIdleTimeoutMs = data.streamToolCallIdleTimeoutMs && data.streamToolCallIdleTimeoutMs >= 30000 ? data.streamToolCallIdleTimeoutMs : 300000
+    form.responseHeaderTimeoutMs =
+      data.responseHeaderTimeoutMs && data.responseHeaderTimeoutMs >= 1000 ? data.responseHeaderTimeoutMs : 120000
+    form.streamFirstContentTimeoutMs =
+      data.streamFirstContentTimeoutMs && data.streamFirstContentTimeoutMs >= 5000
+        ? data.streamFirstContentTimeoutMs
+        : 90000
+    form.streamInactivityTimeoutMs =
+      data.streamInactivityTimeoutMs && data.streamInactivityTimeoutMs >= 1000 ? data.streamInactivityTimeoutMs : 90000
+    form.streamToolCallIdleTimeoutMs =
+      data.streamToolCallIdleTimeoutMs && data.streamToolCallIdleTimeoutMs >= 30000
+        ? data.streamToolCallIdleTimeoutMs
+        : 300000
     matchPreset()
   } catch (e) {
     showMessage(t('env.runtimeCbLoadFailed', { error: e instanceof Error ? e.message : String(e) }), 'error')
@@ -165,8 +226,8 @@ const saveConfig = async () => {
         responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
         streamFirstContentTimeoutMs: form.streamFirstContentTimeoutMs,
         streamInactivityTimeoutMs: form.streamInactivityTimeoutMs,
-        streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutMs,
-      }),
+        streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutMs
+      })
     })
     if (!resp.ok) {
       const body = await resp.json().catch(() => ({}))
@@ -319,7 +380,7 @@ onMounted(() => {
         <div class="flex-1 px-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-muted-foreground">{{ t('env.runtimeCbRequestTimeout') }}</span>
-            <span class="text-xs font-medium">{{ (form.requestTimeoutMs / 1000) + 's' }}</span>
+            <span class="text-xs font-medium">{{ form.requestTimeoutMs / 1000 + 's' }}</span>
           </div>
           <div class="cb-slider-shell" :style="sliderStyle(form.requestTimeoutMs, 1000, 300000)">
             <input
@@ -349,7 +410,7 @@ onMounted(() => {
         <div class="flex-1 px-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-muted-foreground">{{ t('env.runtimeCbResponseHeaderTimeout') }}</span>
-            <span class="text-xs font-medium">{{ (form.responseHeaderTimeoutMs / 1000) + 's' }}</span>
+            <span class="text-xs font-medium">{{ form.responseHeaderTimeoutMs / 1000 + 's' }}</span>
           </div>
           <div class="cb-slider-shell" :style="sliderStyle(form.responseHeaderTimeoutMs, 1000, 300000)">
             <input
@@ -380,7 +441,7 @@ onMounted(() => {
         <div class="flex-1 px-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-muted-foreground">{{ t('env.runtimeCbStreamFirstContentTimeout') }}</span>
-            <span class="text-xs font-medium">{{ (form.streamFirstContentTimeoutMs / 1000) + 's' }}</span>
+            <span class="text-xs font-medium">{{ form.streamFirstContentTimeoutMs / 1000 + 's' }}</span>
           </div>
           <div class="cb-slider-shell" :style="sliderStyle(form.streamFirstContentTimeoutMs, 5000, 300000)">
             <input
@@ -410,7 +471,7 @@ onMounted(() => {
         <div class="flex-1 px-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-muted-foreground">{{ t('env.runtimeCbStreamInactivityTimeout') }}</span>
-            <span class="text-xs font-medium">{{ (form.streamInactivityTimeoutMs / 1000) + 's' }}</span>
+            <span class="text-xs font-medium">{{ form.streamInactivityTimeoutMs / 1000 + 's' }}</span>
           </div>
           <div class="cb-slider-shell" :style="sliderStyle(form.streamInactivityTimeoutMs, 1000, 180000)">
             <input
@@ -440,7 +501,7 @@ onMounted(() => {
         <div class="flex-1 px-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-muted-foreground">{{ t('env.runtimeCbStreamToolCallIdleTimeout') }}</span>
-            <span class="text-xs font-medium">{{ (form.streamToolCallIdleTimeoutMs / 1000) + 's' }}</span>
+            <span class="text-xs font-medium">{{ form.streamToolCallIdleTimeoutMs / 1000 + 's' }}</span>
           </div>
           <div class="cb-slider-shell" :style="sliderStyle(form.streamToolCallIdleTimeoutMs, 30000, 300000)">
             <input
@@ -478,7 +539,6 @@ onMounted(() => {
           {{ t(p.labelKey) }}
         </Button>
       </div>
-
     </CardContent>
   </Card>
 </template>

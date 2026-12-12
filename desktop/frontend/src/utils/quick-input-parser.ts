@@ -43,7 +43,7 @@ const looksLikeConfigKey = (token: string): boolean => {
     'type',
     'service_type',
     'provider',
-    'env',
+    'env'
   ])
   if (LOWERCASE_CONFIG_KEYS.has(token.toLowerCase())) {
     return true
@@ -216,7 +216,7 @@ const detectServiceTypeAndCleanUrl = (
       { pattern: /\/responses(?:\/|$)/, serviceType: 'responses' },
       { pattern: /\/v\d+[a-z]*\/models\/[^/]+:generatecontent(?:\/|$)/, serviceType: 'gemini' },
       { pattern: /\/models\/[^/]+:generatecontent(?:\/|$)/, serviceType: 'gemini' },
-      { pattern: /\/generatecontent(?:\/|$)/, serviceType: 'gemini' },
+      { pattern: /\/generatecontent(?:\/|$)/, serviceType: 'gemini' }
     ]
     for (const rule of endpointRules) {
       const match = path.match(rule.pattern)
@@ -239,7 +239,7 @@ const detectServiceTypeAndCleanUrl = (
       'https://api-inference.modelscope.cn',
       'https://api.easytransnote.com/coding',
       'https://maas-coding-api.cn-huabei-1.xf-yun.com/anthropic',
-      'https://maas-api.cn-huabei-1.xf-yun.com/anthropic',
+      'https://maas-api.cn-huabei-1.xf-yun.com/anthropic'
     ])
     const knownOpenAIUrls = new Set([
       'https://api.deepseek.com/v1',
@@ -264,7 +264,7 @@ const detectServiceTypeAndCleanUrl = (
       'https://api-inference.modelscope.cn/v1',
       'https://api.easytransnote.com/coding/v1',
       'https://maas-coding-api.cn-huabei-1.xf-yun.com/v2',
-      'https://maas-api.cn-huabei-1.xf-yun.com/v2',
+      'https://maas-api.cn-huabei-1.xf-yun.com/v2'
     ])
     if (knownClaudeUrls.has(urlKey)) {
       return { serviceType: 'claude', cleanedUrl: cleanUrl }
@@ -288,15 +288,7 @@ const detectServiceTypeAndCleanUrl = (
     }
 
     // 剔除常见第三方面板路径，仅保留 origin 作为 baseUrl
-    const dashboardPathPrefixes = [
-      '/console',
-      '/dashboard',
-      '/keys',
-      '/panel',
-      '/token',
-      '/log',
-      '/pricing'
-    ]
+    const dashboardPathPrefixes = ['/console', '/dashboard', '/keys', '/panel', '/token', '/log', '/pricing']
     if (dashboardPathPrefixes.some(prefix => path === prefix || path.startsWith(prefix + '/'))) {
       let result = parsed.origin
       if (url.endsWith('#')) result += '#'
@@ -372,7 +364,10 @@ export const parseQuickInput = (
 
   // 先去重，再限制数量，避免误拒绝等效 URL
   const deduplicatedRawBaseUrls = Array.from(new Set(rawUrls)).slice(0, MAX_BASE_URLS)
-  const detectedBaseUrls = deduplicateBaseUrls(deduplicatedRawBaseUrls, detectedServiceType || fallbackServiceType).slice(0, MAX_BASE_URLS)
+  const detectedBaseUrls = deduplicateBaseUrls(
+    deduplicatedRawBaseUrls,
+    detectedServiceType || fallbackServiceType
+  ).slice(0, MAX_BASE_URLS)
 
   return {
     detectedBaseUrl: detectedBaseUrls[0] || '',

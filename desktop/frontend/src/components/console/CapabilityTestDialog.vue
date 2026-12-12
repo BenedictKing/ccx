@@ -43,7 +43,7 @@ const {
   compatibleProtocols,
   outcome,
   isActive,
-  state,
+  state
 } = useCapabilityTests()
 
 const isStarting = ref(false)
@@ -53,18 +53,22 @@ const copyingKey = ref('')
 const copyMessage = ref<{ type: 'success' | 'error'; text: string } | null>(null)
 
 // 加载 snapshot
-watch(() => props.open, async (isOpen) => {
-  if (isOpen) {
-    copyingKey.value = ''
-    copyMessage.value = null
-    window.addEventListener('keydown', onKeyDown)
-    prepareChannelSession(props.channelType, props.channelId, props.channelName)
-    await fetchSnapshot(props.channelType, props.channelId, props.channelType, props.channelName)
-  } else {
-    window.removeEventListener('keydown', onKeyDown)
-    closeDialog()
-  }
-}, { immediate: true })
+watch(
+  () => props.open,
+  async isOpen => {
+    if (isOpen) {
+      copyingKey.value = ''
+      copyMessage.value = null
+      window.addEventListener('keydown', onKeyDown)
+      prepareChannelSession(props.channelType, props.channelId, props.channelName)
+      await fetchSnapshot(props.channelType, props.channelId, props.channelType, props.channelName)
+    } else {
+      window.removeEventListener('keydown', onKeyDown)
+      closeDialog()
+    }
+  },
+  { immediate: true }
+)
 
 const currentJob = computed(() => activeJob.value)
 const progress = computed(() => currentJob.value?.progress)
@@ -98,7 +102,7 @@ const PROTOCOL_COLORS: Record<string, string> = {
   messages: 'text-orange-600 dark:text-orange-400 bg-orange-500/15 border-orange-500/20',
   chat: 'text-primary bg-primary/15 border-primary/20',
   responses: 'text-teal-600 dark:text-teal-400 bg-teal-500/15 border-teal-500/20',
-  gemini: 'text-purple-600 dark:text-purple-400 bg-purple-500/15 border-purple-500/20',
+  gemini: 'text-purple-600 dark:text-purple-400 bg-purple-500/15 border-purple-500/20'
 }
 
 function getProtocolColor(proto: string): string {
@@ -140,13 +144,20 @@ function isProtocolFailed(test: CapabilityProtocolJobResult): boolean {
 
 function getProtocolStatusLabel(test: CapabilityProtocolJobResult): string {
   switch (getProtocolDisplayState(test)) {
-    case 'idle': return t('capability.notStarted')
-    case 'pending': return t('capability.modelQueued')
-    case 'running': return t('capability.protocolRunning')
-    case 'success': return t('capability.success')
-    case 'partial': return t('capability.partial')
-    case 'cancelled': return t('capability.cancelled')
-    default: return test.error || t('capability.failed')
+    case 'idle':
+      return t('capability.notStarted')
+    case 'pending':
+      return t('capability.modelQueued')
+    case 'running':
+      return t('capability.protocolRunning')
+    case 'success':
+      return t('capability.success')
+    case 'partial':
+      return t('capability.partial')
+    case 'cancelled':
+      return t('capability.cancelled')
+    default:
+      return test.error || t('capability.failed')
   }
 }
 
@@ -228,13 +239,13 @@ async function handleCopyToTab(targetProtocol: string, serviceProtocol: string) 
     if (result.ok) {
       copyMessage.value = {
         type: 'success',
-        text: t('toast.channelCopied', { protocol: getProtocolDisplayName(targetProtocol) }),
+        text: t('toast.channelCopied', { protocol: getProtocolDisplayName(targetProtocol) })
       }
       return
     }
     copyMessage.value = {
       type: 'error',
-      text: t('toast.copyFailed', { message: result.message }),
+      text: t('toast.copyFailed', { message: result.message })
     }
   } finally {
     copyingKey.value = ''
@@ -252,7 +263,7 @@ function getRunModeLabel(mode: string): string {
     reused_running: t('capability.runModeReusedRunning'),
     resumed_cancelled: t('capability.runModeResumedCancelled'),
     cache_hit: t('capability.runModeCacheHit'),
-    reused_previous_results: t('capability.runModeReusedPreviousResults'),
+    reused_previous_results: t('capability.runModeReusedPreviousResults')
   }
   return map[mode] ?? mode
 }
@@ -275,7 +286,9 @@ onBeforeUnmount(() => {
       <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')" />
 
-        <div class="relative z-10 w-[94vw] max-w-4xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col">
+        <div
+          class="relative z-10 w-[94vw] max-w-4xl max-h-[90vh] border border-border bg-card shadow-2xl flex flex-col"
+        >
           <!-- Header -->
           <div class="flex items-center justify-between border-b border-border px-4 py-3 shrink-0">
             <div class="flex items-center gap-2">
@@ -285,12 +298,24 @@ onBeforeUnmount(() => {
               </h3>
             </div>
             <div class="flex items-center gap-2">
-              <Badge v-if="runMode !== 'fresh'" variant="secondary" class="text-[10px]">{{ getRunModeLabel(runMode) }}</Badge>
-              <Badge v-if="displayOutcome === 'partial'" variant="outline" class="text-[10px] border-amber-500/30 text-amber-700 dark:text-amber-400">{{ t('capability.partial') }}</Badge>
-              <Badge v-else-if="displayOutcome === 'cancelled'" variant="outline" class="text-[10px]">{{ t('capability.cancelled') }}</Badge>
+              <Badge v-if="runMode !== 'fresh'" variant="secondary" class="text-[10px]">{{
+                getRunModeLabel(runMode)
+              }}</Badge>
+              <Badge
+                v-if="displayOutcome === 'partial'"
+                variant="outline"
+                class="text-[10px] border-amber-500/30 text-amber-700 dark:text-amber-400"
+                >{{ t('capability.partial') }}</Badge
+              >
+              <Badge v-else-if="displayOutcome === 'cancelled'" variant="outline" class="text-[10px]">{{
+                t('capability.cancelled')
+              }}</Badge>
               <Button variant="ghost" size="icon-sm" @click="emit('close')" class="relative group">
                 <X class="h-4 w-4" />
-                <span class="absolute -bottom-6 right-0 text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">Esc</span>
+                <span
+                  class="absolute -bottom-6 right-0 text-[10px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap"
+                  >Esc</span
+                >
               </Button>
             </div>
           </div>
@@ -301,20 +326,31 @@ onBeforeUnmount(() => {
               <!-- Error -->
               <div v-if="error" class="text-sm text-destructive bg-destructive/10 p-3">{{ error }}</div>
               <!-- 取消/单模型重测的 409 提示：不切换对话框状态，任务状态与取消按钮保持可用 -->
-              <div v-if="notice" class="flex items-center justify-between gap-2 border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <div
+                v-if="notice"
+                class="flex items-center justify-between gap-2 border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+              >
                 <span>{{ notice }}</span>
-                <Button variant="ghost" size="icon-sm" class="shrink-0" :title="t('common.dismiss')" @click="notice = ''">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  class="shrink-0"
+                  :title="t('common.dismiss')"
+                  @click="notice = ''"
+                >
                   <X class="h-3 w-3" />
                 </Button>
               </div>
               <div
                 v-if="copyMessage"
-                :class="cn(
-                  'text-sm p-3 border',
-                  copyMessage.type === 'success'
-                    ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
-                    : 'text-destructive bg-destructive/10 border-destructive/20',
-                )"
+                :class="
+                  cn(
+                    'text-sm p-3 border',
+                    copyMessage.type === 'success'
+                      ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
+                      : 'text-destructive bg-destructive/10 border-destructive/20'
+                  )
+                "
               >
                 {{ copyMessage.text }}
               </div>
@@ -326,18 +362,46 @@ onBeforeUnmount(() => {
               </div>
 
               <!-- 状态栏 -->
-              <div v-if="state !== 'initializing' && state !== 'error'" class="flex items-center gap-2 flex-wrap border border-border bg-secondary/30 px-3 py-2">
-                <Badge v-for="proto in compatibleProtocols" :key="proto" variant="outline" :class="['text-[10px]', getProtocolColor(proto)]">{{ getProtocolDisplayName(proto) }}</Badge>
-                <Badge v-if="hasNoCompatibleProtocolsYet && (state === 'completed' || state === 'cancelled')" variant="outline" class="text-[10px] text-muted-foreground">{{ t('capability.noCompatibleProtocols') }}</Badge>
-                <div v-else-if="hasNoCompatibleProtocolsYet && state !== 'idle'" class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                  <Loader2 v-if="state === 'pending' || state === 'running'" class="h-3 w-3 animate-spin text-primary" />
+              <div
+                v-if="state !== 'initializing' && state !== 'error'"
+                class="flex items-center gap-2 flex-wrap border border-border bg-secondary/30 px-3 py-2"
+              >
+                <Badge
+                  v-for="proto in compatibleProtocols"
+                  :key="proto"
+                  variant="outline"
+                  :class="['text-[10px]', getProtocolColor(proto)]"
+                  >{{ getProtocolDisplayName(proto) }}</Badge
+                >
+                <Badge
+                  v-if="hasNoCompatibleProtocolsYet && (state === 'completed' || state === 'cancelled')"
+                  variant="outline"
+                  class="text-[10px] text-muted-foreground"
+                  >{{ t('capability.noCompatibleProtocols') }}</Badge
+                >
+                <div
+                  v-else-if="hasNoCompatibleProtocolsYet && state !== 'idle'"
+                  class="flex items-center gap-1.5 text-[10px] text-muted-foreground"
+                >
+                  <Loader2
+                    v-if="state === 'pending' || state === 'running'"
+                    class="h-3 w-3 animate-spin text-primary"
+                  />
                   <span>{{ state === 'pending' ? t('capability.modelQueued') : t('capability.protocolRunning') }}</span>
                 </div>
 
                 <div class="flex items-center gap-1.5 text-[10px] text-muted-foreground ml-auto">
                   <Gauge class="h-3 w-3" />
                   <span>{{ t('capability.rpmLabel') }}</span>
-                  <Input v-model.number="rpmValue" type="number" min="1" max="60" step="1" class="h-6 w-14 text-[11px] font-mono px-1.5" @blur="handleRpmBlur" />
+                  <Input
+                    v-model.number="rpmValue"
+                    type="number"
+                    min="1"
+                    max="60"
+                    step="1"
+                    class="h-6 w-14 text-[11px] font-mono px-1.5"
+                    @blur="handleRpmBlur"
+                  />
                 </div>
 
                 <span v-if="progress?.totalModels && isActive" class="text-[10px] text-muted-foreground">
@@ -348,7 +412,13 @@ onBeforeUnmount(() => {
                   {{ t('capability.snapshotUpdated', { time: currentJob.snapshotUpdatedAt }) }}
                 </span>
 
-                <Button v-if="state === 'pending' || state === 'running'" variant="destructive" size="sm" :disabled="cancelling" @click="handleCancel">
+                <Button
+                  v-if="state === 'pending' || state === 'running'"
+                  variant="destructive"
+                  size="sm"
+                  :disabled="cancelling"
+                  @click="handleCancel"
+                >
                   <Square class="h-3 w-3 mr-1" />
                   {{ cancelling ? t('capability.cancelling') : t('capability.cancel') }}
                 </Button>
@@ -360,8 +430,13 @@ onBeforeUnmount(() => {
               </div>
 
               <!-- 无任务 -->
-              <div v-if="state === 'idle' && !isActive && sortedTests.length === 0" class="flex flex-col items-center py-6 gap-3">
-                <p v-if="protocolResults.length > 0" class="text-sm text-muted-foreground">{{ t('capability.lastResults') }}</p>
+              <div
+                v-if="state === 'idle' && !isActive && sortedTests.length === 0"
+                class="flex flex-col items-center py-6 gap-3"
+              >
+                <p v-if="protocolResults.length > 0" class="text-sm text-muted-foreground">
+                  {{ t('capability.lastResults') }}
+                </p>
                 <p v-else class="text-sm text-muted-foreground">{{ t('capability.noResults') }}</p>
               </div>
 
@@ -370,19 +445,33 @@ onBeforeUnmount(() => {
                 <table class="w-full text-xs">
                   <thead class="bg-secondary/40 border-b border-border">
                     <tr>
-                      <th class="px-3 py-2 text-left font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.protocol') }}</th>
-                      <th class="px-3 py-2 text-left font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.status') }}</th>
-                      <th class="px-3 py-2 text-center font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.successCount') }}</th>
-                      <th class="px-3 py-2 text-right font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.latency') }}</th>
-                      <th class="px-3 py-2 text-center font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.streaming') }}</th>
-                      <th class="px-3 py-2 text-right font-semibold uppercase tracking-wider text-muted-foreground">{{ t('capability.table.actions') }}</th>
+                      <th class="px-3 py-2 text-left font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.protocol') }}
+                      </th>
+                      <th class="px-3 py-2 text-left font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.status') }}
+                      </th>
+                      <th class="px-3 py-2 text-center font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.successCount') }}
+                      </th>
+                      <th class="px-3 py-2 text-right font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.latency') }}
+                      </th>
+                      <th class="px-3 py-2 text-center font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.streaming') }}
+                      </th>
+                      <th class="px-3 py-2 text-right font-semibold uppercase tracking-wider text-muted-foreground">
+                        {{ t('capability.table.actions') }}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     <template v-for="test in sortedTests" :key="test.protocol">
                       <tr class="border-b border-border hover:bg-secondary/20">
                         <td class="px-3 py-2">
-                          <Badge variant="outline" :class="['text-[10px]', getProtocolColor(test.protocol)]">{{ getProtocolDisplayName(test.protocol) }}</Badge>
+                          <Badge variant="outline" :class="['text-[10px]', getProtocolColor(test.protocol)]">{{
+                            getProtocolDisplayName(test.protocol)
+                          }}</Badge>
                         </td>
                         <td class="px-3 py-2">
                           <div v-if="!isProtocolFailed(test)" class="flex items-center gap-1.5">
@@ -392,30 +481,57 @@ onBeforeUnmount(() => {
                             <Clock v-else class="h-3.5 w-3.5 text-muted-foreground" />
                             <span class="text-xs">{{ getProtocolStatusLabel(test) }}</span>
                           </div>
-                          <div v-else class="flex items-center gap-1.5 text-rose-600 dark:text-rose-400" :title="test.error">
+                          <div
+                            v-else
+                            class="flex items-center gap-1.5 text-rose-600 dark:text-rose-400"
+                            :title="test.error"
+                          >
                             <XCircle class="h-3.5 w-3.5" />
                             <span class="text-xs truncate max-w-[180px]">{{ test.error || test.status }}</span>
                           </div>
                         </td>
                         <td class="px-3 py-2 text-center">
-                          <span :class="getSuccessCount(test) === getAttemptedModels(test) ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'">{{ formatSuccessRatio(test) }}</span>
+                          <span
+                            :class="
+                              getSuccessCount(test) === getAttemptedModels(test)
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-amber-600 dark:text-amber-400'
+                            "
+                            >{{ formatSuccessRatio(test) }}</span
+                          >
                         </td>
                         <td class="px-3 py-2 text-right font-mono">
                           <span v-if="hasProtocolLatency(test)">{{ getAverageLatency(test) }}</span>
                           <span v-else class="text-muted-foreground">—</span>
                         </td>
                         <td class="px-3 py-2 text-center">
-                          <div v-if="test.success && test.streamingSupported" class="flex items-center justify-center gap-1">
-                            <CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" /><span class="text-emerald-600 dark:text-emerald-400">{{ t('capability.supported') }}</span>
+                          <div
+                            v-if="test.success && test.streamingSupported"
+                            class="flex items-center justify-center gap-1"
+                          >
+                            <CheckCircle2 class="h-3.5 w-3.5 text-emerald-500" /><span
+                              class="text-emerald-600 dark:text-emerald-400"
+                              >{{ t('capability.supported') }}</span
+                            >
                           </div>
                           <div v-else-if="test.success" class="flex items-center justify-center gap-1">
-                            <XCircle class="h-3.5 w-3.5 text-amber-500" /><span class="text-amber-600 dark:text-amber-400">{{ t('capability.unsupported') }}</span>
+                            <XCircle class="h-3.5 w-3.5 text-amber-500" /><span
+                              class="text-amber-600 dark:text-amber-400"
+                              >{{ t('capability.unsupported') }}</span
+                            >
                           </div>
                           <span v-else class="text-muted-foreground">—</span>
                         </td>
                         <td class="px-3 py-2 text-right">
                           <div class="flex items-center justify-end gap-1 flex-wrap">
-                            <Button v-if="shouldShowTestProtocolButton(test)" variant="outline" size="sm" class="h-5 text-[10px]" :disabled="isStarting || isProtocolBusy(test)" @click="handleTestProtocol(test.protocol)">
+                            <Button
+                              v-if="shouldShowTestProtocolButton(test)"
+                              variant="outline"
+                              size="sm"
+                              class="h-5 text-[10px]"
+                              :disabled="isStarting || isProtocolBusy(test)"
+                              @click="handleTestProtocol(test.protocol)"
+                            >
                               <Play class="h-3 w-3" />{{ t('capability.startTest') }}
                             </Button>
                             <Button
@@ -426,21 +542,35 @@ onBeforeUnmount(() => {
                               :disabled="copyingKey !== ''"
                               @click="handleCopyToTab(test.protocol, test.protocol)"
                             >
-                              <Loader2 v-if="copyingKey === `${test.protocol}:${test.protocol}`" class="h-3 w-3 animate-spin" />
+                              <Loader2
+                                v-if="copyingKey === `${test.protocol}:${test.protocol}`"
+                                class="h-3 w-3 animate-spin"
+                              />
                               <ArrowRight v-else class="h-3 w-3" />{{ t('capability.copyToTab') }}
                             </Button>
-                            <Badge v-else-if="isCurrentTabProtocol(test.protocol)" variant="secondary" class="text-[10px]">{{ t('capability.currentTab') }}</Badge>
+                            <Badge
+                              v-else-if="isCurrentTabProtocol(test.protocol)"
+                              variant="secondary"
+                              class="text-[10px]"
+                              >{{ t('capability.currentTab') }}</Badge
+                            >
                             <template v-else-if="!test.success && !isCurrentTabProtocol(test.protocol)">
                               <Button
                                 v-for="successProto in getSuccessfulProtocols()"
                                 :key="successProto"
                                 variant="outline"
                                 size="sm"
-                                :class="['h-5 text-[10px] cursor-pointer hover:ring-1 hover:ring-current/30', getProtocolColor(successProto)]"
+                                :class="[
+                                  'h-5 text-[10px] cursor-pointer hover:ring-1 hover:ring-current/30',
+                                  getProtocolColor(successProto)
+                                ]"
                                 :disabled="copyingKey !== ''"
                                 @click="handleCopyToTab(test.protocol, successProto)"
                               >
-                                <Loader2 v-if="copyingKey === `${test.protocol}:${successProto}`" class="h-3 w-3 animate-spin" />
+                                <Loader2
+                                  v-if="copyingKey === `${test.protocol}:${successProto}`"
+                                  class="h-3 w-3 animate-spin"
+                                />
                                 {{ t('capability.convert', { protocol: getProtocolDisplayName(successProto) }) }}
                               </Button>
                             </template>
@@ -449,7 +579,12 @@ onBeforeUnmount(() => {
                       </tr>
                       <tr class="border-b border-border/50 bg-background/30">
                         <td colspan="6" class="px-3 py-2">
-                          <CapabilityModelResultBadge :test="test" :pending-text="t('capability.modelQueued')" :retry-enabled="!isProtocolBusy(test)" @retry-model="handleRetryModel" />
+                          <CapabilityModelResultBadge
+                            :test="test"
+                            :pending-text="t('capability.modelQueued')"
+                            :retry-enabled="!isProtocolBusy(test)"
+                            @retry-model="handleRetryModel"
+                          />
                         </td>
                       </tr>
                     </template>
@@ -458,8 +593,12 @@ onBeforeUnmount(() => {
               </div>
 
               <!-- 总耗时 -->
-              <div v-if="currentJob?.totalDuration || snapshot?.totalDuration" class="text-xs text-muted-foreground text-right">
-                {{ t('capability.duration') }}: {{ ((currentJob?.totalDuration || snapshot?.totalDuration || 0) / 1000).toFixed(1) }}s
+              <div
+                v-if="currentJob?.totalDuration || snapshot?.totalDuration"
+                class="text-xs text-muted-foreground text-right"
+              >
+                {{ t('capability.duration') }}:
+                {{ ((currentJob?.totalDuration || snapshot?.totalDuration || 0) / 1000).toFixed(1) }}s
               </div>
             </div>
           </ScrollArea>

@@ -62,11 +62,7 @@ function buildUrl(path: string): string | null {
   return `${status.value.url}${path}`
 }
 
-async function request<T = unknown>(
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
+async function request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const url = buildUrl(path)
   if (!url) {
     throw new AdminApiError(translate('adminApi.error.serviceNotRunning', '服务未运行，无法发送请求'), 0)
@@ -75,12 +71,12 @@ async function request<T = unknown>(
   const adminKey = await getAdminKey()
 
   const headers: Record<string, string> = {
-    'x-api-key': adminKey,
+    'x-api-key': adminKey
   }
 
   const init: RequestInit = {
     method,
-    headers,
+    headers
   }
 
   if (body !== undefined) {
@@ -95,7 +91,7 @@ async function request<T = unknown>(
     throw new AdminApiError(
       translate('adminApi.error.networkUnavailable', '服务未运行或网络不可达，请检查后端是否已启动'),
       0,
-      e,
+      e
     )
   }
 
@@ -165,9 +161,9 @@ export function useAdminApi() {
       if (!url) {
         throw new AdminApiError(translate('adminApi.error.serviceNotRunning', '服务未运行，无法发送请求'), 0)
       }
-      return getAdminKey().then((adminKey) => {
+      return getAdminKey().then(adminKey => {
         const headers: Record<string, string> = {
-          'x-api-key': adminKey,
+          'x-api-key': adminKey
         }
         const init: RequestInit = { method, headers }
         if (body !== undefined) {
@@ -176,6 +172,6 @@ export function useAdminApi() {
         }
         return fetch(url, init)
       })
-    },
+    }
   }
 }

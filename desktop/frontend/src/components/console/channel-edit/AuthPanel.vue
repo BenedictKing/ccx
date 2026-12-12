@@ -15,7 +15,7 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Trash2,
+  Trash2
 } from 'lucide-vue-next'
 import { useLanguage } from '@/composables/useLanguage'
 import { useAdminApi } from '@/composables/useAdminApi'
@@ -58,13 +58,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:apiKeyConfigs': [APIKeyConfig[]]
   'update:newApiKeysText': [value: string]
-  'addNewApiKeys': []
-  'removeExistingApiKey': [index: number]
-  'moveApiKeyToTop': [index: number]
-  'moveApiKeyToBottom': [index: number]
-  'copyApiKey': [key: string, index: number]
-  'handleDisabledKeyRestore': [key: string]
-  'handleDisabledKeyRemove': [key: string]
+  addNewApiKeys: []
+  removeExistingApiKey: [index: number]
+  moveApiKeyToTop: [index: number]
+  moveApiKeyToBottom: [index: number]
+  copyApiKey: [key: string, index: number]
+  handleDisabledKeyRestore: [key: string]
+  handleDisabledKeyRemove: [key: string]
 }>()
 
 const { t, tf } = useLanguage()
@@ -115,7 +115,7 @@ function getKeyStatus(key: string) {
 function formatModelsCount(statusCode: string | number, count: number) {
   return t('addChannel.modelsCount', {
     statusCode: String(statusCode),
-    count: String(count),
+    count: String(count)
   })
 }
 
@@ -123,7 +123,7 @@ function getDisabledReasonLabel(reason?: string) {
   const map: Record<string, string> = {
     insufficient_balance: 'channelCard.blacklistReason.insufficient_balance',
     unauthorized: 'channelCard.blacklistReason.authentication_error',
-    invalid: 'channelCard.blacklistReason.invalid',
+    invalid: 'channelCard.blacklistReason.invalid'
   }
   return reason ? tf(map[reason] || 'channelCard.blacklistReason.unknown', reason) : ''
 }
@@ -136,12 +136,17 @@ const visibleDisabledKeys = computed(() => {
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl border bg-card/40 p-5 shadow-xs" :class="errors.apiKeys ? 'border-destructive/40' : 'border-border/60'">
+  <section
+    class="space-y-4 rounded-xl border bg-card/40 p-5 shadow-xs"
+    :class="errors.apiKeys ? 'border-destructive/40' : 'border-border/60'"
+  >
     <div class="flex items-center justify-between gap-3 border-b border-border/40 pb-2">
       <h4 class="text-xs font-bold uppercase tracking-wider text-primary">
         {{ t('channelCard.apiKeyManagement') }}<span v-if="serviceType !== 'copilot'"> *</span>
       </h4>
-      <span class="text-[10px] bg-primary/10 border border-primary/20 text-primary font-semibold px-2 py-0.5 rounded-full">
+      <span
+        class="text-[10px] bg-primary/10 border border-primary/20 text-primary font-semibold px-2 py-0.5 rounded-full"
+      >
         {{ t('addChannel.apiKeyLoadBalance') }}
       </span>
     </div>
@@ -155,13 +160,20 @@ const visibleDisabledKeys = computed(() => {
         v-for="(key, index) in existingApiKeys"
         :key="`${index}-${key}`"
         class="flex items-center justify-between gap-4 rounded-lg px-3 py-2 text-xs shadow-2xs transition-all group"
-        :class="duplicateKeyIndex === index ? 'border-destructive/70 bg-destructive/10 animate-pulse' : 'border border-border/60 bg-background/60 hover:bg-background'"
+        :class="
+          duplicateKeyIndex === index
+            ? 'border-destructive/70 bg-destructive/10 animate-pulse'
+            : 'border border-border/60 bg-background/60 hover:bg-background'
+        "
       >
         <div class="flex min-w-0 items-center gap-2.5">
           <AlertTriangle v-if="duplicateKeyIndex === index" class="h-3.5 w-3.5 shrink-0 text-destructive" />
           <Key v-else class="h-3.5 w-3.5 shrink-0 text-primary/70" />
           <code class="font-mono text-muted-foreground font-medium select-all">{{ maskApiKey(key) }}</code>
-          <span v-if="isKeyPaused(key)" class="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-600">
+          <span
+            v-if="isKeyPaused(key)"
+            class="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-600"
+          >
             {{ t('channelCard.keyPaused') }}
           </span>
           <span
@@ -189,10 +201,7 @@ const visibleDisabledKeys = computed(() => {
               {{ getKeyStatus(key)?.error }}
             </TooltipContent>
           </Tooltip>
-          <span
-            v-if="duplicateKeyIndex === index"
-            class="text-[10px] text-destructive shrink-0"
-          >
+          <span v-if="duplicateKeyIndex === index" class="text-[10px] text-destructive shrink-0">
             {{ t('channelEditor.auth.duplicateKey') }}
           </span>
         </div>
@@ -203,7 +212,9 @@ const visibleDisabledKeys = computed(() => {
             size="icon-sm"
             variant="ghost"
             class="h-7 w-7 rounded-md"
-            :class="isKeyPaused(key) ? 'text-emerald-600 hover:bg-emerald-500/10' : 'text-amber-600 hover:bg-amber-500/10'"
+            :class="
+              isKeyPaused(key) ? 'text-emerald-600 hover:bg-emerald-500/10' : 'text-amber-600 hover:bg-amber-500/10'
+            "
             :title="isKeyPaused(key) ? t('channelCard.resumeKey') : t('channelCard.suspendKey')"
             :disabled="!!suspendingKey"
             @click="setKeySuspended(key, !isKeyPaused(key))"
@@ -265,7 +276,7 @@ const visibleDisabledKeys = computed(() => {
         class="h-9 flex-1 rounded-lg border border-input bg-background/40 px-3 font-mono text-xs placeholder:text-muted-foreground/60 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
         :placeholder="t('channelEditor.auth.addNewApiKey.placeholder')"
         :aria-invalid="duplicateKeyIndex !== null"
-        @update:model-value="(val) => emit('update:newApiKeysText', val as string)"
+        @update:model-value="val => emit('update:newApiKeysText', val as string)"
         @keydown.enter.prevent="emit('addNewApiKeys')"
       />
       <Button
@@ -282,7 +293,10 @@ const visibleDisabledKeys = computed(() => {
     </div>
 
     <!-- Disabled Keys -->
-    <div v-if="hasDisabledKeys && visibleDisabledKeys.length" class="space-y-2 border border-amber-500/20 bg-amber-500/10 p-3 rounded-lg">
+    <div
+      v-if="hasDisabledKeys && visibleDisabledKeys.length"
+      class="space-y-2 border border-amber-500/20 bg-amber-500/10 p-3 rounded-lg"
+    >
       <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
         {{ t('channelEditor.auth.disabledKeys.label') }} ({{ visibleDisabledKeys.length }})
       </div>

@@ -26,15 +26,8 @@ const emit = defineEmits<{
       @open-browser="openInBrowser"
       @refresh="refresh"
     />
-    <DiagnosticCard
-      v-if="actionError"
-      :error="actionError"
-      @dismiss="actionError = ''"
-    />
-    <DiagnosticCard
-      v-else-if="status.lastError"
-      :error="status.lastError"
-    />
+    <DiagnosticCard v-if="actionError" :error="actionError" @dismiss="actionError = ''" />
+    <DiagnosticCard v-else-if="status.lastError" :error="status.lastError" />
     <ServiceDetails :status="status" />
     <LogViewer :logs="status.logs" />
   </div>

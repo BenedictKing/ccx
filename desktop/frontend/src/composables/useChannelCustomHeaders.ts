@@ -51,6 +51,6 @@ export function useChannelCustomHeaders(options: ChannelCustomHeaderOptions) {
     addHeaderRow,
     removeHeaderRow,
     updateHeaderRow,
-    getHeadersAsObject,
+    getHeadersAsObject
   }
 }

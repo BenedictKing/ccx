@@ -80,6 +80,6 @@ export function useReleaseCheck() {
     isStartingUpdate,
     refresh: () => pollOnce(true),
     manualCheck,
-    startInAppUpdate,
+    startInAppUpdate
   }
 }

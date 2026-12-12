@@ -19,7 +19,10 @@ export const normalizeLocale = (value?: string | null): SupportedLocale => {
   return 'en'
 }
 
-export const resolveInitialLocale = (persistedLocale?: string | null, systemLocale?: string | null): SupportedLocale => {
+export const resolveInitialLocale = (
+  persistedLocale?: string | null,
+  systemLocale?: string | null
+): SupportedLocale => {
   if (persistedLocale && isSupportedLocale(persistedLocale)) {
     return persistedLocale as SupportedLocale
   }

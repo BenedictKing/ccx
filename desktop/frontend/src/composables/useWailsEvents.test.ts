@@ -11,8 +11,8 @@ vi.mock('@wailsio/runtime', () => ({
     On: (name: string, listener: (event: { data: string }) => void) => {
       listeners.set(name, listener)
       return unsubscribe
-    },
-  },
+    }
+  }
 }))
 
 describe('桌面导航事件', () => {
@@ -26,12 +26,14 @@ describe('桌面导航事件', () => {
     unsubscribe.mockClear()
     root = document.createElement('div')
     document.body.append(root)
-    app = createApp(defineComponent({
-      setup() {
-        useWailsEvents(activeTab, ref(''), vi.fn().mockResolvedValue(undefined))
-        return () => h('div')
-      },
-    }))
+    app = createApp(
+      defineComponent({
+        setup() {
+          useWailsEvents(activeTab, ref(''), vi.fn().mockResolvedValue(undefined))
+          return () => h('div')
+        }
+      })
+    )
     app.mount(root)
   })
 

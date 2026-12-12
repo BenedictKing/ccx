@@ -3,28 +3,28 @@
 #
 # The lines below are called `modelines`. See `:help modeline`
 
-name: "ccx-desktop"
+name: 'ccx-desktop'
 arch: ${GOARCH}
-platform: "linux"
-version: "0.1.0"
-section: "default"
-priority: "extra"
+platform: 'linux'
+version: '0.1.0'
+section: 'default'
+priority: 'extra'
 maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
-description: "CCX Desktop"
-vendor: "CCX"
-homepage: "https://github.com/BenedictKing/ccx"
-license: "MIT"
-release: "1"
+description: 'CCX Desktop'
+vendor: 'CCX'
+homepage: 'https://github.com/BenedictKing/ccx'
+license: 'MIT'
+release: '1'
 
 contents:
-  - src: "./bin/ccx-desktop"
-    dst: "/usr/local/bin/ccx-desktop"
-  - src: "./bin/ccx-go"
-    dst: "/usr/local/bin/ccx-go"
-  - src: "./build/appicon.png"
-    dst: "/usr/share/icons/hicolor/128x128/apps/ccx-desktop.png"
-  - src: "./build/linux/ccx-desktop.desktop"
-    dst: "/usr/share/applications/ccx-desktop.desktop"
+  - src: './bin/ccx-desktop'
+    dst: '/usr/local/bin/ccx-desktop'
+  - src: './bin/ccx-go'
+    dst: '/usr/local/bin/ccx-go'
+  - src: './build/appicon.png'
+    dst: '/usr/share/icons/hicolor/128x128/apps/ccx-desktop.png'
+  - src: './build/linux/ccx-desktop.desktop'
+    dst: '/usr/share/applications/ccx-desktop.desktop'
 
 # Default dependencies for Debian 12/Ubuntu 22.04+ with WebKit 4.1
 depends:
@@ -38,8 +38,8 @@ overrides:
     depends:
       - gtk3
       - webkit2gtk4.1
-  
-  # Arch Linux packages (WebKit 4.1)  
+
+  # Arch Linux packages (WebKit 4.1)
   archlinux:
     depends:
       - gtk3
@@ -47,7 +47,7 @@ overrides:
 
 # scripts section to ensure desktop database is updated after install
 scripts:
-  postinstall: "./build/linux/nfpm/scripts/postinstall.sh"
+  postinstall: './build/linux/nfpm/scripts/postinstall.sh'
   # You can also add preremove, postremove if needed
   # preremove: "./build/linux/nfpm/scripts/preremove.sh"
   # postremove: "./build/linux/nfpm/scripts/postremove.sh"

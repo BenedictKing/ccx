@@ -7,10 +7,10 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      '@bindings': path.resolve(__dirname, './bindings'),
-    },
+      '@bindings': path.resolve(__dirname, './bindings')
+    }
   },
   test: {
-    environment: 'jsdom',
-  },
+    environment: 'jsdom'
+  }
 })

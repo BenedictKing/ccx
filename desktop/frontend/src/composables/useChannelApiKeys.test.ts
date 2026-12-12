@@ -7,7 +7,7 @@ describe('useChannelApiKeys 删除拉黑 Key', () => {
   it('删除成功后隐藏记录并移除同名活跃 Key', async () => {
     const removeApiKey = vi.fn().mockResolvedValue(undefined)
     const state = useChannelApiKeys({
-      channel: computed(() => ({ index: 7 } as Channel)),
+      channel: computed(() => ({ index: 7 }) as Channel),
       channelType: () => 'chat',
       disabledApiKeys: computed(() => [{ key: 'sk-blocked', reason: 'invalid', message: '', disabledAt: '' }]),
       error: ref(''),
@@ -16,7 +16,7 @@ describe('useChannelApiKeys 删除拉黑 Key', () => {
       parseLines: (text: string) => text.split('\n').filter(Boolean),
       restoreApiKey: vi.fn(),
       removeApiKey,
-      t: (key: string) => key,
+      t: (key: string) => key
     })
     state.existingApiKeys.value = ['sk-blocked', 'sk-active']
 

@@ -9,7 +9,7 @@ import { useLanguage } from '@/composables/useLanguage'
 import {
   createModelCapabilityRow,
   resolveBuiltinUpstreamModelCapability,
-  type ModelCapabilityRow,
+  type ModelCapabilityRow
 } from '@/utils/channel-payload'
 
 const props = defineProps<{
@@ -51,7 +51,7 @@ function updateRows(rows: ModelCapabilityRow[]) {
 }
 
 function updateRow(id: number, patch: Partial<ModelCapabilityRow>) {
-  updateRows(props.rows.map(row => row.id === id ? { ...row, ...patch } : row))
+  updateRows(props.rows.map(row => (row.id === id ? { ...row, ...patch } : row)))
 }
 
 function formatTokens(value?: number) {
@@ -97,8 +97,8 @@ function addRow() {
       model,
       builtin?.capability,
       builtin ? 'builtin' : 'custom',
-      builtin?.pattern || '',
-    ),
+      builtin?.pattern || ''
+    )
   ])
   newModel.value = ''
   activeModelInputId.value = ''
@@ -163,7 +163,10 @@ function addReasoningEffort(row: ModelCapabilityRow, rawValue: string) {
 }
 
 function removeReasoningEffort(row: ModelCapabilityRow, effort: string) {
-  setReasoningEfforts(row, reasoningEfforts(row).filter(item => item !== effort))
+  setReasoningEfforts(
+    row,
+    reasoningEfforts(row).filter(item => item !== effort)
+  )
 }
 
 function handleReasoningInput(row: ModelCapabilityRow, event: Event) {
@@ -223,9 +226,13 @@ function removeRow(id: number) {
     </datalist>
 
     <div v-if="rows.length" class="space-y-2.5">
-      <div class="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+      <div
+        class="flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60"
+      >
         <span>{{ t('addChannel.modelCapabilitiesConfigured') }}</span>
-        <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-primary">{{ rows.length }}</span>
+        <span class="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 font-mono text-primary">{{
+          rows.length
+        }}</span>
       </div>
       <div
         v-for="row in rows"
@@ -234,7 +241,9 @@ function removeRow(id: number) {
       >
         <div class="flex items-center justify-between gap-3 border-b border-border/50 bg-muted/30 px-3 py-2">
           <div class="flex min-w-0 items-center gap-2">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary">
+            <span
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-xs font-bold text-primary"
+            >
               {{ modelInitial(row) }}
             </span>
             <div class="min-w-0 flex-1">
@@ -269,26 +278,30 @@ function removeRow(id: number) {
           <div class="space-y-3">
             <div class="grid gap-2 sm:grid-cols-2">
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.contextTokensShort') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.contextTokensShort')
+                }}</Label>
                 <Input
                   :model-value="row.contextWindowTokens ?? ''"
                   type="number"
                   min="0"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { contextWindowTokens: val as string | number })"
+                  @update:model-value="val => updateRow(row.id, { contextWindowTokens: val as string | number })"
                 />
                 <p v-if="formatTokenMeta(row.contextWindowTokens)" class="text-[10px] leading-4 text-muted-foreground">
                   {{ formatTokenMeta(row.contextWindowTokens) }}
                 </p>
               </div>
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.outputTokensShort') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.outputTokensShort')
+                }}</Label>
                 <Input
                   :model-value="row.maxOutputTokens ?? ''"
                   type="number"
                   min="0"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { maxOutputTokens: val as string | number })"
+                  @update:model-value="val => updateRow(row.id, { maxOutputTokens: val as string | number })"
                 />
                 <p v-if="formatTokenMeta(row.maxOutputTokens)" class="text-[10px] leading-4 text-muted-foreground">
                   {{ formatTokenMeta(row.maxOutputTokens) }}
@@ -298,16 +311,20 @@ function removeRow(id: number) {
 
             <div class="grid gap-2 sm:grid-cols-2">
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.thinkingModeLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.thinkingModeLabel')
+                }}</Label>
                 <Input
                   :model-value="row.thinkingMode"
                   :list="thinkingDatalistId"
                   class="h-8 font-mono text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { thinkingMode: String(val || '') })"
+                  @update:model-value="val => updateRow(row.id, { thinkingMode: String(val || '') })"
                 />
               </div>
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.reasoningEffortsLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.reasoningEffortsLabel')
+                }}</Label>
                 <div class="min-h-8 rounded-md border border-input bg-background px-2 py-1">
                   <div class="flex min-h-6 flex-wrap items-center gap-1">
                     <Badge
@@ -331,7 +348,12 @@ function removeRow(id: number) {
                       :placeholder="reasoningEfforts(row).length ? '' : 'high, max'"
                       @input="handleReasoningInput(row, $event)"
                       @keydown="handleReasoningKeydown(row, $event)"
-                      @blur="(event) => { addReasoningEffort(row, (event.target as HTMLInputElement).value); (event.target as HTMLInputElement).value = '' }"
+                      @blur="
+                        event => {
+                          addReasoningEffort(row, (event.target as HTMLInputElement).value)
+                          ;(event.target as HTMLInputElement).value = ''
+                        }
+                      "
                     />
                   </div>
                 </div>
@@ -365,44 +387,52 @@ function removeRow(id: number) {
             </div>
             <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-[0.7fr_repeat(3,minmax(0,1fr))]">
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.pricingCurrencyLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.pricingCurrencyLabel')
+                }}</Label>
                 <Input
                   :model-value="row.pricingCurrency"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { pricingCurrency: String(val || '') })"
+                  @update:model-value="val => updateRow(row.id, { pricingCurrency: String(val || '') })"
                 />
               </div>
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.inputCacheHitPriceLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.inputCacheHitPriceLabel')
+                }}</Label>
                 <Input
                   :model-value="row.inputCacheHitPrice ?? ''"
                   type="number"
                   min="0"
                   step="0.000001"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { inputCacheHitPrice: val as string | number })"
+                  @update:model-value="val => updateRow(row.id, { inputCacheHitPrice: val as string | number })"
                 />
               </div>
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.inputCacheMissPriceLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.inputCacheMissPriceLabel')
+                }}</Label>
                 <Input
                   :model-value="row.inputCacheMissPrice ?? ''"
                   type="number"
                   min="0"
                   step="0.000001"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { inputCacheMissPrice: val as string | number })"
+                  @update:model-value="val => updateRow(row.id, { inputCacheMissPrice: val as string | number })"
                 />
               </div>
               <div class="space-y-1">
-                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{ t('addChannel.outputPriceLabel') }}</Label>
+                <Label class="text-[10px] font-semibold uppercase text-muted-foreground/70">{{
+                  t('addChannel.outputPriceLabel')
+                }}</Label>
                 <Input
                   :model-value="row.outputPrice ?? ''"
                   type="number"
                   min="0"
                   step="0.000001"
                   class="h-8 text-xs"
-                  @update:model-value="(val) => updateRow(row.id, { outputPrice: val as string | number })"
+                  @update:model-value="val => updateRow(row.id, { outputPrice: val as string | number })"
                 />
               </div>
             </div>
@@ -411,7 +441,9 @@ function removeRow(id: number) {
       </div>
     </div>
 
-    <div class="grid gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/[0.03] p-3 md:grid-cols-[1fr_auto] md:items-end">
+    <div
+      class="grid gap-2 rounded-lg border border-dashed border-primary/30 bg-primary/[0.03] p-3 md:grid-cols-[1fr_auto] md:items-end"
+    >
       <div class="relative min-w-0 space-y-1">
         <Label class="text-xs font-semibold text-muted-foreground">
           {{ t('addChannel.modelCapabilityModelLabel') }}
@@ -422,7 +454,7 @@ function removeRow(id: number) {
           :placeholder="t('addChannel.modelCapabilityModelPlaceholder')"
           @focus="focusModelInput('new')"
           @blur="closeModelDropdownSoon"
-          @update:model-value="(val) => updateNewModel(String(val || ''))"
+          @update:model-value="val => updateNewModel(String(val || ''))"
           @keydown.enter.prevent="addRow"
         />
         <div
@@ -465,6 +497,5 @@ function removeRow(id: number) {
     <p v-if="fetchModelsError" class="text-[10px] leading-4 text-destructive">
       {{ fetchModelsError }}
     </p>
-
   </section>
 </template>

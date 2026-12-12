@@ -63,10 +63,7 @@ export function useChannelApiKeys(options: ChannelApiKeyOptions) {
   }
 
   function getSubmitApiKeys() {
-    return [
-      ...existingApiKeys.value,
-      ...options.parseLines(newApiKeysText.value || options.fallbackApiKeysText()),
-    ]
+    return [...existingApiKeys.value, ...options.parseLines(newApiKeysText.value || options.fallbackApiKeysText())]
   }
 
   async function addNewApiKeys() {
@@ -95,7 +92,9 @@ export function useChannelApiKeys(options: ChannelApiKeyOptions) {
     try {
       await navigator.clipboard.writeText(key)
       copiedKeyIndex.value = index
-      setTimeout(() => { copiedKeyIndex.value = null }, 1200)
+      setTimeout(() => {
+        copiedKeyIndex.value = null
+      }, 1200)
     } catch {
       // clipboard 不可用时静默
     }
@@ -164,6 +163,6 @@ export function useChannelApiKeys(options: ChannelApiKeyOptions) {
     moveApiKeyToTop,
     moveApiKeyToBottom,
     handleDisabledKeyRestore,
-    handleDisabledKeyRemove,
+    handleDisabledKeyRemove
   }
 }

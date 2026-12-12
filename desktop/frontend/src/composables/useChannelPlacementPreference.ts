@@ -32,6 +32,6 @@ export function useChannelPlacementPreference() {
 
   return {
     newChannelPlacement: placement,
-    setNewChannelPlacement: setPlacement,
+    setNewChannelPlacement: setPlacement
   }
 }

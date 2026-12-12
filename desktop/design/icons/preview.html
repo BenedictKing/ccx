@@ -1,418 +1,545 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CCX Desktop App Icon Candidates</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #050816;
-      --panel: rgba(15, 23, 42, 0.76);
-      --panel-border: rgba(148, 163, 184, 0.22);
-      --text: #e5eefc;
-      --muted: #93a4bb;
-      --blue: #3b82f6;
-      --indigo: #6366f1;
-      --emerald: #10b981;
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      min-height: 100vh;
-      margin: 0;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.2), transparent 34%),
-        radial-gradient(circle at 82% 22%, rgba(16, 185, 129, 0.18), transparent 32%),
-        radial-gradient(circle at 60% 94%, rgba(99, 102, 241, 0.16), transparent 36%),
-        var(--bg);
-    }
-
-    main {
-      width: min(1480px, calc(100vw - 48px));
-      margin: 0 auto;
-      padding: 52px 0 72px;
-    }
-
-    .hero {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 32px;
-      align-items: end;
-      margin-bottom: 34px;
-    }
-
-    h1 {
-      margin: 0 0 12px;
-      font-size: clamp(32px, 4vw, 56px);
-      line-height: 0.95;
-      letter-spacing: -0.05em;
-    }
-
-    .lead {
-      max-width: 860px;
-      margin: 0;
-      color: var(--muted);
-      font-size: 17px;
-      line-height: 1.7;
-    }
-
-    .brand-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border: 1px solid var(--panel-border);
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.62);
-      box-shadow: 0 24px 80px rgba(2, 6, 23, 0.36);
-      color: #cbd5e1;
-      font-size: 13px;
-      white-space: nowrap;
-    }
-
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, var(--blue), var(--emerald));
-      box-shadow: 0 0 18px rgba(16, 185, 129, 0.72);
-    }
-
-    .candidate-grid {
-      display: grid;
-      gap: 24px;
-    }
-
-    .candidate-card {
-      overflow: hidden;
-      border: 1px solid var(--panel-border);
-      border-radius: 30px;
-      background: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(8, 13, 25, 0.88));
-      box-shadow: 0 30px 90px rgba(2, 6, 23, 0.38);
-      backdrop-filter: blur(18px);
-    }
-
-    .candidate-head {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 24px;
-      align-items: center;
-      padding: 24px 26px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-    }
-
-    .candidate-title {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin: 0 0 8px;
-      font-size: 24px;
-      letter-spacing: -0.03em;
-    }
-
-    .candidate-index {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), rgba(16, 185, 129, 0.24));
-      color: #dbeafe;
-      font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    .candidate-desc {
-      max-width: 860px;
-      margin: 0;
-      color: var(--muted);
-      line-height: 1.65;
-    }
-
-    .source-link {
-      color: #93c5fd;
-      font: 600 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      text-decoration: none;
-    }
-
-    .source-link:hover {
-      color: #67e8f9;
-    }
-
-    .preview-area {
-      display: grid;
-      grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
-      gap: 24px;
-      padding: 26px;
-    }
-
-    .hero-preview {
-      display: grid;
-      place-items: center;
-      min-height: 360px;
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      border-radius: 24px;
-      background:
-        linear-gradient(135deg, rgba(255,255,255,0.08), transparent 38%),
-        radial-gradient(circle at 50% 36%, rgba(59, 130, 246, 0.22), transparent 46%),
-        rgba(2, 6, 23, 0.38);
-    }
-
-    .hero-preview img {
-      width: 256px;
-      height: 256px;
-      display: block;
-      filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.42));
-    }
-
-    .matrix {
-      display: grid;
-      gap: 16px;
-    }
-
-    .scale-row {
-      display: grid;
-      grid-template-columns: 82px repeat(5, minmax(92px, 1fr));
-      gap: 12px;
-      align-items: center;
-    }
-
-    .row-label {
-      color: #cbd5e1;
-      font: 700 12px/1.3 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    .swatch {
-      display: grid;
-      place-items: center;
-      min-height: 94px;
-      border-radius: 18px;
-      border: 1px solid rgba(148, 163, 184, 0.14);
-    }
-
-    .swatch.dark {
-      background: #020617;
-    }
-
-    .swatch.light {
-      background: linear-gradient(135deg, #f8fafc, #dbeafe);
-    }
-
-    .swatch.dock {
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0.1)),
-        linear-gradient(135deg, #334155, #0f172a 52%, #042f2e);
-    }
-
-    .swatch.taskbar {
-      background:
-        linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.96));
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-    }
-
-    .swatch img {
-      display: block;
-      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.42));
-    }
-
-    .size-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      align-items: end;
-      padding: 18px;
-      border-radius: 18px;
-      background: rgba(2, 6, 23, 0.32);
-      border: 1px solid rgba(148, 163, 184, 0.12);
-    }
-
-    .size-item {
-      display: grid;
-      gap: 8px;
-      justify-items: center;
-      min-width: 58px;
-      color: #94a3b8;
-      font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    @media (max-width: 1100px) {
-      .hero,
-      .candidate-head,
-      .preview-area {
-        grid-template-columns: 1fr;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CCX Desktop App Icon Candidates</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #050816;
+        --panel: rgba(15, 23, 42, 0.76);
+        --panel-border: rgba(148, 163, 184, 0.22);
+        --text: #e5eefc;
+        --muted: #93a4bb;
+        --blue: #3b82f6;
+        --indigo: #6366f1;
+        --emerald: #10b981;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
       }
 
-      .scale-row {
-        grid-template-columns: 72px repeat(2, minmax(110px, 1fr));
+      * {
+        box-sizing: border-box;
       }
-    }
 
-    @media (max-width: 680px) {
+      body {
+        min-height: 100vh;
+        margin: 0;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.2), transparent 34%),
+          radial-gradient(circle at 82% 22%, rgba(16, 185, 129, 0.18), transparent 32%),
+          radial-gradient(circle at 60% 94%, rgba(99, 102, 241, 0.16), transparent 36%), var(--bg);
+      }
+
       main {
-        width: min(100vw - 28px, 1480px);
-        padding-top: 32px;
+        width: min(1480px, calc(100vw - 48px));
+        margin: 0 auto;
+        padding: 52px 0 72px;
       }
 
-      .candidate-head,
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 32px;
+        align-items: end;
+        margin-bottom: 34px;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: clamp(32px, 4vw, 56px);
+        line-height: 0.95;
+        letter-spacing: -0.05em;
+      }
+
+      .lead {
+        max-width: 860px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.7;
+      }
+
+      .brand-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border: 1px solid var(--panel-border);
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.62);
+        box-shadow: 0 24px 80px rgba(2, 6, 23, 0.36);
+        color: #cbd5e1;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, var(--blue), var(--emerald));
+        box-shadow: 0 0 18px rgba(16, 185, 129, 0.72);
+      }
+
+      .candidate-grid {
+        display: grid;
+        gap: 24px;
+      }
+
+      .candidate-card {
+        overflow: hidden;
+        border: 1px solid var(--panel-border);
+        border-radius: 30px;
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.78), rgba(8, 13, 25, 0.88));
+        box-shadow: 0 30px 90px rgba(2, 6, 23, 0.38);
+        backdrop-filter: blur(18px);
+      }
+
+      .candidate-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 24px;
+        align-items: center;
+        padding: 24px 26px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      }
+
+      .candidate-title {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin: 0 0 8px;
+        font-size: 24px;
+        letter-spacing: -0.03em;
+      }
+
+      .candidate-index {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.3), rgba(16, 185, 129, 0.24));
+        color: #dbeafe;
+        font:
+          700 13px/1 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Monaco,
+          Consolas,
+          monospace;
+      }
+
+      .candidate-desc {
+        max-width: 860px;
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.65;
+      }
+
+      .source-link {
+        color: #93c5fd;
+        font:
+          600 12px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Monaco,
+          Consolas,
+          monospace;
+        text-decoration: none;
+      }
+
+      .source-link:hover {
+        color: #67e8f9;
+      }
+
       .preview-area {
-        padding: 18px;
+        display: grid;
+        grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+        gap: 24px;
+        padding: 26px;
       }
 
       .hero-preview {
-        min-height: 260px;
+        display: grid;
+        place-items: center;
+        min-height: 360px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 24px;
+        background:
+          linear-gradient(135deg, rgba(255, 255, 255, 0.08), transparent 38%),
+          radial-gradient(circle at 50% 36%, rgba(59, 130, 246, 0.22), transparent 46%), rgba(2, 6, 23, 0.38);
       }
 
       .hero-preview img {
-        width: 196px;
-        height: 196px;
+        width: 256px;
+        height: 256px;
+        display: block;
+        filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.42));
+      }
+
+      .matrix {
+        display: grid;
+        gap: 16px;
       }
 
       .scale-row {
-        grid-template-columns: 1fr;
+        display: grid;
+        grid-template-columns: 82px repeat(5, minmax(92px, 1fr));
+        gap: 12px;
+        align-items: center;
       }
-    }
-  </style>
-</head>
-<body>
-  <main>
-    <section class="hero">
-      <div>
-        <h1>CCX Desktop App Icon Candidates</h1>
-        <p class="lead">
-          四个候选都保持蓝 / 靛 / 绿渐变与深色玻璃质感，但分别侧重轨道核心、路由枢纽、极简 CX 字标与终端网关。生产图标未被覆盖，选定方向后再导出正式 appicon / favicon / tray 资源。
-        </p>
-      </div>
-      <div class="brand-pill"><span class="brand-dot"></span>Static preview · no build required</div>
-    </section>
 
-    <section class="candidate-grid">
-      <article class="candidate-card">
-        <header class="candidate-head">
-          <div>
-            <h2 class="candidate-title"><span class="candidate-index">01</span>Orbit Core · 轨道核心</h2>
-            <p class="candidate-desc">最接近现有 Logo 的高级重制版：粗能量轨道、C/X 交叉流线和中心调度核心，强调品牌连续性与桌面端高级感。</p>
-          </div>
-          <a class="source-link" href="appicon-candidate-01-orbit-core.svg">appicon-candidate-01-orbit-core.svg</a>
-        </header>
-        <div class="preview-area">
-          <div class="hero-preview"><img src="appicon-candidate-01-orbit-core.svg" alt="Orbit Core icon" /></div>
-          <div class="matrix">
-            <div class="scale-row">
-              <span class="row-label">背景</span>
-              <div class="swatch dark"><img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="dark" /></div>
-              <div class="swatch light"><img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="light" /></div>
-              <div class="swatch dock"><img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="dock" /></div>
-              <div class="swatch taskbar"><img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="taskbar" /></div>
-              <div class="swatch dark"><img src="appicon-candidate-01-orbit-core.svg" width="32" height="32" alt="small" /></div>
-            </div>
-            <div class="size-strip">
-              <div class="size-item"><img src="appicon-candidate-01-orbit-core.svg" width="256" height="256" alt="256" />256</div>
-              <div class="size-item"><img src="appicon-candidate-01-orbit-core.svg" width="128" height="128" alt="128" />128</div>
-              <div class="size-item"><img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="64" />64</div>
-              <div class="size-item"><img src="appicon-candidate-01-orbit-core.svg" width="32" height="32" alt="32" />32</div>
-              <div class="size-item"><img src="appicon-candidate-01-orbit-core.svg" width="16" height="16" alt="16" />16</div>
-            </div>
-          </div>
-        </div>
-      </article>
+      .row-label {
+        color: #cbd5e1;
+        font:
+          700 12px/1.3 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Monaco,
+          Consolas,
+          monospace;
+      }
 
-      <article class="candidate-card">
-        <header class="candidate-head">
-          <div>
-            <h2 class="candidate-title"><span class="candidate-index">02</span>Routing Nexus · 路由枢纽</h2>
-            <p class="candidate-desc">把 LLM Routing / Gateway 的产品语义放在第一位：多路输入汇聚到中心核心，再分流到右侧节点，适合强调调度中枢能力。</p>
-          </div>
-          <a class="source-link" href="appicon-candidate-02-routing-nexus.svg">appicon-candidate-02-routing-nexus.svg</a>
-        </header>
-        <div class="preview-area">
-          <div class="hero-preview"><img src="appicon-candidate-02-routing-nexus.svg" alt="Routing Nexus icon" /></div>
-          <div class="matrix">
-            <div class="scale-row">
-              <span class="row-label">背景</span>
-              <div class="swatch dark"><img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="dark" /></div>
-              <div class="swatch light"><img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="light" /></div>
-              <div class="swatch dock"><img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="dock" /></div>
-              <div class="swatch taskbar"><img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="taskbar" /></div>
-              <div class="swatch dark"><img src="appicon-candidate-02-routing-nexus.svg" width="32" height="32" alt="small" /></div>
-            </div>
-            <div class="size-strip">
-              <div class="size-item"><img src="appicon-candidate-02-routing-nexus.svg" width="256" height="256" alt="256" />256</div>
-              <div class="size-item"><img src="appicon-candidate-02-routing-nexus.svg" width="128" height="128" alt="128" />128</div>
-              <div class="size-item"><img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="64" />64</div>
-              <div class="size-item"><img src="appicon-candidate-02-routing-nexus.svg" width="32" height="32" alt="32" />32</div>
-              <div class="size-item"><img src="appicon-candidate-02-routing-nexus.svg" width="16" height="16" alt="16" />16</div>
-            </div>
-          </div>
-        </div>
-      </article>
+      .swatch {
+        display: grid;
+        place-items: center;
+        min-height: 94px;
+        border-radius: 18px;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+      }
 
-      <article class="candidate-card">
-        <header class="candidate-head">
-          <div>
-            <h2 class="candidate-title"><span class="candidate-index">03</span>Premium CX · 高级字标</h2>
-            <p class="candidate-desc">延续你截图里的简洁 CX 优点，但改为更厚、更几何化的高级字标。小尺寸识别度最好，也适合后续做 favicon / tray 简化版。</p>
-          </div>
-          <a class="source-link" href="appicon-candidate-03-premium-cx.svg">appicon-candidate-03-premium-cx.svg</a>
-        </header>
-        <div class="preview-area">
-          <div class="hero-preview"><img src="appicon-candidate-03-premium-cx.svg" alt="Premium CX icon" /></div>
-          <div class="matrix">
-            <div class="scale-row">
-              <span class="row-label">背景</span>
-              <div class="swatch dark"><img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="dark" /></div>
-              <div class="swatch light"><img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="light" /></div>
-              <div class="swatch dock"><img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="dock" /></div>
-              <div class="swatch taskbar"><img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="taskbar" /></div>
-              <div class="swatch dark"><img src="appicon-candidate-03-premium-cx.svg" width="32" height="32" alt="small" /></div>
-            </div>
-            <div class="size-strip">
-              <div class="size-item"><img src="appicon-candidate-03-premium-cx.svg" width="256" height="256" alt="256" />256</div>
-              <div class="size-item"><img src="appicon-candidate-03-premium-cx.svg" width="128" height="128" alt="128" />128</div>
-              <div class="size-item"><img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="64" />64</div>
-              <div class="size-item"><img src="appicon-candidate-03-premium-cx.svg" width="32" height="32" alt="32" />32</div>
-              <div class="size-item"><img src="appicon-candidate-03-premium-cx.svg" width="16" height="16" alt="16" />16</div>
-            </div>
-          </div>
-        </div>
-      </article>
+      .swatch.dark {
+        background: #020617;
+      }
 
-      <article class="candidate-card">
-        <header class="candidate-head">
-          <div>
-            <h2 class="candidate-title"><span class="candidate-index">04</span>Terminal Gateway · 终端网关</h2>
-            <p class="candidate-desc">偏开发者工具气质：玻璃终端面板、路由提示符与 X 交叉束，呼应桌面端本地网关、托盘后台和高亮终端风格。</p>
-          </div>
-          <a class="source-link" href="appicon-candidate-04-terminal-gateway.svg">appicon-candidate-04-terminal-gateway.svg</a>
-        </header>
-        <div class="preview-area">
-          <div class="hero-preview"><img src="appicon-candidate-04-terminal-gateway.svg" alt="Terminal Gateway icon" /></div>
-          <div class="matrix">
-            <div class="scale-row">
-              <span class="row-label">背景</span>
-              <div class="swatch dark"><img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="dark" /></div>
-              <div class="swatch light"><img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="light" /></div>
-              <div class="swatch dock"><img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="dock" /></div>
-              <div class="swatch taskbar"><img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="taskbar" /></div>
-              <div class="swatch dark"><img src="appicon-candidate-04-terminal-gateway.svg" width="32" height="32" alt="small" /></div>
-            </div>
-            <div class="size-strip">
-              <div class="size-item"><img src="appicon-candidate-04-terminal-gateway.svg" width="256" height="256" alt="256" />256</div>
-              <div class="size-item"><img src="appicon-candidate-04-terminal-gateway.svg" width="128" height="128" alt="128" />128</div>
-              <div class="size-item"><img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="64" />64</div>
-              <div class="size-item"><img src="appicon-candidate-04-terminal-gateway.svg" width="32" height="32" alt="32" />32</div>
-              <div class="size-item"><img src="appicon-candidate-04-terminal-gateway.svg" width="16" height="16" alt="16" />16</div>
-            </div>
-          </div>
+      .swatch.light {
+        background: linear-gradient(135deg, #f8fafc, #dbeafe);
+      }
+
+      .swatch.dock {
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1)),
+          linear-gradient(135deg, #334155, #0f172a 52%, #042f2e);
+      }
+
+      .swatch.taskbar {
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.96));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
+
+      .swatch img {
+        display: block;
+        filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.42));
+      }
+
+      .size-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: end;
+        padding: 18px;
+        border-radius: 18px;
+        background: rgba(2, 6, 23, 0.32);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+      }
+
+      .size-item {
+        display: grid;
+        gap: 8px;
+        justify-items: center;
+        min-width: 58px;
+        color: #94a3b8;
+        font:
+          700 11px/1 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Monaco,
+          Consolas,
+          monospace;
+      }
+
+      @media (max-width: 1100px) {
+        .hero,
+        .candidate-head,
+        .preview-area {
+          grid-template-columns: 1fr;
+        }
+
+        .scale-row {
+          grid-template-columns: 72px repeat(2, minmax(110px, 1fr));
+        }
+      }
+
+      @media (max-width: 680px) {
+        main {
+          width: min(100vw - 28px, 1480px);
+          padding-top: 32px;
+        }
+
+        .candidate-head,
+        .preview-area {
+          padding: 18px;
+        }
+
+        .hero-preview {
+          min-height: 260px;
+        }
+
+        .hero-preview img {
+          width: 196px;
+          height: 196px;
+        }
+
+        .scale-row {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="hero">
+        <div>
+          <h1>CCX Desktop App Icon Candidates</h1>
+          <p class="lead">
+            四个候选都保持蓝 / 靛 / 绿渐变与深色玻璃质感，但分别侧重轨道核心、路由枢纽、极简 CX
+            字标与终端网关。生产图标未被覆盖，选定方向后再导出正式 appicon / favicon / tray 资源。
+          </p>
         </div>
-      </article>
-    </section>
-  </main>
-</body>
+        <div class="brand-pill"><span class="brand-dot"></span>Static preview · no build required</div>
+      </section>
+
+      <section class="candidate-grid">
+        <article class="candidate-card">
+          <header class="candidate-head">
+            <div>
+              <h2 class="candidate-title"><span class="candidate-index">01</span>Orbit Core · 轨道核心</h2>
+              <p class="candidate-desc">
+                最接近现有 Logo 的高级重制版：粗能量轨道、C/X 交叉流线和中心调度核心，强调品牌连续性与桌面端高级感。
+              </p>
+            </div>
+            <a class="source-link" href="appicon-candidate-01-orbit-core.svg">appicon-candidate-01-orbit-core.svg</a>
+          </header>
+          <div class="preview-area">
+            <div class="hero-preview"><img src="appicon-candidate-01-orbit-core.svg" alt="Orbit Core icon" /></div>
+            <div class="matrix">
+              <div class="scale-row">
+                <span class="row-label">背景</span>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="dark" />
+                </div>
+                <div class="swatch light">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="light" />
+                </div>
+                <div class="swatch dock">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="dock" />
+                </div>
+                <div class="swatch taskbar">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="taskbar" />
+                </div>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="32" height="32" alt="small" />
+                </div>
+              </div>
+              <div class="size-strip">
+                <div class="size-item">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="256" height="256" alt="256" />256
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="128" height="128" alt="128" />128
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="64" height="64" alt="64" />64
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="32" height="32" alt="32" />32
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-01-orbit-core.svg" width="16" height="16" alt="16" />16
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="candidate-card">
+          <header class="candidate-head">
+            <div>
+              <h2 class="candidate-title"><span class="candidate-index">02</span>Routing Nexus · 路由枢纽</h2>
+              <p class="candidate-desc">
+                把 LLM Routing / Gateway
+                的产品语义放在第一位：多路输入汇聚到中心核心，再分流到右侧节点，适合强调调度中枢能力。
+              </p>
+            </div>
+            <a class="source-link" href="appicon-candidate-02-routing-nexus.svg"
+              >appicon-candidate-02-routing-nexus.svg</a
+            >
+          </header>
+          <div class="preview-area">
+            <div class="hero-preview">
+              <img src="appicon-candidate-02-routing-nexus.svg" alt="Routing Nexus icon" />
+            </div>
+            <div class="matrix">
+              <div class="scale-row">
+                <span class="row-label">背景</span>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="dark" />
+                </div>
+                <div class="swatch light">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="light" />
+                </div>
+                <div class="swatch dock">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="dock" />
+                </div>
+                <div class="swatch taskbar">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="taskbar" />
+                </div>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="32" height="32" alt="small" />
+                </div>
+              </div>
+              <div class="size-strip">
+                <div class="size-item">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="256" height="256" alt="256" />256
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="128" height="128" alt="128" />128
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="64" height="64" alt="64" />64
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="32" height="32" alt="32" />32
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-02-routing-nexus.svg" width="16" height="16" alt="16" />16
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="candidate-card">
+          <header class="candidate-head">
+            <div>
+              <h2 class="candidate-title"><span class="candidate-index">03</span>Premium CX · 高级字标</h2>
+              <p class="candidate-desc">
+                延续你截图里的简洁 CX 优点，但改为更厚、更几何化的高级字标。小尺寸识别度最好，也适合后续做 favicon /
+                tray 简化版。
+              </p>
+            </div>
+            <a class="source-link" href="appicon-candidate-03-premium-cx.svg">appicon-candidate-03-premium-cx.svg</a>
+          </header>
+          <div class="preview-area">
+            <div class="hero-preview"><img src="appicon-candidate-03-premium-cx.svg" alt="Premium CX icon" /></div>
+            <div class="matrix">
+              <div class="scale-row">
+                <span class="row-label">背景</span>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="dark" />
+                </div>
+                <div class="swatch light">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="light" />
+                </div>
+                <div class="swatch dock">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="dock" />
+                </div>
+                <div class="swatch taskbar">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="taskbar" />
+                </div>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="32" height="32" alt="small" />
+                </div>
+              </div>
+              <div class="size-strip">
+                <div class="size-item">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="256" height="256" alt="256" />256
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="128" height="128" alt="128" />128
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="64" height="64" alt="64" />64
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="32" height="32" alt="32" />32
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-03-premium-cx.svg" width="16" height="16" alt="16" />16
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="candidate-card">
+          <header class="candidate-head">
+            <div>
+              <h2 class="candidate-title"><span class="candidate-index">04</span>Terminal Gateway · 终端网关</h2>
+              <p class="candidate-desc">
+                偏开发者工具气质：玻璃终端面板、路由提示符与 X 交叉束，呼应桌面端本地网关、托盘后台和高亮终端风格。
+              </p>
+            </div>
+            <a class="source-link" href="appicon-candidate-04-terminal-gateway.svg"
+              >appicon-candidate-04-terminal-gateway.svg</a
+            >
+          </header>
+          <div class="preview-area">
+            <div class="hero-preview">
+              <img src="appicon-candidate-04-terminal-gateway.svg" alt="Terminal Gateway icon" />
+            </div>
+            <div class="matrix">
+              <div class="scale-row">
+                <span class="row-label">背景</span>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="dark" />
+                </div>
+                <div class="swatch light">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="light" />
+                </div>
+                <div class="swatch dock">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="dock" />
+                </div>
+                <div class="swatch taskbar">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="taskbar" />
+                </div>
+                <div class="swatch dark">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="32" height="32" alt="small" />
+                </div>
+              </div>
+              <div class="size-strip">
+                <div class="size-item">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="256" height="256" alt="256" />256
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="128" height="128" alt="128" />128
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="64" height="64" alt="64" />64
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="32" height="32" alt="32" />32
+                </div>
+                <div class="size-item">
+                  <img src="appicon-candidate-04-terminal-gateway.svg" width="16" height="16" alt="16" />16
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </body>
 </html>

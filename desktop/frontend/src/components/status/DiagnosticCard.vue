@@ -17,10 +17,10 @@ const dismissed = ref(false)
 
 watch(
   () => props.error,
-  (val) => {
+  val => {
     dismissed.value = false
     if (!val) dismissed.value = false
-  },
+  }
 )
 
 const visible = computed(() => props.error && !dismissed.value)
@@ -40,7 +40,7 @@ const patterns: { re: RegExp; kind: ErrorKind }[] = [
   { re: /端口.*冲突|端口.*占用|no.*available.*port/i, kind: 'port' },
   { re: /connection.*refused|连接.*拒绝/i, kind: 'port' },
   { re: /health.*超时|等待.*health|health.*timeout/i, kind: 'health' },
-  { re: /permission.*denied|权限|access.*denied|不允许/i, kind: 'permission' },
+  { re: /permission.*denied|权限|access.*denied|不允许/i, kind: 'permission' }
 ]
 
 const kindDefaults = computed<Record<ErrorKind, Omit<DiagnosticInfo, 'kind'>>>(() => ({
@@ -51,8 +51,8 @@ const kindDefaults = computed<Record<ErrorKind, Omit<DiagnosticInfo, 'kind'>>>((
     suggestions: [
       t('diagnostic.binarySuggestionBuild'),
       t('diagnostic.binarySuggestionCheckDataDir'),
-      t('diagnostic.binarySuggestionDownload'),
-    ],
+      t('diagnostic.binarySuggestionDownload')
+    ]
   },
   port: {
     icon: Network,
@@ -61,8 +61,8 @@ const kindDefaults = computed<Record<ErrorKind, Omit<DiagnosticInfo, 'kind'>>>((
     suggestions: [
       t('diagnostic.portSuggestionInstance'),
       t('diagnostic.portSuggestionEnv'),
-      t('diagnostic.portSuggestionInspect'),
-    ],
+      t('diagnostic.portSuggestionInspect')
+    ]
   },
   health: {
     icon: Clock,
@@ -72,8 +72,8 @@ const kindDefaults = computed<Record<ErrorKind, Omit<DiagnosticInfo, 'kind'>>>((
       t('diagnostic.healthSuggestionLogs'),
       t('diagnostic.healthSuggestionEnv'),
       t('diagnostic.healthSuggestionChannels'),
-      t('diagnostic.healthSuggestionRestart'),
-    ],
+      t('diagnostic.healthSuggestionRestart')
+    ]
   },
   permission: {
     icon: ShieldAlert,
@@ -82,18 +82,15 @@ const kindDefaults = computed<Record<ErrorKind, Omit<DiagnosticInfo, 'kind'>>>((
     suggestions: [
       t('diagnostic.permissionSuggestionDataDir'),
       t('diagnostic.permissionSuggestionExecutable'),
-      t('diagnostic.permissionSuggestionWindows'),
-    ],
+      t('diagnostic.permissionSuggestionWindows')
+    ]
   },
   generic: {
     icon: XCircle,
     title: t('diagnostic.genericTitle'),
     color: 'text-rose-700 dark:text-rose-400',
-    suggestions: [
-      t('diagnostic.genericSuggestionLogs'),
-      t('diagnostic.genericSuggestionRestart'),
-    ],
-  },
+    suggestions: [t('diagnostic.genericSuggestionLogs'), t('diagnostic.genericSuggestionRestart')]
+  }
 }))
 
 const diagnostic = computed<DiagnosticInfo>(() => {
@@ -108,10 +105,7 @@ const diagnostic = computed<DiagnosticInfo>(() => {
 </script>
 
 <template>
-  <div
-    v-if="visible"
-    class="rounded-lg border border-rose-500/20 bg-rose-500/5 backdrop-blur-sm px-4 py-3"
-  >
+  <div v-if="visible" class="rounded-lg border border-rose-500/20 bg-rose-500/5 backdrop-blur-sm px-4 py-3">
     <div class="flex items-start gap-3">
       <component :is="diagnostic.icon" :class="['h-5 w-5 mt-0.5 shrink-0', diagnostic.color]" />
       <div class="flex-1 min-w-0 space-y-2">
@@ -119,7 +113,12 @@ const diagnostic = computed<DiagnosticInfo>(() => {
           <h4 :class="['text-sm font-semibold', diagnostic.color]">{{ diagnostic.title }}</h4>
           <button
             class="text-muted-foreground hover:text-foreground transition-colors shrink-0"
-            @click="dismissed = true; emit('dismiss')"
+            @click="
+              () => {
+                dismissed = true
+                emit('dismiss')
+              }
+            "
           >
             <X class="h-4 w-4" />
           </button>

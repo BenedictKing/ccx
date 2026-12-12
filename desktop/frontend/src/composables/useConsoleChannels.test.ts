@@ -3,26 +3,40 @@ import type { ManagedChannelType } from '@/utils/channel-type-api'
 import type { useConsoleChannels } from './useConsoleChannels'
 
 vi.mock('@/composables/useStatus', () => ({
-  useStatus: () => ({ status: { value: { running: true, url: 'http://localhost' } } }),
+  useStatus: () => ({ status: { value: { running: true, url: 'http://localhost' } } })
 }))
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
-  GetAdminAccessKey: async () => 'test-key',
+  GetAdminAccessKey: async () => 'test-key'
 }))
 
 const protocols: ManagedChannelType[] = ['messages', 'responses', 'chat', 'gemini', 'images', 'vectors']
 const fetchMock = vi.fn<typeof fetch>()
 let store: ReturnType<typeof useConsoleChannels>
-const row = (channelUid: string | undefined, index = 0) => ({ channelUid, index, name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] })
+const row = (channelUid: string | undefined, index = 0) => ({
+  channelUid,
+  index,
+  name: 'same',
+  serviceType: 'openai',
+  baseUrl: '',
+  apiKeys: []
+})
 const dashboard = (...channels: ReturnType<typeof row>[]) => ({ channels, stats: {}, metrics: [] })
 const single = { success: true, latency: 12, status: 'healthy' }
-const batch = [{ id: 0, name: 'same', latency: 0, status: 'healthy' }, { id: 3, name: 'same', latency: 15, status: 'error' }]
+const batch = [
+  { id: 0, name: 'same', latency: 0, status: 'healthy' },
+  { id: 3, name: 'same', latency: 15, status: 'error' }
+]
 
 function reply(data: unknown) {
   fetchMock.mockResolvedValueOnce(Response.json(data))
 }
 function delayed() {
   let resolve!: (response: Response) => void
-  fetchMock.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
+  fetchMock.mockReturnValueOnce(
+    new Promise<Response>(done => {
+      resolve = done
+    })
+  )
   return (data: unknown) => resolve(Response.json(data))
 }
 async function load(...rows: ReturnType<typeof row>[]) {
@@ -62,13 +76,18 @@ describe('Desktop 渠道写后刷新', () => {
 
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').slice(1)
     // 排序与促销都带渠道身份：新渠道刚创建，下标可能被并发写入挪动。
-    expect(writes.map(([url, init]) => [new URL(String(url)).pathname + new URL(String(url)).search, JSON.parse(String(init?.body))])).toEqual(
+    expect(
+      writes.map(([url, init]) => [
+        new URL(String(url)).pathname + new URL(String(url)).search,
+        JSON.parse(String(init?.body))
+      ])
+    ).toEqual(
       placement === 'top'
         ? [
             ['/api/messages/channels/reorder', { order: [0, 1], channelUids: ['new', 'old'] }],
-            ['/api/messages/channels/0/promotion?expectedChannelUid=new', { duration: 300 }],
+            ['/api/messages/channels/0/promotion?expectedChannelUid=new', { duration: 300 }]
           ]
-        : [['/api/messages/channels/reorder', { order: [1, 0], channelUids: ['old', 'new'] }]],
+        : [['/api/messages/channels/reorder', { order: [1, 0], channelUids: ['old', 'new'] }]]
     )
     expect(store.currentChannelsData.value.channels.map(ch => ch.name)).toEqual(['created', 'existing'])
   })
@@ -91,24 +110,27 @@ describe('Desktop 渠道写后刷新', () => {
     expect(store.currentChannelsData.value.channels[0].channelUid).toBe('chat')
   })
 
-  it.each(['dashboard', 'duplicate', 'reorder', 'promotion'] as const)('快速添加的 %s 阶段失败时保留已创建的结果并提示', async failure => {
-    await load(created)
-    const failedResponse = () => fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
-    reply({})
-    if (failure === 'dashboard') failedResponse()
-    else if (failure === 'duplicate') reply(dashboard(created, { ...created, index: 1, channelUid: 'another' }))
-    else {
-      reply(dashboard(created))
-      if (failure === 'promotion') reply({})
-      failedResponse()
-      reply(dashboard(created))
+  it.each(['dashboard', 'duplicate', 'reorder', 'promotion'] as const)(
+    '快速添加的 %s 阶段失败时保留已创建的结果并提示',
+    async failure => {
+      await load(created)
+      const failedResponse = () => fetchMock.mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }))
+      reply({})
+      if (failure === 'dashboard') failedResponse()
+      else if (failure === 'duplicate') reply(dashboard(created, { ...created, index: 1, channelUid: 'another' }))
+      else {
+        reply(dashboard(created))
+        if (failure === 'promotion') reply({})
+        failedResponse()
+        reply(dashboard(created))
+      }
+      const result = await store.saveChannel(draft, null, { isQuickAdd: true })
+      expect(result.success).toBe(true)
+      expect(store.incompletePlacement.value.messages).toBe('created')
+      const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+      expect(writes).toHaveLength(failure === 'promotion' ? 3 : failure === 'reorder' ? 2 : 1)
     }
-    const result = await store.saveChannel(draft, null, { isQuickAdd: true })
-    expect(result.success).toBe(true)
-    expect(store.incompletePlacement.value.messages).toBe('created')
-    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
-    expect(writes).toHaveLength(failure === 'promotion' ? 3 : failure === 'reorder' ? 2 : 1)
-  })
+  )
 })
 
 describe('Desktop 渠道写接口身份校验', () => {
@@ -123,7 +145,7 @@ describe('Desktop 渠道写接口身份校验', () => {
     ['add key', () => store.addApiKey(3, 'sk-new'), '/api/messages/channels/3/keys'],
     ['remove key', () => store.removeApiKey(3, 'sk-a'), '/api/messages/channels/3/keys/sk-a'],
     ['restore key', () => store.restoreApiKey(3, 'sk-a'), '/api/messages/channels/3/keys/restore'],
-    ['key top', () => store.moveApiKeyToTop(3, 'sk-a'), '/api/messages/channels/3/keys/sk-a/top'],
+    ['key top', () => store.moveApiKeyToTop(3, 'sk-a'), '/api/messages/channels/3/keys/sk-a/top']
   ] as const)('%s 按下标附带当前列表中的渠道 UID', async (_name, write, path) => {
     await load(row('uid-0', 0), row('uid-3', 3))
     reply({})
@@ -146,7 +168,9 @@ describe('Desktop 渠道写接口身份校验', () => {
     await load(row('replacement', 0))
     reply({})
     reply(dashboard(row('replacement', 0)))
-    await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+    await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, {
+      expectedChannelUid: 'original'
+    })
     const url = lastWriteUrl()
     expect(url.pathname).toBe('/api/messages/channels/0')
     expect(url.searchParams.get('expectedChannelUid')).toBe('original')
@@ -154,9 +178,13 @@ describe('Desktop 渠道写接口身份校验', () => {
 
   it('编辑保存遇到身份冲突时刷新列表，按打开时的 UID 返回新下标', async () => {
     await load(row('original', 0))
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     reply(dashboard(row('other', 0), row('original', 1)))
-    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, {
+      expectedChannelUid: 'original'
+    })
 
     expect(result).toEqual({ success: false, conflict: 'relocated', editingIndex: 1 })
     expect(store.currentChannelsData.value.channels.map(ch => ch.channelUid)).toEqual(['other', 'original'])
@@ -164,29 +192,37 @@ describe('Desktop 渠道写接口身份校验', () => {
 
   it('刷新后打开的渠道 UID 已不存在时返回已删除，由弹窗关闭并提示', async () => {
     await load(row('original', 0))
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     reply(dashboard(row('other', 0)))
-    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, { expectedChannelUid: 'original' })
+    const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, {
+      expectedChannelUid: 'original'
+    })
 
     expect(result).toEqual({ success: false, conflict: 'deleted' })
   })
 
   it('编辑保存遇到身份冲突且刷新失败时不使用旧列表重定位', async () => {
     await load(row('original', 0))
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     fetchMock.mockRejectedValueOnce(new Error('dashboard unavailable'))
 
-    await expect(store.saveChannel(
-      { name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] },
-      0,
-      { expectedChannelUid: 'original' },
-    )).rejects.toThrow('服务未运行或网络不可达，请检查后端是否已启动')
+    await expect(
+      store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0, {
+        expectedChannelUid: 'original'
+      })
+    ).rejects.toThrow('服务未运行或网络不可达，请检查后端是否已启动')
     expect(store.currentChannelsData.value.channels[0].channelUid).toBe('original')
   })
 
   it('没有打开时 UID 的身份冲突不做定位，避免把同为空的渠道当成原渠道', async () => {
     await load(row('original', 0))
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     reply(dashboard(row(undefined, 0)))
     const result = await store.saveChannel({ name: 'same', serviceType: 'openai', baseUrl: '', apiKeys: [] }, 0)
     expect(result).toEqual({ success: false, conflict: 'deleted' })
@@ -203,7 +239,9 @@ describe('Desktop 渠道写接口身份校验', () => {
 
   it('身份冲突时刷新列表并提示渠道列表已变化，不显示通用失败', async () => {
     await load(row('uid-0', 0))
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     reply(dashboard(row('uid-new', 0)))
     await expect(store.setChannelStatus(0, 'suspended')).rejects.toThrow('渠道列表已变化，已刷新，请重试')
     expect(store.currentChannelsData.value.channels[0].channelUid).toBe('uid-new')
@@ -223,13 +261,22 @@ describe('Desktop 渠道测速', () => {
     await load(row('a'), row('b', 3))
     reply(single)
     expect(await store.pingChannel(0)).toEqual(single)
-    reply(type === 'messages' || type === 'responses' ? batch : {
-      channels: batch.map(({ id, name, latency, status }) => ({ index: id, name, latency, success: status === 'healthy' })),
-    })
+    reply(
+      type === 'messages' || type === 'responses'
+        ? batch
+        : {
+            channels: batch.map(({ id, name, latency, status }) => ({
+              index: id,
+              name,
+              latency,
+              success: status === 'healthy'
+            }))
+          }
+    )
     await store.pingAllChannels()
     expect(fetchMock.mock.calls.slice(1).map(([url, init]) => [url, init?.method, init?.body])).toEqual([
       [`http://localhost/api/${type}/ping/0`, 'GET', undefined],
-      [`http://localhost/api/${type}/ping`, 'GET', undefined],
+      [`http://localhost/api/${type}/ping`, 'GET', undefined]
     ])
     expect(store.currentChannelsData.value.channels.map(channel => channel.latency)).toEqual([0, null])
   })
@@ -237,7 +284,14 @@ describe('Desktop 渠道测速', () => {
   it('批量转换从 success 取状态，保留零延迟和空列表', async () => {
     const { getChannelTypeApi } = await import('@/utils/channel-type-api')
     const api = getChannelTypeApi('images')
-    reply({ channels: batch.map(({ id, name, latency, status }) => ({ index: id, name, latency, success: status === 'healthy' })) })
+    reply({
+      channels: batch.map(({ id, name, latency, status }) => ({
+        index: id,
+        name,
+        latency,
+        success: status === 'healthy'
+      }))
+    })
     expect(await api.pingAll()).toEqual(batch)
     reply({ channels: [] })
     expect(await api.pingAll()).toEqual([])
@@ -267,7 +321,9 @@ describe('Desktop 渠道测速', () => {
     finishOld(dashboard(row('messages')))
     await old
     expect(fetchMock.mock.calls.map(([url]) => String(url).replace('http://localhost', ''))).toEqual([
-      '/api/messages/channels/dashboard?type=messages', '/api/messages/channels/dashboard?type=chat', '/api/chat/ping',
+      '/api/messages/channels/dashboard?type=messages',
+      '/api/messages/channels/dashboard?type=chat',
+      '/api/chat/ping'
     ])
     expect(store.currentChannelsData.value.channels[0].latency).toBe(44)
   })
@@ -311,24 +367,45 @@ describe('Desktop 渠道测速', () => {
 
   it('两次快照均唯一才回写，旧数据可按名称、服务类型和测速地址匹配', async () => {
     const legacy = { ...row(undefined, 5), name: 'legacy' }
-    await load(row('duplicate', 0), row('duplicate', 1), row('collision', 2), row('gone', 3), row('conflict', 4), legacy)
+    await load(
+      row('duplicate', 0),
+      row('duplicate', 1),
+      row('collision', 2),
+      row('gone', 3),
+      row('conflict', 4),
+      legacy
+    )
     expect(await store.pingChannel(0)).toBeUndefined()
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const finish = delayed()
     const work = store.pingAllChannels()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    await load(row('duplicate', 0), row('new', 1), row('collision', 2), row('collision', 3), row('conflict', 4), { ...legacy })
-    finish(['same', 'same', 'same', 'same', 'wrong', 'legacy'].map((name, id) => ({ id, name, latency: 7, status: 'ok' })))
+    await load(row('duplicate', 0), row('new', 1), row('collision', 2), row('collision', 3), row('conflict', 4), {
+      ...legacy
+    })
+    finish(
+      ['same', 'same', 'same', 'same', 'wrong', 'legacy'].map((name, id) => ({ id, name, latency: 7, status: 'ok' }))
+    )
     await work
-    expect(store.currentChannelsData.value.channels.map(ch => ch.latency)).toEqual([undefined, undefined, undefined, undefined, undefined, 7])
+    expect(store.currentChannelsData.value.channels.map(ch => ch.latency)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      7
+    ])
   })
 
   it.each(['single', 'batch'])('%s 以服务端 UID 核对目标，旧响应不得跨索引继承', async kind => {
     store.activeTab.value = 'images'
-    const measure = () => kind === 'single' ? store.pingChannel(0) : store.pingAllChannels()
-    const payload = (channelUid?: string, name = 'same') => kind === 'single' ? { ...single, channelUid } : {
-      channels: [{ index: 0, name, latency: single.latency, success: true, channelUid }],
-    }
+    const measure = () => (kind === 'single' ? store.pingChannel(0) : store.pingAllChannels())
+    const payload = (channelUid?: string, name = 'same') =>
+      kind === 'single'
+        ? { ...single, channelUid }
+        : {
+            channels: [{ index: 0, name, latency: single.latency, success: true, channelUid }]
+          }
     const latencies = () => store.currentChannelsData.value.channels.map(ch => ch.latency)
     await load(row('a'))
     reply(payload('b'))

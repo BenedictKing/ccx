@@ -120,7 +120,7 @@ const keyMap: Record<string, string> = {
   'console.noChannels': 'orchestration.noActiveChannels',
   'console.noSearchResults': 'orchestration.searchPlaceholder',
   'console.channelsTab': 'app.tabs.messages',
-  'console.conversationsTab': 'app.tabs.conversations',
+  'console.conversationsTab': 'app.tabs.conversations'
 }
 
 // 读取 JSON

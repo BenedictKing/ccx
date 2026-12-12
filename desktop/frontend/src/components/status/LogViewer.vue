@@ -88,9 +88,12 @@ const scrollToBottom = (force = false) => {
 }
 
 // 监听日志变化自动滚动（受 autoScroll 开关控制）
-watch(() => props.logs.length, () => {
-  scrollToBottom()
-})
+watch(
+  () => props.logs.length,
+  () => {
+    scrollToBottom()
+  }
+)
 
 // 仅在用户改变搜索关键字时强制滚动到底部，避免覆盖 autoScroll
 watch(searchQuery, () => {
@@ -106,7 +109,9 @@ const copyLogs = async () => {
   try {
     await navigator.clipboard.writeText(props.logs.join('\n'))
     copySuccess.value = true
-    setTimeout(() => { copySuccess.value = false }, 2000)
+    setTimeout(() => {
+      copySuccess.value = false
+    }, 2000)
   } catch (err) {
     // ignore
   }
@@ -121,7 +126,9 @@ const clearLocalLogs = () => {
 <template>
   <div class="bg-card border border-border rounded-xl overflow-hidden flex flex-col h-[380px] shadow-lg select-text">
     <!-- 终端顶部控制栏 -->
-    <div class="h-11 bg-secondary/60 border-b border-border px-4 flex items-center justify-between select-none shrink-0">
+    <div
+      class="h-11 bg-secondary/60 border-b border-border px-4 flex items-center justify-between select-none shrink-0"
+    >
       <div class="flex items-center gap-2">
         <Terminal class="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
         <span class="text-xs font-bold text-foreground font-mono tracking-wider">GATEWAY_DAEMON_TERM</span>
@@ -168,7 +175,7 @@ const clearLocalLogs = () => {
         <button
           @click="copyLogs"
           class="p-1.5 rounded text-muted-foreground border border-transparent hover:text-foreground hover:bg-secondary cursor-pointer"
-                    :title="copySuccess ? t('logs.copied') : t('logs.copyAll')"
+          :title="copySuccess ? t('logs.copied') : t('logs.copyAll')"
         >
           <Copy class="w-3.5 h-3.5" :class="copySuccess ? 'text-emerald-700 dark:text-emerald-400' : ''" />
         </button>
@@ -192,30 +199,52 @@ const clearLocalLogs = () => {
       <div v-if="parsedLogs.length === 0" class="text-muted text-center py-10 italic">
         {{ searchQuery ? t('logs.noSearchResults') : t('logs.empty') }}
       </div>
-      <div v-else v-for="item in parsedLogs" :key="item.id" class="whitespace-pre-wrap break-all flex items-start gap-2 hover:bg-secondary/50 px-1 rounded">
+      <div
+        v-else
+        v-for="item in parsedLogs"
+        :key="item.id"
+        class="whitespace-pre-wrap break-all flex items-start gap-2 hover:bg-secondary/50 px-1 rounded"
+      >
         <!-- 1. 时间戳 (柔和灰色) -->
-        <span v-if="item.parsed.time" class="text-muted select-none shrink-0">{{ item.parsed.time.split(' ')[1] }}</span>
+        <span v-if="item.parsed.time" class="text-muted select-none shrink-0">{{
+          item.parsed.time.split(' ')[1]
+        }}</span>
 
         <!-- 2. 组件-操作 标签高亮 -->
-        <span v-if="item.parsed.component" :class="[
-          'px-1.5 py-0.2 rounded text-[10px] uppercase font-bold shrink-0 tracking-wider',
-          item.parsed.type === 'error' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/15' :
-          item.parsed.type === 'warn' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/15' :
-          item.parsed.component === 'Scheduler' ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/15' :
-          item.parsed.component === 'Config' ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/15' :
-          item.parsed.component === 'Updater' ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-500/15' :
-          'bg-secondary text-foreground border border-border'
-        ]">
-          {{ item.parsed.component }}<span v-if="item.parsed.action" class="opacity-60 text-[9px]">.{{ item.parsed.action }}</span>
+        <span
+          v-if="item.parsed.component"
+          :class="[
+            'px-1.5 py-0.2 rounded text-[10px] uppercase font-bold shrink-0 tracking-wider',
+            item.parsed.type === 'error'
+              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/15'
+              : item.parsed.type === 'warn'
+                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/15'
+                : item.parsed.component === 'Scheduler'
+                  ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/15'
+                  : item.parsed.component === 'Config'
+                    ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/15'
+                    : item.parsed.component === 'Updater'
+                      ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border border-orange-500/15'
+                      : 'bg-secondary text-foreground border border-border'
+          ]"
+        >
+          {{ item.parsed.component
+          }}<span v-if="item.parsed.action" class="opacity-60 text-[9px]">.{{ item.parsed.action }}</span>
         </span>
 
         <!-- 3. 日志正文内容根据状态渲染不同颜色 -->
-        <span :class="[
-          'flex-1 font-sans text-foreground text-[12px]',
-          item.parsed.type === 'error' ? 'text-rose-700 dark:text-rose-400 font-medium' :
-          item.parsed.type === 'warn' ? 'text-amber-700 dark:text-amber-300 font-medium' :
-          item.parsed.type === 'success' ? 'text-emerald-700 dark:text-emerald-400 font-medium' : ''
-        ]">
+        <span
+          :class="[
+            'flex-1 font-sans text-foreground text-[12px]',
+            item.parsed.type === 'error'
+              ? 'text-rose-700 dark:text-rose-400 font-medium'
+              : item.parsed.type === 'warn'
+                ? 'text-amber-700 dark:text-amber-300 font-medium'
+                : item.parsed.type === 'success'
+                  ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                  : ''
+          ]"
+        >
           {{ item.parsed.msg }}
         </span>
       </div>
@@ -231,8 +260,13 @@ const clearLocalLogs = () => {
 
 <style scoped>
 @keyframes pulse {
-  0%, 100% { opacity: 0; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 .animate-pulse {
   animation: pulse 1s infinite steps(2, start);

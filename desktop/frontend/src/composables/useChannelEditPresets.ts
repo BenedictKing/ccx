@@ -37,34 +37,32 @@ type ChannelEditPresetOptions = {
 export function useChannelEditPresets(options: ChannelEditPresetOptions) {
   const claudeChannelPresets = claudeMessagesPresets
 
-  const showModelMappingPresets = computed(() => (
-    options.channelType() === 'messages' && options.supportsOpenAIAdvanced.value
-  ))
-  const showMessagesOpenAIChannelPresets = computed(() => (
-    options.channelType() === 'messages' && options.supportsOpenAIAdvanced.value
-  ))
-  const showClaudeChannelPresets = computed(() => (
-    options.form.serviceType === 'claude'
-      && ['messages', 'chat', 'responses'].includes(options.channelType())
-  ))
-  const showCodexResponsesPresets = computed(() => (
-    options.channelType() === 'responses' && options.supportsOpenAIAdvanced.value
-  ))
+  const showModelMappingPresets = computed(
+    () => options.channelType() === 'messages' && options.supportsOpenAIAdvanced.value
+  )
+  const showMessagesOpenAIChannelPresets = computed(
+    () => options.channelType() === 'messages' && options.supportsOpenAIAdvanced.value
+  )
+  const showClaudeChannelPresets = computed(
+    () => options.form.serviceType === 'claude' && ['messages', 'chat', 'responses'].includes(options.channelType())
+  )
+  const showCodexResponsesPresets = computed(
+    () => options.channelType() === 'responses' && options.supportsOpenAIAdvanced.value
+  )
 
   function applyClaudePreset(name: string) {
     const preset = claudeChannelPresets[name.toLowerCase()]
     if (!preset) return
     // 映射源名称取决于客户端入口，上游协议只决定兼容选项。
-    const mappingPreset = options.channelType() === 'responses'
-      ? codexResponsesPresets[name.toLowerCase()] || preset
-      : preset
+    const mappingPreset =
+      options.channelType() === 'responses' ? codexResponsesPresets[name.toLowerCase()] || preset : preset
     const noVisionSet = new Set(preset.noVisionModels)
     options.modelMappingRows.value = Object.entries(mappingPreset.modelMapping).map(([source, target]) => ({
       id: options.nextRowId(),
       source,
       target,
       reasoning: mappingPreset.reasoningMapping[source] || '',
-      noVision: noVisionSet.has(target),
+      noVision: noVisionSet.has(target)
     }))
     options.form.reasoningParamStyle = preset.reasoningParamStyle as typeof options.form.reasoningParamStyle
     if (preset.serviceType) {
@@ -94,7 +92,7 @@ export function useChannelEditPresets(options: ChannelEditPresetOptions) {
       source,
       target,
       reasoning: preset.reasoningMapping[source] || '',
-      noVision: noVisionSet.has(target),
+      noVision: noVisionSet.has(target)
     }))
     options.form.reasoningParamStyle = preset.reasoningParamStyle as typeof options.form.reasoningParamStyle
     if (preset.serviceType) {
@@ -125,6 +123,6 @@ export function useChannelEditPresets(options: ChannelEditPresetOptions) {
     showMessagesOpenAIChannelPresets,
     showClaudeChannelPresets,
     showCodexResponsesPresets,
-    applyPreset,
+    applyPreset
   }
 }

@@ -26,9 +26,9 @@ tasks:
       GOOS: darwin
       CGO_ENABLED: 1
       GOARCH: '{{.ARCH | default ARCH}}'
-      CGO_CFLAGS: "-mmacosx-version-min=10.15"
-      CGO_LDFLAGS: "-mmacosx-version-min=10.15"
-      MACOSX_DEPLOYMENT_TARGET: "10.15"
+      CGO_CFLAGS: '-mmacosx-version-min=10.15'
+      CGO_LDFLAGS: '-mmacosx-version-min=10.15'
+      MACOSX_DEPLOYMENT_TARGET: '10.15'
       PRODUCTION: '{{.PRODUCTION | default "false"}}'
 
   build:dev:
@@ -51,10 +51,10 @@ tasks:
       GOOS: darwin
       CGO_ENABLED: 1
       GOARCH: '{{.ARCH | default ARCH}}'
-      CGO_CFLAGS: "-mmacosx-version-min=10.15"
-      CGO_LDFLAGS: "-mmacosx-version-min=10.15"
-      MACOSX_DEPLOYMENT_TARGET: "10.15"
-      PRODUCTION: "false"
+      CGO_CFLAGS: '-mmacosx-version-min=10.15'
+      CGO_LDFLAGS: '-mmacosx-version-min=10.15'
+      MACOSX_DEPLOYMENT_TARGET: '10.15'
+      PRODUCTION: 'false'
 
   build:universal:
     summary: Builds darwin universal binary (arm64 + amd64)
@@ -62,11 +62,11 @@ tasks:
       - task: build
         vars:
           ARCH: amd64
-          OUTPUT: "{{.BIN_DIR}}/{{.APP_NAME}}-amd64"
+          OUTPUT: '{{.BIN_DIR}}/{{.APP_NAME}}-amd64'
       - task: build
         vars:
           ARCH: arm64
-          OUTPUT: "{{.BIN_DIR}}/{{.APP_NAME}}-arm64"
+          OUTPUT: '{{.BIN_DIR}}/{{.APP_NAME}}-arm64'
     cmds:
       - lipo -create -output "{{.BIN_DIR}}/{{.APP_NAME}}" "{{.BIN_DIR}}/{{.APP_NAME}}-amd64" "{{.BIN_DIR}}/{{.APP_NAME}}-arm64"
       - rm "{{.BIN_DIR}}/{{.APP_NAME}}-amd64" "{{.BIN_DIR}}/{{.APP_NAME}}-arm64"
@@ -78,7 +78,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
           BUILD_VERSION:
             ref: .BUILD_VERSION
           BUILD_TIME:
@@ -104,7 +104,6 @@ tasks:
             ref: .BUILD_VERSION
           MACOS_CODESIGN_IDENTITY:
             ref: .MACOS_CODESIGN_IDENTITY
-
 
   create:app:bundle:
     summary: Creates an `.app` bundle

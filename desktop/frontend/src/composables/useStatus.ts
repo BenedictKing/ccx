@@ -8,7 +8,7 @@ import {
   RestartService,
   OpenWebUIInBrowser,
   GetAutostartStatus,
-  SetAutostart as SetAutostartApi,
+  SetAutostart as SetAutostartApi
 } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 
 // Module-level singletons — all composables share the same state
@@ -21,7 +21,7 @@ const status = ref<DesktopStatus>({
   pid: 0,
   binaryPath: '',
   dataDir: '',
-  logs: [],
+  logs: []
 })
 const loading = ref(false)
 const actionError = ref('')
@@ -48,7 +48,7 @@ const syncStatus = async () => {
     status.value = {
       ...status.value,
       ...data,
-      logs: Array.isArray(data.logs) ? data.logs : [],
+      logs: Array.isArray(data.logs) ? data.logs : []
     }
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : String(error)
@@ -110,7 +110,7 @@ export function useStatus() {
     stopStatusPolling()
   })
 
-  watch(windowVisible, async (visible) => {
+  watch(windowVisible, async visible => {
     if (!visible) {
       stopStatusPolling()
       return
@@ -131,6 +131,6 @@ export function useStatus() {
     stopService,
     restartService,
     openInBrowser,
-    refresh,
+    refresh
   }
 }

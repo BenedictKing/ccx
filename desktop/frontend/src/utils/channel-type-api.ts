@@ -6,7 +6,7 @@ import type {
   ChannelsResponse,
   PingResult,
   ResumeChannelResponse,
-  SchedulerStatsResponse,
+  SchedulerStatsResponse
 } from '@/services/admin-api'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { historyQuery } from '@/utils/history-query'
@@ -68,26 +68,37 @@ export function getChannelTypeApi(channelType: ManagedChannelType): ChannelTypeA
     getMetrics: () => api.get(`${prefix}/channels/metrics`),
     getSchedulerStats: () => api.get(`/api/messages/channels/scheduler/stats?type=${channelType}`),
     reorder: (order, channelUids) => api.post(`${prefix}/channels/reorder`, reorderBody(order, channelUids)),
-    setStatus: (channelId, status, uid) => api.patch(withChannelIdentity(`${prefix}/channels/${channelId}/status`, uid), { status }),
+    setStatus: (channelId, status, uid) =>
+      api.patch(withChannelIdentity(`${prefix}/channels/${channelId}/status`, uid), { status }),
     resume: (channelId, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/resume`, uid)),
-    promote: (channelId, durationSeconds, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/promotion`, uid), { duration: durationSeconds }),
+    promote: (channelId, durationSeconds, uid) =>
+      api.post(withChannelIdentity(`${prefix}/channels/${channelId}/promotion`, uid), { duration: durationSeconds }),
     getDashboard: () => api.get<ChannelDashboardResponse>(`/api/messages/channels/dashboard?type=${channelType}`),
     getChannels: () => api.get<ChannelsResponse>(`${prefix}/channels`),
-    addChannel: (channel) => api.post(`${prefix}/channels`, channel),
-    updateChannel: (channelId, channel, uid) => api.put(withChannelIdentity(`${prefix}/channels/${channelId}`, uid), channel),
-    deleteChannel: (channelId, expectedChannelUid) => api.del(`${prefix}/channels/${channelId}?${new URLSearchParams({ expectedChannelUid })}`),
-    pingChannel: (channelId) => api.get<PingResult>(`${prefix}/ping/${channelId}`),
+    addChannel: channel => api.post(`${prefix}/channels`, channel),
+    updateChannel: (channelId, channel, uid) =>
+      api.put(withChannelIdentity(`${prefix}/channels/${channelId}`, uid), channel),
+    deleteChannel: (channelId, expectedChannelUid) =>
+      api.del(`${prefix}/channels/${channelId}?${new URLSearchParams({ expectedChannelUid })}`),
+    pingChannel: channelId => api.get<PingResult>(`${prefix}/ping/${channelId}`),
     pingAll: async () => normalizeChannelPings(await api.get<ChannelPingBatch>(`${prefix}/ping`)),
-    addApiKey: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys`, uid), { apiKey: key }),
-    removeApiKey: (channelId, key, uid) => api.del(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}`, uid)),
-    restoreApiKey: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/restore`, uid), { apiKey: key }),
-    moveApiKeyToTop: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/top`, uid)),
-    moveApiKeyToBottom: (channelId, key, uid) => api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/bottom`, uid)),
-    getChannelLogs: (channelId) => api.get(`${prefix}/channels/${channelId}/logs`),
+    addApiKey: (channelId, key, uid) =>
+      api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys`, uid), { apiKey: key }),
+    removeApiKey: (channelId, key, uid) =>
+      api.del(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}`, uid)),
+    restoreApiKey: (channelId, key, uid) =>
+      api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/restore`, uid), { apiKey: key }),
+    moveApiKeyToTop: (channelId, key, uid) =>
+      api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/top`, uid)),
+    moveApiKeyToBottom: (channelId, key, uid) =>
+      api.post(withChannelIdentity(`${prefix}/channels/${channelId}/keys/${encodeURIComponent(key)}/bottom`, uid)),
+    getChannelLogs: channelId => api.get(`${prefix}/channels/${channelId}/logs`),
     getChannelModels: (channelId, body) => api.post(`${prefix}/channels/${channelId}/models`, body),
-    getMetricsHistory: (_channelId, duration = '1h') => api.get(`${prefix}/channels/metrics/history?${historyQuery(duration)}`),
-    getKeyMetricsHistory: (channelId, duration = '1h') => api.get(`${prefix}/channels/${channelId}/keys/metrics/history?${historyQuery(duration)}`),
+    getMetricsHistory: (_channelId, duration = '1h') =>
+      api.get(`${prefix}/channels/metrics/history?${historyQuery(duration)}`),
+    getKeyMetricsHistory: (channelId, duration = '1h') =>
+      api.get(`${prefix}/channels/${channelId}/keys/metrics/history?${historyQuery(duration)}`),
     getGlobalStats: (duration = '1h') => api.get(`${prefix}/global/stats/history?${historyQuery(duration)}`),
-    getModelStats: (duration = '1h') => api.get(`${prefix}/models/stats/history?duration=${duration}`),
+    getModelStats: (duration = '1h') => api.get(`${prefix}/models/stats/history?duration=${duration}`)
   }
 }

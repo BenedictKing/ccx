@@ -4,7 +4,12 @@ import { useDesktopActivity } from '@/composables/useDesktopActivity'
 import { isChannelIdentityConflict, useAdminApi } from '@/composables/useAdminApi'
 import { useChannelPlacementPreference } from '@/composables/useChannelPlacementPreference'
 import { consoleSelectionChannelType, useConsoleSelection } from '@/composables/useConsoleSelection'
-import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../../shared/channel-merge'
+import {
+  captureChannelPingTargets,
+  mergeChannelsWithLocalData,
+  resolveChannelPingTarget,
+  uniqueChannelsByIdentity
+} from '../../../../shared/channel-merge'
 import { applyPingResult } from '../../../../shared/channel-ping'
 import { getChannelTypeApi, type ManagedChannelType } from '@/utils/channel-type-api'
 import type {
@@ -13,7 +18,7 @@ import type {
   ChannelMetrics,
   ChannelDashboardResponse,
   ChannelRecentActivity,
-  SchedulerStatsResponse,
+  SchedulerStatsResponse
 } from '@/services/admin-api'
 
 /**
@@ -31,7 +36,12 @@ type DashboardCache = {
   subagentRecentActivity: ChannelRecentActivity[] | undefined
 }
 
-const EMPTY_CACHE: DashboardCache = { metrics: [], stats: undefined, recentActivity: undefined, subagentRecentActivity: undefined }
+const EMPTY_CACHE: DashboardCache = {
+  metrics: [],
+  stats: undefined,
+  recentActivity: undefined,
+  subagentRecentActivity: undefined
+}
 
 // ===== 模块级单例状态 =====
 
@@ -44,7 +54,7 @@ const channelsByType = ref<Record<ChannelType, ChannelsResponse>>({
   responses: { channels: [], current: -1 },
   gemini: { channels: [], current: -1 },
   images: { channels: [], current: -1 },
-  vectors: { channels: [], current: -1 },
+  vectors: { channels: [], current: -1 }
 })
 
 // 六种协议的 dashboard 缓存
@@ -54,7 +64,7 @@ const dashboardCache = ref<Record<ChannelType, DashboardCache>>({
   responses: { ...EMPTY_CACHE },
   gemini: { ...EMPTY_CACHE },
   images: { ...EMPTY_CACHE },
-  vectors: { ...EMPTY_CACHE },
+  vectors: { ...EMPTY_CACHE }
 })
 
 const isPingingAll = ref(false)
@@ -72,19 +82,23 @@ const listStatusByType = ref<Record<ChannelType, ChannelListStatus>>({
   responses: { loaded: false, error: '' },
   gemini: { loaded: false, error: '' },
   images: { loaded: false, error: '' },
-  vectors: { loaded: false, error: '' },
+  vectors: { loaded: false, error: '' }
 })
 const incompletePlacement = ref<Partial<Record<ChannelType, string>>>({})
 const readsByType: Partial<Record<ChannelType, Promise<string | undefined>>> = {}
 let pingVisit = 0
 
-watch([activeTab, useDesktopActivity().isConsoleChannelsActive, () => useStatus().status.value.running], () => {
-  pingVisit++
-  isPingingAll.value = false
-  pingingChannels.value.clear()
-  pingError.value = ''
-  refreshError.value = ''
-}, { flush: 'sync' })
+watch(
+  [activeTab, useDesktopActivity().isConsoleChannelsActive, () => useStatus().status.value.running],
+  () => {
+    pingVisit++
+    isPingingAll.value = false
+    pingingChannels.value.clear()
+    pingError.value = ''
+    refreshError.value = ''
+  },
+  { flush: 'sync' }
+)
 
 function translate(key: string, fallback: string): string {
   const i18n = (globalThis as any).__CCX_I18N__
@@ -116,19 +130,17 @@ async function doRefresh(tab: ChannelType) {
   const api = useAdminApi()
   try {
     // 统一 dashboard 接口：GET /api/messages/channels/dashboard?type=<tab>
-    const dashboard = await api.get<ChannelDashboardResponse>(
-      `/api/messages/channels/dashboard?type=${tab}`
-    )
+    const dashboard = await api.get<ChannelDashboardResponse>(`/api/messages/channels/dashboard?type=${tab}`)
     const existing = channelsByType.value[tab].channels
     channelsByType.value[tab] = {
       channels: mergeChannelsWithLocalData(dashboard.channels, existing),
-      current: typeof dashboard.current === 'number' ? dashboard.current : channelsByType.value[tab].current,
+      current: typeof dashboard.current === 'number' ? dashboard.current : channelsByType.value[tab].current
     }
     dashboardCache.value[tab] = {
       metrics: dashboard.metrics,
       stats: dashboard.stats,
       recentActivity: dashboard.recentActivity,
-      subagentRecentActivity: dashboard.subagentRecentActivity ?? undefined,
+      subagentRecentActivity: dashboard.subagentRecentActivity ?? undefined
     }
     if (visit === pingVisit && tab === activeTab.value) refreshError.value = ''
     listStatusByType.value[tab] = { loaded: true, error: '' }
@@ -147,7 +159,9 @@ async function doRefresh(tab: ChannelType) {
 }
 
 function readDashboard(tab: ChannelType) {
-  return readsByType[tab] ??= doRefresh(tab).finally(() => { delete readsByType[tab] })
+  return (readsByType[tab] ??= doRefresh(tab).finally(() => {
+    delete readsByType[tab]
+  }))
 }
 
 async function refreshChannels(tab: ChannelType = activeTab.value) {
@@ -194,7 +208,7 @@ async function saveChannel(
   payload: Omit<Channel, 'index' | 'latency' | 'status'>,
   editingIndex: number | null,
   options?: { isQuickAdd?: boolean; expectedChannelUid?: string; editPatch?: Partial<Channel> },
-  channelType: ChannelType = activeTab.value,
+  channelType: ChannelType = activeTab.value
 ): Promise<SaveChannelResult> {
   const typeApi = getChannelTypeApi(channelType)
   if (editingIndex !== null) {
@@ -227,11 +241,15 @@ async function saveChannel(
   const matches = enabled.filter(ch => ch.name === payload.name)
   if (refreshFailure === undefined && matches.length === 1) {
     const [created] = matches
-    const others = enabled.filter(ch => ch.index !== created.index)
+    const others = enabled
+      .filter(ch => ch.index !== created.index)
       .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
     const ordered = placement === 'bottom' ? [...others, created] : [created, ...others]
     try {
-      await typeApi.reorder(ordered.map(ch => ch.index), ordered.map(ch => ch.channelUid))
+      await typeApi.reorder(
+        ordered.map(ch => ch.index),
+        ordered.map(ch => ch.channelUid)
+      )
       if (placement === 'top') await typeApi.promote(created.index, 300, created.channelUid || undefined)
       return added
     } catch (err) {
@@ -244,7 +262,11 @@ async function saveChannel(
   return { success: true, messageKey: 'channelEditor.toast.placementIncomplete' }
 }
 
-async function deleteChannel(channelId: number, expectedChannelUid: string, channelType: ChannelType = activeTab.value) {
+async function deleteChannel(
+  channelId: number,
+  expectedChannelUid: string,
+  channelType: ChannelType = activeTab.value
+) {
   const typeApi = getChannelTypeApi(channelType)
   await withConflictRefresh(channelType, () => typeApi.deleteChannel(channelId, expectedChannelUid))
   await refreshChannels(channelType)
@@ -323,13 +345,24 @@ async function pingAllChannels() {
 
 async function reorderChannels(order: number[], channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.reorder(order, order.map(id => channelUidOf(channelType, id))))
+  await withConflictRefresh(channelType, () =>
+    typeApi.reorder(
+      order,
+      order.map(id => channelUidOf(channelType, id))
+    )
+  )
   await refreshChannels(channelType)
 }
 
-async function setChannelStatus(channelId: number, status: 'active' | 'suspended' | 'disabled', channelType: ChannelType = activeTab.value) {
+async function setChannelStatus(
+  channelId: number,
+  status: 'active' | 'suspended' | 'disabled',
+  channelType: ChannelType = activeTab.value
+) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.setStatus(channelId, status, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.setStatus(channelId, status, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
@@ -347,7 +380,9 @@ async function resumeChannel(channelId: number, channelType: ChannelType = activ
 
 async function promoteChannel(channelId: number, durationSeconds: number, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.promote(channelId, durationSeconds, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.promote(channelId, durationSeconds, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
@@ -361,25 +396,33 @@ async function addApiKey(channelId: number, key: string, channelType: ChannelTyp
 
 async function removeApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.removeApiKey(channelId, key, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.removeApiKey(channelId, key, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
 async function restoreApiKey(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.restoreApiKey(channelId, key, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.restoreApiKey(channelId, key, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
 async function moveApiKeyToTop(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.moveApiKeyToTop(channelId, key, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.moveApiKeyToTop(channelId, key, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
 async function moveApiKeyToBottom(channelId: number, key: string, channelType: ChannelType = activeTab.value) {
   const typeApi = getChannelTypeApi(channelType)
-  await withConflictRefresh(channelType, () => typeApi.moveApiKeyToBottom(channelId, key, channelUidOf(channelType, channelId)))
+  await withConflictRefresh(channelType, () =>
+    typeApi.moveApiKeyToBottom(channelId, key, channelUidOf(channelType, channelId))
+  )
   await refreshChannels(channelType)
 }
 
@@ -421,7 +464,6 @@ export function useConsoleChannels() {
     removeApiKey,
     restoreApiKey,
     moveApiKeyToTop,
-    moveApiKeyToBottom,
-
+    moveApiKeyToBottom
   }
 }

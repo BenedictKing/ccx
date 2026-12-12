@@ -196,7 +196,7 @@ const keyMap: Record<string, string> = {
   // ── Miscellaneous ──
   'console.form.outline': 'channelEditor.nav.outline',
   'console.form.selectDefault': 'channelEditor.compat.selectDefault',
-  'console.form.selectDefaultLabel': 'channelEditor.compat.selectDefault',
+  'console.form.selectDefaultLabel': 'channelEditor.compat.selectDefault'
 }
 
 function readJSON(path: string): Record<string, string> {

@@ -26,7 +26,12 @@ describe('parseEnvFile', () => {
 
   it('strips inline comments outside quotes', () => {
     const entries = parseEnvFile('KEY=value # this is a comment')
-    expect(entries[0]).toMatchObject({ type: 'pair', key: 'KEY', value: 'value', inlineComment: ' # this is a comment' })
+    expect(entries[0]).toMatchObject({
+      type: 'pair',
+      key: 'KEY',
+      value: 'value',
+      inlineComment: ' # this is a comment'
+    })
   })
 
   it('preserves inline comments inside double quotes', () => {
@@ -70,7 +75,9 @@ describe('getEnvFieldValue', () => {
 
   // 与 Desktop Go 端 envfile.Parse、后端进程的 godotenv.Load 使用同一份样例：重复键取最后一项。
   it('agrees with the Desktop Go readers on a file with duplicate keys', () => {
-    const entries = parseEnvFile('PORT=1111\nPROXY_ACCESS_KEY=first\nADMIN_ACCESS_KEY=first-admin\nPORT=2222\nPROXY_ACCESS_KEY=second\nADMIN_ACCESS_KEY=second-admin\n')
+    const entries = parseEnvFile(
+      'PORT=1111\nPROXY_ACCESS_KEY=first\nADMIN_ACCESS_KEY=first-admin\nPORT=2222\nPROXY_ACCESS_KEY=second\nADMIN_ACCESS_KEY=second-admin\n'
+    )
     expect(getEnvFieldValue(entries, 'PORT')).toBe('2222')
     expect(getEnvFieldValue(entries, 'PROXY_ACCESS_KEY')).toBe('second')
     expect(getEnvFieldValue(entries, 'ADMIN_ACCESS_KEY')).toBe('second-admin')

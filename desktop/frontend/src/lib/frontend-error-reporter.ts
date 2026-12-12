@@ -15,16 +15,16 @@ export function installFrontendErrorReporter() {
   }
   installed = true
 
-  window.addEventListener('error', (event) => {
+  window.addEventListener('error', event => {
     const serialized = serializeErrorLike(event.error, event.message)
     const location = [event.filename, event.lineno, event.colno].filter(Boolean).join(':')
     reportFrontendError('window-error', {
       message: serialized.message,
-      stack: [serialized.stack, location].filter(Boolean).join('\n'),
+      stack: [serialized.stack, location].filter(Boolean).join('\n')
     })
   })
 
-  window.addEventListener('unhandledrejection', (event) => {
+  window.addEventListener('unhandledrejection', event => {
     reportFrontendError('unhandled-rejection', serializeErrorLike(event.reason))
   })
 
@@ -51,7 +51,7 @@ function reportFrontendError(source: ReportSource, error: SerializedError) {
     message,
     stack,
     url: window.location.href,
-    userAgent: navigator.userAgent,
+    userAgent: navigator.userAgent
   }).catch(() => undefined)
 }
 
@@ -62,8 +62,8 @@ function isWailsWebView() {
 
 function serializeConsoleArgs(args: unknown[]): SerializedError {
   return {
-    message: args.map((arg) => serializeValue(arg)).join(' '),
-    stack: '',
+    message: args.map(arg => serializeValue(arg)).join(' '),
+    stack: ''
   }
 }
 
@@ -71,12 +71,12 @@ function serializeErrorLike(value: unknown, fallback = ''): SerializedError {
   if (value instanceof Error) {
     return {
       message: value.message || fallback,
-      stack: value.stack || '',
+      stack: value.stack || ''
     }
   }
   return {
     message: serializeValue(value || fallback),
-    stack: '',
+    stack: ''
   }
 }
 

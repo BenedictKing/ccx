@@ -2,7 +2,7 @@ import { computed, nextTick, reactive, ref, watch, type ComputedRef } from 'vue'
 import {
   createModelCapabilityRow,
   resolveBuiltinUpstreamModelCapability,
-  type ModelCapabilityRow,
+  type ModelCapabilityRow
 } from '@/utils/channel-payload'
 import type { Channel } from '@/services/admin-api'
 
@@ -41,10 +41,7 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
 
   const mappedTargetModels = computed(() => {
     const seen = new Set<string>()
-    const models = [
-      ...modelMappingRows.value.map(row => row.target.trim()),
-      options.form.visionFallbackModel.trim(),
-    ]
+    const models = [...modelMappingRows.value.map(row => row.target.trim()), options.form.visionFallbackModel.trim()]
 
     return models.filter(model => {
       const key = model.toLowerCase()
@@ -63,7 +60,7 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
       source,
       target,
       reasoning: (reasoning[source] || '') as ModelMappingRow['reasoning'],
-      noVision: noVision.has(target),
+      noVision: noVision.has(target)
     }))
   }
 
@@ -75,7 +72,7 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
       source: newModelMapping.source.trim(),
       target,
       reasoning: newModelMapping.reasoning || '',
-      noVision: findNoVisionForTarget(target) ?? newModelMapping.noVision,
+      noVision: findNoVisionForTarget(target) ?? newModelMapping.noVision
     })
     newModelMapping.source = ''
     newModelMapping.target = ''
@@ -123,11 +120,9 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
   }
 
   function getNoVisionModelsFromRows(): string[] {
-    return [...new Set(
-      modelMappingRows.value
-        .filter(row => row.noVision && row.target.trim())
-        .map(row => row.target.trim())
-    )]
+    return [
+      ...new Set(modelMappingRows.value.filter(row => row.noVision && row.target.trim()).map(row => row.target.trim()))
+    ]
   }
 
   function normalizeTargetKey(target: string): string {
@@ -189,7 +184,7 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
           model,
           builtin?.capability,
           builtin ? 'builtin' : 'custom',
-          builtin?.pattern || '',
+          builtin?.pattern || ''
         )
       })
     if (!rowsToAdd.length) return
@@ -237,6 +232,6 @@ export function useChannelModelMapping(options: ChannelModelMappingOptions) {
     updateModelCapabilityRows,
     syncModelCapabilitiesFromMapping,
     startMappingTargetEdit,
-    finishMappingTargetEdit,
+    finishMappingTargetEdit
   }
 }

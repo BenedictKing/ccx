@@ -4,7 +4,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Alert } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Plus, Search, Layers, Archive, Loader2, ShieldCheck, ShieldOff, Zap, ChevronDown, BarChart3, Gauge, X } from 'lucide-vue-next'
+import {
+  Plus,
+  Search,
+  Layers,
+  Archive,
+  Loader2,
+  ShieldCheck,
+  ShieldOff,
+  Zap,
+  ChevronDown,
+  BarChart3,
+  Gauge,
+  X
+} from 'lucide-vue-next'
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useDesktopActivity } from '@/composables/useDesktopActivity'
@@ -22,7 +35,14 @@ import type { ManagedChannelType } from '@/utils/channel-type-api'
 import { historyQuery } from '@/utils/history-query'
 import type { TextChannelKind } from '@/services/admin-api'
 import { selectDenseSamplingInterval } from '../../../../../shared/chart-sampling'
-import type { Channel, ChannelMetrics, ChannelRecentActivity, GlobalStatsHistoryResponse, KeyHistoryData, GlobalStatsSummary } from '@/services/admin-api'
+import type {
+  Channel,
+  ChannelMetrics,
+  ChannelRecentActivity,
+  GlobalStatsHistoryResponse,
+  KeyHistoryData,
+  GlobalStatsSummary
+} from '@/services/admin-api'
 
 interface Props {
   type: ManagedChannelType
@@ -49,23 +69,30 @@ const {
   setChannelStatus,
   resumeChannel,
   promoteChannel,
-  reorderChannels,
+  reorderChannels
 } = useConsoleChannels()
 
-watch(() => props.type, () => {
-  channelMode.value = 'regular'
-})
+watch(
+  () => props.type,
+  () => {
+    channelMode.value = 'regular'
+  }
+)
 
 const channels = computed(() => channelsByType.value[props.type]?.channels || [])
 const metrics = computed(() => dashboardCache.value[props.type]?.metrics || [])
 const activity = computed(() => dashboardCache.value[props.type]?.recentActivity || [])
 const subagentActivity = computed(() => dashboardCache.value[props.type]?.subagentRecentActivity || [])
 function handlePing(channel: Channel) {
-  void pingChannel(channel.index, channel.channelUid).catch(() => { /* pingError is scoped to this page visit. */ })
+  void pingChannel(channel.index, channel.channelUid).catch(() => {
+    /* pingError is scoped to this page visit. */
+  })
 }
 
 function handlePingAll() {
-  void pingAllChannels().catch(() => { /* pingError is scoped to this page visit. */ })
+  void pingAllChannels().catch(() => {
+    /* pingError is scoped to this page visit. */
+  })
 }
 
 const supportsCapability = computed(() => props.type !== 'images' && props.type !== 'vectors')
@@ -86,7 +113,9 @@ const inactiveChannels = computed(() => {
   return sortChannels(list).filter(matchesSearch)
 })
 
-const activeCount = computed(() => channels.value.filter(ch => ch.status === 'active' || ch.status === undefined || ch.status === '').length)
+const activeCount = computed(
+  () => channels.value.filter(ch => ch.status === 'active' || ch.status === undefined || ch.status === '').length
+)
 const failoverCount = computed(() => channels.value.filter(ch => ch.status !== 'disabled').length)
 const disabledCount = computed(() => channels.value.filter(ch => ch.status === 'disabled').length)
 
@@ -109,7 +138,7 @@ const activityMap = computed(() => {
 // 列表四态：加载中 / 首次加载失败（错误+重试）/ 空 / 已就绪。
 // 已成功加载过后，后台刷新失败不再改变 hasLoaded，只在列表上方提示刷新失败。
 const hasLoaded = computed(() => listStatusByType.value[props.type]?.loaded ?? false)
-const initialLoadError = computed(() => hasLoaded.value ? '' : (listStatusByType.value[props.type]?.error ?? ''))
+const initialLoadError = computed(() => (hasLoaded.value ? '' : (listStatusByType.value[props.type]?.error ?? '')))
 const isInitialLoading = computed(() => !hasLoaded.value && !initialLoadError.value)
 const retryingLoad = ref(false)
 const actionLoading = ref(false)
@@ -150,17 +179,22 @@ const globalStatsChartInterval = computed(() => {
 const keyMetricsChartInterval = computed(() => {
   if (expandedChannelId.value === null) return undefined
   const interval = keyMetricsAdaptiveInterval.value
-  return interval?.key === `${props.type}:${expandedChannelId.value}:${keyMetricsDuration.value}` ? interval.interval : undefined
+  return interval?.key === `${props.type}:${expandedChannelId.value}:${keyMetricsDuration.value}`
+    ? interval.interval
+    : undefined
 })
 
-watch(() => props.type, () => {
-  globalStatsDuration.value = '6h'
-  globalStatsAdaptiveInterval.value = null
-  keyMetricsAdaptiveInterval.value = null
-  keyMetricsData.value = []
-  keyMetricsSummary.value = null
-  expandedChannelId.value = null
-})
+watch(
+  () => props.type,
+  () => {
+    globalStatsDuration.value = '6h'
+    globalStatsAdaptiveInterval.value = null
+    keyMetricsAdaptiveInterval.value = null
+    keyMetricsData.value = []
+    keyMetricsSummary.value = null
+    expandedChannelId.value = null
+  }
+)
 
 type ChartDuration = '1h' | '6h' | '24h' | 'today' | '7d' | '30d' | '90d' | '180d' | '365d' | 'thisyear'
 
@@ -175,7 +209,7 @@ function apiPathForType(type: ManagedChannelType): string {
     responses: 'responses',
     gemini: 'gemini',
     images: 'images',
-    vectors: 'vectors',
+    vectors: 'vectors'
   }
   return typeMap[type]
 }
@@ -209,9 +243,8 @@ async function loadGlobalStats(duration?: string) {
       globalStatsAdaptiveInterval.value = null
     }
     const samplingKey = `${requestType}:${dur}`
-    const interval = globalStatsAdaptiveInterval.value?.key === samplingKey
-      ? globalStatsAdaptiveInterval.value.interval
-      : undefined
+    const interval =
+      globalStatsAdaptiveInterval.value?.key === samplingKey ? globalStatsAdaptiveInterval.value.interval : undefined
     let data = await adminApi.get<GlobalStatsHistoryResponse>(
       `/api/${apiPath}/global/stats/history?${historyQuery(dur, interval)}`
     )
@@ -219,7 +252,12 @@ async function loadGlobalStats(duration?: string) {
       const denseInterval = selectDenseSamplingInterval(
         dur,
         data.dataPoints || [],
-        dp => dp.requestCount > 0 || dp.inputTokens > 0 || dp.outputTokens > 0 || dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0,
+        dp =>
+          dp.requestCount > 0 ||
+          dp.inputTokens > 0 ||
+          dp.outputTokens > 0 ||
+          dp.cacheReadTokens > 0 ||
+          dp.cacheCreationTokens > 0,
         data.summary?.intervalSeconds
       )
       if (denseInterval) {
@@ -257,9 +295,8 @@ async function loadKeyMetrics(channelId: number, duration?: string) {
       keyMetricsDuration.value = dur
     }
     const samplingKey = `${requestType}:${channelId}:${dur}`
-    const interval = keyMetricsAdaptiveInterval.value?.key === samplingKey
-      ? keyMetricsAdaptiveInterval.value.interval
-      : undefined
+    const interval =
+      keyMetricsAdaptiveInterval.value?.key === samplingKey ? keyMetricsAdaptiveInterval.value.interval : undefined
     let data = await adminApi.get<{ keys: KeyHistoryData[]; summary?: GlobalStatsSummary }>(
       `/api/${apiPath}/channels/${channelId}/keys/metrics/history?${historyQuery(dur, interval)}`
     )
@@ -268,7 +305,12 @@ async function loadKeyMetrics(channelId: number, duration?: string) {
       const denseInterval = selectDenseSamplingInterval(
         dur,
         points,
-        dp => dp.requestCount > 0 || dp.inputTokens > 0 || dp.outputTokens > 0 || dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0,
+        dp =>
+          dp.requestCount > 0 ||
+          dp.inputTokens > 0 ||
+          dp.outputTokens > 0 ||
+          dp.cacheReadTokens > 0 ||
+          dp.cacheCreationTokens > 0,
         data.summary?.intervalSeconds
       )
       if (denseInterval) {
@@ -534,23 +576,30 @@ function onDragEnd() {
 }
 
 // 服务状态变化时自动加载 Fuzzy 模式和统计数据
-watch([() => status.value.running, isConsoleChannelsActive], ([running, active]) => {
-  if (running && active) {
-    loadFuzzyMode()
-    if (showGlobalStats.value) {
+watch(
+  [() => status.value.running, isConsoleChannelsActive],
+  ([running, active]) => {
+    if (running && active) {
+      loadFuzzyMode()
+      if (showGlobalStats.value) {
+        loadGlobalStats()
+      }
+    }
+  },
+  { immediate: true }
+)
+
+// 类型切换时重新加载统计
+watch(
+  () => props.type,
+  () => {
+    if (shouldLoadGlobalStats()) {
       loadGlobalStats()
     }
   }
-}, { immediate: true })
+)
 
-// 类型切换时重新加载统计
-watch(() => props.type, () => {
-  if (shouldLoadGlobalStats()) {
-    loadGlobalStats()
-  }
-})
-
-watch(showGlobalStats, (visible) => {
+watch(showGlobalStats, visible => {
   if (!visible) {
     globalStatsRequestSeq += 1
     statsLoading.value = false
@@ -591,11 +640,7 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap items-center gap-3">
         <div class="relative w-full min-w-[160px] sm:w-60 lg:w-64">
           <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            v-model="searchQuery"
-            :placeholder="t('orchestration.searchPlaceholder')"
-            class="pl-9 pr-8"
-          />
+          <Input v-model="searchQuery" :placeholder="t('orchestration.searchPlaceholder')" class="pl-9 pr-8" />
           <button
             v-if="searchQuery"
             type="button"
@@ -617,17 +662,29 @@ onBeforeUnmount(() => {
             role="tab"
             :aria-selected="channelMode === 'regular'"
             class="h-7 px-3 text-xs font-semibold transition-colors"
-            :class="channelMode === 'regular' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
+            :class="
+              channelMode === 'regular'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-secondary'
+            "
             @click="channelMode = 'regular'"
-          >{{ t('subagentRouting.regularTab') }}</button>
+          >
+            {{ t('subagentRouting.regularTab') }}
+          </button>
           <button
             type="button"
             role="tab"
             :aria-selected="channelMode === 'subagent'"
             class="h-7 px-3 text-xs font-semibold transition-colors"
-            :class="channelMode === 'subagent' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'"
+            :class="
+              channelMode === 'subagent'
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-secondary'
+            "
             @click="channelMode = 'subagent'"
-          >{{ t('subagentRouting.subagentTab') }}</button>
+          >
+            {{ t('subagentRouting.subagentTab') }}
+          </button>
         </div>
         <div class="flex-1" />
         <Button
@@ -650,7 +707,13 @@ onBeforeUnmount(() => {
           class="h-7 text-xs"
           :class="{ 'border-amber-500/40 text-amber-600 dark:text-amber-400': fuzzyEnabled }"
           :disabled="fuzzyLoading"
-          :title="fuzzyLoadError ? t('toast.loadFuzzyFailed') : (fuzzyEnabled ? t('tooltip.fuzzyEnabled') : t('tooltip.fuzzyDisabled'))"
+          :title="
+            fuzzyLoadError
+              ? t('toast.loadFuzzyFailed')
+              : fuzzyEnabled
+                ? t('tooltip.fuzzyEnabled')
+                : t('tooltip.fuzzyDisabled')
+          "
           @click="toggleFuzzyMode"
         >
           <ShieldCheck v-if="fuzzyEnabled" class="h-3 w-3 mr-1" />
@@ -726,18 +789,27 @@ onBeforeUnmount(() => {
       </template>
     </Alert>
 
-    <div v-else-if="channelMode === 'regular' && activeChannels.length === 0 && inactiveChannels.length === 0" class="border border-dashed border-border bg-card/50 py-12 text-center">
+    <div
+      v-else-if="channelMode === 'regular' && activeChannels.length === 0 && inactiveChannels.length === 0"
+      class="border border-dashed border-border bg-card/50 py-12 text-center"
+    >
       <p class="text-sm text-muted-foreground">
-        {{ searchQuery
-          ? t('orchestration.noMatchingChannels')
-          : t('orchestration.noActiveChannels')
-        }}
+        {{ searchQuery ? t('orchestration.noMatchingChannels') : t('orchestration.noActiveChannels') }}
       </p>
     </div>
 
-    <div v-else-if="channelMode === 'regular'" class="relative space-y-4" :class="{ 'pointer-events-none select-none': actionLoading }">
-      <div v-if="actionLoading" class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]">
-        <div class="flex items-center gap-2 border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm">
+    <div
+      v-else-if="channelMode === 'regular'"
+      class="relative space-y-4"
+      :class="{ 'pointer-events-none select-none': actionLoading }"
+    >
+      <div
+        v-if="actionLoading"
+        class="absolute inset-0 z-10 flex items-center justify-center bg-background/60 backdrop-blur-[1px]"
+      >
+        <div
+          class="flex items-center gap-2 border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-sm"
+        >
           <Loader2 class="h-3.5 w-3.5 animate-spin" />
           {{ t('console.actions.deleting') }}
         </div>
@@ -788,7 +860,10 @@ onBeforeUnmount(() => {
               @toggle="handleToggleChart(channel.index)"
             />
             <!-- Expanded key trend chart area -->
-            <div v-if="expandedChannelId === channel.index" class="border-x border-b border-border bg-background/40 px-3 py-2">
+            <div
+              v-if="expandedChannelId === channel.index"
+              class="border-x border-b border-border bg-background/40 px-3 py-2"
+            >
               <KeyTrendChart
                 :data="keyMetricsData"
                 :channel-name="channel.name"
@@ -865,9 +940,6 @@ onBeforeUnmount(() => {
       @close="closeCapabilityDialog"
     />
 
-    <CircuitBreakerDialog
-      :open="showCbDialog"
-      @close="showCbDialog = false"
-    />
+    <CircuitBreakerDialog :open="showCbDialog" @close="showCbDialog = false" />
   </div>
 </template>

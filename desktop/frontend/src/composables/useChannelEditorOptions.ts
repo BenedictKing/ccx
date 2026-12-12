@@ -20,13 +20,13 @@ type ChannelEditorOptionsOptions = {
 const reasoningParamStyleOptions = [
   { label: 'reasoning.effort', value: 'reasoning' },
   { label: 'reasoning_effort', value: 'reasoning_effort' },
-  { label: 'thinking (JD/GLM)', value: 'thinking' },
+  { label: 'thinking (JD/GLM)', value: 'thinking' }
 ]
 
 const textVerbosityOptions = [
   { label: 'Low', value: 'low' },
   { label: 'Medium', value: 'medium' },
-  { label: 'High', value: 'high' },
+  { label: 'High', value: 'high' }
 ]
 
 export function useChannelEditorOptions(options: ChannelEditorOptionsOptions) {
@@ -38,7 +38,7 @@ export function useChannelEditorOptions(options: ChannelEditorOptionsOptions) {
     { label: 'Medium', value: 'medium' },
     { label: 'High', value: 'high' },
     { label: 'XHigh', value: 'xhigh' },
-    { label: 'Max', value: 'max' },
+    { label: 'Max', value: 'max' }
   ])
 
   const serviceTypeOptions = computed(() => {
@@ -47,12 +47,16 @@ export function useChannelEditorOptions(options: ChannelEditorOptionsOptions) {
       { label: 'Claude', value: 'claude' },
       { label: 'Gemini', value: 'gemini' },
       { label: 'Responses (Codex)', value: 'responses' },
-      { label: 'GitHub Copilot', value: 'copilot' },
+      { label: 'GitHub Copilot', value: 'copilot' }
     ]
-    const first = options.channelType() === 'messages' ? 'claude'
-      : options.channelType() === 'responses' ? 'responses'
-      : options.channelType() === 'gemini' ? 'gemini'
-      : 'openai'
+    const first =
+      options.channelType() === 'messages'
+        ? 'claude'
+        : options.channelType() === 'responses'
+          ? 'responses'
+          : options.channelType() === 'gemini'
+            ? 'gemini'
+            : 'openai'
     if (options.channelType() === 'images') return [{ label: 'OpenAI Images', value: 'openai' }]
     if (options.channelType() === 'vectors') return [{ label: 'OpenAI Embeddings', value: 'openai' }]
     const primary = all.find(o => o.value === first)
@@ -68,15 +72,15 @@ export function useChannelEditorOptions(options: ChannelEditorOptionsOptions) {
   const headerServiceTypeItems = computed(() => {
     const suffix = options.t('addChannel.serviceTypeRecommendedSuffix')
     return serviceTypeOptions.value.map(option =>
-      option.value === recommendedServiceType.value
-        ? { ...option, label: `${option.label}${suffix}` }
-        : option,
+      option.value === recommendedServiceType.value ? { ...option, label: `${option.label}${suffix}` } : option
     )
   })
 
   const supportsChatRoleNormalization = computed(() => {
-    return options.channelType() === 'chat'
-      || (options.channelType() === 'responses' && options.form.serviceType === 'openai')
+    return (
+      options.channelType() === 'chat' ||
+      (options.channelType() === 'responses' && options.form.serviceType === 'openai')
+    )
   })
 
   const modelMappingHint = computed(() => {
@@ -112,6 +116,6 @@ export function useChannelEditorOptions(options: ChannelEditorOptionsOptions) {
     headerServiceTypeItems,
     supportsChatRoleNormalization,
     modelMappingHint,
-    targetModelPlaceholder,
+    targetModelPlaceholder
   }
 }

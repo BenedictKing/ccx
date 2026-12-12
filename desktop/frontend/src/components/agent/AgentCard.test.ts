@@ -4,18 +4,18 @@ import AgentCard from './AgentCard.vue'
 import type { AgentConfigStatus } from '@/types'
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string) => key })
 }))
 vi.mock('@/lib/external-link', () => ({
   openProviderConsole: vi.fn(),
-  providerConsoleLinks: {},
+  providerConsoleLinks: {}
 }))
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
   DetectEditors: vi.fn().mockResolvedValue([]),
-  OpenFileInEditor: vi.fn(),
+  OpenFileInEditor: vi.fn()
 }))
 vi.mock('@/components/agent/ProviderForm.vue', () => ({
-  default: defineComponent({ setup: () => () => h('div') }),
+  default: defineComponent({ setup: () => () => h('div') })
 }))
 
 const baseStatus: AgentConfigStatus = {
@@ -26,7 +26,7 @@ const baseStatus: AgentConfigStatus = {
   currentBaseUrl: 'http://127.0.0.1:3000',
   targetBaseUrl: 'http://127.0.0.1:3000',
   configPath: '/tmp/settings.json',
-  hasState: false,
+  hasState: false
 }
 
 let cleanup: (() => void) | undefined
@@ -39,18 +39,20 @@ async function render(agentStatus: AgentConfigStatus, configLoading = false) {
   const root = document.createElement('div')
   document.body.append(root)
   const onRestore = vi.fn()
-  const app = createApp(() => h(AgentCard, {
-    platform: 'claude',
-    agentStatus,
-    configLoading,
-    agentLabel: 'Claude Code',
-    agentStatusText: 'agent.statusConfigured',
-    agentStatusClass: 'running',
-    canApply: true,
-    claudeProviderLabel: () => 'CCX',
-    claudeTargetBaseUrl: () => 'http://127.0.0.1:3000',
-    onRestore,
-  }))
+  const app = createApp(() =>
+    h(AgentCard, {
+      platform: 'claude',
+      agentStatus,
+      configLoading,
+      agentLabel: 'Claude Code',
+      agentStatusText: 'agent.statusConfigured',
+      agentStatusClass: 'running',
+      canApply: true,
+      claudeProviderLabel: () => 'CCX',
+      claudeTargetBaseUrl: () => 'http://127.0.0.1:3000',
+      onRestore
+    })
+  )
   app.mount(root)
   cleanup = () => {
     app.unmount()

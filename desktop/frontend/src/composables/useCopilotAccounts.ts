@@ -20,7 +20,7 @@ export function useCopilotAccounts() {
   async function verifyAccount(token: string, proxyUrl?: string): Promise<string> {
     const resp = await adminApi.post<CopilotVerifyResponse>(COPILOT_OAUTH_VERIFY_PATH, {
       accessToken: token,
-      proxyUrl: proxyUrl?.trim() || undefined,
+      proxyUrl: proxyUrl?.trim() || undefined
     })
     return (resp.login || '').trim()
   }

@@ -5,8 +5,8 @@ import ChannelKeyStatus from './ChannelKeyStatus.vue'
 
 vi.mock('@/composables/useLanguage', () => ({
   useLanguage: () => ({
-    t: (key: string, params?: Record<string, string>) => (params ? `${key}${JSON.stringify(params)}` : key),
-  }),
+    t: (key: string, params?: Record<string, string>) => (params ? `${key}${JSON.stringify(params)}` : key)
+  })
 }))
 
 // reka-ui 的浮层定位依赖真实布局；这里只保留“触发后才挂载内容”的语义。
@@ -18,25 +18,38 @@ vi.mock('@/components/ui/tooltip', async () => {
       setup(_props, { slots }) {
         provide(tooltipOpen, ref(false))
         return () => h('div', { class: 'tooltip-root' }, slots.default?.())
-      },
+      }
     }),
     TooltipTrigger: defineComponent({
       setup(_props, { slots }) {
         const open = inject(tooltipOpen, ref(false))
-        return () => h('span', {
-          onPointermove: () => { open.value = true },
-          onPointerleave: () => { open.value = false },
-          onFocusin: () => { open.value = true },
-          onFocusout: () => { open.value = false },
-        }, slots.default?.())
-      },
+        return () =>
+          h(
+            'span',
+            {
+              onPointermove: () => {
+                open.value = true
+              },
+              onPointerleave: () => {
+                open.value = false
+              },
+              onFocusin: () => {
+                open.value = true
+              },
+              onFocusout: () => {
+                open.value = false
+              }
+            },
+            slots.default?.()
+          )
+      }
     }),
     TooltipContent: defineComponent({
       setup(_props, { slots }) {
         const open = inject(tooltipOpen, ref(false))
         return () => (open.value ? h('div', { class: 'tooltip' }, slots.default?.()) : null)
-      },
-    }),
+      }
+    })
   }
 })
 
@@ -52,15 +65,33 @@ const channel: Channel = {
   apiKeys: ['sk-live-0000000000000001', 'sk-cool-0000000000000002', 'sk-paused-0000000000000003'],
   apiKeyConfigs: [{ key: 'sk-paused-0000000000000003', enabled: false }],
   disabledApiKeys: [
-    { key: 'sk-usage-000000000000004', reason: 'usage_limit', message: '', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt },
-    { key: 'sk-usage-000000000000004', reason: 'usage_limit', message: '', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt },
-    { key: 'sk-auth-0000000000000005', reason: 'authentication_error', message: '', disabledAt: '2026-12-07T02:22:48Z' },
-  ],
+    {
+      key: 'sk-usage-000000000000004',
+      reason: 'usage_limit',
+      message: '',
+      disabledAt: '2026-12-07T02:22:48Z',
+      recoverAt: resetAt
+    },
+    {
+      key: 'sk-usage-000000000000004',
+      reason: 'usage_limit',
+      message: '',
+      disabledAt: '2026-12-07T02:22:48Z',
+      recoverAt: resetAt
+    },
+    { key: 'sk-auth-0000000000000005', reason: 'authentication_error', message: '', disabledAt: '2026-12-07T02:22:48Z' }
+  ]
 }
 const metrics: ChannelMetrics = {
-  channelIndex: 0, requestCount: 0, successCount: 0, failureCount: 0, successRate: 100, errorRate: 0,
-  consecutiveFailures: 0, latency: 0,
-  keyStates: [{}, { cooldownUntil: resetAt }, {}],
+  channelIndex: 0,
+  requestCount: 0,
+  successCount: 0,
+  failureCount: 0,
+  successRate: 100,
+  errorRate: 0,
+  consecutiveFailures: 0,
+  latency: 0,
+  keyStates: [{}, { cooldownUntil: resetAt }, {}]
 }
 
 let apps: App[] = []
@@ -82,7 +113,8 @@ function must<T>(value: T | null | undefined, label: string): T {
 }
 
 const tooltip = (root: HTMLElement) => must(root.querySelector<HTMLElement>('.tooltip'), 'tooltip')
-const badge = (root: HTMLElement) => must(root.querySelector<HTMLElement>('[data-testid="main-keys-badge"]'), 'main-keys-badge')
+const badge = (root: HTMLElement) =>
+  must(root.querySelector<HTMLElement>('[data-testid="main-keys-badge"]'), 'main-keys-badge')
 const chip = (root: HTMLElement, id: string) => must(root.querySelector<HTMLElement>(`[data-testid="${id}"]`), id)
 
 async function hover(element: HTMLElement) {
@@ -124,10 +156,13 @@ describe('ChannelKeyStatus', () => {
         apiKeyConfigs: [],
         disabledApiKeys: [1, 2, 3].map(i => ({
           key: `sk-live-${String(i).padStart(16, '0')}`,
-          reason: 'usage_limit', message: '', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt,
-        })),
+          reason: 'usage_limit',
+          message: '',
+          disabledAt: '2026-12-07T02:22:48Z',
+          recoverAt: resetAt
+        }))
       },
-      metrics: { ...metrics, keyStates: [{}, {}, {}, {}] },
+      metrics: { ...metrics, keyStates: [{}, {}, {}, {}] }
     })
     expect(badge(root).textContent?.trim()).toBe('1/4 keys')
     expect(badge(root).className).toContain('border-amber-500/40')
@@ -164,9 +199,17 @@ describe('ChannelKeyStatus', () => {
         ...channel,
         apiKeyConfigs: [],
         disabledApiKeys: [],
-        disabledKeyModels: [{ key: 'sk-live-0000000000000001', model: 'gpt-5', reason: 'model_not_found', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt }],
+        disabledKeyModels: [
+          {
+            key: 'sk-live-0000000000000001',
+            model: 'gpt-5',
+            reason: 'model_not_found',
+            disabledAt: '2026-12-07T02:22:48Z',
+            recoverAt: resetAt
+          }
+        ]
       },
-      metrics: { ...metrics, keyStates: [{ circuitState: 'half_open' }, { cooldownUntil: '2000-01-01T00:00:00Z' }, {}] },
+      metrics: { ...metrics, keyStates: [{ circuitState: 'half_open' }, { cooldownUntil: '2000-01-01T00:00:00Z' }, {}] }
     })
     expect(badge(root).textContent?.trim()).toBe('3 keys')
     expect(root.querySelector('[data-testid="limited-keys-chip"]')).toBeNull()
@@ -179,7 +222,14 @@ describe('ChannelKeyStatus', () => {
   it('没有可调度 Key 时主徽标为错误色', () => {
     const { root } = render({
       channel: { ...channel, apiKeyConfigs: [] },
-      metrics: { ...metrics, keyStates: [{ circuitState: 'open' }, { cooldownUntil: resetAt }, { circuitState: 'open', nextRetryAt: resetAt }] },
+      metrics: {
+        ...metrics,
+        keyStates: [
+          { circuitState: 'open' },
+          { cooldownUntil: resetAt },
+          { circuitState: 'open', nextRetryAt: resetAt }
+        ]
+      }
     })
     expect(badge(root).textContent?.trim()).toBe('0/5 keys')
     expect(badge(root).className).toContain('border-rose-500/40')
@@ -197,7 +247,7 @@ describe('ChannelKeyStatus', () => {
   it('无运行态数据时与旧显示一致', () => {
     const plain = render({
       channel: { ...channel, apiKeyConfigs: undefined, disabledApiKeys: undefined },
-      metrics: undefined,
+      metrics: undefined
     })
     expect(plain.root.querySelectorAll('button')).toHaveLength(1)
     expect(badge(plain.root).textContent?.trim()).toBe('3 keys')

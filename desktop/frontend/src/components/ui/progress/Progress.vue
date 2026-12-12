@@ -9,23 +9,16 @@ interface ProgressProps {
 
 const props = withDefaults(defineProps<ProgressProps>(), {
   modelValue: 0,
-  max: 100,
+  max: 100
 })
 
-const percentage = computed(() =>
-  props.max > 0 ? Math.min(100, (props.modelValue / props.max) * 100) : 0
-)
+const percentage = computed(() => (props.max > 0 ? Math.min(100, (props.modelValue / props.max) * 100) : 0))
 
 import { computed } from 'vue'
 </script>
 
 <template>
-  <div
-    :class="cn(
-      'relative h-2 w-full overflow-hidden rounded-full bg-primary/20',
-      props.class
-    )"
-  >
+  <div :class="cn('relative h-2 w-full overflow-hidden rounded-full bg-primary/20', props.class)">
     <div
       class="h-full w-full flex-1 bg-primary transition-all"
       :style="{ transform: `translateX(-${100 - percentage}%)` }"

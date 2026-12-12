@@ -28,13 +28,13 @@ const success = ref('')
 const activePreset = ref('balanced')
 const form = reactive({
   windowSize: 20,
-  failureThreshold: 0.70,
+  failureThreshold: 0.7,
   consecutiveFailuresThreshold: 5,
   requestTimeoutMs: 300000,
   responseHeaderTimeoutMs: 120000,
   streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
   streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
-  streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs,
+  streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
 })
 
 const sliderStyle = (value: number, min: number, max: number) => {
@@ -45,16 +45,69 @@ const sliderStyle = (value: number, min: number, max: number) => {
 // 预设向更宽松方向平移一档：原温和→均衡、原均衡→激进、原激进移除（需手动自定义）
 // 新增更宽松的温和策略，降低新用户误熔断概率
 const presets = [
-  { key: 'gentle', labelKey: 'env.runtimeCbPresetGentle' as const, windowSize: 50, failureThreshold: 0.85, consecutiveFailuresThreshold: 10, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 300000, streamFirstContentTimeoutMs: streamTimeoutPresets.gentle.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.gentle.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.gentle.toolCallIdleMs },
-  { key: 'balanced', labelKey: 'env.runtimeCbPresetBalanced' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs },
-  { key: 'aggressive', labelKey: 'env.runtimeCbPresetAggressive' as const, windowSize: 10, failureThreshold: 0.50, consecutiveFailuresThreshold: 3, requestTimeoutMs: 120000, responseHeaderTimeoutMs: 60000, streamFirstContentTimeoutMs: streamTimeoutPresets.aggressive.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.aggressive.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.aggressive.toolCallIdleMs },
-  { key: 'custom', labelKey: 'env.runtimeCbPresetCustom' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs, streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs },
+  {
+    key: 'gentle',
+    labelKey: 'env.runtimeCbPresetGentle' as const,
+    windowSize: 50,
+    failureThreshold: 0.85,
+    consecutiveFailuresThreshold: 10,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 300000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.gentle.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.gentle.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.gentle.toolCallIdleMs
+  },
+  {
+    key: 'balanced',
+    labelKey: 'env.runtimeCbPresetBalanced' as const,
+    windowSize: 20,
+    failureThreshold: 0.7,
+    consecutiveFailuresThreshold: 5,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 120000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
+  },
+  {
+    key: 'aggressive',
+    labelKey: 'env.runtimeCbPresetAggressive' as const,
+    windowSize: 10,
+    failureThreshold: 0.5,
+    consecutiveFailuresThreshold: 3,
+    requestTimeoutMs: 120000,
+    responseHeaderTimeoutMs: 60000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.aggressive.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.aggressive.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.aggressive.toolCallIdleMs
+  },
+  {
+    key: 'custom',
+    labelKey: 'env.runtimeCbPresetCustom' as const,
+    windowSize: 20,
+    failureThreshold: 0.7,
+    consecutiveFailuresThreshold: 5,
+    requestTimeoutMs: 300000,
+    responseHeaderTimeoutMs: 120000,
+    streamFirstContentTimeoutMs: streamTimeoutPresets.balanced.firstContentMs,
+    streamInactivityTimeoutMs: streamTimeoutPresets.balanced.inactivityMs,
+    streamToolCallIdleTimeoutMs: streamTimeoutPresets.balanced.toolCallIdleMs
+  }
 ]
 
 const matchPreset = () => {
   for (const p of presets) {
     if (p.key === 'custom') continue
-    if (form.windowSize === p.windowSize && form.failureThreshold === p.failureThreshold && form.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold && form.requestTimeoutMs === p.requestTimeoutMs && form.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs && form.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs && form.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs && form.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs) {
+    if (
+      form.windowSize === p.windowSize &&
+      form.failureThreshold === p.failureThreshold &&
+      form.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold &&
+      form.requestTimeoutMs === p.requestTimeoutMs &&
+      form.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs &&
+      form.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs &&
+      form.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs &&
+      form.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs
+    ) {
       activePreset.value = p.key
       return
     }
@@ -62,7 +115,7 @@ const matchPreset = () => {
   activePreset.value = 'custom'
 }
 
-const applyPreset = (preset: typeof presets[number]) => {
+const applyPreset = (preset: (typeof presets)[number]) => {
   if (preset.key === 'custom') return
   form.windowSize = preset.windowSize
   form.failureThreshold = preset.failureThreshold
@@ -119,13 +172,21 @@ const fetchConfig = async () => {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
     const data = await resp.json()
     form.windowSize = data.windowSize ?? 20
-    form.failureThreshold = data.failureThreshold ?? 0.70
+    form.failureThreshold = data.failureThreshold ?? 0.7
     form.consecutiveFailuresThreshold = data.consecutiveFailuresThreshold ?? 5
     form.requestTimeoutMs = data.requestTimeoutMs && data.requestTimeoutMs >= 1000 ? data.requestTimeoutMs : 300000
-    form.responseHeaderTimeoutMs = data.responseHeaderTimeoutMs && data.responseHeaderTimeoutMs >= 1000 ? data.responseHeaderTimeoutMs : 120000
-    form.streamFirstContentTimeoutMs = data.streamFirstContentTimeoutMs && data.streamFirstContentTimeoutMs >= 5000 ? data.streamFirstContentTimeoutMs : 90000
-    form.streamInactivityTimeoutMs = data.streamInactivityTimeoutMs && data.streamInactivityTimeoutMs >= 1000 ? data.streamInactivityTimeoutMs : 90000
-    form.streamToolCallIdleTimeoutMs = data.streamToolCallIdleTimeoutMs && data.streamToolCallIdleTimeoutMs >= 30000 ? data.streamToolCallIdleTimeoutMs : 300000
+    form.responseHeaderTimeoutMs =
+      data.responseHeaderTimeoutMs && data.responseHeaderTimeoutMs >= 1000 ? data.responseHeaderTimeoutMs : 120000
+    form.streamFirstContentTimeoutMs =
+      data.streamFirstContentTimeoutMs && data.streamFirstContentTimeoutMs >= 5000
+        ? data.streamFirstContentTimeoutMs
+        : 90000
+    form.streamInactivityTimeoutMs =
+      data.streamInactivityTimeoutMs && data.streamInactivityTimeoutMs >= 1000 ? data.streamInactivityTimeoutMs : 90000
+    form.streamToolCallIdleTimeoutMs =
+      data.streamToolCallIdleTimeoutMs && data.streamToolCallIdleTimeoutMs >= 30000
+        ? data.streamToolCallIdleTimeoutMs
+        : 300000
     matchPreset()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
@@ -156,15 +217,17 @@ const saveConfig = async () => {
         responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
         streamFirstContentTimeoutMs: form.streamFirstContentTimeoutMs,
         streamInactivityTimeoutMs: form.streamInactivityTimeoutMs,
-        streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutMs,
-      }),
+        streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutMs
+      })
     })
     if (!resp.ok) {
       const body = await resp.json().catch(() => ({}))
       throw new Error(body.error || `HTTP ${resp.status}`)
     }
     success.value = t('env.runtimeCbSaved')
-    setTimeout(() => { success.value = '' }, 3000)
+    setTimeout(() => {
+      success.value = ''
+    }, 3000)
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -203,21 +266,24 @@ const loadOnOpen = async () => {
 }
 
 // 监听 open 变化
-watch(() => props.open, (isOpen) => {
-  if (isOpen) loadOnOpen()
-}, { immediate: true })
+watch(
+  () => props.open,
+  isOpen => {
+    if (isOpen) loadOnOpen()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="fade">
-      <div
-        v-if="open"
-        class="fixed inset-0 z-50 flex items-center justify-center"
-      >
+      <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center">
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="emit('close')" />
 
-        <div class="cb-dialog-shell relative z-10 flex max-h-[calc(100vh-48px)] w-[560px] max-w-[90vw] flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card/95 to-card/85 shadow-2xl backdrop-blur-md">
+        <div
+          class="cb-dialog-shell relative z-10 flex max-h-[calc(100vh-48px)] w-[560px] max-w-[90vw] flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card/95 to-card/85 shadow-2xl backdrop-blur-md"
+        >
           <!-- Header -->
           <div class="shrink-0 border-b border-border/60 bg-background shadow-[0_6px_18px_rgba(15,23,42,0.08)]">
             <div class="flex items-center justify-between px-5 py-3">
@@ -233,20 +299,34 @@ watch(() => props.open, (isOpen) => {
           <!-- Body -->
           <ScrollArea type="auto" class="min-h-0 w-full flex-1">
             <div class="space-y-4 px-4 py-4">
-                <Alert v-if="error" variant="destructive" class="shadow-sm">
-                  <p class="text-xs">{{ error }}</p>
-                </Alert>
-                <Alert v-if="success" variant="default" class="shadow-sm">
-                  <p class="text-xs text-green-600">{{ success }}</p>
-                </Alert>
+              <Alert v-if="error" variant="destructive" class="shadow-sm">
+                <p class="text-xs">{{ error }}</p>
+              </Alert>
+              <Alert v-if="success" variant="default" class="shadow-sm">
+                <p class="text-xs text-green-600">{{ success }}</p>
+              </Alert>
 
-                <!-- 基础参数：三列 -->
-                <div class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm">
-                  <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Circuit Breaker</span>
-                  </div>
-                  <div class="flex gap-2">
+              <!-- 基础参数：三列 -->
+              <div
+                class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm"
+              >
+                <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-3 w-3 text-primary"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+                  </svg>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Circuit Breaker</span>
+                </div>
+                <div class="flex gap-2">
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
                       <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbWindowSize') }}</span>
@@ -270,7 +350,9 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>3</span><span>100</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>3</span><span>100</span>
+                    </div>
                   </div>
 
                   <div class="w-px bg-border self-stretch" />
@@ -298,7 +380,9 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>0.01</span><span>1.00</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>0.01</span><span>1.00</span>
+                    </div>
                   </div>
                   <div class="w-px bg-border self-stretch" />
 
@@ -325,22 +409,40 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>1</span><span>100</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>1</span><span>100</span>
+                    </div>
                   </div>
                 </div>
-                </div>
+              </div>
 
-                <!-- 请求生命周期超时：两列 -->
-                <div class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm">
-                  <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a6 6 0 1 1-8 0"/><path d="M12 14v-4"/></svg>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Request Timeout</span>
-                  </div>
-                  <div class="flex gap-2">
+              <!-- 请求生命周期超时：两列 -->
+              <div
+                class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm"
+              >
+                <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-3 w-3 text-primary"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M10 2v2" />
+                    <path d="M14 2v2" />
+                    <path d="M16 8a6 6 0 1 1-8 0" />
+                    <path d="M12 14v-4" />
+                  </svg>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Request Timeout</span>
+                </div>
+                <div class="flex gap-2">
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
                       <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbRequestTimeout') }}</span>
-                      <span class="text-[11px] font-mono font-medium">{{ (form.requestTimeoutMs / 1000) + 's' }}</span>
+                      <span class="text-[11px] font-mono font-medium">{{ form.requestTimeoutMs / 1000 + 's' }}</span>
                     </div>
                     <div class="cb-slider-shell" :style="sliderStyle(form.requestTimeoutMs, 1000, 300000)">
                       <input
@@ -360,15 +462,21 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>1s</span><span>300s</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>1s</span><span>300s</span>
+                    </div>
                   </div>
 
                   <div class="w-px bg-border self-stretch" />
 
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
-                      <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbResponseHeaderTimeout') }}</span>
-                      <span class="text-[11px] font-mono font-medium">{{ (form.responseHeaderTimeoutMs / 1000) + 's' }}</span>
+                      <span class="text-[11px] text-muted-foreground">{{
+                        t('env.runtimeCbResponseHeaderTimeout')
+                      }}</span>
+                      <span class="text-[11px] font-mono font-medium">{{
+                        form.responseHeaderTimeoutMs / 1000 + 's'
+                      }}</span>
                     </div>
                     <div class="cb-slider-shell" :style="sliderStyle(form.responseHeaderTimeoutMs, 1000, 300000)">
                       <input
@@ -388,22 +496,41 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>1s</span><span>300s</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>1s</span><span>300s</span>
+                    </div>
                   </div>
                 </div>
-                </div>
+              </div>
 
-                <!-- 流式超时：三列 -->
-                <div class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm">
-                  <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20"/></svg>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Stream Timeout</span>
-                  </div>
-                  <div class="flex gap-2">
+              <!-- 流式超时：三列 -->
+              <div
+                class="rounded-xl border border-border/60 bg-gradient-to-br from-background/60 to-background/40 p-3 shadow-sm backdrop-blur-sm"
+              >
+                <div class="mb-2 flex items-center gap-1.5 border-b border-border/40 pb-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-3 w-3 text-primary"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 2v20M2 12h20" />
+                  </svg>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-primary">Stream Timeout</span>
+                </div>
+                <div class="flex gap-2">
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
-                      <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbStreamFirstContentTimeout') }}</span>
-                      <span class="text-[11px] font-mono font-medium">{{ (form.streamFirstContentTimeoutMs / 1000) + 's' }}</span>
+                      <span class="text-[11px] text-muted-foreground">{{
+                        t('env.runtimeCbStreamFirstContentTimeout')
+                      }}</span>
+                      <span class="text-[11px] font-mono font-medium">{{
+                        form.streamFirstContentTimeoutMs / 1000 + 's'
+                      }}</span>
                     </div>
                     <div class="cb-slider-shell" :style="sliderStyle(form.streamFirstContentTimeoutMs, 5000, 300000)">
                       <input
@@ -423,15 +550,21 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>5s</span><span>300s</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>5s</span><span>300s</span>
+                    </div>
                   </div>
 
                   <div class="w-px bg-border self-stretch" />
 
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
-                      <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbStreamInactivityTimeout') }}</span>
-                      <span class="text-[11px] font-mono font-medium">{{ (form.streamInactivityTimeoutMs / 1000) + 's' }}</span>
+                      <span class="text-[11px] text-muted-foreground">{{
+                        t('env.runtimeCbStreamInactivityTimeout')
+                      }}</span>
+                      <span class="text-[11px] font-mono font-medium">{{
+                        form.streamInactivityTimeoutMs / 1000 + 's'
+                      }}</span>
                     </div>
                     <div class="cb-slider-shell" :style="sliderStyle(form.streamInactivityTimeoutMs, 1000, 180000)">
                       <input
@@ -451,15 +584,21 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>1s</span><span>180s</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>1s</span><span>180s</span>
+                    </div>
                   </div>
 
                   <div class="w-px bg-border self-stretch" />
 
                   <div class="flex-1 px-1">
                     <div class="flex items-center justify-between mb-1">
-                      <span class="text-[11px] text-muted-foreground">{{ t('env.runtimeCbStreamToolCallIdleTimeout') }}</span>
-                      <span class="text-[11px] font-mono font-medium">{{ (form.streamToolCallIdleTimeoutMs / 1000) + 's' }}</span>
+                      <span class="text-[11px] text-muted-foreground">{{
+                        t('env.runtimeCbStreamToolCallIdleTimeout')
+                      }}</span>
+                      <span class="text-[11px] font-mono font-medium">{{
+                        form.streamToolCallIdleTimeoutMs / 1000 + 's'
+                      }}</span>
                     </div>
                     <div class="cb-slider-shell" :style="sliderStyle(form.streamToolCallIdleTimeoutMs, 30000, 300000)">
                       <input
@@ -479,36 +618,47 @@ watch(() => props.open, (isOpen) => {
                         <div class="cb-slider-thumb" />
                       </div>
                     </div>
-                    <div class="flex justify-between text-[10px] text-muted-foreground"><span>30s</span><span>300s</span></div>
+                    <div class="flex justify-between text-[10px] text-muted-foreground">
+                      <span>30s</span><span>300s</span>
+                    </div>
                   </div>
                 </div>
-                </div>
+              </div>
 
-                <!-- 预设按钮 -->
-                <div class="flex gap-2 px-1">
-                  <Button
-                    v-for="p in presets"
-                    :key="p.key"
-                    size="sm"
-                    :variant="activePreset === p.key ? 'default' : 'outline'"
-                    class="text-xs"
-                    @click="applyPreset(p)"
-                  >
-                    {{ t(p.labelKey) }}
-                  </Button>
-                </div>
-
+              <!-- 预设按钮 -->
+              <div class="flex gap-2 px-1">
+                <Button
+                  v-for="p in presets"
+                  :key="p.key"
+                  size="sm"
+                  :variant="activePreset === p.key ? 'default' : 'outline'"
+                  class="text-xs"
+                  @click="applyPreset(p)"
+                >
+                  {{ t(p.labelKey) }}
+                </Button>
+              </div>
             </div>
           </ScrollArea>
 
           <!-- Footer -->
           <div class="cb-dialog-glass cb-dialog-glass-bottom shrink-0 border-t border-border/60">
             <div class="flex items-center justify-end gap-2.5 p-3">
-              <Button variant="outline" size="sm" class="text-xs shadow-sm hover:shadow-md transition-all" @click="emit('close')">
+              <Button
+                variant="outline"
+                size="sm"
+                class="text-xs shadow-sm hover:shadow-md transition-all"
+                @click="emit('close')"
+              >
                 {{ t('common.cancel') }}
                 <span class="ml-1.5 text-xs opacity-60">Esc</span>
               </Button>
-              <Button size="sm" :disabled="saving" class="text-xs shadow-sm hover:shadow-lg transition-all" @click="saveConfig">
+              <Button
+                size="sm"
+                :disabled="saving"
+                class="text-xs shadow-sm hover:shadow-lg transition-all"
+                @click="saveConfig"
+              >
                 <Loader2 v-if="saving" class="h-3 w-3 mr-1.5 animate-spin" />
                 {{ t('env.save') }}
                 <span class="ml-1.5 text-xs opacity-60">{{ isMac ? '⌘ Enter' : 'Ctrl+Enter' }}</span>

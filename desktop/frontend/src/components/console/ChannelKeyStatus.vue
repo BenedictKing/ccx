@@ -14,7 +14,7 @@ import {
   uniqueDisabledApiKeys,
   type I18nMessage,
   type KeyIssue,
-  type KeyStatusItem,
+  type KeyStatusItem
 } from '@/utils/channelKeyStatus'
 
 const props = defineProps<{
@@ -26,11 +26,13 @@ const emit = defineEmits<{ edit: [] }>()
 const { t } = useLanguage()
 
 // 可调度数依赖 dashboard 下发的 keyStates（每 5 秒轮询），到期限制由后端停止下发后自然刷新。
-const summary = computed(() => channelKeySchedulability({
-  ...props.channel,
-  channelCooldownUntil: props.metrics?.cooldownUntil,
-  keyStates: props.metrics?.keyStates,
-}))
+const summary = computed(() =>
+  channelKeySchedulability({
+    ...props.channel,
+    channelCooldownUntil: props.metrics?.cooldownUntil,
+    keyStates: props.metrics?.keyStates
+  })
+)
 
 const pausedCount = computed(() => pausedChannelApiKeyCount(props.channel))
 
@@ -65,7 +67,9 @@ const mainDescription = computed(() => {
   return t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) })
 })
 
-const limitedTitle = computed(() => t('orchestration.keyStatus.limitedKeys', { count: String(summary.value.blocked.length) }))
+const limitedTitle = computed(() =>
+  t('orchestration.keyStatus.limitedKeys', { count: String(summary.value.blocked.length) })
+)
 const pausedTitle = computed(() => t('orchestration.pausedKeys', { count: String(pausedCount.value) }))
 const blacklistedTitle = computed(() => t('orchestration.blacklistedKeys', { count: String(blacklisted.value.length) }))
 
@@ -111,12 +115,18 @@ function recoverText(item: DisabledKeyInfo) {
           </span>
         </button>
       </TooltipTrigger>
-      <TooltipContent v-if="mainDescription || blacklisted.length || pausedCount" side="top" class="max-w-[360px] text-xs">
+      <TooltipContent
+        v-if="mainDescription || blacklisted.length || pausedCount"
+        side="top"
+        class="max-w-[360px] text-xs"
+      >
         <div v-if="mainDescription" class="font-semibold">{{ mainDescription }}</div>
         <div v-if="pausedCount" class="font-semibold">{{ pausedTitle }}</div>
         <template v-if="summary.blocked.length">
           <div class="font-semibold">{{ limitedTitle }}</div>
-          <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">{{ keyDetails(item) }}</div>
+          <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">
+            {{ keyDetails(item) }}
+          </div>
         </template>
         <div v-for="item in summary.notes" :key="item.key" class="text-muted-foreground">{{ keyDetails(item) }}</div>
         <template v-if="blacklisted.length">

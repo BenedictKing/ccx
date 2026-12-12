@@ -53,7 +53,10 @@ function setRequestTimeoutEnabled(enabled: boolean) {
 }
 
 function setResponseHeaderTimeoutEnabled(enabled: boolean) {
-  updateField('responseHeaderTimeoutMs', (enabled ? DEFAULT_OPTIONAL_TIMEOUT_MS : '') as FormData['responseHeaderTimeoutMs'])
+  updateField(
+    'responseHeaderTimeoutMs',
+    (enabled ? DEFAULT_OPTIONAL_TIMEOUT_MS : '') as FormData['responseHeaderTimeoutMs']
+  )
 }
 
 function updateTimeoutSeconds(key: 'requestTimeoutMs' | 'responseHeaderTimeoutMs', event: Event) {
@@ -70,7 +73,7 @@ function applyStreamTimeoutPreset(presetKey: 'gentle' | 'balanced' | 'aggressive
     streamInactivityTimeoutEnabled: true,
     streamInactivityTimeoutMs: preset.inactivityMs,
     streamToolCallIdleTimeoutEnabled: true,
-    streamToolCallIdleTimeoutMs: preset.toolCallIdleMs,
+    streamToolCallIdleTimeoutMs: preset.toolCallIdleMs
   } as Partial<FormData>)
 }
 
@@ -78,7 +81,7 @@ function applyInheritStrategy() {
   emit('update:form', {
     streamFirstContentTimeoutEnabled: false,
     streamInactivityTimeoutEnabled: false,
-    streamToolCallIdleTimeoutEnabled: false,
+    streamToolCallIdleTimeoutEnabled: false
   } as Partial<FormData>)
 }
 
@@ -152,14 +155,21 @@ const selectedStrategy = computed(() => {
           </div>
         </div>
 
-        <div class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0" :class="{ 'opacity-50': !responseHeaderTimeoutEnabled }">
+        <div
+          class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0"
+          :class="{ 'opacity-50': !responseHeaderTimeoutEnabled }"
+        >
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
               {{ t('channelEditor.transport.responseHeaderTimeout.label') }}
             </span>
             <div class="flex items-center gap-2">
               <span class="font-mono text-xs font-semibold text-primary">
-                {{ responseHeaderTimeoutEnabled ? `${responseHeaderTimeoutSeconds}s` : t('addChannel.streamTimeoutStrategyInherit') }}
+                {{
+                  responseHeaderTimeoutEnabled
+                    ? `${responseHeaderTimeoutSeconds}s`
+                    : t('addChannel.streamTimeoutStrategyInherit')
+                }}
               </span>
               <Switch
                 :model-value="responseHeaderTimeoutEnabled"
@@ -191,7 +201,11 @@ const selectedStrategy = computed(() => {
           {{ t('addChannel.streamTimeoutStrategyLabel') }}
         </div>
         <div class="text-[10px] leading-4 text-muted-foreground">
-          {{ selectedStrategy === 'inherit' ? t('addChannel.streamTimeoutInheritHint') : t('addChannel.streamTimeoutOverrideHint') }}
+          {{
+            selectedStrategy === 'inherit'
+              ? t('addChannel.streamTimeoutInheritHint')
+              : t('addChannel.streamTimeoutOverrideHint')
+          }}
         </div>
       </div>
       <div class="flex gap-1 flex-wrap">
@@ -265,7 +279,10 @@ const selectedStrategy = computed(() => {
           </div>
         </div>
 
-        <div class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0" :class="{ 'opacity-50': !form.streamInactivityTimeoutEnabled }">
+        <div
+          class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0"
+          :class="{ 'opacity-50': !form.streamInactivityTimeoutEnabled }"
+        >
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
               {{ t('addChannel.streamInactivityTimeoutLabel') }}
@@ -290,7 +307,10 @@ const selectedStrategy = computed(() => {
           </div>
         </div>
 
-        <div class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0" :class="{ 'opacity-50': !form.streamToolCallIdleTimeoutEnabled }">
+        <div
+          class="space-y-2.5 border-t border-border/60 p-4 md:border-l md:border-t-0"
+          :class="{ 'opacity-50': !form.streamToolCallIdleTimeoutEnabled }"
+        >
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
               {{ t('addChannel.streamToolCallIdleTimeoutLabel') }}

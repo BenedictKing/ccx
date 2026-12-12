@@ -3,11 +3,7 @@ import { Events } from '@wailsio/runtime'
 import type { TabValue } from '@/types'
 import { setDesktopWindowVisible } from '@/composables/useDesktopActivity'
 
-export function useWailsEvents(
-  activeTab: Ref<TabValue>,
-  actionError: Ref<string>,
-  syncStatus: () => Promise<void>,
-) {
+export function useWailsEvents(activeTab: Ref<TabValue>, actionError: Ref<string>, syncStatus: () => Promise<void>) {
   let unsubscribeTab: (() => void) | undefined
   let unsubscribeTrayError: (() => void) | undefined
   let unsubscribeWindowVisibility: (() => void) | undefined

@@ -3,7 +3,10 @@ import { buildBaseConfigs, filterOutKey, maskKey, mergeAccount } from '@/composa
 import type { Channel } from '@/services/admin-api'
 
 // 构造最小 channel 存根（仅用到 apiKeys/apiKeyConfigs）。
-function channel(apiKeys: string[], apiKeyConfigs?: Channel['apiKeyConfigs']): Pick<Channel, 'apiKeys' | 'apiKeyConfigs'> {
+function channel(
+  apiKeys: string[],
+  apiKeyConfigs?: Channel['apiKeyConfigs']
+): Pick<Channel, 'apiKeys' | 'apiKeyConfigs'> {
   return { apiKeys, apiKeyConfigs }
 }
 
@@ -25,7 +28,7 @@ describe('mergeAccount', () => {
     expect(pool.apiKeys).toEqual(['tok-A', 'tok-B'])
     expect(pool.apiKeyConfigs).toEqual([
       { key: 'tok-A', name: 'alice' },
-      { key: 'tok-B', name: 'bob' },
+      { key: 'tok-B', name: 'bob' }
     ])
   })
 
@@ -36,11 +39,7 @@ describe('mergeAccount', () => {
   })
 
   it('保留已有 config 的其他字段', () => {
-    const pool = mergeAccount(
-      channel(['tok-A'], [{ key: 'tok-A', name: 'alice', weight: 5 }]),
-      'tok-A2',
-      'alice',
-    )
+    const pool = mergeAccount(channel(['tok-A'], [{ key: 'tok-A', name: 'alice', weight: 5 }]), 'tok-A2', 'alice')
     expect(pool.apiKeyConfigs).toEqual([{ key: 'tok-A2', name: 'alice', weight: 5 }])
   })
 })
@@ -48,8 +47,14 @@ describe('mergeAccount', () => {
 describe('filterOutKey', () => {
   it('移除一个账号保留其余', () => {
     const pool = filterOutKey(
-      channel(['tok-A', 'tok-B'], [{ key: 'tok-A', name: 'alice' }, { key: 'tok-B', name: 'bob' }]),
-      'tok-B',
+      channel(
+        ['tok-A', 'tok-B'],
+        [
+          { key: 'tok-A', name: 'alice' },
+          { key: 'tok-B', name: 'bob' }
+        ]
+      ),
+      'tok-B'
     )
     expect(pool.apiKeys).toEqual(['tok-A'])
     expect(pool.apiKeyConfigs).toEqual([{ key: 'tok-A', name: 'alice' }])

@@ -22,7 +22,9 @@ const { t } = useLanguage()
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3 bg-glass dark:bg-glass-dark border border-border p-3.5 rounded-xl select-none shrink-0">
+  <div
+    class="flex flex-wrap items-center justify-between gap-3 bg-glass dark:bg-glass-dark border border-border p-3.5 rounded-xl select-none shrink-0"
+  >
     <!-- 主运行操作组合 (启动, 停止, 重启) -->
     <div class="flex flex-wrap items-center gap-2.5">
       <!-- 启动按钮 (带 Shimmer 渐变) -->

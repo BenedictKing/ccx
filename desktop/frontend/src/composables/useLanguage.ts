@@ -5,7 +5,7 @@ import type { SupportedLocale } from '@/i18n/messages'
 import { defaultLocale, languageOptions } from '@/i18n/messages'
 import {
   GetLanguagePreference,
-  SaveLanguagePreference,
+  SaveLanguagePreference
 } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 
 const locale = ref<SupportedLocale>(defaultLocale)
@@ -33,7 +33,7 @@ export const useLanguage = () => {
   }
 
   // 同步 vue-i18n locale 和本地 ref
-  watch(locale, (newLocale) => {
+  watch(locale, newLocale => {
     vueI18n.locale.value = newLocale
   })
 
@@ -74,6 +74,6 @@ export const useLanguage = () => {
     initializeLanguage,
     setLanguage,
     t,
-    tf,
+    tf
   }
 }

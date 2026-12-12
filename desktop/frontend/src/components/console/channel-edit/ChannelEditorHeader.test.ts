@@ -6,12 +6,12 @@ vi.mock('@/components/ui/button', () => ({
   Button: defineComponent({
     setup(_props, { attrs, slots }) {
       return () => h('button', { ...attrs }, slots.default?.())
-    },
-  }),
+    }
+  })
 }))
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
+  useLanguage: () => ({ t: (key: string) => key })
 }))
 
 describe('ChannelEditorHeader', () => {
@@ -31,14 +31,17 @@ describe('ChannelEditorHeader', () => {
   })
 
   function mountHeader() {
-    app = createApp(defineComponent({
-      setup: () => () => h(ChannelEditorHeader, {
-        channelType: 'messages',
-        isEditMode: true,
-        noVision: false,
-        saving: false,
-      }),
-    }))
+    app = createApp(
+      defineComponent({
+        setup: () => () =>
+          h(ChannelEditorHeader, {
+            channelType: 'messages',
+            isEditMode: true,
+            noVision: false,
+            saving: false
+          })
+      })
+    )
     app.mount(root)
   }
 

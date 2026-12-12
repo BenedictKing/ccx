@@ -26,9 +26,7 @@ export function normalizeConsoleSelection(value: unknown): ConsoleSelection {
   if (!channelMatch) return DEFAULT_CONSOLE_SELECTION
 
   const channelType = channelMatch[1]
-  return isManagedChannelType(channelType)
-    ? channelSelectionPath(channelType)
-    : DEFAULT_CONSOLE_SELECTION
+  return isManagedChannelType(channelType) ? channelSelectionPath(channelType) : DEFAULT_CONSOLE_SELECTION
 }
 
 export function consoleSelectionChannelType(value: ConsoleSelection): ManagedChannelType {
@@ -61,6 +59,6 @@ export function useConsoleSelection() {
 
   return {
     consoleSelection: selection,
-    setConsoleSelection,
+    setConsoleSelection
   }
 }

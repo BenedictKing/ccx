@@ -20,11 +20,15 @@ const copiedTarget = ref<'key' | 'path' | ''>('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
 // setupKey 异步到达时自动同步到表单（仅在用户未编辑过的前提下）
-watch(setupKey, (val) => {
-  if (!userEdited.value) {
-    inputKey.value = val
-  }
-}, { immediate: true })
+watch(
+  setupKey,
+  val => {
+    if (!userEdited.value) {
+      inputKey.value = val
+    }
+  },
+  { immediate: true }
+)
 
 const onInput = () => {
   userEdited.value = true
@@ -33,7 +37,9 @@ const onInput = () => {
 const showCopied = (target: 'key' | 'path') => {
   copiedTarget.value = target
   if (copiedTimer) clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => { copiedTarget.value = '' }, 2000)
+  copiedTimer = setTimeout(() => {
+    copiedTarget.value = ''
+  }, 2000)
 }
 
 const handleCopyKey = async () => {
@@ -41,7 +47,9 @@ const handleCopyKey = async () => {
   try {
     await navigator.clipboard.writeText(inputKey.value)
     showCopied('key')
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 const handleCopyPath = async () => {
@@ -49,7 +57,9 @@ const handleCopyPath = async () => {
   try {
     await navigator.clipboard.writeText(envPath.value)
     showCopied('path')
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 const canSubmit = computed(() => inputKey.value.trim().length > 0 && !setupSaving.value)
@@ -77,7 +87,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 flex flex-col items-center justify-center bg-background text-foreground font-sans overflow-y-auto p-6" data-wails-drag>
+  <div
+    class="fixed inset-0 flex flex-col items-center justify-center bg-background text-foreground font-sans overflow-y-auto p-6"
+    data-wails-drag
+  >
     <div class="w-full max-w-md">
       <Card class="border-border bg-card/60 backdrop-blur-md">
         <CardHeader class="pb-4 text-center">
@@ -115,11 +128,26 @@ onBeforeUnmount(() => {
                 class="font-mono text-sm h-9"
                 @input="onInput"
               />
-              <Button type="button" variant="secondary" size="sm" @click="showKey = !showKey" class="shrink-0 px-2.5" :title="showKey ? t('setup.hide') : t('setup.show')">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                @click="showKey = !showKey"
+                class="shrink-0 px-2.5"
+                :title="showKey ? t('setup.hide') : t('setup.show')"
+              >
                 <EyeOff v-if="showKey" class="w-4 h-4" />
                 <Eye v-else class="w-4 h-4" />
               </Button>
-              <Button type="button" variant="outline" size="sm" @click="handleCopyKey" :disabled="!inputKey" class="shrink-0 px-2.5" :title="copiedTarget === 'key' ? t('setup.copied') : t('setup.copyKey')">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                @click="handleCopyKey"
+                :disabled="!inputKey"
+                class="shrink-0 px-2.5"
+                :title="copiedTarget === 'key' ? t('setup.copied') : t('setup.copyKey')"
+              >
                 <Check v-if="copiedTarget === 'key'" class="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <Copy v-else class="w-4 h-4" />
               </Button>

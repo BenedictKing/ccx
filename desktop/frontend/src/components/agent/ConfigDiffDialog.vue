@@ -40,21 +40,22 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 }
 
-watch(() => props.open, (isOpen) => {
-  if (isOpen) {
-    window.addEventListener('keydown', handleKeydown)
-  } else {
-    window.removeEventListener('keydown', handleKeydown)
+watch(
+  () => props.open,
+  isOpen => {
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeydown)
+    } else {
+      window.removeEventListener('keydown', handleKeydown)
+    }
   }
-})
+)
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 
-const title = computed(() =>
-  props.mode === 'apply' ? t('agent.diffPreviewApply') : t('agent.diffPreviewRestore')
-)
+const title = computed(() => (props.mode === 'apply' ? t('agent.diffPreviewApply') : t('agent.diffPreviewRestore')))
 
 const confirmLabel = computed(() =>
   props.mode === 'apply' ? t('agent.diffConfirmApply') : t('agent.diffConfirmRestore')
@@ -135,7 +136,7 @@ const processedFiles = computed(() => {
   if (!props.result) return []
   return props.result.files.map((file, fi) => ({
     file,
-    displayLines: collapseContextLines(file, fi),
+    displayLines: collapseContextLines(file, fi)
   }))
 })
 </script>
@@ -160,7 +161,10 @@ const processedFiles = computed(() => {
           </div>
 
           <!-- Warning banner -->
-          <div v-if="warning" class="mx-6 mt-3 flex items-start gap-2 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-300">
+          <div
+            v-if="warning"
+            class="mx-6 mt-3 flex items-start gap-2 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-300"
+          >
             <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" />
             <p>{{ warning }}</p>
           </div>
@@ -188,8 +192,12 @@ const processedFiles = computed(() => {
                 <div class="flex items-center justify-between gap-3 px-4 py-2 bg-secondary/50 border-b border-border">
                   <code class="min-w-0 flex-1 text-xs text-foreground break-all">{{ file.path }}</code>
                   <div class="flex shrink-0 items-center gap-2 font-mono text-[11px] tabular-nums whitespace-nowrap">
-                    <span v-if="lineStats(file).added > 0" class="text-emerald-600 dark:text-emerald-400">+{{ lineStats(file).added }}</span>
-                    <span v-if="lineStats(file).removed > 0" class="text-red-600 dark:text-red-400">-{{ lineStats(file).removed }}</span>
+                    <span v-if="lineStats(file).added > 0" class="text-emerald-600 dark:text-emerald-400"
+                      >+{{ lineStats(file).added }}</span
+                    >
+                    <span v-if="lineStats(file).removed > 0" class="text-red-600 dark:text-red-400"
+                      >-{{ lineStats(file).removed }}</span
+                    >
                   </div>
                 </div>
 
@@ -197,32 +205,37 @@ const processedFiles = computed(() => {
                 <div class="overflow-x-auto">
                   <table class="w-full text-xs font-mono">
                     <tbody>
-                      <template v-for="item in displayLines" :key="item.kind === 'collapsed' ? item.id : item.origIndex">
+                      <template
+                        v-for="item in displayLines"
+                        :key="item.kind === 'collapsed' ? item.id : item.origIndex"
+                      >
                         <!-- Normal diff line -->
                         <tr
                           v-if="item.kind === 'line'"
                           :class="{
                             'bg-emerald-500/[0.07]': item.line.type === 'added',
-                            'bg-red-500/[0.07]': item.line.type === 'removed',
+                            'bg-red-500/[0.07]': item.line.type === 'removed'
                           }"
                         >
                           <td class="w-8 text-right pr-2 py-0.5 select-none text-muted/50 align-top">
                             {{ item.origIndex + 1 }}
                           </td>
-                          <td class="w-4 text-center py-0.5 select-none align-top"
+                          <td
+                            class="w-4 text-center py-0.5 select-none align-top"
                             :class="{
                               'text-emerald-700 dark:text-emerald-400': item.line.type === 'added',
                               'text-red-700 dark:text-red-400': item.line.type === 'removed',
-                              'text-muted/50': item.line.type === 'context',
+                              'text-muted/50': item.line.type === 'context'
                             }"
                           >
                             {{ item.line.type === 'added' ? '+' : item.line.type === 'removed' ? '-' : ' ' }}
                           </td>
-                          <td class="py-0.5 pr-4 whitespace-pre-wrap break-all"
+                          <td
+                            class="py-0.5 pr-4 whitespace-pre-wrap break-all"
                             :class="{
                               'text-emerald-700/80 dark:text-emerald-300/80': item.line.type === 'added',
                               'text-red-700/80 dark:text-red-300/80': item.line.type === 'removed',
-                              'text-muted/60': item.line.type === 'context',
+                              'text-muted/60': item.line.type === 'context'
                             }"
                           >
                             {{ item.line.content || ' ' }}
@@ -236,7 +249,13 @@ const processedFiles = computed(() => {
                               class="w-full flex items-center justify-center gap-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
                               @click="toggleCollapse(item.id)"
                             >
-                              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                              <svg
+                                class="w-3.5 h-3.5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 8h16M4 16h16" />
                               </svg>
                               <span>{{ t('agent.diffExpandContext', { count: String(item.lines.length) }) }}</span>
@@ -252,21 +271,24 @@ const processedFiles = computed(() => {
                                 class="w-full flex items-center justify-center gap-1.5 py-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
                                 @click="toggleCollapse(item.id)"
                               >
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg
+                                  class="w-3.5 h-3.5"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                >
                                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
                                 </svg>
                                 <span>{{ t('agent.diffCollapseContext', { count: String(item.lines.length) }) }}</span>
                               </button>
                             </td>
                           </tr>
-                          <tr
-                            v-for="(hidden, hi) in item.lines"
-                            :key="`${item.id}-${hi}`"
-                          >
+                          <tr v-for="(hidden, hi) in item.lines" :key="`${item.id}-${hi}`">
                             <td class="w-8 text-right pr-2 py-0.5 select-none text-muted/50 align-top">
                               {{ item.startOrigIndex + hi + 1 }}
                             </td>
-                            <td class="w-4 text-center py-0.5 select-none text-muted/50 align-top"> </td>
+                            <td class="w-4 text-center py-0.5 select-none text-muted/50 align-top"></td>
                             <td class="py-0.5 pr-4 whitespace-pre-wrap break-all text-muted/60">
                               {{ hidden.content || ' ' }}
                             </td>

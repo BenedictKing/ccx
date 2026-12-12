@@ -8,19 +8,19 @@ const refreshError = ref('')
 const incompletePlacement = ref<Record<string, string | undefined>>({})
 
 vi.mock('@/composables/useStatus', () => ({
-  useStatus: () => ({ status }),
+  useStatus: () => ({ status })
 }))
 
 vi.mock('@/composables/useLanguage', () => ({
-  useLanguage: () => ({ t: (key: string, params?: { name: string }) => params ? `${key} ${params.name}` : key }),
+  useLanguage: () => ({ t: (key: string, params?: { name: string }) => (params ? `${key} ${params.name}` : key) })
 }))
 
 vi.mock('@/composables/useConsoleChannels', () => ({
-  useConsoleChannels: () => ({ activeTab, refreshError, incompletePlacement }),
+  useConsoleChannels: () => ({ activeTab, refreshError, incompletePlacement })
 }))
 
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
-  OpenWebUIInBrowser: vi.fn().mockResolvedValue(undefined),
+  OpenWebUIInBrowser: vi.fn().mockResolvedValue(undefined)
 }))
 
 vi.mock('@/components/console/ChannelManager.vue', () => ({
@@ -28,8 +28,8 @@ vi.mock('@/components/console/ChannelManager.vue', () => ({
     props: { type: { type: String, required: true } },
     setup(props) {
       return () => h('button', { type: 'button', 'data-testid': 'channel-manager' }, `channel:${props.type}`)
-    },
-  }),
+    }
+  })
 }))
 
 describe('ConsoleTab', () => {
@@ -96,7 +96,7 @@ describe('ConsoleTab', () => {
     const updates: string[] = []
     const app = createApp(ConsoleTab, {
       selection: '/channels/messages',
-      'onUpdate:selection': (selection: string) => updates.push(selection),
+      'onUpdate:selection': (selection: string) => updates.push(selection)
     })
     const vueErrors: unknown[] = []
     app.config.errorHandler = error => vueErrors.push(error)
@@ -131,8 +131,7 @@ describe('ConsoleTab', () => {
   function findButton(text: string): HTMLButtonElement
   function findButton(text: string, required: false): HTMLButtonElement | null
   function findButton(text: string, required = true): HTMLButtonElement | null {
-    const button = [...root.querySelectorAll('button')]
-      .find(item => item.textContent?.trim() === text)
+    const button = [...root.querySelectorAll('button')].find(item => item.textContent?.trim() === text)
     if (required) expect(button).toBeTruthy()
     return (button ?? null) as HTMLButtonElement | null
   }

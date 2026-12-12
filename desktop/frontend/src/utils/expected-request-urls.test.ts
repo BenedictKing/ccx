@@ -8,8 +8,8 @@ describe('buildExpectedRequestUrls', () => {
     expect(result).toEqual([
       {
         baseUrl: 'https://api.openai.com',
-        expectedUrl: 'https://api.openai.com/v1/embeddings',
-      },
+        expectedUrl: 'https://api.openai.com/v1/embeddings'
+      }
     ])
   })
 

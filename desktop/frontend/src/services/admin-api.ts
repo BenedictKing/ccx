@@ -92,8 +92,8 @@ export interface ChannelMetrics {
 
 export interface KeyRuntimeState {
   cooldownUntil?: string
-  circuitState?: 'open' | 'half_open'  // 仅非 closed 时返回
-  nextRetryAt?: string    // open 状态下次探测时间（RFC3339）
+  circuitState?: 'open' | 'half_open' // 仅非 closed 时返回
+  nextRetryAt?: string // open 状态下次探测时间（RFC3339）
 }
 
 export interface DisabledKeyInfo {
@@ -356,7 +356,8 @@ export interface StartCapabilityTestOptions {
 
 export type CapabilityLifecycle = 'pending' | 'active' | 'done' | 'cancelled'
 export type CapabilityOutcome = 'unknown' | 'success' | 'failed' | 'partial' | 'cancelled'
-export type CapabilityRunMode = 'fresh' | 'reused_running' | 'resumed_cancelled' | 'cache_hit' | 'reused_previous_results'
+export type CapabilityRunMode =
+  'fresh' | 'reused_running' | 'resumed_cancelled' | 'cache_hit' | 'reused_previous_results'
 
 export type CapabilityTestJobStatus = 'idle' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type CapabilityProtocolJobStatus = 'idle' | 'queued' | 'running' | 'completed' | 'failed'
@@ -712,15 +713,15 @@ export interface ChannelLogEntry {
   inputTokens?: number
   outputTokens?: number
   cacheCreationTokens?: number
-  cacheCreation5mTokens?: number  // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时才有）
-  cacheCreation1hTokens?: number  // 缓存写入中 1 小时 TTL 的部分（上游给出分档时才有）
+  cacheCreation5mTokens?: number // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时才有）
+  cacheCreation1hTokens?: number // 缓存写入中 1 小时 TTL 的部分（上游给出分档时才有）
   cacheReadTokens?: number
   contextTokens?: number
   estimatedContextTokens?: number
   tokensPerSecond?: number
-  isStream?: boolean  // 客户端请求是否流式；缺省表示旧日志未记录
-  costUSD?: number    // 查询时按当前价格与 Key 倍率估算
-  costCNY?: number    // 查询时按渠道充值汇率折算
+  isStream?: boolean // 客户端请求是否流式；缺省表示旧日志未记录
+  costUSD?: number // 查询时按当前价格与 Key 倍率估算
+  costCNY?: number // 查询时按渠道充值汇率折算
   selectionReason?: string
   selectionTraceSummary?: string // 仅随复制日志导出，界面不展示
   firstContentLatencyMs?: number
@@ -740,12 +741,12 @@ export interface ChannelLogEntry {
   completedAt?: string
 
   // 代理上下文观测（subagent 识别）
-  agentRole?: string         // main | subagent
-  agentType?: string         // codex_subagent | claude_code_subagent
-  parentThreadId?: string    // Codex parent thread id
-  agentConfidence?: string   // exact
+  agentRole?: string // main | subagent
+  agentType?: string // codex_subagent | claude_code_subagent
+  parentThreadId?: string // Codex parent thread id
+  agentConfidence?: string // exact
   subagentPolicyApplied?: boolean
-  sessionId?: string         // 扁平化会话标识
+  sessionId?: string // 扁平化会话标识
 }
 
 export interface ChannelLogsResponse {

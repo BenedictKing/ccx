@@ -10,7 +10,13 @@ import { Bot, GripVertical, Loader2, RefreshCw, X } from 'lucide-vue-next'
 import { SUBAGENT_ROUTING_CONFLICT, isAdminConflict, useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import ActivityChart from '@/components/console/ActivityChart.vue'
-import type { Channel, ChannelRecentActivity, SubagentRoutingChannelView, SubagentRoutingView, TextChannelKind } from '@/services/admin-api'
+import type {
+  Channel,
+  ChannelRecentActivity,
+  SubagentRoutingChannelView,
+  SubagentRoutingView,
+  TextChannelKind
+} from '@/services/admin-api'
 import { formatGroupMultiplier } from '@/utils/group-multiplier'
 
 const props = defineProps<{ type: TextChannelKind; activity?: ChannelRecentActivity[]; channels?: Channel[] }>()
@@ -29,23 +35,34 @@ let latestView: SubagentRoutingView | undefined
 
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
-const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
+const usableCount = computed(
+  () => channels.value.filter(channel => channel.enabled && channel.status === 'active').length
+)
 const visibleChannels = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return channels.value.filter(channel => !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query))
+  return channels.value.filter(
+    channel =>
+      !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query)
+  )
 })
 const activityMap = computed(() => {
   const map = new Map<number, ChannelRecentActivity>()
   for (const activity of props.activity ?? []) map.set(activity.channelIndex, activity)
   return map
 })
-const policyChannels = (list: SubagentRoutingChannelView[]) => list.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
+const policyChannels = (list: SubagentRoutingChannelView[]) =>
+  list.map(channel => ({ channelUid: channel.channelUid, enabled: channel.enabled }))
 const currentPolicy = () => ({ channels: policyChannels(channels.value) })
 // 加载失败时没有服务端视图，禁止把空策略写回。
 const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
 
 function viewChannels(view: SubagentRoutingView) {
-  return (view.channels || []).filter(channel => channel.status !== 'disabled').map(channel => ({ ...channel, enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled }))
+  return (view.channels || [])
+    .filter(channel => channel.status !== 'disabled')
+    .map(channel => ({
+      ...channel,
+      enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled
+    }))
 }
 
 function applyView(view: SubagentRoutingView) {
@@ -68,7 +85,8 @@ async function load(background = false) {
     const view = await api.get<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`)
     if (sequence === requestSequence) applyView(view)
   } catch (error) {
-    if (sequence === requestSequence && !background) errorMessage.value = error instanceof Error ? error.message : String(error)
+    if (sequence === requestSequence && !background)
+      errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
     if (sequence === requestSequence) loading.value = false
   }
@@ -82,7 +100,8 @@ function groupMultiplierTitle(channel: SubagentRoutingChannelView) {
 }
 
 function drop(targetUID: string) {
-  if (saving.value || loading.value || !draggedUID.value || draggedUID.value === targetUID || searchQuery.value.trim()) return
+  if (saving.value || loading.value || !draggedUID.value || draggedUID.value === targetUID || searchQuery.value.trim())
+    return
   const sourceIndex = channels.value.findIndex(channel => channel.channelUid === draggedUID.value)
   const targetIndex = channels.value.findIndex(channel => channel.channelUid === targetUID)
   if (sourceIndex < 0 || targetIndex < 0) return
@@ -107,7 +126,7 @@ async function persist() {
   try {
     const view = await api.put<SubagentRoutingView>(`/api/${props.type}/channels/subagent-routing`, {
       revision: revision.value,
-      policy: currentPolicy(),
+      policy: currentPolicy()
     })
     if (sequence === requestSequence) applyView(view)
   } catch (error) {
@@ -139,17 +158,33 @@ function setChannelEnabled(channel: SubagentRoutingChannelView, enabled: boolean
   void persist()
 }
 
-watch(() => props.type, () => {
-  searchQuery.value = ''
-  channels.value = []
-  latestView = undefined
-  void load()
-}, { immediate: true })
+watch(
+  () => props.type,
+  () => {
+    searchQuery.value = ''
+    channels.value = []
+    latestView = undefined
+    void load()
+  },
+  { immediate: true }
+)
 // 只在影响子代理视图的渠道字段变化时后台刷新，dashboard 轮询换新数组本身不触发读取。
-const channelSignature = computed(() => JSON.stringify((props.channels ?? []).map(channel => [
-  channel.channelUid, channel.name, channel.serviceType, channel.status, channel.priority, channel.siteGroup, channel.groupMultiplier,
-])))
-watch(channelSignature, () => { void load(true) })
+const channelSignature = computed(() =>
+  JSON.stringify(
+    (props.channels ?? []).map(channel => [
+      channel.channelUid,
+      channel.name,
+      channel.serviceType,
+      channel.status,
+      channel.priority,
+      channel.siteGroup,
+      channel.groupMultiplier
+    ])
+  )
+)
+watch(channelSignature, () => {
+  void load(true)
+})
 </script>
 
 <template>
@@ -157,7 +192,13 @@ watch(channelSignature, () => { void load(true) })
     <div class="space-y-4 p-4">
       <Alert v-if="errorMessage" variant="destructive" class="flex items-start gap-2">
         <p class="flex-1 text-xs">{{ errorMessage }}</p>
-        <button type="button" class="shrink-0 opacity-70 hover:opacity-100" :title="t('common.dismiss')" :aria-label="t('common.dismiss')" @click="errorMessage = ''">
+        <button
+          type="button"
+          class="shrink-0 opacity-70 hover:opacity-100"
+          :title="t('common.dismiss')"
+          :aria-label="t('common.dismiss')"
+          @click="errorMessage = ''"
+        >
           <X class="h-3.5 w-3.5" />
         </button>
       </Alert>
@@ -166,7 +207,9 @@ watch(channelSignature, () => { void load(true) })
       <template v-else>
         <div class="flex flex-wrap items-center gap-3">
           <Bot class="h-4 w-4 shrink-0 text-primary" />
-          <span class="text-xs font-bold" :title="t('subagentRouting.description')">{{ t('subagentRouting.channelSequence') }}</span>
+          <span class="text-xs font-bold" :title="t('subagentRouting.description')">{{
+            t('subagentRouting.channelSequence')
+          }}</span>
           <span class="font-mono text-xs text-muted-foreground">{{ enabledCount }}/{{ channels.length }}</span>
           <span class="border border-border px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
             {{ t(activated ? 'subagentRouting.active' : 'subagentRouting.draft') }}
@@ -175,12 +218,23 @@ watch(channelSignature, () => { void load(true) })
           <Loader2 v-if="saving" class="h-3.5 w-3.5 animate-spin text-muted-foreground" />
           <div class="flex-1" />
           <Input v-model="searchQuery" class="w-full sm:w-56" :placeholder="t('orchestration.searchPlaceholder')" />
-          <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{ t('subagentRouting.activate') }}</Button>
-          <Button variant="ghost" size="icon-sm" :disabled="loading || saving" :title="t('subagentRouting.reload')" :aria-label="t('subagentRouting.reload')" @click="load()">
+          <Button v-if="!activated" size="sm" :disabled="!canPersist" @click="persist">{{
+            t('subagentRouting.activate')
+          }}</Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            :disabled="loading || saving"
+            :title="t('subagentRouting.reload')"
+            :aria-label="t('subagentRouting.reload')"
+            @click="load()"
+          >
             <RefreshCw class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" />
           </Button>
         </div>
-        <p v-if="!usableCount" class="text-xs text-amber-600 dark:text-amber-400">{{ t('subagentRouting.noEnabled') }}</p>
+        <p v-if="!usableCount" class="text-xs text-amber-600 dark:text-amber-400">
+          {{ t('subagentRouting.noEnabled') }}
+        </p>
 
         <div class="divide-y divide-border border border-border">
           <div
@@ -203,20 +257,33 @@ watch(channelSignature, () => { void load(true) })
                 <Badge
                   v-if="formatGroupMultiplier(channel.groupMultiplier)"
                   class="shrink-0 border text-[10px] tabular-nums"
-                  :class="channel.groupMultiplier === 0 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-border bg-secondary/60 text-secondary-foreground'"
+                  :class="
+                    channel.groupMultiplier === 0
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      : 'border-border bg-secondary/60 text-secondary-foreground'
+                  "
                   :title="groupMultiplierTitle(channel)"
                 >
                   {{ formatGroupMultiplier(channel.groupMultiplier) }}
                 </Badge>
                 <span class="text-[10px] uppercase text-muted-foreground">{{ channel.serviceType }}</span>
-                <span v-if="channel.status !== 'active'" class="text-[10px] text-amber-600">{{ t(`status.${channel.status === 'suspended' ? 'paused' : channel.status}`) }}</span>
+                <span v-if="channel.status !== 'active'" class="text-[10px] text-amber-600">{{
+                  t(`status.${channel.status === 'suspended' ? 'paused' : channel.status}`)
+                }}</span>
               </div>
             </div>
-            <Switch class="relative z-10" :model-value="channel.enabled" :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="setChannelEnabled(channel, $event)" />
+            <Switch
+              class="relative z-10"
+              :model-value="channel.enabled"
+              :disabled="saving || loading"
+              :aria-label="t('subagentRouting.channelEnabled')"
+              @update:model-value="setChannelEnabled(channel, $event)"
+            />
           </div>
-          <div v-if="!channels.length" class="py-8 text-center text-xs text-muted-foreground">{{ t('subagentRouting.noChannels') }}</div>
+          <div v-if="!channels.length" class="py-8 text-center text-xs text-muted-foreground">
+            {{ t('subagentRouting.noChannels') }}
+          </div>
         </div>
-
       </template>
     </div>
   </section>

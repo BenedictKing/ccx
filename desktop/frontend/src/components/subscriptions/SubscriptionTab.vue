@@ -40,7 +40,7 @@ const existingCopilotChannels = ref<Record<CopilotTarget, Channel | null>>({
   messages: null,
   chat: null,
   responses: null,
-  gemini: null,
+  gemini: null
 })
 const savedCopilotAsset = ref<ProviderKeyAsset | null>(null)
 const checkingCopilotChannel = ref(false)
@@ -61,7 +61,7 @@ const {
   clearCopilotPollTimer,
   copyCopilotUserCode,
   startCopilotOAuth,
-  openCopilotAuthorization,
+  openCopilotAuthorization
 } = useCopilotOAuth(copilotApiKeys, t, () => copilotProxyUrl.value)
 
 const latestAuthorizedCopilotToken = computed(() => copilotApiKeys.value[copilotApiKeys.value.length - 1] || '')
@@ -70,38 +70,47 @@ const availableCopilotToken = computed(() => latestAuthorizedCopilotToken.value 
 const selectedCopilotChannel = computed(() => existingCopilotChannels.value[selectedCopilotTarget.value])
 const hasCopilotChannel = computed(() => Boolean(selectedCopilotChannel.value))
 const hasSavedCopilotAuthorization = computed(() => Boolean(savedCopilotToken.value))
-const copilotAccounts = computed(() => (selectedCopilotChannel.value ? buildBaseConfigs(selectedCopilotChannel.value) : []))
+const copilotAccounts = computed(() =>
+  selectedCopilotChannel.value ? buildBaseConfigs(selectedCopilotChannel.value) : []
+)
 const accountCount = computed(() => copilotAccounts.value.length)
 const copilotAccountCounts = computed<Record<CopilotTarget, number>>(() => ({
-  messages: existingCopilotChannels.value.messages ? buildBaseConfigs(existingCopilotChannels.value.messages).length : 0,
+  messages: existingCopilotChannels.value.messages
+    ? buildBaseConfigs(existingCopilotChannels.value.messages).length
+    : 0,
   chat: existingCopilotChannels.value.chat ? buildBaseConfigs(existingCopilotChannels.value.chat).length : 0,
-  responses: existingCopilotChannels.value.responses ? buildBaseConfigs(existingCopilotChannels.value.responses).length : 0,
-  gemini: existingCopilotChannels.value.gemini ? buildBaseConfigs(existingCopilotChannels.value.gemini).length : 0,
+  responses: existingCopilotChannels.value.responses
+    ? buildBaseConfigs(existingCopilotChannels.value.responses).length
+    : 0,
+  gemini: existingCopilotChannels.value.gemini ? buildBaseConfigs(existingCopilotChannels.value.gemini).length : 0
 }))
 const copilotTotalAccountCount = computed(() =>
-  Object.values(copilotAccountCounts.value).reduce((total, count) => total + count, 0),
+  Object.values(copilotAccountCounts.value).reduce((total, count) => total + count, 0)
 )
 const copilotKnownAccounts = computed<CopilotKnownAccount[]>(() => {
   const accounts: CopilotKnownAccount[] = []
   for (const target of copilotTargetOptions.value) {
     const channel = existingCopilotChannels.value[target.value]
     if (!channel) continue
-    accounts.push(...buildBaseConfigs(channel).map(account => ({
-      target: target.value,
-      key: account.key,
-      name: account.name,
-    })))
+    accounts.push(
+      ...buildBaseConfigs(channel).map(account => ({
+        target: target.value,
+        key: account.key,
+        name: account.name
+      }))
+    )
   }
   return accounts
 })
 const reusableCopilotAccount = computed<CopilotKnownAccount | null>(() => {
   const selectedKeys = new Set(copilotAccounts.value.map(account => account.key))
   const selectedNames = new Set(copilotAccounts.value.map(account => account.name).filter(Boolean))
-  const accountFromOtherChannel = copilotKnownAccounts.value.find(account => (
-    account.target !== selectedCopilotTarget.value
-    && account.key
-    && (!selectedKeys.has(account.key) || (account.name && !selectedNames.has(account.name)))
-  ))
+  const accountFromOtherChannel = copilotKnownAccounts.value.find(
+    account =>
+      account.target !== selectedCopilotTarget.value &&
+      account.key &&
+      (!selectedKeys.has(account.key) || (account.name && !selectedNames.has(account.name)))
+  )
   if (accountFromOtherChannel) return accountFromOtherChannel
   const saved = availableCopilotToken.value
   if (saved && !selectedKeys.has(saved)) {
@@ -109,26 +118,36 @@ const reusableCopilotAccount = computed<CopilotKnownAccount | null>(() => {
   }
   return null
 })
-const copilotBusy = computed(() =>
-  copilotOAuthLoading.value || copilotPolling.value || creating.value || addingCopilotChannel.value || verifyingAccount.value || checkingCopilotChannel.value,
+const copilotBusy = computed(
+  () =>
+    copilotOAuthLoading.value ||
+    copilotPolling.value ||
+    creating.value ||
+    addingCopilotChannel.value ||
+    verifyingAccount.value ||
+    checkingCopilotChannel.value
 )
 const copilotTargetOptions = computed<Array<{ value: CopilotTarget; label: string; description: string }>>(() => [
   { value: 'messages', label: t('subscription.targetClaude'), description: t('subscription.targetClaudeDesc') },
   { value: 'chat', label: t('subscription.targetChat'), description: t('subscription.targetChatDesc') },
   { value: 'responses', label: t('subscription.targetCodex'), description: t('subscription.targetCodexDesc') },
-  { value: 'gemini', label: t('subscription.targetGemini'), description: t('subscription.targetGeminiDesc') },
+  { value: 'gemini', label: t('subscription.targetGemini'), description: t('subscription.targetGeminiDesc') }
 ])
-const selectedCopilotTargetOption = computed(() =>
-  copilotTargetOptions.value.find(item => item.value === selectedCopilotTarget.value) || copilotTargetOptions.value[2],
+const selectedCopilotTargetOption = computed(
+  () =>
+    copilotTargetOptions.value.find(item => item.value === selectedCopilotTarget.value) || copilotTargetOptions.value[2]
 )
 const copilotPrimaryActionLabel = computed(() =>
-  reusableCopilotAccount.value ? t('subscription.addExistingAccount') :
-  hasCopilotChannel.value ? t('subscription.authorizeAndAddAccount') : t('subscription.authorizeCopilot'),
+  reusableCopilotAccount.value
+    ? t('subscription.addExistingAccount')
+    : hasCopilotChannel.value
+      ? t('subscription.authorizeAndAddAccount')
+      : t('subscription.authorizeCopilot')
 )
 
 async function refreshSavedCopilotAsset() {
   try {
-    const assets = await GetProviderKeyAssets() as ProviderKeyAsset[]
+    const assets = (await GetProviderKeyAssets()) as ProviderKeyAsset[]
     const asset = assets.find(item => item.provider === 'github-copilot' && item.apiKey) || null
     savedCopilotAsset.value = asset
     if (asset?.proxyUrl && !copilotProxyUrl.value.trim()) {
@@ -145,11 +164,12 @@ async function refreshCopilotChannelStatus() {
     const entries = await Promise.all(
       copilotTargetOptions.value.map(async ({ value }) => {
         const data = await adminApi.get<ChannelsResponse>(`/api/${value}/channels`)
-        const channel = data.channels.find(item => item.name === 'desktop-github-copilot')
-          || data.channels.find(item => item.serviceType === 'copilot')
-          || null
+        const channel =
+          data.channels.find(item => item.name === 'desktop-github-copilot') ||
+          data.channels.find(item => item.serviceType === 'copilot') ||
+          null
         return [value, channel] as const
-      }),
+      })
     )
     existingCopilotChannels.value = Object.fromEntries(entries) as Record<CopilotTarget, Channel | null>
     channelStatusLoaded.value = true
@@ -163,7 +183,7 @@ async function refreshCopilotChannelStatus() {
       messages: null,
       chat: null,
       responses: null,
-      gemini: null,
+      gemini: null
     }
     channelStatusLoaded.value = false
   } finally {
@@ -179,7 +199,12 @@ async function startCopilotAuthorization() {
 }
 
 function handleCopilotPrimaryAction() {
-  if (reusableCopilotAccount.value && channelStatusLoaded.value && !copilotBusy.value && !checkingCopilotChannel.value) {
+  if (
+    reusableCopilotAccount.value &&
+    channelStatusLoaded.value &&
+    !copilotBusy.value &&
+    !checkingCopilotChannel.value
+  ) {
     savedTokenFailed.value = false
     void processNewToken(reusableCopilotAccount.value.key)
     return
@@ -188,10 +213,17 @@ function handleCopilotPrimaryAction() {
   // 必须等渠道状态检查完成且加载成功，避免误判为无渠道而覆盖已有配置。
   // savedTokenFailed 标记上一次复用失败（token 过期等），避免无限重试同一失效 token。
   const saved = savedCopilotToken.value
-  if (saved && channelStatusLoaded.value && !hasCopilotChannel.value && !copilotBusy.value && !checkingCopilotChannel.value && !savedTokenFailed.value) {
+  if (
+    saved &&
+    channelStatusLoaded.value &&
+    !hasCopilotChannel.value &&
+    !copilotBusy.value &&
+    !checkingCopilotChannel.value &&
+    !savedTokenFailed.value
+  ) {
     savedTokenFailed.value = true
     copilotOAuthError.value = ''
-    void processNewToken(saved).then((ok) => {
+    void processNewToken(saved).then(ok => {
       // 复用成功：清除失败标记，使切换 target 时仍可复用同一个有效保存 token。
       if (ok) savedTokenFailed.value = false
     })
@@ -222,14 +254,17 @@ async function processNewToken(token: string): Promise<boolean> {
     addingCopilotChannel.value = true
     let channel = existingCopilotChannels.value[target]
     if (!channel) {
-      await createChannel({
-        provider: 'github-copilot',
-        target,
-        baseUrl: 'https://api.githubcopilot.com',
-        apiKey: token,
-        name: 'desktop-github-copilot',
-        proxyUrl: copilotProxyUrl.value.trim(),
-      }, { reloadPresets: false })
+      await createChannel(
+        {
+          provider: 'github-copilot',
+          target,
+          baseUrl: 'https://api.githubcopilot.com',
+          apiKey: token,
+          name: 'desktop-github-copilot',
+          proxyUrl: copilotProxyUrl.value.trim()
+        },
+        { reloadPresets: false }
+      )
       await refreshCopilotChannelStatus()
       channel = existingCopilotChannels.value[target]
     }
@@ -287,7 +322,7 @@ async function removeAccountConfirmed(key: string) {
   }
 }
 
-watch(latestAuthorizedCopilotToken, (token) => {
+watch(latestAuthorizedCopilotToken, token => {
   if (token) void processNewToken(token)
 })
 
@@ -316,8 +351,14 @@ onMounted(() => {
 
     <div class="grid grid-cols-1 gap-4 md:min-h-0 md:flex-1 md:overflow-hidden md:grid-cols-[280px_1fr]">
       <div class="space-y-1.5 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:pr-1">
-        <button type="button" class="w-full rounded-xl border p-3 text-left" :class="selectedSubscription === 'relay' ? 'border-primary bg-secondary/60' : 'border-border bg-card/40'" @click="selectedSubscription = 'relay'">
-          <span class="font-semibold">new-api / sub2api</span><p class="mt-1 text-xs text-muted-foreground">{{ t('siteOnboarding.title') }}</p>
+        <button
+          type="button"
+          class="w-full rounded-xl border p-3 text-left"
+          :class="selectedSubscription === 'relay' ? 'border-primary bg-secondary/60' : 'border-border bg-card/40'"
+          @click="selectedSubscription = 'relay'"
+        >
+          <span class="font-semibold">new-api / sub2api</span>
+          <p class="mt-1 text-xs text-muted-foreground">{{ t('siteOnboarding.title') }}</p>
         </button>
         <button
           type="button"
@@ -325,7 +366,7 @@ onMounted(() => {
             'w-full rounded-xl border p-3 text-left transition-colors duration-200',
             selectedSubscription === 'github-copilot'
               ? 'border-border bg-secondary/60 dark:border-white/10 dark:bg-white/[0.04]'
-              : 'border-border bg-card/40 hover:bg-card/70 dark:hover:bg-white/[0.03]',
+              : 'border-border bg-card/40 hover:bg-card/70 dark:hover:bg-white/[0.03]'
           ]"
           @click="selectedSubscription = 'github-copilot'"
         >
@@ -347,13 +388,20 @@ onMounted(() => {
         </button>
       </div>
 
-      <div v-if="selectedSubscription === 'relay'" class="min-h-0 overflow-y-auto"><SiteOnboardingPanel @configure-agent="emit('configureAgent', $event)" /></div>
-      <section v-else class="bg-glass dark:bg-glass-dark border border-border rounded-2xl p-5 space-y-5 md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <div v-if="selectedSubscription === 'relay'" class="min-h-0 overflow-y-auto">
+        <SiteOnboardingPanel @configure-agent="emit('configureAgent', $event)" />
+      </div>
+      <section
+        v-else
+        class="bg-glass dark:bg-glass-dark border border-border rounded-2xl p-5 space-y-5 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
+      >
         <div class="space-y-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h4 class="text-base font-semibold text-foreground">GitHub Copilot</h4>
-              <span class="rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-700 dark:text-blue-300">
+              <span
+                class="rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-700 dark:text-blue-300"
+              >
                 {{ selectedCopilotTargetOption.label }}
               </span>
               <span
@@ -379,7 +427,7 @@ onMounted(() => {
                 'rounded-lg border px-3 py-2 text-left transition-colors',
                 selectedCopilotTarget === target.value
                   ? 'border-primary/50 bg-primary/10 text-primary'
-                  : 'border-border bg-background/70 text-foreground hover:bg-secondary/60',
+                  : 'border-border bg-background/70 text-foreground hover:bg-secondary/60'
               ]"
               @click="selectedCopilotTarget = target.value"
             >
@@ -393,7 +441,10 @@ onMounted(() => {
                 </span>
               </div>
               <p class="mt-1 text-xs text-muted-foreground">{{ target.description }}</p>
-              <p v-if="copilotAccountCounts[target.value] > 0" class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+              <p
+                v-if="copilotAccountCounts[target.value] > 0"
+                class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400"
+              >
                 {{ t('subscription.accountCountShort', { count: String(copilotAccountCounts[target.value]) }) }}
               </p>
             </button>
@@ -414,7 +465,12 @@ onMounted(() => {
 
         <div class="space-y-2">
           <Label class="text-xs text-muted-foreground">
-            {{ t('subscription.accountsTitle', { target: selectedCopilotTargetOption.label, count: String(accountCount) }) }}
+            {{
+              t('subscription.accountsTitle', {
+                target: selectedCopilotTargetOption.label,
+                count: String(accountCount)
+              })
+            }}
           </Label>
           <div v-if="accountCount > 0" class="space-y-2">
             <div
@@ -463,7 +519,10 @@ onMounted(() => {
               </div>
             </div>
           </div>
-          <div v-else class="rounded-lg border border-dashed border-border bg-background/50 px-3 py-4 text-sm text-muted-foreground">
+          <div
+            v-else
+            class="rounded-lg border border-dashed border-border bg-background/50 px-3 py-4 text-sm text-muted-foreground"
+          >
             {{ t('subscription.accountsEmpty', { target: selectedCopilotTargetOption.label }) }}
           </div>
         </div>
@@ -503,7 +562,12 @@ onMounted(() => {
         </template>
         <template v-else-if="accountCount > 0">
           <p class="text-xs text-emerald-600">
-            {{ t('subscription.accountsSummary', { target: selectedCopilotTargetOption.label, count: String(accountCount) }) }}
+            {{
+              t('subscription.accountsSummary', {
+                target: selectedCopilotTargetOption.label,
+                count: String(accountCount)
+              })
+            }}
           </p>
         </template>
         <template v-else-if="availableCopilotToken">

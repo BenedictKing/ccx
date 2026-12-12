@@ -1,4 +1,4 @@
-import { channelEditPatch } from "../../../../shared/channel-edit-patch"
+import { channelEditPatch } from '../../../../shared/channel-edit-patch'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import { useLanguage } from '@/composables/useLanguage'
@@ -10,7 +10,7 @@ import {
   modelCapabilitiesToRows,
   modelCapabilityRowsToRecord,
   type EmbeddingCapabilityRow,
-  type ModelCapabilityRow,
+  type ModelCapabilityRow
 } from '@/utils/channel-payload'
 import { supportsAdvancedChannelOptions, supportsReasoningMapping } from '@/utils/channel-advanced-options'
 import { extractChannelNamePrefix, syncBaseUrlsFormState } from '@/utils/channel-dialog-state'
@@ -23,7 +23,7 @@ import type {
   ChannelDiscoveryResponse,
   ChannelDiscoveryTargetClient,
   CompatDiagnoseResult,
-  DisabledKeyInfo,
+  DisabledKeyInfo
 } from '@/services/admin-api'
 import { useChannelEditSectionNav } from '@/composables/useChannelEditSectionNav'
 import { useCopilotOAuth } from '@/composables/useCopilotOAuth'
@@ -48,7 +48,7 @@ export type ChannelEditDialogEmit = {
 }
 
 export function useChannelEditDialog(props: ChannelEditDialogProps, emit: ChannelEditDialogEmit) {
-const { t } = useLanguage()
+  const { t } = useLanguage()
   const { saveChannel, restoreApiKey, removeApiKey } = useConsoleChannels()
   const adminApi = useAdminApi()
 
@@ -90,7 +90,7 @@ const { t } = useLanguage()
     moveApiKeyToTop,
     moveApiKeyToBottom,
     handleDisabledKeyRestore,
-    handleDisabledKeyRemove,
+    handleDisabledKeyRemove
   } = useChannelApiKeys({
     channel: computed(() => props.channel),
     channelType: () => props.channelType,
@@ -101,7 +101,7 @@ const { t } = useLanguage()
     parseLines,
     restoreApiKey,
     removeApiKey,
-    t,
+    t
   })
 
   const {
@@ -115,7 +115,7 @@ const { t } = useLanguage()
     clearCopilotCopyTimer,
     copyCopilotUserCode,
     startCopilotOAuth,
-    openCopilotAuthorization,
+    openCopilotAuthorization
   } = useCopilotOAuth(existingApiKeys, t, () => form.proxyUrl)
 
   const keyModelsStatus = ref<Map<string, KeyModelsStatus>>(new Map())
@@ -125,14 +125,8 @@ const { t } = useLanguage()
   let embeddingRowId = 0
   const nextEmbeddingRowId = () => ++embeddingRowId
   const dialogRef = ref<HTMLElement | null>(null)
-  const {
-    activeSection,
-    sections,
-    scrollToSection,
-    setSectionRef,
-    bindScrollRoot,
-    unbindScrollRoot,
-  } = useChannelEditSectionNav(t, dialogRef)
+  const { activeSection, sections, scrollToSection, setSectionRef, bindScrollRoot, unbindScrollRoot } =
+    useChannelEditSectionNav(t, dialogRef)
   const {
     headerRows,
     newHeader,
@@ -140,7 +134,7 @@ const { t } = useLanguage()
     addHeaderRow,
     removeHeaderRow,
     updateHeaderRow,
-    getHeadersAsObject,
+    getHeadersAsObject
   } = useChannelCustomHeaders({ nextRowId })
 
   const form = reactive({
@@ -201,14 +195,19 @@ const { t } = useLanguage()
     codexNativeToolPassthrough: false,
     codexToolCompat: false,
     stripCodexClientTools: false,
-    stripImageGenerationTool: false,
+    stripImageGenerationTool: false
   })
   const managedMultiplier = computed(() => !!form.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId))
 
-
-  const supportsOpenAIAdvanced = computed(() => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType))
-  const supportsOpenAIAdvancedOptions = computed(() => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType))
-  const supportsReasoningMappingOptions = computed(() => props.channelType !== 'vectors' && supportsReasoningMapping(form.serviceType))
+  const supportsOpenAIAdvanced = computed(
+    () => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType)
+  )
+  const supportsOpenAIAdvancedOptions = computed(
+    () => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType)
+  )
+  const supportsReasoningMappingOptions = computed(
+    () => props.channelType !== 'vectors' && supportsReasoningMapping(form.serviceType)
+  )
   const supportsChannelDiscovery = computed(() => props.channelType !== 'images' && props.channelType !== 'vectors')
   const {
     modelMappingRows,
@@ -226,25 +225,25 @@ const { t } = useLanguage()
     updateModelCapabilityRows,
     syncModelCapabilitiesFromMapping,
     startMappingTargetEdit,
-    finishMappingTargetEdit,
+    finishMappingTargetEdit
   } = useChannelModelMapping({
     form,
     getSourceMappingError: () => sourceMappingError.value,
     nextRowId,
-    supportsReasoningMappingOptions,
+    supportsReasoningMappingOptions
   })
   const {
     showModelMappingPresets,
     showMessagesOpenAIChannelPresets,
     showClaudeChannelPresets,
     showCodexResponsesPresets,
-    applyPreset,
+    applyPreset
   } = useChannelEditPresets({
     channelType: () => props.channelType,
     form,
     modelMappingRows,
     nextRowId,
-    supportsOpenAIAdvanced,
+    supportsOpenAIAdvanced
   })
   const {
     fetchingModels,
@@ -259,7 +258,7 @@ const { t } = useLanguage()
     resetTargetModelState,
     toggleSupportedModelFilter,
     fetchTargetModels,
-    handleTargetFocus: loadTargetModelsOnFocus,
+    handleTargetFocus: loadTargetModelsOnFocus
   } = useChannelTargetModels({
     channel: () => props.channel,
     channelType: () => props.channelType,
@@ -270,7 +269,7 @@ const { t } = useLanguage()
     keyModelsStatus,
     modelMappingRows,
     newModelMapping,
-    t,
+    t
   })
 
   const quickDetection = computed(() => parseQuickInput(quickInput.value, form.serviceType || undefined))
@@ -291,14 +290,14 @@ const { t } = useLanguage()
     headerServiceTypeItems,
     supportsChatRoleNormalization,
     modelMappingHint,
-    targetModelPlaceholder,
+    targetModelPlaceholder
   } = useChannelEditorOptions({
     channelType: () => props.channelType,
     defaultServiceTypeForChannel,
     detectedServiceType,
     form,
     quickServiceTypeTouched,
-    t,
+    t
   })
 
   // 生成随机字符串（用于渠道名称后缀）
@@ -321,7 +320,7 @@ const { t } = useLanguage()
     return `${prefix}-${randomSuffix.value}`
   })
 
-  watch(detectedServiceType, (serviceType) => {
+  watch(detectedServiceType, serviceType => {
     if (props.channelType === 'images' || props.channelType === 'vectors') {
       form.serviceType = 'openai'
       return
@@ -426,14 +425,25 @@ const { t } = useLanguage()
     form.requestTimeoutMs = ch.requestTimeoutMs || ''
     form.responseHeaderTimeoutMs = ch.responseHeaderTimeoutMs || ''
     form.streamFirstContentTimeoutEnabled = !!(ch.streamFirstContentTimeoutMs && ch.streamFirstContentTimeoutMs > 0)
-    form.streamFirstContentTimeoutMs = ch.streamFirstContentTimeoutMs && ch.streamFirstContentTimeoutMs > 0 ? ch.streamFirstContentTimeoutMs : defaultStreamTimeouts.firstContentMs
+    form.streamFirstContentTimeoutMs =
+      ch.streamFirstContentTimeoutMs && ch.streamFirstContentTimeoutMs > 0
+        ? ch.streamFirstContentTimeoutMs
+        : defaultStreamTimeouts.firstContentMs
     form.streamInactivityTimeoutEnabled = !!(ch.streamInactivityTimeoutMs && ch.streamInactivityTimeoutMs > 0)
-    form.streamInactivityTimeoutMs = ch.streamInactivityTimeoutMs && ch.streamInactivityTimeoutMs > 0 ? ch.streamInactivityTimeoutMs : defaultStreamTimeouts.inactivityMs
+    form.streamInactivityTimeoutMs =
+      ch.streamInactivityTimeoutMs && ch.streamInactivityTimeoutMs > 0
+        ? ch.streamInactivityTimeoutMs
+        : defaultStreamTimeouts.inactivityMs
     form.streamToolCallIdleTimeoutEnabled = !!(ch.streamToolCallIdleTimeoutMs && ch.streamToolCallIdleTimeoutMs > 0)
-    form.streamToolCallIdleTimeoutMs = ch.streamToolCallIdleTimeoutMs && ch.streamToolCallIdleTimeoutMs > 0 ? ch.streamToolCallIdleTimeoutMs : defaultStreamTimeouts.toolCallIdleMs
-    form.rateLimitRpm = (ch.rateLimitRpm && ch.rateLimitRpm > 0) ? ch.rateLimitRpm : ''
-    form.rateLimitWindowMinutes = (ch.rateLimitWindowMinutes && ch.rateLimitWindowMinutes > 0) ? ch.rateLimitWindowMinutes : ''
-    form.rateLimitMaxConcurrent = (ch.rateLimitMaxConcurrent && ch.rateLimitMaxConcurrent > 0) ? ch.rateLimitMaxConcurrent : ''
+    form.streamToolCallIdleTimeoutMs =
+      ch.streamToolCallIdleTimeoutMs && ch.streamToolCallIdleTimeoutMs > 0
+        ? ch.streamToolCallIdleTimeoutMs
+        : defaultStreamTimeouts.toolCallIdleMs
+    form.rateLimitRpm = ch.rateLimitRpm && ch.rateLimitRpm > 0 ? ch.rateLimitRpm : ''
+    form.rateLimitWindowMinutes =
+      ch.rateLimitWindowMinutes && ch.rateLimitWindowMinutes > 0 ? ch.rateLimitWindowMinutes : ''
+    form.rateLimitMaxConcurrent =
+      ch.rateLimitMaxConcurrent && ch.rateLimitMaxConcurrent > 0 ? ch.rateLimitMaxConcurrent : ''
     form.rateLimitAutoFromHeaders = !!ch.rateLimitAutoFromHeaders
     form.routePrefix = ch.routePrefix || ''
     form.insecureSkipVerify = ch.insecureSkipVerify ?? false
@@ -499,33 +509,41 @@ const { t } = useLanguage()
     }
   }
 
-  watch(() => props.channel, (ch) => {
-    resetForm()
-    baselineReady = false
-    if (ch) {
-      populateFromChannel(ch)
-      syncModelCapabilitiesFromMapping()
-      // 如果有模型映射配置，主动触发一次模型列表获取
-      // 使用 nextTick 确保表单数据已填充完成
-      if (ch.modelMapping && Object.keys(ch.modelMapping).length > 0) {
-        nextTick(() => {
-          void fetchTargetModelsAndShowDropdown()
-        })
+  watch(
+    () => props.channel,
+    ch => {
+      resetForm()
+      baselineReady = false
+      if (ch) {
+        populateFromChannel(ch)
+        syncModelCapabilitiesFromMapping()
+        // 如果有模型映射配置，主动触发一次模型列表获取
+        // 使用 nextTick 确保表单数据已填充完成
+        if (ch.modelMapping && Object.keys(ch.modelMapping).length > 0) {
+          nextTick(() => {
+            void fetchTargetModelsAndShowDropdown()
+          })
+        }
       }
-    }
-    // baseUrl 等派生字段由后面注册的 watcher 在 immediate 阶段末尾写入，
-    // 等本轮同步完成后再记录提交基线，否则会把未改动的表单误判为有未保存更改。
-    void nextTick(() => {
-      baselinePayload = payloadSnapshot()
-      baselineReady = isEditMode.value
-    })
-  }, { immediate: true })
+      // baseUrl 等派生字段由后面注册的 watcher 在 immediate 阶段末尾写入，
+      // 等本轮同步完成后再记录提交基线，否则会把未改动的表单误判为有未保存更改。
+      void nextTick(() => {
+        baselinePayload = payloadSnapshot()
+        baselineReady = isEditMode.value
+      })
+    },
+    { immediate: true }
+  )
 
   // baseUrlsText 是唯一的 Base URL 输入（每行一个，第一行为主），派生 form.baseUrl / form.baseUrls（对齐 WebUI）
-  watch([() => form.baseUrlsText, () => form.serviceType], () => {
-    const { baseUrl } = syncBaseUrlsFormState(form.baseUrlsText, form.serviceType)
-    form.baseUrl = baseUrl
-  }, { immediate: true })
+  watch(
+    [() => form.baseUrlsText, () => form.serviceType],
+    () => {
+      const { baseUrl } = syncBaseUrlsFormState(form.baseUrlsText, form.serviceType)
+      form.baseUrl = baseUrl
+    },
+    { immediate: true }
+  )
 
   // In create mode, textarea quick input is the submit source; paste handling is only an enhancement.
   const submitBaseUrls = computed(() => {
@@ -558,11 +576,15 @@ const { t } = useLanguage()
     if (isEditMode.value && !form.name.trim()) errs.name = t('channelEditor.basic.name.required')
     if (!isEditMode.value && !generatedChannelName.value.trim()) errs.name = t('channelEditor.basic.name.required')
     if (!form.serviceType) errs.serviceType = t('channelEditor.basic.serviceType.required')
-    if (form.serviceType !== 'copilot' && submitBaseUrls.value.length === 0) errs.baseUrl = t('channelEditor.basic.baseUrl.required')
+    if (form.serviceType !== 'copilot' && submitBaseUrls.value.length === 0)
+      errs.baseUrl = t('channelEditor.basic.baseUrl.required')
     // copilot 渠道通过 OAuth 登录，apiKeys 由登录流程填充，此处豁免必填校验
-    if (!hasConfigurableKeys.value && form.serviceType !== 'copilot') errs.apiKeys = t('channelEditor.auth.apiKeyRequired')
-    if (form.groupMultiplier != null && (!Number.isFinite(form.groupMultiplier) || form.groupMultiplier < 0)) errs.groupMultiplier = t('channelEditor.auth.multiplierInvalid')
-    if (form.rechargeRate != null && (!Number.isFinite(form.rechargeRate) || form.rechargeRate <= 0)) errs.rechargeRate = t('channelEditor.auth.rechargeRateInvalid')
+    if (!hasConfigurableKeys.value && form.serviceType !== 'copilot')
+      errs.apiKeys = t('channelEditor.auth.apiKeyRequired')
+    if (form.groupMultiplier != null && (!Number.isFinite(form.groupMultiplier) || form.groupMultiplier < 0))
+      errs.groupMultiplier = t('channelEditor.auth.multiplierInvalid')
+    if (form.rechargeRate != null && (!Number.isFinite(form.rechargeRate) || form.rechargeRate <= 0))
+      errs.rechargeRate = t('channelEditor.auth.rechargeRateInvalid')
     if (String(form.requestTimeoutMs).trim()) {
       const timeout = Number(form.requestTimeoutMs)
       if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 300000) {
@@ -631,7 +653,13 @@ const { t } = useLanguage()
     const capabilities = channelDiscoveryResult.value?.capabilities
     if (!capabilities) return []
 
-    const entries: Array<{ key: string; label: string; text: string; tone: 'success' | 'warning' | 'secondary'; detail: string }> = []
+    const entries: Array<{
+      key: string
+      label: string
+      text: string
+      tone: 'success' | 'warning' | 'secondary'
+      detail: string
+    }> = []
     if (capabilities.toolCalls?.tested) {
       entries.push({
         key: 'toolCalls',
@@ -640,7 +668,7 @@ const { t } = useLanguage()
           ? t('channelDiscovery.capabilitySupported')
           : t('channelDiscovery.capabilityUnsupported'),
         tone: capabilities.toolCalls.supported ? 'success' : 'warning',
-        detail: capabilities.toolCalls.evidence || capabilities.toolCalls.error || '',
+        detail: capabilities.toolCalls.evidence || capabilities.toolCalls.error || ''
       })
     }
     if (capabilities.vision?.tested) {
@@ -651,7 +679,7 @@ const { t } = useLanguage()
           ? t('channelDiscovery.capabilitySupported')
           : t('channelDiscovery.capabilityUnsupported'),
         tone: capabilities.vision.supported ? 'success' : 'warning',
-        detail: capabilities.vision.evidence || capabilities.vision.error || '',
+        detail: capabilities.vision.evidence || capabilities.vision.error || ''
       })
     }
     if (capabilities.thinkingPassback?.tested) {
@@ -662,7 +690,7 @@ const { t } = useLanguage()
           ? t('channelDiscovery.capabilityRequired')
           : t('channelDiscovery.capabilityNotRequired'),
         tone: capabilities.thinkingPassback.required ? 'secondary' : 'success',
-        detail: capabilities.thinkingPassback.evidence || capabilities.thinkingPassback.error || '',
+        detail: capabilities.thinkingPassback.evidence || capabilities.thinkingPassback.error || ''
       })
     }
     return entries
@@ -681,7 +709,10 @@ const { t } = useLanguage()
       channelDiscoveryError.value = t('channelDiscovery.missingBaseUrl')
       return
     }
-    const apiKey = getSubmitApiKeys().map(key => key.trim()).find(Boolean) || ''
+    const apiKey =
+      getSubmitApiKeys()
+        .map(key => key.trim())
+        .find(Boolean) || ''
     if (!apiKey) {
       channelDiscoveryError.value = t('channelDiscovery.missingApiKey')
       return
@@ -706,7 +737,7 @@ const { t } = useLanguage()
         insecureSkipVerify: form.insecureSkipVerify,
         modelMapping: getModelMappingAsObject(),
         reasoningMapping: getReasoningMappingAsObject(),
-        targetClients: discoveryTargetClients(),
+        targetClients: discoveryTargetClients()
       })
     } catch (e) {
       channelDiscoveryError.value = e instanceof Error ? e.message : t('channelDiscovery.failed')
@@ -739,7 +770,7 @@ const { t } = useLanguage()
       source,
       target,
       reasoning: (recommendation.reasoningMapping?.[source] || '') as ReasoningEffort | '',
-      noVision: noVisionSet.has(target),
+      noVision: noVisionSet.has(target)
     }))
     form.modelMappingText = stringifyJson(mapping)
     form.reasoningMappingText = stringifyJson(recommendation.reasoningMapping)
@@ -760,7 +791,9 @@ const { t } = useLanguage()
   function handleQuickPaste(text: string) {
     const result = parseQuickInput(text, form.serviceType || undefined)
     // 统一写入 baseUrlsText（每行一个，第一行为主），form.baseUrl 由 watch 派生
-    const detectedUrls = result.detectedBaseUrls.length ? result.detectedBaseUrls : [result.detectedBaseUrl].filter(Boolean)
+    const detectedUrls = result.detectedBaseUrls.length
+      ? result.detectedBaseUrls
+      : [result.detectedBaseUrl].filter(Boolean)
     if (detectedUrls.length) form.baseUrlsText = detectedUrls.join('\n')
     if (result.detectedApiKeys.length) {
       existingApiKeys.value = [...new Set([...existingApiKeys.value, ...result.detectedApiKeys])]
@@ -784,60 +817,74 @@ const { t } = useLanguage()
   function buildSubmitPayload() {
     const payload = isEditMode.value
       ? buildCurrentPayload()
-      : buildChannelPayload({
-          name: generatedChannelName.value,
-          serviceType: form.serviceType,
-          authHeader: form.authHeader,
-          baseUrl: submitBaseUrl.value,
-          baseUrls: submitBaseUrls.value,
-          website: form.website,
-          insecureSkipVerify: form.insecureSkipVerify,
-          lowQuality: form.lowQuality,
-          injectDummyThoughtSignature: form.injectDummyThoughtSignature,
-          stripThoughtSignature: form.stripThoughtSignature,
-          passbackReasoningContent: form.passbackReasoningContent,
-          passbackThinkingBlocks: form.passbackThinkingBlocks,
-          description: form.description,
-          apiKeys: submitApiKeys.value,
-          modelMapping: parseJsonObject<Record<string, string>>(form.modelMappingText, 'Model mapping'),
-          modelCapabilityRows: modelCapabilityRows.value,
-          embeddingCapabilityRows: form.embeddingCapabilityRows,
-          reasoningMapping: parseJsonObject<Record<string, 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>>(form.reasoningMappingText, 'Reasoning mapping'),
-          reasoningParamStyle: form.reasoningParamStyle,
-          textVerbosity: form.textVerbosity,
-          fastMode: form.fastMode,
-          customHeaders: parseJsonObject<Record<string, string>>(form.customHeadersText, 'Custom headers'),
-          proxyUrl: form.proxyUrl,
-          requestTimeoutMs: form.requestTimeoutMs,
-          responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
-          streamFirstContentTimeoutMs: form.streamFirstContentTimeoutEnabled ? form.streamFirstContentTimeoutMs : undefined,
-          streamInactivityTimeoutMs: form.streamInactivityTimeoutEnabled ? form.streamInactivityTimeoutMs : undefined,
-          streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutEnabled ? form.streamToolCallIdleTimeoutMs : undefined,
-          rateLimitWindowMinutes: form.rateLimitWindowMinutes,
-          routePrefix: form.routePrefix,
-          supportedModels: normalizedSupportedModelState.value.validPatterns,
-          autoBlacklistBalance: form.autoBlacklistBalance,
-          normalizeMetadataUserId: form.normalizeMetadataUserId,
-          stripBillingHeader: form.stripBillingHeader,
-          stripEmptyTextBlocks: form.stripEmptyTextBlocks,
-          normalizeSystemRoleToTopLevel: form.normalizeSystemRoleToTopLevel,
-          codexNativeToolPassthrough: form.codexNativeToolPassthrough,
-          codexToolCompat: form.codexToolCompat,
-          normalizeNonstandardChatRoles: form.normalizeNonstandardChatRoles,
-          stripCodexClientTools: form.stripCodexClientTools,
-          stripImageGenerationTool: form.stripImageGenerationTool,
-          noVision: form.noVision,
-          noVisionModels: getNoVisionModelsFromRows(),
-          visionFallbackModel: form.visionFallbackModel,
-          historicalImageTurnLimit: form.historicalImageTurnLimit,
-        }, { channelType: props.channelType })
+      : buildChannelPayload(
+          {
+            name: generatedChannelName.value,
+            serviceType: form.serviceType,
+            authHeader: form.authHeader,
+            baseUrl: submitBaseUrl.value,
+            baseUrls: submitBaseUrls.value,
+            website: form.website,
+            insecureSkipVerify: form.insecureSkipVerify,
+            lowQuality: form.lowQuality,
+            injectDummyThoughtSignature: form.injectDummyThoughtSignature,
+            stripThoughtSignature: form.stripThoughtSignature,
+            passbackReasoningContent: form.passbackReasoningContent,
+            passbackThinkingBlocks: form.passbackThinkingBlocks,
+            description: form.description,
+            apiKeys: submitApiKeys.value,
+            modelMapping: parseJsonObject<Record<string, string>>(form.modelMappingText, 'Model mapping'),
+            modelCapabilityRows: modelCapabilityRows.value,
+            embeddingCapabilityRows: form.embeddingCapabilityRows,
+            reasoningMapping: parseJsonObject<Record<string, 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>>(
+              form.reasoningMappingText,
+              'Reasoning mapping'
+            ),
+            reasoningParamStyle: form.reasoningParamStyle,
+            textVerbosity: form.textVerbosity,
+            fastMode: form.fastMode,
+            customHeaders: parseJsonObject<Record<string, string>>(form.customHeadersText, 'Custom headers'),
+            proxyUrl: form.proxyUrl,
+            requestTimeoutMs: form.requestTimeoutMs,
+            responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
+            streamFirstContentTimeoutMs: form.streamFirstContentTimeoutEnabled
+              ? form.streamFirstContentTimeoutMs
+              : undefined,
+            streamInactivityTimeoutMs: form.streamInactivityTimeoutEnabled ? form.streamInactivityTimeoutMs : undefined,
+            streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutEnabled
+              ? form.streamToolCallIdleTimeoutMs
+              : undefined,
+            rateLimitWindowMinutes: form.rateLimitWindowMinutes,
+            routePrefix: form.routePrefix,
+            supportedModels: normalizedSupportedModelState.value.validPatterns,
+            autoBlacklistBalance: form.autoBlacklistBalance,
+            normalizeMetadataUserId: form.normalizeMetadataUserId,
+            stripBillingHeader: form.stripBillingHeader,
+            stripEmptyTextBlocks: form.stripEmptyTextBlocks,
+            normalizeSystemRoleToTopLevel: form.normalizeSystemRoleToTopLevel,
+            codexNativeToolPassthrough: form.codexNativeToolPassthrough,
+            codexToolCompat: form.codexToolCompat,
+            normalizeNonstandardChatRoles: form.normalizeNonstandardChatRoles,
+            stripCodexClientTools: form.stripCodexClientTools,
+            stripImageGenerationTool: form.stripImageGenerationTool,
+            noVision: form.noVision,
+            noVisionModels: getNoVisionModelsFromRows(),
+            visionFallbackModel: form.visionFallbackModel,
+            historicalImageTurnLimit: form.historicalImageTurnLimit
+          },
+          { channelType: props.channelType }
+        )
 
     applyVisionFallbackReasoning(payload)
 
     if (isEditMode.value && props.channel?.requestTimeoutMs && !String(form.requestTimeoutMs ?? '').trim()) {
       payload.requestTimeoutMs = 0
     }
-    if (isEditMode.value && props.channel?.responseHeaderTimeoutMs && !String(form.responseHeaderTimeoutMs ?? '').trim()) {
+    if (
+      isEditMode.value &&
+      props.channel?.responseHeaderTimeoutMs &&
+      !String(form.responseHeaderTimeoutMs ?? '').trim()
+    ) {
       payload.responseHeaderTimeoutMs = 0
     }
     if (isEditMode.value && props.channel?.streamFirstContentTimeoutMs && !form.streamFirstContentTimeoutEnabled) {
@@ -876,15 +923,21 @@ const { t } = useLanguage()
     try {
       const payload = buildSubmitPayload()
       const submitted = JSON.stringify(payload)
-      const editPatch = isEditMode.value && baselinePayload
-        ? channelEditPatch(payload, JSON.parse(baselinePayload) as typeof payload)
-        : undefined
-      const result = await saveChannel(payload, editingIndex.value, {
-        editPatch,
-        isQuickAdd: !isEditMode.value,
-        // 身份始终取打开弹窗时的渠道 UID：冲突后即使下标变化，再次保存仍写入同一渠道。
-        expectedChannelUid: props.channel?.channelUid || undefined,
-      }, props.channelType)
+      const editPatch =
+        isEditMode.value && baselinePayload
+          ? channelEditPatch(payload, JSON.parse(baselinePayload) as typeof payload)
+          : undefined
+      const result = await saveChannel(
+        payload,
+        editingIndex.value,
+        {
+          editPatch,
+          isQuickAdd: !isEditMode.value,
+          // 身份始终取打开弹窗时的渠道 UID：冲突后即使下标变化，再次保存仍写入同一渠道。
+          expectedChannelUid: props.channel?.channelUid || undefined
+        },
+        props.channelType
+      )
       if (!result.success) {
         // 保存遇到渠道身份冲突且列表已刷新：表单与 Key 基线保持打开时的快照，只更新保存用的下标。
         if (result.conflict === 'deleted') {
@@ -986,13 +1039,13 @@ const { t } = useLanguage()
     showSourceDropdown,
     hideSourceDropdown,
     selectSourceModel,
-    selectTargetModel,
+    selectTargetModel
   } = useModelAutocomplete({
     finishMappingTargetEdit,
     modelMappingRows,
     newModelMapping,
     sourceModelOptions,
-    targetModelDatalist,
+    targetModelDatalist
   })
 
   // ── Base URL 预期请求预览 ──
@@ -1001,7 +1054,7 @@ const { t } = useLanguage()
       props.channelType as any,
       form.serviceType as any,
       form.baseUrl,
-      parseLines(form.baseUrlsText),
+      parseLines(form.baseUrlsText)
     )
   })
 
@@ -1011,7 +1064,7 @@ const { t } = useLanguage()
       props.channelType as any,
       (form.serviceType || detectedServiceType.value) as any,
       detectedBaseUrls.value[0] || '',
-      detectedBaseUrls.value,
+      detectedBaseUrls.value
     )
   })
 
@@ -1030,7 +1083,7 @@ const { t } = useLanguage()
 
   // Refresh dropdown visibility after target models load asynchronously while the input is still focused.
   // The first focus may see an empty datalist and hide suggestions; flip it back once data arrives.
-  watch(targetModelDatalist, (list) => {
+  watch(targetModelDatalist, list => {
     if (activeTargetInputId.value && list.length > 0 && !showTargetSuggestions.value) {
       showTargetSuggestions.value = true
     }
@@ -1041,10 +1094,16 @@ const { t } = useLanguage()
   async function handleDiagnoseCompat() {
     if (!props.channel || props.channelType === 'images' || props.channelType === 'vectors') return
     diagnosingCompat.value = true
-    if (diagnoseTimer) { clearTimeout(diagnoseTimer); diagnoseTimer = null }
+    if (diagnoseTimer) {
+      clearTimeout(diagnoseTimer)
+      diagnoseTimer = null
+    }
     diagnoseResult.value = null
     try {
-      const result = await adminApi.post<CompatDiagnoseResult>(`/api/${props.channelType}/channels/${props.channel.index}/compat-diagnose`, {})
+      const result = await adminApi.post<CompatDiagnoseResult>(
+        `/api/${props.channelType}/channels/${props.channel.index}/compat-diagnose`,
+        {}
+      )
       const applied: string[] = []
       for (const [key, val] of Object.entries(result.recommendations)) {
         if (val !== undefined && (form as Record<string, unknown>)[key] !== val) {
@@ -1055,10 +1114,14 @@ const { t } = useLanguage()
       if (result.urlRecommendations?.recommended) {
         const current = result.urlRecommendations.current
         const recommended = result.urlRecommendations.recommended
-        const lines = form.baseUrlsText.split('\n').map(line => line.trim()).filter(Boolean)
-        const nextLines = lines.length > 0
-          ? lines.map((line, index) => (index === 0 || line === current) ? recommended : line)
-          : [recommended]
+        const lines = form.baseUrlsText
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean)
+        const nextLines =
+          lines.length > 0
+            ? lines.map((line, index) => (index === 0 || line === current ? recommended : line))
+            : [recommended]
         form.baseUrlsText = Array.from(new Set(nextLines)).join('\n')
         applied.push('baseUrl')
       }
@@ -1067,73 +1130,89 @@ const { t } = useLanguage()
         : t('channelEditor.compat.diagnoseNoChange')
       diagnoseResult.value = { type: 'success', message, appliedCount: applied.length }
     } catch (e) {
-      diagnoseResult.value = { type: 'error', message: e instanceof Error ? e.message : t('channelEditor.compat.diagnoseFailed'), appliedCount: 0 }
+      diagnoseResult.value = {
+        type: 'error',
+        message: e instanceof Error ? e.message : t('channelEditor.compat.diagnoseFailed'),
+        appliedCount: 0
+      }
     } finally {
       diagnosingCompat.value = false
-      diagnoseTimer = setTimeout(() => { diagnoseResult.value = null }, 5000)
+      diagnoseTimer = setTimeout(() => {
+        diagnoseResult.value = null
+      }, 5000)
     }
   }
 
   function buildCurrentPayload() {
     const modelMapping = getModelMappingAsObject()
-    const reasoningMapping = getReasoningMappingAsObject() as Record<string, 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'>
+    const reasoningMapping = getReasoningMappingAsObject() as Record<
+      string,
+      'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+    >
 
-    return buildChannelPayload({
-      name: form.name,
-      serviceType: form.serviceType,
-      authHeader: form.authHeader,
-      baseUrl: form.baseUrl,
-      baseUrls: parseLines(form.baseUrlsText),
-      website: form.website,
-      insecureSkipVerify: form.insecureSkipVerify,
-      lowQuality: form.lowQuality,
-      injectDummyThoughtSignature: form.injectDummyThoughtSignature,
-      stripThoughtSignature: form.stripThoughtSignature,
-      passbackReasoningContent: form.passbackReasoningContent,
-      passbackThinkingBlocks: form.passbackThinkingBlocks,
-      description: form.description,
-      apiKeys: getSubmitApiKeys(),
-      apiKeyConfigs: form.apiKeyConfigs,
-      defaultContextWindowTokens: form.defaultContextWindowTokens,
-      defaultMaxOutputTokens: form.defaultMaxOutputTokens,
-      allowUnknownContext: form.allowUnknownContext,
-      groupMultiplier: managedMultiplier.value ? undefined : form.groupMultiplier,
-      rechargeRate: form.rechargeRate,
-      modelMapping,
-      modelCapabilityRows: modelCapabilityRows.value,
-      embeddingCapabilityRows: form.embeddingCapabilityRows,
-      reasoningMapping,
-      reasoningParamStyle: form.reasoningParamStyle,
-      textVerbosity: form.textVerbosity,
-      fastMode: form.fastMode,
-      customHeaders: getHeadersAsObject(),
-      proxyUrl: form.proxyUrl,
-      requestTimeoutMs: form.requestTimeoutMs,
-      responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
-      streamFirstContentTimeoutMs: form.streamFirstContentTimeoutEnabled ? form.streamFirstContentTimeoutMs : undefined,
-      streamInactivityTimeoutMs: form.streamInactivityTimeoutEnabled ? form.streamInactivityTimeoutMs : undefined,
-      streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutEnabled ? form.streamToolCallIdleTimeoutMs : undefined,
-      rateLimitRpm: form.rateLimitRpm,
-      rateLimitWindowMinutes: form.rateLimitWindowMinutes,
-      rateLimitMaxConcurrent: form.rateLimitMaxConcurrent,
-      rateLimitAutoFromHeaders: form.rateLimitAutoFromHeaders,
-      routePrefix: form.routePrefix,
-      supportedModels: normalizedSupportedModelState.value.validPatterns,
-      autoBlacklistBalance: form.autoBlacklistBalance,
-      normalizeMetadataUserId: form.normalizeMetadataUserId,
-      stripBillingHeader: form.stripBillingHeader,
-      stripEmptyTextBlocks: form.stripEmptyTextBlocks,
-      normalizeSystemRoleToTopLevel: form.normalizeSystemRoleToTopLevel,
-      codexNativeToolPassthrough: form.codexNativeToolPassthrough,
-      codexToolCompat: form.codexToolCompat,
-      normalizeNonstandardChatRoles: form.normalizeNonstandardChatRoles,
-      stripCodexClientTools: form.stripCodexClientTools,
-      stripImageGenerationTool: form.stripImageGenerationTool,
-      noVision: form.noVision,
-      noVisionModels: getNoVisionModelsFromRows(),
-      visionFallbackModel: form.visionFallbackModel,
-      historicalImageTurnLimit: form.historicalImageTurnLimit,
-    }, { channelType: props.channelType, original: props.channel ?? undefined })
+    return buildChannelPayload(
+      {
+        name: form.name,
+        serviceType: form.serviceType,
+        authHeader: form.authHeader,
+        baseUrl: form.baseUrl,
+        baseUrls: parseLines(form.baseUrlsText),
+        website: form.website,
+        insecureSkipVerify: form.insecureSkipVerify,
+        lowQuality: form.lowQuality,
+        injectDummyThoughtSignature: form.injectDummyThoughtSignature,
+        stripThoughtSignature: form.stripThoughtSignature,
+        passbackReasoningContent: form.passbackReasoningContent,
+        passbackThinkingBlocks: form.passbackThinkingBlocks,
+        description: form.description,
+        apiKeys: getSubmitApiKeys(),
+        apiKeyConfigs: form.apiKeyConfigs,
+        defaultContextWindowTokens: form.defaultContextWindowTokens,
+        defaultMaxOutputTokens: form.defaultMaxOutputTokens,
+        allowUnknownContext: form.allowUnknownContext,
+        groupMultiplier: managedMultiplier.value ? undefined : form.groupMultiplier,
+        rechargeRate: form.rechargeRate,
+        modelMapping,
+        modelCapabilityRows: modelCapabilityRows.value,
+        embeddingCapabilityRows: form.embeddingCapabilityRows,
+        reasoningMapping,
+        reasoningParamStyle: form.reasoningParamStyle,
+        textVerbosity: form.textVerbosity,
+        fastMode: form.fastMode,
+        customHeaders: getHeadersAsObject(),
+        proxyUrl: form.proxyUrl,
+        requestTimeoutMs: form.requestTimeoutMs,
+        responseHeaderTimeoutMs: form.responseHeaderTimeoutMs,
+        streamFirstContentTimeoutMs: form.streamFirstContentTimeoutEnabled
+          ? form.streamFirstContentTimeoutMs
+          : undefined,
+        streamInactivityTimeoutMs: form.streamInactivityTimeoutEnabled ? form.streamInactivityTimeoutMs : undefined,
+        streamToolCallIdleTimeoutMs: form.streamToolCallIdleTimeoutEnabled
+          ? form.streamToolCallIdleTimeoutMs
+          : undefined,
+        rateLimitRpm: form.rateLimitRpm,
+        rateLimitWindowMinutes: form.rateLimitWindowMinutes,
+        rateLimitMaxConcurrent: form.rateLimitMaxConcurrent,
+        rateLimitAutoFromHeaders: form.rateLimitAutoFromHeaders,
+        routePrefix: form.routePrefix,
+        supportedModels: normalizedSupportedModelState.value.validPatterns,
+        autoBlacklistBalance: form.autoBlacklistBalance,
+        normalizeMetadataUserId: form.normalizeMetadataUserId,
+        stripBillingHeader: form.stripBillingHeader,
+        stripEmptyTextBlocks: form.stripEmptyTextBlocks,
+        normalizeSystemRoleToTopLevel: form.normalizeSystemRoleToTopLevel,
+        codexNativeToolPassthrough: form.codexNativeToolPassthrough,
+        codexToolCompat: form.codexToolCompat,
+        normalizeNonstandardChatRoles: form.normalizeNonstandardChatRoles,
+        stripCodexClientTools: form.stripCodexClientTools,
+        stripImageGenerationTool: form.stripImageGenerationTool,
+        noVision: form.noVision,
+        noVisionModels: getNoVisionModelsFromRows(),
+        visionFallbackModel: form.visionFallbackModel,
+        historicalImageTurnLimit: form.historicalImageTurnLimit
+      },
+      { channelType: props.channelType, original: props.channel ?? undefined }
+    )
   }
 
   return {
@@ -1261,6 +1340,6 @@ const { t } = useLanguage()
     handleDiagnoseCompat,
     handleDiscoverChannelConfig,
     applyChannelDiscoveryRecommendation,
-    t,
+    t
   }
 }

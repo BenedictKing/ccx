@@ -25,11 +25,20 @@
           @click="refreshData"
         >
           <svg v-if="!isLoading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
           </svg>
           <svg v-else class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
           </svg>
         </button>
       </div>
@@ -46,9 +55,27 @@
           @click="selectedView = view.value"
         >
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path v-if="view.value === 'requests'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
-            <path v-else-if="view.value === 'tokens'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <path
+              v-if="view.value === 'requests'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"
+            />
+            <path
+              v-else-if="view.value === 'tokens'"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+            <path
+              v-else
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
           </svg>
           {{ view.label }}
         </button>
@@ -56,7 +83,10 @@
     </div>
 
     <!-- Compact summary (top models) -->
-    <div v-if="topModels.length" class="flex flex-wrap items-center gap-3 mb-2 text-xs bg-secondary/20 dark:bg-secondary/10 rounded px-2 py-1.5">
+    <div
+      v-if="topModels.length"
+      class="flex flex-wrap items-center gap-3 mb-2 text-xs bg-secondary/20 dark:bg-secondary/10 rounded px-2 py-1.5"
+    >
       <span v-for="(m, i) in topModels" :key="m.name" class="flex items-center gap-1">
         <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: MODEL_COLORS[i % MODEL_COLORS.length] }" />
         <span class="font-medium">{{ m.name }}</span>
@@ -105,7 +135,7 @@ const props = withDefaults(
   defineProps<{
     apiType: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
   }>(),
-  {},
+  {}
 )
 
 const emit = defineEmits<{
@@ -141,8 +171,16 @@ const textColor = computed(() => (isDark.value ? '#9ca3af' : '#6b7280'))
 const gridBorder = computed(() => (isDark.value ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)'))
 
 const MODEL_COLORS = [
-  '#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444',
-  '#06b6d4', '#ec4899', '#84cc16', '#f59e0b', '#6366f1',
+  '#3b82f6',
+  '#10b981',
+  '#f97316',
+  '#8b5cf6',
+  '#ef4444',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#f59e0b',
+  '#6366f1'
 ]
 
 const durationOptions = computed(() => [
@@ -151,13 +189,13 @@ const durationOptions = computed(() => [
   { label: t('chart.24h'), value: '24h' as Duration },
   { label: t('chart.today'), value: 'today' as Duration },
   { label: t('chart.7d'), value: '7d' as Duration },
-  { label: t('chart.30d'), value: '30d' as Duration },
+  { label: t('chart.30d'), value: '30d' as Duration }
 ])
 
 const viewOptions = computed(() => [
   { label: t('chart.traffic'), value: 'requests' as ViewMode },
   { label: t('chart.tokens'), value: 'tokens' as ViewMode },
-  { label: 'Cache', value: 'cache' as ViewMode },
+  { label: 'Cache', value: 'cache' as ViewMode }
 ])
 
 const sortedModels = computed(() => {
@@ -172,9 +210,7 @@ const sortedModels = computed(() => {
     .sort((a, b) => b.totalRequests - a.totalRequests)
 })
 
-const topModels = computed(() =>
-  sortedModels.value.slice(0, 5).map(m => ({ name: m.name, count: m.totalRequests })),
-)
+const topModels = computed(() => sortedModels.value.slice(0, 5).map(m => ({ name: m.name, count: m.totalRequests })))
 
 const hasData = computed(() => sortedModels.value.some(m => m.totalRequests > 0))
 
@@ -211,7 +247,7 @@ const chartOptions = computed<ApexOptions>(() => ({
   },
   yaxis: {
     labels: {
-      formatter: (val: number) => selectedView.value === 'requests' ? Math.round(val).toString() : formatNumber(val),
+      formatter: (val: number) => (selectedView.value === 'requests' ? Math.round(val).toString() : formatNumber(val)),
       style: { fontSize: '11px', colors: textColor.value }
     },
     min: 0
@@ -219,9 +255,10 @@ const chartOptions = computed<ApexOptions>(() => ({
   tooltip: {
     x: { format: 'MM-dd HH:mm' },
     y: {
-      formatter: (val: number) => selectedView.value === 'requests'
-        ? `${Math.round(val)} ${t('chart.requestUnit')}`
-        : `${formatNumber(val)} ${t('chart.tokenUnit')}`
+      formatter: (val: number) =>
+        selectedView.value === 'requests'
+          ? `${Math.round(val)} ${t('chart.requestUnit')}`
+          : `${formatNumber(val)} ${t('chart.tokenUnit')}`
     }
   },
   legend: {
@@ -239,11 +276,12 @@ const chartSeries = computed(() => {
     name: m.name,
     data: m.points.map(p => ({
       x: new Date(p.timestamp).getTime(),
-      y: selectedView.value === 'requests'
-        ? p.requestCount
-        : selectedView.value === 'tokens'
-          ? p.inputTokens + p.outputTokens
-          : (p.cacheReadTokens || 0) + (p.cacheCreationTokens || 0)
+      y:
+        selectedView.value === 'requests'
+          ? p.requestCount
+          : selectedView.value === 'tokens'
+            ? p.inputTokens + p.outputTokens
+            : (p.cacheReadTokens || 0) + (p.cacheCreationTokens || 0)
     }))
   }))
 })
@@ -267,21 +305,24 @@ const setLoading = (loading: boolean) => {
   isLoading.value = loading
 }
 
-watch(selectedDuration, (v) => {
+watch(selectedDuration, v => {
   localStorage.setItem(storageKey('duration'), v)
   refreshData()
 })
 
-watch(selectedView, (v) => {
+watch(selectedView, v => {
   localStorage.setItem(storageKey('view'), v)
 })
 
-watch(() => props.apiType, (t) => {
-  const p = loadPref(t)
-  selectedDuration.value = p.duration as Duration
-  selectedView.value = p.view as ViewMode
-  refreshData()
-})
+watch(
+  () => props.apiType,
+  t => {
+    const p = loadPref(t)
+    selectedDuration.value = p.duration as Duration
+    selectedView.value = p.view as ViewMode
+    refreshData()
+  }
+)
 
 onMounted(() => {
   refreshData()
@@ -290,6 +331,6 @@ onMounted(() => {
 defineExpose({
   updateData,
   setLoading,
-  refreshData,
+  refreshData
 })
 </script>

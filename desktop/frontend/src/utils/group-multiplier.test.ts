@@ -14,7 +14,7 @@ describe('formatGroupMultiplier', () => {
     [0.1, '0.1x'],
     [0.5, '0.5x'],
     [1.25, '1.25x'],
-    [0.123456, '0.1235x'],
+    [0.123456, '0.1235x']
   ])('%s -> %s', (value, expected) => {
     expect(formatGroupMultiplier(value as number | null | undefined)).toBe(expected)
   })
@@ -25,7 +25,7 @@ describe('formatSiteGroupLabel', () => {
     ['default', 0.1, 'default · 0.1x'],
     ['vip', 0, 'vip · 0x'],
     ['imported', null, 'imported'],
-    ['unknown', Number.NaN, 'unknown'],
+    ['unknown', Number.NaN, 'unknown']
   ])('%s %s -> %s', (name, ratio, expected) => {
     expect(formatSiteGroupLabel(name, ratio as number | null)).toBe(expected)
   })

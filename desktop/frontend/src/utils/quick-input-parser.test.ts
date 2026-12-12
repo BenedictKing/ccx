@@ -31,7 +31,9 @@ describe('quick input service type detection', () => {
   })
 
   it('detects Gemini generateContent endpoints and strips the protocol path', () => {
-    const result = parseQuickInput('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent AIza1234567890abcdefghijklmnopqrstuv')
+    const result = parseQuickInput(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent AIza1234567890abcdefghijklmnopqrstuv'
+    )
 
     expect(result.detectedServiceType).toBe('gemini')
     expect(result.detectedBaseUrl).toBe('https://generativelanguage.googleapis.com')
@@ -48,10 +50,21 @@ describe('quick input service type detection', () => {
     expect(parseQuickInput('https://openrouter.ai/api sk-key1234567890').detectedServiceType).toBe('claude')
     expect(parseQuickInput('https://openrouter.ai/api/v1 sk-key1234567890').detectedServiceType).toBe('openai')
     expect(parseQuickInput('https://api.kimi.com/coding/v1 sk-key1234567890').detectedServiceType).toBe('openai')
-    expect(parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/anthropic sk-key1234567890').detectedServiceType).toBe('claude')
-    expect(parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/v2 sk-key1234567890').detectedServiceType).toBe('openai')
-    expect(parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/v1/responses sk-key1234567890').detectedServiceType).toBe('responses')
-    expect(parseQuickInput('https://maas-api.cn-huabei-1.xf-yun.com/anthropic sk-key1234567890').detectedServiceType).toBe('claude')
-    expect(parseQuickInput('https://maas-api.cn-huabei-1.xf-yun.com/v2 sk-key1234567890').detectedServiceType).toBe('openai')
+    expect(
+      parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/anthropic sk-key1234567890').detectedServiceType
+    ).toBe('claude')
+    expect(
+      parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/v2 sk-key1234567890').detectedServiceType
+    ).toBe('openai')
+    expect(
+      parseQuickInput('https://maas-coding-api.cn-huabei-1.xf-yun.com/v1/responses sk-key1234567890')
+        .detectedServiceType
+    ).toBe('responses')
+    expect(
+      parseQuickInput('https://maas-api.cn-huabei-1.xf-yun.com/anthropic sk-key1234567890').detectedServiceType
+    ).toBe('claude')
+    expect(parseQuickInput('https://maas-api.cn-huabei-1.xf-yun.com/v2 sk-key1234567890').detectedServiceType).toBe(
+      'openai'
+    )
   })
 })

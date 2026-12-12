@@ -10,17 +10,20 @@ import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import {
   channelSelectionPath,
   consoleSelectionChannelType,
-  type ConsoleSelection,
+  type ConsoleSelection
 } from '@/composables/useConsoleSelection'
 import { OpenWebUIInBrowser } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 import ChannelManager from '@/components/console/ChannelManager.vue'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
 
-const props = withDefaults(defineProps<{
-  selection?: ConsoleSelection
-}>(), {
-  selection: '/channels/messages',
-})
+const props = withDefaults(
+  defineProps<{
+    selection?: ConsoleSelection
+  }>(),
+  {
+    selection: '/channels/messages'
+  }
+)
 
 const emit = defineEmits<{
   'update:selection': [selection: ConsoleSelection]
@@ -38,7 +41,7 @@ const protocolTabs: { value: ManagedChannelType; label: string }[] = [
   { value: 'chat', label: 'OpenAI Chat' },
   { value: 'images', label: 'Images' },
   { value: 'vectors', label: 'Vectors' },
-  { value: 'gemini', label: 'Gemini' },
+  { value: 'gemini', label: 'Gemini' }
 ]
 
 const applySelection = (selection: ConsoleSelection) => {
@@ -54,9 +57,8 @@ const protocolTabClass = (tab: ManagedChannelType) => [
   'inline-flex h-full items-center justify-center px-2 py-0.5 text-xs font-medium transition-colors',
   activeTab.value === tab
     ? 'bg-primary text-primary-foreground'
-    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
 ]
-
 
 const openInBrowser = async () => {
   try {
@@ -71,14 +73,15 @@ onMounted(() => {
 })
 
 watch(() => props.selection, applySelection)
-
 </script>
 
 <template>
   <div class="h-full flex flex-col gap-4">
     <Alert v-if="incompletePlacementName" class="flex items-center justify-between gap-2">
       <p class="text-sm">{{ t('channelEditor.toast.placementIncomplete', { name: incompletePlacementName }) }}</p>
-      <Button variant="ghost" size="sm" @click="incompletePlacement[activeTab] = undefined">{{ t('common.dismiss') }}</Button>
+      <Button variant="ghost" size="sm" @click="incompletePlacement[activeTab] = undefined">{{
+        t('common.dismiss')
+      }}</Button>
     </Alert>
     <!-- 服务未运行提示 -->
     <Alert v-if="!status.running" variant="destructive" class="shrink-0">

@@ -12,7 +12,7 @@ const props = defineProps<{
 type ActivityBar = { x: number; y: number; width: number; height: number; radius: number; g: number; v: 0 | 1 }
 
 // 持久化缓存：避免每次重新分配 150 个对象
-const persistentCache = ref<{ segments: ActivitySegment[], bars: ActivityBar[] } | null>(null)
+const persistentCache = ref<{ segments: ActivitySegment[]; bars: ActivityBar[] } | null>(null)
 
 // 计算活动柱状图数据
 const activityBars = computed(() => {
@@ -87,11 +87,7 @@ const activityBars = computed(() => {
 </script>
 
 <template>
-  <svg
-    class="absolute inset-0 h-full w-full pointer-events-none"
-    preserveAspectRatio="none"
-    viewBox="0 0 150 100"
-  >
+  <svg class="absolute inset-0 h-full w-full pointer-events-none" preserveAspectRatio="none" viewBox="0 0 150 100">
     <template v-for="(bar, i) in activityBars" :key="i">
       <rect
         v-if="bar.v"

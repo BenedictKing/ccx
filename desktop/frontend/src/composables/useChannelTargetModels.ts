@@ -53,9 +53,12 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
     if (clearError) fetchedModelsError.value = ''
   }
 
-  watch(() => options.channel()?.index, () => {
-    resetTargetModelState(true)
-  })
+  watch(
+    () => options.channel()?.index,
+    () => {
+      resetTargetModelState(true)
+    }
+  )
 
   const sourceModelPresetOptions = computed(() => {
     if (options.channelType() === 'chat' || options.channelType() === 'responses') {
@@ -68,7 +71,17 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
       return []
     }
     if (options.channelType() === 'gemini') {
-      return ['gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-3-pro-preview', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2']
+      return [
+        'gemini-3.5-flash',
+        'gemini-3.1-pro-preview',
+        'gemini-3-pro-preview',
+        'gemini-3-flash-preview',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-pro',
+        'gemini-2.5-flash',
+        'gemini-2.5-flash-lite',
+        'gemini-2'
+      ]
     }
     return ['fable', 'opus', 'sonnet', 'haiku']
   })
@@ -97,11 +110,9 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
     return filterValidSupportedModelPatterns(parsedPatterns)
   })
 
-  const supportedModelsError = computed(() => (
-    normalizedSupportedModelState.value.hasInvalidPatterns
-      ? options.t('addChannel.supportedModelsInvalidPattern')
-      : ''
-  ))
+  const supportedModelsError = computed(() =>
+    normalizedSupportedModelState.value.hasInvalidPatterns ? options.t('addChannel.supportedModelsInvalidPattern') : ''
+  )
 
   const selectedSupportedModelSet = computed(() => new Set(normalizedSupportedModelState.value.validPatterns))
 
@@ -154,9 +165,10 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
     fetchingModels.value = true
     fetchedModelsError.value = ''
     try {
-      const effectiveServiceType = options.channelType() === 'images' || options.channelType() === 'vectors'
-        ? 'openai'
-        : (options.form.serviceType || options.defaultServiceTypeForChannel())
+      const effectiveServiceType =
+        options.channelType() === 'images' || options.channelType() === 'vectors'
+          ? 'openai'
+          : options.form.serviceType || options.defaultServiceTypeForChannel()
       let modelsApiType: ManagedChannelType
       if (options.channelType() === 'vectors') {
         modelsApiType = 'vectors'
@@ -176,36 +188,39 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
 
       const typeApi = getChannelTypeApi(modelsApiType)
       const customHeaders = options.getHeadersAsObject()
-      const results = await Promise.all(uncheckedKeys.map(async (key) => {
-        options.keyModelsStatus.value.set(key, { loading: true, success: false })
-        try {
-          const resp = await typeApi.getChannelModels(channel.index, {
-            key,
-            baseUrl: options.form.baseUrl,
-            serviceType: effectiveServiceType,
-            proxyUrl: options.form.proxyUrl,
-            insecureSkipVerify: options.form.insecureSkipVerify,
-            customHeaders: Object.keys(customHeaders).length ? customHeaders : undefined,
-            authHeader: options.form.authHeader && options.form.authHeader !== 'auto' ? options.form.authHeader : undefined,
-          })
-          const list: any[] = Array.isArray(resp) ? resp : (resp?.data ?? [])
-          options.keyModelsStatus.value.set(key, {
-            loading: false,
-            success: true,
-            statusCode: 200,
-            modelCount: list.length,
-          })
-          return list
-        } catch (e) {
-          options.keyModelsStatus.value.set(key, {
-            loading: false,
-            success: false,
-            statusCode: e instanceof AdminApiError ? e.status : 'ERR',
-            error: e instanceof Error ? e.message : String(e),
-          })
-          return []
-        }
-      }))
+      const results = await Promise.all(
+        uncheckedKeys.map(async key => {
+          options.keyModelsStatus.value.set(key, { loading: true, success: false })
+          try {
+            const resp = await typeApi.getChannelModels(channel.index, {
+              key,
+              baseUrl: options.form.baseUrl,
+              serviceType: effectiveServiceType,
+              proxyUrl: options.form.proxyUrl,
+              insecureSkipVerify: options.form.insecureSkipVerify,
+              customHeaders: Object.keys(customHeaders).length ? customHeaders : undefined,
+              authHeader:
+                options.form.authHeader && options.form.authHeader !== 'auto' ? options.form.authHeader : undefined
+            })
+            const list: any[] = Array.isArray(resp) ? resp : (resp?.data ?? [])
+            options.keyModelsStatus.value.set(key, {
+              loading: false,
+              success: true,
+              statusCode: 200,
+              modelCount: list.length
+            })
+            return list
+          } catch (e) {
+            options.keyModelsStatus.value.set(key, {
+              loading: false,
+              success: false,
+              statusCode: e instanceof AdminApiError ? e.status : 'ERR',
+              error: e instanceof Error ? e.message : String(e)
+            })
+            return []
+          }
+        })
+      )
       const byLowercaseModel = new Map<string, string>()
       results
         .flat()
@@ -233,11 +248,8 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
     } catch (e) {
       // 意外编排错误（非 per-key API 失败）保留 stack trace 便于诊断；per-key 失败已在上方 catch 单独记录到 keyModelsStatus
       console.error('[fetchTargetModels-请求失败]', e)
-      fetchedModelsError.value = e instanceof Error
-        ? e.message
-        : typeof e === 'object' && e !== null
-          ? JSON.stringify(e, null, 2)
-          : String(e)
+      fetchedModelsError.value =
+        e instanceof Error ? e.message : typeof e === 'object' && e !== null ? JSON.stringify(e, null, 2) : String(e)
       return false
     } finally {
       fetchingModels.value = false
@@ -266,6 +278,6 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
     resetTargetModelState,
     toggleSupportedModelFilter,
     fetchTargetModels,
-    handleTargetFocus,
+    handleTargetFocus
   }
 }

@@ -17,19 +17,10 @@ const emit = defineEmits<{
   created: [target: string]
 }>()
 
-const {
-  presets,
-  keyAssets,
-  keysByProvider,
-  creating,
-  error,
-  result,
-  loadChannelPresets,
-  createChannel,
-} = useChannelPresets()
+const { presets, keyAssets, keysByProvider, creating, error, result, loadChannelPresets, createChannel } =
+  useChannelPresets()
 
-const providerIcons: Record<string, string> = {
-}
+const providerIcons: Record<string, string> = {}
 
 const selectedProvider = ref('')
 const selectedTarget = ref('')
@@ -67,7 +58,7 @@ const presetOrder = [
   'volc-ark',
   'qianfan',
   'opencode-zen',
-  'opencode-go',
+  'opencode-go'
 ]
 const presetRank = new Map(presetOrder.map((id, index) => [id, index]))
 
@@ -77,20 +68,19 @@ const hiddenPresetIds = new Set(['originrouter', 'opencode-go'])
 // 有 Key 的 provider 组整体提前；组内仍保持固定产品顺序，避免 Key 状态改变组内排序。
 const orderedPresets = computed(() =>
   presets.value
-    .filter((preset) => !hiddenPresetIds.has(preset.id))
+    .filter(preset => !hiddenPresetIds.has(preset.id))
     .sort((a, b) => {
       const keyDiff = Number(!!keysByProvider.value[b.id]) - Number(!!keysByProvider.value[a.id])
       if (keyDiff !== 0) return keyDiff
       return (presetRank.get(a.id) ?? presetOrder.length) - (presetRank.get(b.id) ?? presetOrder.length)
-    }),
+    })
 )
 
 const currentPreset = computed(() => {
-  return orderedPresets.value.find((item) => item.id === selectedProvider.value) || null
+  return orderedPresets.value.find(item => item.id === selectedProvider.value) || null
 })
 
-const localizePresetLabel = (preset: ProviderPreset) =>
-  tf(`channel.preset.${preset.id}.label`, preset.label)
+const localizePresetLabel = (preset: ProviderPreset) => tf(`channel.preset.${preset.id}.label`, preset.label)
 
 const localizePresetDescription = (preset: ProviderPreset) =>
   tf(`channel.preset.${preset.id}.description`, preset.description)
@@ -107,8 +97,7 @@ const localizePlanDescription = (preset: ProviderPreset, plan: ProviderPlan) => 
   return tf(`channel.preset.${preset.id}.target.${target}.plan.${plan.id}.description`, fallback)
 }
 
-const localizeTargetLabel = (target: ChannelTarget) =>
-  tf(`channel.target.${target.type}.label`, target.label)
+const localizeTargetLabel = (target: ChannelTarget) => tf(`channel.target.${target.type}.label`, target.label)
 
 // target description 优先取 provider 级覆盖（如 MiMo messages 描述差异化），
 // 找不到时回退到共用 target description，再回退到 Go preset 原文
@@ -139,15 +128,15 @@ const savedApiKeyMask = computed(() => {
 })
 
 const currentPlan = computed(() => {
-  return currentPreset.value?.plans.find((item) => item.id === selectedPlan.value) || currentPreset.value?.plans[0]
+  return currentPreset.value?.plans.find(item => item.id === selectedPlan.value) || currentPreset.value?.plans[0]
 })
 
 const targetOptions = computed<ChannelTarget[]>(() => currentPreset.value?.targets || [])
 
 // 切换左侧 provider 时重置表单；仅响应 selectedProvider 变化，
 // 避免 target 变化触发 loadChannelPresets 后因 presets 更新而级联重置 selectedTarget
-watch(selectedProvider, (id) => {
-  const preset = orderedPresets.value.find((item) => item.id === id)
+watch(selectedProvider, id => {
+  const preset = orderedPresets.value.find(item => item.id === id)
   if (!preset) return
   selectedTarget.value = preset.defaultTarget
   selectedPlan.value = bestPlanForTarget(preset, preset.defaultTarget)
@@ -159,31 +148,29 @@ watch(selectedProvider, (id) => {
 
 // target 变化时重新加载后端过滤后的 plans，尽量保留已选 plan；
 // 若当前 plan 被协议过滤掉，尝试切换同区域的协议变体（如 token-cn ↔ token-cn-anthropic）
-watch(selectedTarget, async (target) => {
+watch(selectedTarget, async target => {
   if (!target || !hasLoadedPresets || !isChannelPageActive.value) return
   result.value = null
   const prevPlan = selectedPlan.value
   await loadChannelPresets(target)
   const preset = currentPreset.value
   if (!preset) return
-  if (preset.plans.some((p) => p.id === prevPlan)) {
+  if (preset.plans.some(p => p.id === prevPlan)) {
     selectedPlan.value = prevPlan
   } else {
-    const counterpart = prevPlan.endsWith('-anthropic')
-      ? prevPlan.replace(/-anthropic$/, '')
-      : prevPlan + '-anthropic'
-    const match = preset.plans.find((p) => p.id === counterpart)
+    const counterpart = prevPlan.endsWith('-anthropic') ? prevPlan.replace(/-anthropic$/, '') : prevPlan + '-anthropic'
+    const match = preset.plans.find(p => p.id === counterpart)
     selectedPlan.value = match ? match.id : bestPlanForTarget(preset, target)
   }
   channelName.value = buildChannelName(preset, target, selectedPlan.value)
 })
 
-watch(isChannelPageActive, (active) => {
+watch(isChannelPageActive, active => {
   if (active && !hasLoadedPresets) void ensurePresetsLoaded()
 })
 
 // plan 变化时同步刷新 channel 名，确保不同套餐入口可以共存而非互相覆盖
-watch(selectedPlan, (planId) => {
+watch(selectedPlan, planId => {
   const preset = currentPreset.value
   if (!preset || !planId) return
   channelName.value = buildChannelName(preset, selectedTarget.value || preset.defaultTarget, planId)
@@ -205,9 +192,9 @@ function bestPlanForTarget(preset: ProviderPreset, target: string): string {
   if (preset.plans.length <= 1) return preset.plans[0]?.id || ''
   const wantOpenCodeChat = target === 'messages' && (preset.id === 'opencode-zen' || preset.id === 'opencode-go')
   if (wantOpenCodeChat) {
-    const recommended = preset.plans.find((p) => !p.custom && p.recommended && planProtocol(p) === 'openai')
+    const recommended = preset.plans.find(p => !p.custom && p.recommended && planProtocol(p) === 'openai')
     if (recommended) return recommended.id
-    const openaiPlan = preset.plans.find((p) => !p.custom && planProtocol(p) === 'openai')
+    const openaiPlan = preset.plans.find(p => !p.custom && planProtocol(p) === 'openai')
     if (openaiPlan) return openaiPlan.id
   }
   const wantedProtocol = target === 'messages' ? 'anthropic' : target === 'responses' ? 'responses' : 'openai'
@@ -217,21 +204,21 @@ function bestPlanForTarget(preset: ProviderPreset, target: string): string {
     if (protocol === wantedProtocol) return plan.id
     if (target === 'responses' && protocol === 'openai') return plan.id
   }
-  const recommended = preset.plans.find((p) => p.recommended)
+  const recommended = preset.plans.find(p => p.recommended)
   return recommended?.id || preset.plans[0]?.id || ''
 }
 
 function findKeyAsset(provider: string, planId: string): ProviderKeyAsset | undefined {
-  const providerAssets = keyAssets.value.filter((item) => item.provider === provider && item.apiKey)
+  const providerAssets = keyAssets.value.filter(item => item.provider === provider && item.apiKey)
   if (planId) {
-    const exact = providerAssets.find((item) => (item.planId || '') === planId)
+    const exact = providerAssets.find(item => (item.planId || '') === planId)
     if (exact) return exact
 
-    const hasPlanScopedAsset = providerAssets.some((item) => !!item.planId)
-    return hasPlanScopedAsset ? undefined : providerAssets.find((item) => !item.planId)
+    const hasPlanScopedAsset = providerAssets.some(item => !!item.planId)
+    return hasPlanScopedAsset ? undefined : providerAssets.find(item => !item.planId)
   }
 
-  return providerAssets.find((item) => !item.planId) || providerAssets[0]
+  return providerAssets.find(item => !item.planId) || providerAssets[0]
 }
 
 function findOpenCodeFallbackAsset(planId: string): ProviderKeyAsset | undefined {
@@ -260,7 +247,13 @@ function planProtocol(plan: ProviderPlan): 'anthropic' | 'responses' | 'openai' 
   const label = plan.label.toLowerCase()
   const baseUrl = (plan.baseUrl || '').toLowerCase().replace(/\/+$/, '')
   if (id.includes('responses') || label.includes('responses') || baseUrl.endsWith('/responses')) return 'responses'
-  if (id.includes('anthropic') || label.includes('anthropic') || baseUrl.includes('anthropic') || baseUrl.endsWith('/messages')) return 'anthropic'
+  if (
+    id.includes('anthropic') ||
+    label.includes('anthropic') ||
+    baseUrl.includes('anthropic') ||
+    baseUrl.endsWith('/messages')
+  )
+    return 'anthropic'
   return 'openai'
 }
 
@@ -271,7 +264,7 @@ const capabilityBadges = computed(() => {
     preset.directAgent && t('channel.badgeDirectAgent'),
     preset.nativeMessages && t('channel.badgeNativeMessages'),
     preset.chatCompatible && 'OpenAI Chat',
-    preset.responsesCompatible && 'Codex',
+    preset.responsesCompatible && 'Codex'
   ].filter(Boolean) as string[]
 })
 
@@ -294,7 +287,7 @@ const submit = async () => {
     planId: selectedPlan.value,
     baseUrl: effectiveBaseUrl.value,
     apiKey: apiKey.value.trim() || currentAsset.value?.apiKey || '',
-    name: channelName.value.trim(),
+    name: channelName.value.trim()
   })
   apiKey.value = ''
   emit('created', target)
@@ -337,11 +330,14 @@ const submit = async () => {
               :src="providerIcons[preset.id]"
               :alt="`${preset.label} icon`"
               class="mt-0.5 h-8 w-8 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-border"
-            >
+            />
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-semibold text-foreground">{{ localizePresetLabel(preset) }}</span>
-                <span v-if="keysByProvider[preset.id]" class="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                <span
+                  v-if="keysByProvider[preset.id]"
+                  class="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20"
+                >
                   {{ t('channel.hasKey') }}
                 </span>
               </div>
@@ -349,10 +345,12 @@ const submit = async () => {
             </div>
           </div>
         </button>
-
       </div>
 
-      <div v-if="currentPreset" class="bg-glass dark:bg-glass-dark border border-border rounded-2xl p-5 space-y-5 md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <div
+        v-if="currentPreset"
+        class="bg-glass dark:bg-glass-dark border border-border rounded-2xl p-5 space-y-5 md:min-h-0 md:overflow-y-auto md:overscroll-contain"
+      >
         <div class="space-y-3">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-lg font-semibold text-foreground">{{ localizePresetLabel(currentPreset) }}</h3>
@@ -391,8 +389,11 @@ const submit = async () => {
             </select>
             <p class="text-xs text-muted-foreground">
               {{
-                currentPreset && targetOptions.find((item) => item.type === selectedTarget)
-                  ? localizeTargetDescription(currentPreset, targetOptions.find((item) => item.type === selectedTarget)!)
+                currentPreset && targetOptions.find(item => item.type === selectedTarget)
+                  ? localizeTargetDescription(
+                      currentPreset,
+                      targetOptions.find(item => item.type === selectedTarget)!
+                    )
                   : ''
               }}
             </p>
@@ -408,16 +409,28 @@ const submit = async () => {
                 {{ localizePlanLabel(currentPreset, plan) }}
               </option>
             </select>
-            <p class="text-xs text-muted-foreground">{{ currentPlan ? localizePlanDescription(currentPreset, currentPlan) : '' }}</p>
-            <p v-if="currentPlan?.baseUrl" class="text-xs text-foreground font-mono break-all">{{ currentPlan.baseUrl }}</p>
+            <p class="text-xs text-muted-foreground">
+              {{ currentPlan ? localizePlanDescription(currentPreset, currentPlan) : '' }}
+            </p>
+            <p v-if="currentPlan?.baseUrl" class="text-xs text-foreground font-mono break-all">
+              {{ currentPlan.baseUrl }}
+            </p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="space-y-2">
             <Label class="text-xs text-muted-foreground">{{ t('channel.apiKeyLabel') }}</Label>
-            <Input v-model="apiKey" type="password" autocomplete="off" :placeholder="currentAsset?.apiKey ? t('channel.keySavedPlaceholder') : t('channel.keyInputPlaceholder')" />
-            <div v-if="currentAsset?.apiKey" class="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+            <Input
+              v-model="apiKey"
+              type="password"
+              autocomplete="off"
+              :placeholder="currentAsset?.apiKey ? t('channel.keySavedPlaceholder') : t('channel.keyInputPlaceholder')"
+            />
+            <div
+              v-if="currentAsset?.apiKey"
+              class="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400"
+            >
               <KeyRound class="w-3 h-3" />
               {{ t('channel.reuseKey', { provider: localizePresetLabel(currentPreset), key: savedApiKeyMask }) }}
             </div>
@@ -435,12 +448,17 @@ const submit = async () => {
             <Sparkles class="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
             <span class="font-semibold">{{ t('channel.presetWrites') }}</span>
           </div>
-          <p class="break-all">{{ t('channel.baseUrlPrefix') }}: <code class="text-foreground">{{ effectiveBaseUrl || '—' }}</code></p>
+          <p class="break-all">
+            {{ t('channel.baseUrlPrefix') }}: <code class="text-foreground">{{ effectiveBaseUrl || '—' }}</code>
+          </p>
           <p>{{ t('channel.capabilityHint') }}</p>
         </div>
 
         <p v-if="localError || error" class="text-sm text-rose-700 dark:text-rose-400">{{ localError || error }}</p>
-        <div v-if="result" class="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
+        <div
+          v-if="result"
+          class="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300"
+        >
           <CheckCircle2 class="w-4 h-4 shrink-0" />
           {{ result.message }}：{{ result.name }} → {{ result.baseUrl }}
         </div>

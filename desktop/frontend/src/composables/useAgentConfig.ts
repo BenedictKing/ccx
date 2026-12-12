@@ -1,5 +1,12 @@
 import { ref, computed, type ComputedRef } from 'vue'
-import type { AgentPlatform, AgentProvider, AgentConfigStatus, ApplyAgentConfigRequest, ConfigDiffResult, MigrateCodexSessionsResult } from '@/types'
+import type {
+  AgentPlatform,
+  AgentProvider,
+  AgentConfigStatus,
+  ApplyAgentConfigRequest,
+  ConfigDiffResult,
+  MigrateCodexSessionsResult
+} from '@/types'
 import { useLanguage } from '@/composables/useLanguage'
 import {
   GetAgentConfigStatus,
@@ -8,13 +15,13 @@ import {
   GetSavedProviderKeys,
   PreviewAgentConfigDiff,
   PreviewRestoreConfigDiff,
-  MigrateCodexSessions,
+  MigrateCodexSessions
 } from '@bindings/github.com/BenedictKing/ccx/desktop/desktopservice'
 
 const agentLabels: Record<AgentPlatform, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
-  opencode: 'OpenCode',
+  opencode: 'OpenCode'
 }
 
 const claudeProviderLabels: Record<AgentProvider | 'custom', string> = {
@@ -38,7 +45,7 @@ const claudeProviderLabels: Record<AgentProvider | 'custom', string> = {
   openai: 'OpenAI',
   xfyun: '讯飞星辰',
   // custom 需要 i18n，延迟到函数内获取
-  custom: 'Custom',
+  custom: 'Custom'
 }
 
 // codexProviderLabels 需要响应式 t()，延迟到 useAgentConfig() 内构建
@@ -67,7 +74,7 @@ function getCodexProviderLabels(): ComputedRef<Record<AgentProvider | 'custom', 
       'opencode-zen': 'OpenCode Zen',
       'opencode-go': 'OpenCode Go',
       xfyun: '讯飞星辰',
-      custom: t('agent.custom'),
+      custom: t('agent.custom')
     }))
   }
   return _codexProviderLabels!
@@ -89,7 +96,7 @@ const agentPlatforms: AgentPlatform[] = ['claude', 'codex', 'opencode']
 const agentStatuses = ref<Record<AgentPlatform, AgentConfigStatus | null>>({
   claude: null,
   codex: null,
-  opencode: null,
+  opencode: null
 })
 const configLoading = ref(false)
 const selectedClaudeProvider = ref<AgentProvider>('ccx')
@@ -112,7 +119,7 @@ const claudeProviderKeys = ref<Record<AgentProvider, string>>({
   'opencode-zen': '',
   'opencode-go': '',
   openai: '',
-  xfyun: '',
+  xfyun: ''
 })
 const savedProviderKeys = ref<Record<string, string>>({})
 const codexOpenAIKey = ref('')
@@ -141,12 +148,44 @@ const migrateResult = ref<MigrateCodexSessionsResult | null>(null)
 const migrateError = ref('')
 
 const isClaudeProvider = (value?: string): value is AgentProvider => {
-  return value === 'ccx' || value === 'deepseek' || value === 'mimo' || value === 'tencent-lkeap' || value === 'kimi' || value === 'glm' || value === 'sensenova' || value === 'minimax' || value === 'dashscope' || value === 'openrouter' || value === 'modelscope' || value === 'opencode-zen' || value === 'opencode-go' || value === 'xfyun' || value === 'volc-ark' || value === 'qianfan'
+  return (
+    value === 'ccx' ||
+    value === 'deepseek' ||
+    value === 'mimo' ||
+    value === 'tencent-lkeap' ||
+    value === 'kimi' ||
+    value === 'glm' ||
+    value === 'sensenova' ||
+    value === 'minimax' ||
+    value === 'dashscope' ||
+    value === 'openrouter' ||
+    value === 'modelscope' ||
+    value === 'opencode-zen' ||
+    value === 'opencode-go' ||
+    value === 'xfyun' ||
+    value === 'volc-ark' ||
+    value === 'qianfan'
+  )
 }
 
 // Codex 支持快捷模式/插件模式切换的第三方 provider
 const isCodexThirdPartyWithMode = (provider?: string) => {
-  return provider === 'deepseek' || provider === 'mimo' || provider === 'kimi' || provider === 'glm' || provider === 'minimax' || provider === 'dashscope' || provider === 'openrouter' || provider === 'modelscope' || provider === 'opencode-zen' || provider === 'opencode-go' || provider === 'xfyun' || provider === 'tencent-lkeap' || provider === 'volc-ark' || provider === 'qianfan'
+  return (
+    provider === 'deepseek' ||
+    provider === 'mimo' ||
+    provider === 'kimi' ||
+    provider === 'glm' ||
+    provider === 'minimax' ||
+    provider === 'dashscope' ||
+    provider === 'openrouter' ||
+    provider === 'modelscope' ||
+    provider === 'opencode-zen' ||
+    provider === 'opencode-go' ||
+    provider === 'xfyun' ||
+    provider === 'tencent-lkeap' ||
+    provider === 'volc-ark' ||
+    provider === 'qianfan'
+  )
 }
 
 const claudeProviderLabel = (value?: string) => {
@@ -301,7 +340,7 @@ const resolveMiMoPlan = (url: string): string => {
     'https://api.xiaomimimo.com/anthropic',
     'https://token-plan-cn.xiaomimimo.com/anthropic',
     'https://token-plan-sgp.xiaomimimo.com/anthropic',
-    'https://token-plan-ams.xiaomimimo.com/anthropic',
+    'https://token-plan-ams.xiaomimimo.com/anthropic'
   ]
   return known.includes(url) ? url : ''
 }
@@ -311,7 +350,7 @@ const resolveMiMoCodexPlan = (url: string): string => {
     'https://api.xiaomimimo.com/v1',
     'https://token-plan-cn.xiaomimimo.com/v1',
     'https://token-plan-sgp.xiaomimimo.com/v1',
-    'https://token-plan-ams.xiaomimimo.com/v1',
+    'https://token-plan-ams.xiaomimimo.com/v1'
   ]
   return known.includes(url) ? url : ''
 }
@@ -319,7 +358,7 @@ const resolveMiMoCodexPlan = (url: string): string => {
 const resolveDashScopePlan = (url: string): string => {
   const known = [
     'https://dashscope.aliyuncs.com/apps/anthropic',
-    'https://coding.dashscope.aliyuncs.com/apps/anthropic',
+    'https://coding.dashscope.aliyuncs.com/apps/anthropic'
   ]
   return known.includes(url) ? url : ''
 }
@@ -331,7 +370,7 @@ const loadAgentStatuses = async () => {
       GetAgentConfigStatus('claude') as Promise<AgentConfigStatus>,
       GetAgentConfigStatus('codex') as Promise<AgentConfigStatus>,
       GetAgentConfigStatus('opencode') as Promise<AgentConfigStatus>,
-      GetSavedProviderKeys(),
+      GetSavedProviderKeys()
     ])
     agentStatuses.value = { claude, codex, opencode }
     savedProviderKeys.value = Object.fromEntries(
@@ -356,7 +395,12 @@ const loadAgentStatuses = async () => {
       selectedMimoCodexPlan.value = resolveMiMoCodexPlan(codex.currentBaseUrl) || 'https://api.xiaomimimo.com/v1'
     }
     // 恢复所有支持 mode 切换的 provider 的 mode 状态
-    if (codex.provider === 'ccx' || codex.provider === 'dashscope' || codex.provider === 'opencode-zen' || codex.provider === 'opencode-go') {
+    if (
+      codex.provider === 'ccx' ||
+      codex.provider === 'dashscope' ||
+      codex.provider === 'opencode-zen' ||
+      codex.provider === 'opencode-go'
+    ) {
       codexMode.value = codex.mode === 'plugin' ? 'plugin' : 'quick'
     }
     if (opencode.provider && opencode.provider !== 'ccx' && opencode.provider !== '') {
@@ -409,9 +453,8 @@ const canApplyAgent = (platform: AgentPlatform) => {
   if (selectedClaudeProvider.value === 'ccx') return true
   const provider = selectedClaudeProvider.value
   const inputKey = claudeProviderKeys.value[provider].trim()
-  const planID = provider === 'mimo' ? selectedMimoPlan.value
-    : provider === 'dashscope' ? selectedDashScopePlan.value
-    : undefined
+  const planID =
+    provider === 'mimo' ? selectedMimoPlan.value : provider === 'dashscope' ? selectedDashScopePlan.value : undefined
   const hasSaved = !!findSavedKey(provider, planID)
   return inputKey !== '' || hasSaved
 }
@@ -424,9 +467,12 @@ const applyAgent = async (platform: AgentPlatform) => {
       request.provider = selectedClaudeProvider.value
       if (selectedClaudeProvider.value !== 'ccx') {
         const inputKey = claudeProviderKeys.value[selectedClaudeProvider.value].trim()
-        const planID = selectedClaudeProvider.value === 'mimo' ? selectedMimoPlan.value
-          : selectedClaudeProvider.value === 'dashscope' ? selectedDashScopePlan.value
-          : undefined
+        const planID =
+          selectedClaudeProvider.value === 'mimo'
+            ? selectedMimoPlan.value
+            : selectedClaudeProvider.value === 'dashscope'
+              ? selectedDashScopePlan.value
+              : undefined
         request.apiKey = inputKey || findSavedKey(selectedClaudeProvider.value, planID)
       }
       if (selectedClaudeProvider.value === 'mimo') {
@@ -513,7 +559,10 @@ const showApplyPreview = async (platform: AgentPlatform) => {
   }
   // 检测模式切换，显示会话迁移警告
   diffWarning.value = undefined
-  if (platform === 'codex' && (selectedCodexProvider.value === 'ccx' || isCodexThirdPartyWithMode(selectedCodexProvider.value))) {
+  if (
+    platform === 'codex' &&
+    (selectedCodexProvider.value === 'ccx' || isCodexThirdPartyWithMode(selectedCodexProvider.value))
+  ) {
     const currentMode = agentStatuses.value.codex?.mode === 'plugin' ? 'plugin' : 'quick'
     if (currentMode !== codexMode.value) {
       diffWarning.value = getT()('agent.sessionMigrationWarning')
@@ -525,7 +574,7 @@ const showApplyPreview = async (platform: AgentPlatform) => {
   diffLoading.value = true
   diffResult.value = null
   try {
-    diffResult.value = await PreviewAgentConfigDiff(request) as ConfigDiffResult
+    diffResult.value = (await PreviewAgentConfigDiff(request)) as ConfigDiffResult
   } catch {
     diffResult.value = null
   } finally {
@@ -545,7 +594,7 @@ const showRestorePreview = async (platform: AgentPlatform) => {
   diffLoading.value = true
   diffResult.value = null
   try {
-    diffResult.value = await PreviewRestoreConfigDiff(platform) as ConfigDiffResult
+    diffResult.value = (await PreviewRestoreConfigDiff(platform)) as ConfigDiffResult
   } catch {
     diffResult.value = null
   } finally {
@@ -583,10 +632,10 @@ const confirmMigrate = async () => {
   migrateError.value = ''
   migrateResult.value = null
   try {
-    migrateResult.value = await MigrateCodexSessions({
+    migrateResult.value = (await MigrateCodexSessions({
       provider: selectedCodexProvider.value,
-      mode: codexMode.value,
-    }) as MigrateCodexSessionsResult
+      mode: codexMode.value
+    })) as MigrateCodexSessionsResult
   } catch (error) {
     migrateError.value = error instanceof Error ? error.message : String(error)
   } finally {
@@ -663,6 +712,6 @@ export function useAgentConfig() {
     codexSessionTargetProvider,
     showMigrateDialog,
     confirmMigrate,
-    closeMigrateDialog,
+    closeMigrateDialog
   }
 }

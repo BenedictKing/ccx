@@ -44,7 +44,7 @@ tasks:
       GOOS: linux
       CGO_ENABLED: 1
       GOARCH: '{{.ARCH | default ARCH}}'
-      PRODUCTION: "false"
+      PRODUCTION: 'false'
 
   package:
     summary: Packages a production build of the application for Linux
@@ -53,7 +53,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
     cmds:
       - task: create:appimage
         vars:
@@ -80,7 +80,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
           BUILD_VERSION:
             ref: .BUILD_VERSION
           BUILD_TIME:
@@ -123,7 +123,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
     cmds:
       - task: generate:dotdesktop
       - task: generate:deb
@@ -135,7 +135,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
     cmds:
       - task: generate:dotdesktop
       - task: generate:rpm
@@ -147,7 +147,7 @@ tasks:
         vars:
           ARCH:
             ref: .ARCH
-          PRODUCTION: "true"
+          PRODUCTION: 'true'
     cmds:
       - task: generate:dotdesktop
       - task: generate:aur
