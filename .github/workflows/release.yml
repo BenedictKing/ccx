@@ -314,69 +314,6 @@ jobs:
             desktop/bin/CCX-Desktop-*-darwin-${{ matrix.arch }}.zip.sha256
           retention-days: 1
 
-  finalize-macos:
-    runs-on: ubuntu-latest
-    needs: [build-macos-backend, notarize-macos-desktop]
-    steps:
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v4.0.0
-
-      - name: Download macOS backend artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-backend
-          path: backend-go
-
-      - name: Download notarized Desktop arm64 artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-desktop-arm64-notarized
-          path: desktop/bin
-
-      - name: Download notarized Desktop amd64 artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: macos-desktop-amd64-notarized
-          path: desktop/bin
-
-      - name: Generate macOS checksums
-        run: |
-          {
-            shasum -a 256 backend-go/ccx-darwin-arm64 backend-go/ccx-darwin-amd64 \
-              | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            for f in desktop/bin/CCX-Desktop-*-darwin-*.dmg desktop/bin/CCX-Desktop-*-darwin-*.zip; do
-              shasum -a 256 "$f" | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            done
-          } > checksums-macos.txt
-
-      - name: Sign macOS checksums
-        run: cosign sign-blob checksums-macos.txt --bundle checksums-macos.txt.sigstore.json --yes
-        env:
-          COSIGN_YES: "true"
-
-      - name: Upload macOS Assets
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: |
-            backend-go/ccx-darwin-arm64
-            backend-go/ccx-darwin-amd64
-            backend-go/ccx-darwin-arm64.sha256
-            backend-go/ccx-darwin-amd64.sha256
-            desktop/bin/CCX-Desktop-*-darwin-arm64.dmg
-            desktop/bin/CCX-Desktop-*-darwin-amd64.dmg
-            desktop/bin/CCX-Desktop-*-darwin-arm64.zip
-            desktop/bin/CCX-Desktop-*-darwin-amd64.zip
-            desktop/bin/CCX-Desktop-*-darwin-arm64.dmg.sha256
-            desktop/bin/CCX-Desktop-*-darwin-amd64.dmg.sha256
-            desktop/bin/CCX-Desktop-*-darwin-arm64.zip.sha256
-            desktop/bin/CCX-Desktop-*-darwin-amd64.zip.sha256
-            checksums-macos.txt
-            checksums-macos.txt.sigstore.json
-          draft: true
-          generate_release_notes: true
-          token: ${{ secrets.GITHUB_TOKEN }}
-
   build-windows:
     runs-on: windows-latest
     defaults:
@@ -423,9 +360,6 @@ jobs:
         with:
           go-version-file: backend-go/go.mod
           cache-dependency-path: backend-go/go.sum
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v4.0.0
 
       - name: Verify SignPath configuration
         env:
@@ -715,26 +649,14 @@ jobs:
           sha256sum "release-staging/CCX-Desktop-${VERSION}-windows-arm64-store.msix" | awk '{print $1}' > "release-staging/CCX-Desktop-${VERSION}-windows-arm64-store.msix.sha256"
         working-directory: ./desktop
 
-      - name: Generate Windows checksums
-        run: |
-          {
-            sha256sum backend-go/ccx-windows-amd64.exe backend-go/ccx-windows-arm64.exe \
-              | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            for f in desktop/release-staging/CCX-Desktop-*-windows-*-setup.exe desktop/release-staging/CCX-Desktop-*-windows-*-store.msix; do
-              sha256sum "$f" | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            done
-          } > checksums-windows.txt
-
-      - name: Sign Windows checksums
-        run: cosign sign-blob checksums-windows.txt --bundle checksums-windows.txt.sigstore.json --yes
-        env:
-          COSIGN_YES: "true"
-
-      - name: Upload Windows Assets
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Stage Windows assets
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: release-windows
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+          path: |
             backend-go/ccx-windows-amd64.exe
             backend-go/ccx-windows-arm64.exe
             backend-go/ccx-windows-amd64.exe.sha256
@@ -747,11 +669,6 @@ jobs:
             desktop/release-staging/CCX-Desktop-*-windows-arm64-store.msix
             desktop/release-staging/CCX-Desktop-*-windows-amd64-store.msix.sha256
             desktop/release-staging/CCX-Desktop-*-windows-arm64-store.msix.sha256
-            checksums-windows.txt
-            checksums-windows.txt.sigstore.json
-          draft: true
-          generate_release_notes: true
-          token: ${{ secrets.GITHUB_TOKEN }}
 
   build-linux:
     runs-on: ubuntu-24.04
@@ -791,9 +708,6 @@ jobs:
         with:
           go-version-file: backend-go/go.mod
           cache-dependency-path: backend-go/go.sum
-
-      - name: Install cosign
-        uses: sigstore/cosign-installer@v4.0.0
 
       - name: Build Backend for amd64
         run: |
@@ -845,37 +759,20 @@ jobs:
           sha256sum "bin/CCX-Desktop-${VERSION}-linux-amd64.AppImage" | awk '{print $1}' > "bin/CCX-Desktop-${VERSION}-linux-amd64.AppImage.sha256"
         working-directory: ./desktop
 
-      - name: Generate Linux checksums
-        run: |
-          {
-            sha256sum backend-go/ccx-linux-amd64 backend-go/ccx-linux-arm64 \
-              | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            for f in desktop/bin/CCX-Desktop-*-linux-*.AppImage; do
-              sha256sum "$f" | awk '{split($2,a,"/"); $2=a[length(a)]; print}'
-            done
-          } > checksums-linux.txt
-
-      - name: Sign Linux checksums
-        run: cosign sign-blob checksums-linux.txt --bundle checksums-linux.txt.sigstore.json --yes
-        env:
-          COSIGN_YES: "true"
-
-      - name: Upload Linux Assets
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Stage Linux assets
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: release-linux
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+          path: |
             backend-go/ccx-linux-amd64
             backend-go/ccx-linux-arm64
             backend-go/ccx-linux-amd64.sha256
             backend-go/ccx-linux-arm64.sha256
             desktop/bin/CCX-Desktop-*-linux-amd64.AppImage
             desktop/bin/CCX-Desktop-*-linux-amd64.AppImage.sha256
-            checksums-linux.txt
-            checksums-linux.txt.sigstore.json
-          draft: true
-          generate_release_notes: true
-          token: ${{ secrets.GITHUB_TOKEN }}
 
   build-linux-arm64-desktop:
     runs-on: ubuntu-24.04-arm
@@ -955,25 +852,57 @@ jobs:
           sha256sum "bin/CCX-Desktop-${VERSION}-linux-arm64.AppImage" | awk '{print $1}' > "bin/CCX-Desktop-${VERSION}-linux-arm64.AppImage.sha256"
         working-directory: ./desktop
 
-      - name: Generate Linux arm64 checksums
-        run: |
-          cd desktop/bin
-          sha256sum CCX-Desktop-*-linux-arm64.AppImage > checksums-linux-arm64.txt
-
-      - name: Upload Linux arm64 Assets
-        uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Stage Linux arm64 assets
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: release-linux-arm64
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+          path: |
             desktop/bin/CCX-Desktop-*-linux-arm64.AppImage
             desktop/bin/CCX-Desktop-*-linux-arm64.AppImage.sha256
-          draft: true
-          generate_release_notes: true
-          token: ${{ secrets.GITHUB_TOKEN }}
 
   finalize:
     runs-on: ubuntu-latest
-    needs: [finalize-macos, build-windows, build-linux, build-linux-arm64-desktop]
+    needs: [build-macos-backend, notarize-macos-desktop, build-windows, build-linux, build-linux-arm64-desktop]
     steps:
-      - name: Notify release ready
-        run: echo "All builds complete. Draft release is ready for review."
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-backend
+          path: release-stage/macos-backend
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-desktop-*-notarized
+          path: release-stage
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-stage
+
+      - name: Verify assets and generate release checksums
+        run: python3 .github/scripts/release-checksums.py "$GITHUB_REF_NAME"
+
+      - uses: sigstore/cosign-installer@v4.0.0
+
+      - name: Sign platform and combined checksums
+        working-directory: release-assets
+        run: |
+          for manifest in checksums-macos.txt checksums-windows.txt checksums-linux.txt checksums.txt; do
+            cosign sign-blob "$manifest" --bundle "$manifest.sigstore.json" --yes
+            test -s "$manifest.sigstore.json"
+          done
+
+      - name: Upload complete draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          token: ${{ secrets.GITHUB_TOKEN }}

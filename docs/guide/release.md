@@ -131,10 +131,11 @@ git push origin vX.Y.Z
 
 推送 tag 后 CI 会自动完成以下步骤：
 
-1. 三个平台（macOS / Windows / Linux）分别构建产物；Windows GitHub 安装包产物先经 SignPath 签名
-2. 生成平台级 checksums 并用 Sigstore 签名
-3. `finalize` job 合并三个平台的 checksums 为 `checksums.txt`，再次签名
-4. 所有签名文件随 Release 一起发布
+1. 各平台将本次构建的文件及 `.sha256` 暂存为 Actions 产物。macOS 安装包先公证，Windows GitHub 安装包先经 SignPath 签名。
+2. `finalize` 检查 tag 和 `VERSION` 一致，并核对 macOS 6 件、Windows 6 件、Linux 4 件及其摘要。Linux 包括 amd64 和 arm64 的后端与 AppImage。
+3. 生成三份平台清单和 `checksums.txt`，分别用 Sigstore 签名。所有步骤成功后一次性上传至草稿，带预发布后缀的 tag 标记为预发布。
+
+推送候选版前，请 Apple Developer 账号持有人先确认团队协议有效。公证若返回 `A required agreement is missing or has expired`，先在账号侧处理协议，再重跑公证和后续任务。正式版还需确认生产 SignPath 策略并切换工作流，不能用测试证书作为正式签名验收依据。
 
 发布后请确认 Release assets 中存在以下签名文件：
 

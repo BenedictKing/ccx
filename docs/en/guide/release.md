@@ -131,10 +131,11 @@ Releases use two signing layers:
 
 After pushing the tag, CI automatically:
 
-1. Builds artifacts on all three platforms (macOS / Windows / Linux); Windows GitHub installer artifacts are signed by SignPath first
-2. Generates per-platform checksums and signs them with Sigstore
-3. The `finalize` job merges all per-platform checksums into `checksums.txt` and signs the consolidated manifest
-4. All signature files are published alongside the release
+1. Each platform stages its files and `.sha256` sidecars as workflow artifacts after macOS notarization or Windows SignPath signing where applicable.
+2. `finalize` checks the tag against `VERSION` and verifies the 6 macOS, 6 Windows and 4 Linux files against their sidecars. Linux includes the backend and AppImage for both amd64 and arm64.
+3. It signs the three platform manifests and `checksums.txt` with Sigstore before uploading the complete set to a draft. Tags with a prerelease suffix are marked as prereleases.
+
+Before pushing a candidate, have the Apple Developer account holder confirm the team agreements are current. If notarization reports `A required agreement is missing or has expired`, resolve the agreement before rerunning notarization and downstream jobs. For a stable release, confirm and switch to the production SignPath policy. A test certificate is insufficient.
 
 After publishing, verify these signature assets exist in the Release:
 

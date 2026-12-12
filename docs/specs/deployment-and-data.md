@@ -8,6 +8,7 @@
 CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，可运行在二进制、Docker、Desktop 托管或系统服务环境。本文定义运行时路径、环境配置、认证、数据文件、升级和回滚边界。
 
 - 根目录 `VERSION` 是发布版本唯一来源，构建时注入版本、时间和 Git commit；`/health` 用于核对实际实例。
+- GitHub Release 草稿按本次工作流的产物生成 SHA256 清单。macOS、Windows 各 6 件，Linux 包括 amd64、arm64 各自的后端和 AppImage。三份平台清单与总清单 `checksums.txt` 各附一份 Sigstore bundle。缺件、重名、非本版本文件或签名失败均阻止工作流成功。
 - 环境变量控制进程级行为，`config.json` 控制渠道和运行策略；热重载不能替代 `.env` 修改后的重启。
 - 配置、站点账号、SQLite、会话和备份各有明确位置、权限和保留规则，不能用一个“数据目录已备份”概括全部状态。
 - 部署或验证不得假定示例端口，不得停止未授权实例；先核对进程 cwd、环境、实际监听和版本。
@@ -122,6 +123,8 @@ CCX 以单个 Go 进程承载嵌入 Web UI、管理 API 和六类代理 API，�
 部署验收在临时目录和隔离端口执行，使用配置/数据库快照副本；不停止用户实例，不调用生产站点，不修改真实 Agent 配置。
 
 ## 7. 实现与测试索引
+
+- 发布清单：`.github/workflows/release.yml`、`.github/scripts/release-checksums.py`；本地校验文件集合与清单格式，签名、公证和草稿附件由 tag 工作流验收。
 
 - 符号链接监听降级、ACL 保留与配置回滚分别见 `config/config_file_unix_test.go`、`config/config_file_darwin_test.go` 和 `config/config_reload_atomic_test.go`。Responses 上游拨号和握手中的关闭见 `handlers/responses/websocket_lifecycle_test.go`。
 
