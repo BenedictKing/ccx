@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', {
     isAutoAuthenticating: true,
     isInitialized: false,
     authLoading: false,
-    authKeyInput: '',
+    authKeyInput: ''
   }),
 
   getters: {
@@ -45,7 +45,7 @@ export const useAuthStore = defineStore('auth', {
     isAuthLocked: (state): boolean => {
       if (!state.authLockoutTime) return false
       return Date.now() < state.authLockoutTime
-    },
+    }
   },
 
   actions: {
@@ -127,7 +127,7 @@ export const useAuthStore = defineStore('auth', {
 
     setAuthKeyInput(value: string) {
       this.authKeyInput = value
-    },
+    }
   },
 
   // 持久化配置
@@ -135,6 +135,6 @@ export const useAuthStore = defineStore('auth', {
     key: 'ccx-auth',
     storage: authStorage,
     // 仅持久化必要字段，排除瞬态 UI 状态和敏感输入
-    pick: ['apiKey', 'authAttempts', 'authLockoutTime'],
-  },
+    pick: ['apiKey', 'authAttempts', 'authLockoutTime']
+  }
 })

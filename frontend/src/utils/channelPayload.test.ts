@@ -19,7 +19,10 @@ describe('buildChannelPayload', () => {
       apiKeys: ['sk-1', '  ', 'sk-2'],
       groupMultiplier: 0,
       rechargeRate: 1.2,
-      apiKeyConfigs: [{ key: 'sk-1', quotaGroup: 'shared' }, { key: 'sk-2', weight: 2 }],
+      apiKeyConfigs: [
+        { key: 'sk-1', quotaGroup: 'shared' },
+        { key: 'sk-2', weight: 2 }
+      ],
       modelMapping: { 'gpt-5': 'gpt-5.4' },
       reasoningMapping: { 'gpt-5': 'max' },
       reasoningParamStyle: 'reasoning_effort',
@@ -54,7 +57,7 @@ describe('buildChannelPayload', () => {
     expect(result.rechargeRate).toBe(1.2)
     expect(result.apiKeyConfigs).toEqual([
       { key: 'sk-1', name: undefined, quotaGroup: 'shared', models: undefined },
-      { key: 'sk-2', weight: 2, name: undefined, quotaGroup: undefined, models: undefined },
+      { key: 'sk-2', weight: 2, name: undefined, quotaGroup: undefined, models: undefined }
     ])
     expect(result.modelMapping).toEqual({ 'gpt-5': 'gpt-5.4' })
     expect(result.reasoningMapping).toEqual({ 'gpt-5': 'max' })
@@ -395,10 +398,7 @@ describe('buildChannelPayload', () => {
     } satisfies Parameters<typeof buildChannelPayload>[0]
 
     const responsesResult = buildChannelPayload(form, { channelType: 'responses' })
-    const messagesResult = buildChannelPayload(
-      { ...form, serviceType: 'claude' },
-      { channelType: 'messages' }
-    )
+    const messagesResult = buildChannelPayload({ ...form, serviceType: 'claude' }, { channelType: 'messages' })
 
     expect(responsesResult.normalizeMetadataUserId).toBe(false)
     expect(messagesResult.normalizeMetadataUserId).toBe(true)
@@ -702,8 +702,8 @@ describe('buildChannelPayload', () => {
       apiKeys: ['sk-1'],
       // v-combobox 选中下拉后可能产生对象值
       modelMapping: {
-        'fable': 'claude-3-5-sonnet',
-        'haiku': { title: 'claude-3-5-haiku', value: 'claude-3-5-haiku' }
+        fable: 'claude-3-5-sonnet',
+        haiku: { title: 'claude-3-5-haiku', value: 'claude-3-5-haiku' }
       },
       reasoningMapping: {},
       reasoningParamStyle: 'reasoning',
@@ -727,8 +727,8 @@ describe('buildChannelPayload', () => {
 
     // 确保所有 modelMapping 值都是字符串
     expect(result.modelMapping).toEqual({
-      'fable': 'claude-3-5-sonnet',
-      'haiku': 'claude-3-5-haiku'
+      fable: 'claude-3-5-sonnet',
+      haiku: 'claude-3-5-haiku'
     })
     expect(result.modelMapping).toBeDefined()
     expect(typeof result.modelMapping!.fable).toBe('string')
@@ -736,221 +736,263 @@ describe('buildChannelPayload', () => {
   })
 
   it('应为 Vectors 渠道序列化 embeddingCapabilities', () => {
-    const result = buildChannelPayload({
-      name: 'vectors-channel',
-      serviceType: 'openai',
-      baseUrl: 'https://api.example.com/v1',
-      baseUrls: [],
-      website: '',
-      insecureSkipVerify: false,
-      lowQuality: false,
-      injectDummyThoughtSignature: false,
-      stripThoughtSignature: false,
-      passbackReasoningContent: false,
-      passbackThinkingBlocks: false,
-      description: '',
-      apiKeys: ['sk-1'],
-      modelMapping: { 'embed-public': 'embedding-model-a' },
-      embeddingCapabilityRows: [
-        {
-          id: 1,
-          model: 'embedding-model-a',
-          embeddingSpaceId: 'shared-space',
-          dimensions: 1536,
-          supportedDimensionsText: '1024, 1536, 1024',
-          normalized: 'false',
-        },
-      ],
-      reasoningMapping: {},
-      reasoningParamStyle: 'reasoning',
-      textVerbosity: '',
-      fastMode: false,
-      customHeaders: {},
-      proxyUrl: '',
-      routePrefix: '',
-      supportedModels: ['embed-public'],
-      autoBlacklistBalance: true,
-      normalizeMetadataUserId: true,
-      stripEmptyTextBlocks: false,
-      normalizeSystemRoleToTopLevel: false,
-      codexNativeToolPassthrough: false,
-      codexToolCompat: false,
-      stripImageGenerationTool: false,
-      noVision: false,
-      noVisionModels: [],
-      visionFallbackModel: ''
-    }, { channelType: 'vectors' })
+    const result = buildChannelPayload(
+      {
+        name: 'vectors-channel',
+        serviceType: 'openai',
+        baseUrl: 'https://api.example.com/v1',
+        baseUrls: [],
+        website: '',
+        insecureSkipVerify: false,
+        lowQuality: false,
+        injectDummyThoughtSignature: false,
+        stripThoughtSignature: false,
+        passbackReasoningContent: false,
+        passbackThinkingBlocks: false,
+        description: '',
+        apiKeys: ['sk-1'],
+        modelMapping: { 'embed-public': 'embedding-model-a' },
+        embeddingCapabilityRows: [
+          {
+            id: 1,
+            model: 'embedding-model-a',
+            embeddingSpaceId: 'shared-space',
+            dimensions: 1536,
+            supportedDimensionsText: '1024, 1536, 1024',
+            normalized: 'false'
+          }
+        ],
+        reasoningMapping: {},
+        reasoningParamStyle: 'reasoning',
+        textVerbosity: '',
+        fastMode: false,
+        customHeaders: {},
+        proxyUrl: '',
+        routePrefix: '',
+        supportedModels: ['embed-public'],
+        autoBlacklistBalance: true,
+        normalizeMetadataUserId: true,
+        stripEmptyTextBlocks: false,
+        normalizeSystemRoleToTopLevel: false,
+        codexNativeToolPassthrough: false,
+        codexToolCompat: false,
+        stripImageGenerationTool: false,
+        noVision: false,
+        noVisionModels: [],
+        visionFallbackModel: ''
+      },
+      { channelType: 'vectors' }
+    )
 
     expect(result.embeddingCapabilities).toEqual({
       'embedding-model-a': {
         embeddingSpaceId: 'shared-space',
         dimensions: 1536,
         supportedDimensions: [1024, 1536],
-        normalized: false,
-      },
+        normalized: false
+      }
     })
   })
 
   it('非 Vectors 渠道不应写出 embeddingCapabilities', () => {
-    const result = buildChannelPayload({
-      name: 'chat-channel',
-      serviceType: 'openai',
-      baseUrl: 'https://api.example.com/v1',
-      baseUrls: [],
-      website: '',
-      insecureSkipVerify: false,
-      lowQuality: false,
-      injectDummyThoughtSignature: false,
-      stripThoughtSignature: false,
-      passbackReasoningContent: false,
-      passbackThinkingBlocks: false,
-      description: '',
-      apiKeys: ['sk-1'],
-      modelMapping: {},
-      embeddingCapabilityRows: [
-        {
-          id: 1,
-          model: 'embedding-model-a',
-          embeddingSpaceId: 'shared-space',
-          dimensions: 1536,
-          supportedDimensionsText: '',
-          normalized: 'true',
-        },
-      ],
-      reasoningMapping: {},
-      reasoningParamStyle: 'reasoning',
-      textVerbosity: '',
-      fastMode: false,
-      customHeaders: {},
-      proxyUrl: '',
-      routePrefix: '',
-      supportedModels: [],
-      autoBlacklistBalance: true,
-      normalizeMetadataUserId: true,
-      stripEmptyTextBlocks: false,
-      normalizeSystemRoleToTopLevel: false,
-      codexNativeToolPassthrough: false,
-      codexToolCompat: false,
-      stripImageGenerationTool: false,
-      noVision: false,
-      noVisionModels: [],
-      visionFallbackModel: ''
-    }, { channelType: 'chat' })
+    const result = buildChannelPayload(
+      {
+        name: 'chat-channel',
+        serviceType: 'openai',
+        baseUrl: 'https://api.example.com/v1',
+        baseUrls: [],
+        website: '',
+        insecureSkipVerify: false,
+        lowQuality: false,
+        injectDummyThoughtSignature: false,
+        stripThoughtSignature: false,
+        passbackReasoningContent: false,
+        passbackThinkingBlocks: false,
+        description: '',
+        apiKeys: ['sk-1'],
+        modelMapping: {},
+        embeddingCapabilityRows: [
+          {
+            id: 1,
+            model: 'embedding-model-a',
+            embeddingSpaceId: 'shared-space',
+            dimensions: 1536,
+            supportedDimensionsText: '',
+            normalized: 'true'
+          }
+        ],
+        reasoningMapping: {},
+        reasoningParamStyle: 'reasoning',
+        textVerbosity: '',
+        fastMode: false,
+        customHeaders: {},
+        proxyUrl: '',
+        routePrefix: '',
+        supportedModels: [],
+        autoBlacklistBalance: true,
+        normalizeMetadataUserId: true,
+        stripEmptyTextBlocks: false,
+        normalizeSystemRoleToTopLevel: false,
+        codexNativeToolPassthrough: false,
+        codexToolCompat: false,
+        stripImageGenerationTool: false,
+        noVision: false,
+        noVisionModels: [],
+        visionFallbackModel: ''
+      },
+      { channelType: 'chat' }
+    )
 
     expect(result.embeddingCapabilities).toBeUndefined()
   })
 
   it('应跳过只有模型名的空白 Embedding 兼容性行', () => {
-    const result = buildChannelPayload({
-      name: 'vectors-channel',
-      serviceType: 'openai',
-      baseUrl: 'https://api.example.com/v1',
-      baseUrls: [],
-      website: '',
-      insecureSkipVerify: false,
-      lowQuality: false,
-      injectDummyThoughtSignature: false,
-      stripThoughtSignature: false,
-      passbackReasoningContent: false,
-      passbackThinkingBlocks: false,
-      description: '',
-      apiKeys: ['sk-1'],
-      modelMapping: { 'embed-public': 'embedding-model-a' },
-      embeddingCapabilityRows: [
+    const result = buildChannelPayload(
+      {
+        name: 'vectors-channel',
+        serviceType: 'openai',
+        baseUrl: 'https://api.example.com/v1',
+        baseUrls: [],
+        website: '',
+        insecureSkipVerify: false,
+        lowQuality: false,
+        injectDummyThoughtSignature: false,
+        stripThoughtSignature: false,
+        passbackReasoningContent: false,
+        passbackThinkingBlocks: false,
+        description: '',
+        apiKeys: ['sk-1'],
+        modelMapping: { 'embed-public': 'embedding-model-a' },
+        embeddingCapabilityRows: [
+          {
+            id: 1,
+            model: 'embedding-model-a',
+            embeddingSpaceId: '',
+            dimensions: null,
+            supportedDimensionsText: '',
+            normalized: ''
+          }
+        ],
+        reasoningMapping: {},
+        reasoningParamStyle: 'reasoning',
+        textVerbosity: '',
+        fastMode: false,
+        customHeaders: {},
+        proxyUrl: '',
+        routePrefix: '',
+        supportedModels: ['embed-public'],
+        autoBlacklistBalance: true,
+        normalizeMetadataUserId: true,
+        stripEmptyTextBlocks: false,
+        normalizeSystemRoleToTopLevel: false,
+        codexNativeToolPassthrough: false,
+        codexToolCompat: false,
+        stripImageGenerationTool: false,
+        noVision: false,
+        noVisionModels: [],
+        visionFallbackModel: ''
+      },
+      { channelType: 'vectors' }
+    )
+
+    expect(result.embeddingCapabilities).toEqual({})
+  })
+
+  it('应保留仅填写 normalized=false 的 Embedding 兼容性行', () => {
+    expect(
+      embeddingCapabilityRowsToRecord([
         {
           id: 1,
           model: 'embedding-model-a',
           embeddingSpaceId: '',
           dimensions: null,
           supportedDimensionsText: '',
-          normalized: '',
-        },
-      ],
-      reasoningMapping: {},
-      reasoningParamStyle: 'reasoning',
-      textVerbosity: '',
-      fastMode: false,
-      customHeaders: {},
-      proxyUrl: '',
-      routePrefix: '',
-      supportedModels: ['embed-public'],
-      autoBlacklistBalance: true,
-      normalizeMetadataUserId: true,
-      stripEmptyTextBlocks: false,
-      normalizeSystemRoleToTopLevel: false,
-      codexNativeToolPassthrough: false,
-      codexToolCompat: false,
-      stripImageGenerationTool: false,
-      noVision: false,
-      noVisionModels: [],
-      visionFallbackModel: ''
-    }, { channelType: 'vectors' })
-
-    expect(result.embeddingCapabilities).toEqual({})
-  })
-
-  it('应保留仅填写 normalized=false 的 Embedding 兼容性行', () => {
-    expect(embeddingCapabilityRowsToRecord([
-      {
-        id: 1,
-        model: 'embedding-model-a',
-        embeddingSpaceId: '',
-        dimensions: null,
-        supportedDimensionsText: '',
-        normalized: 'false',
-      },
-    ])).toEqual({
+          normalized: 'false'
+        }
+      ])
+    ).toEqual({
       'embedding-model-a': {
-        normalized: false,
-      },
+        normalized: false
+      }
     })
   })
 
   it('应拒绝非法 Embedding 兼容性行', () => {
-    expect(embeddingCapabilityRowsToRecord([
-      {
-        id: 1,
-        model: 'embedding-model-a',
-        embeddingSpaceId: '',
-        dimensions: 0,
-        supportedDimensionsText: '',
-        normalized: '',
-      },
-    ])).toBeNull()
+    expect(
+      embeddingCapabilityRowsToRecord([
+        {
+          id: 1,
+          model: 'embedding-model-a',
+          embeddingSpaceId: '',
+          dimensions: 0,
+          supportedDimensionsText: '',
+          normalized: ''
+        }
+      ])
+    ).toBeNull()
 
-    expect(embeddingCapabilityRowsToRecord([
-      {
-        id: 2,
-        model: '',
-        embeddingSpaceId: 'space',
-        dimensions: null,
-        supportedDimensionsText: '',
-        normalized: '',
-      },
-    ])).toBeNull()
+    expect(
+      embeddingCapabilityRowsToRecord([
+        {
+          id: 2,
+          model: '',
+          embeddingSpaceId: 'space',
+          dimensions: null,
+          supportedDimensionsText: '',
+          normalized: ''
+        }
+      ])
+    ).toBeNull()
   })
 })
 
 describe('buildChannelPayload 编辑提交语义（默认能力与 Key 基线）', () => {
   const form = (overrides: Partial<ChannelFormLike> = {}): ChannelFormLike => ({
-    name: 'edit', serviceType: 'openai', baseUrl: 'https://example.test', baseUrls: [], website: '',
-    insecureSkipVerify: false, lowQuality: false, injectDummyThoughtSignature: false,
-    stripThoughtSignature: false, passbackReasoningContent: false, passbackThinkingBlocks: false,
-    description: '', apiKeys: ['a', 'b'], modelMapping: {}, reasoningMapping: {},
-    reasoningParamStyle: 'reasoning', textVerbosity: '', fastMode: false, customHeaders: {},
-    proxyUrl: '', routePrefix: '', supportedModels: [], autoBlacklistBalance: true,
-    normalizeMetadataUserId: false, stripEmptyTextBlocks: false, normalizeSystemRoleToTopLevel: false,
-    codexNativeToolPassthrough: false, codexToolCompat: false, noVision: false, noVisionModels: [],
-    visionFallbackModel: '', ...overrides,
+    name: 'edit',
+    serviceType: 'openai',
+    baseUrl: 'https://example.test',
+    baseUrls: [],
+    website: '',
+    insecureSkipVerify: false,
+    lowQuality: false,
+    injectDummyThoughtSignature: false,
+    stripThoughtSignature: false,
+    passbackReasoningContent: false,
+    passbackThinkingBlocks: false,
+    description: '',
+    apiKeys: ['a', 'b'],
+    modelMapping: {},
+    reasoningMapping: {},
+    reasoningParamStyle: 'reasoning',
+    textVerbosity: '',
+    fastMode: false,
+    customHeaders: {},
+    proxyUrl: '',
+    routePrefix: '',
+    supportedModels: [],
+    autoBlacklistBalance: true,
+    normalizeMetadataUserId: false,
+    stripEmptyTextBlocks: false,
+    normalizeSystemRoleToTopLevel: false,
+    codexNativeToolPassthrough: false,
+    codexToolCompat: false,
+    noVision: false,
+    noVisionModels: [],
+    visionFallbackModel: '',
+    ...overrides
   })
   const original = {
     apiKeys: ['a', 'b'],
     defaultCapability: { contextWindowTokens: 200000, maxOutputTokens: 8192 },
-    allowUnknownContext: true,
+    allowUnknownContext: true
   }
-  const loaded = (overrides: Partial<ChannelFormLike> = {}) => form({
-    defaultContextWindowTokens: 200000, defaultMaxOutputTokens: 8192, allowUnknownContext: true, ...overrides,
-  })
+  const loaded = (overrides: Partial<ChannelFormLike> = {}) =>
+    form({
+      defaultContextWindowTokens: 200000,
+      defaultMaxOutputTokens: 8192,
+      allowUnknownContext: true,
+      ...overrides
+    })
 
   it('新建渠道仍写表单默认能力空对象与未知上下文开关', () => {
     const payload = buildChannelPayload(form(), { channelType: 'messages' })
@@ -977,7 +1019,7 @@ describe('buildChannelPayload 编辑提交语义（默认能力与 Key 基线）
 
   it('原渠道未设置默认能力时，空表单同样视为未改动', () => {
     const payload = buildChannelPayload(form({ allowUnknownContext: false }), {
-      original: { apiKeys: ['a'], allowUnknownContext: undefined },
+      original: { apiKeys: ['a'], allowUnknownContext: undefined }
     })
     expect('defaultCapability' in payload).toBe(false)
     expect('allowUnknownContext' in payload).toBe(false)

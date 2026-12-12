@@ -19,7 +19,7 @@ export function useChannelEditorHeaderState(theme: ThemeLike) {
   const avatarColor = computed(() => 'primary')
 
   const headerIconStyle = computed(() => ({
-    color: 'rgb(var(--v-theme-on-primary))',
+    color: 'rgb(var(--v-theme-on-primary))'
   }))
 
   const subtitleClasses = computed(() => {
@@ -31,6 +31,6 @@ export function useChannelEditorHeaderState(theme: ThemeLike) {
     headerClasses,
     avatarColor,
     headerIconStyle,
-    subtitleClasses,
+    subtitleClasses
   }
 }

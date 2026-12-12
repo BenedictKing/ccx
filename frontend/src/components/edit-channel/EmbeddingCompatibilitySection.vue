@@ -14,7 +14,9 @@
         </div>
 
         <div v-if="mappedTargetModels.length" class="d-flex align-center flex-wrap ga-2 mb-3">
-          <span class="text-caption text-medium-emphasis">{{ t('addChannel.embeddingCompatibilityRedirectTargets') }}</span>
+          <span class="text-caption text-medium-emphasis">{{
+            t('addChannel.embeddingCompatibilityRedirectTargets')
+          }}</span>
           <v-chip
             v-for="model in mappedTargetModels"
             :key="model"
@@ -36,11 +38,7 @@
               </v-chip>
             </div>
 
-            <div
-              v-for="(row, index) in rows"
-              :key="row.id"
-              class="compatibility-card rounded-lg overflow-hidden"
-            >
+            <div v-for="(row, index) in rows" :key="row.id" class="compatibility-card rounded-lg overflow-hidden">
               <div class="compatibility-card-header d-flex align-center justify-space-between ga-3 px-3 py-2">
                 <div class="d-flex align-center ga-2 min-width-0">
                   <div class="model-avatar flex-shrink-0">{{ modelInitial(row.model) }}</div>
@@ -50,14 +48,7 @@
                 </div>
                 <v-tooltip :text="t('app.actions.delete')" location="top" :open-delay="150">
                   <template #activator="{ props: tip }">
-                    <v-btn
-                      v-bind="tip"
-                      size="small"
-                      color="error"
-                      icon
-                      variant="text"
-                      @click="removeRow(index)"
-                    >
+                    <v-btn v-bind="tip" size="small" color="error" icon variant="text" @click="removeRow(index)">
                       <v-icon size="16">mdi-close</v-icon>
                     </v-btn>
                   </template>
@@ -117,7 +108,9 @@
                       variant="outlined"
                       density="compact"
                       hide-details
-                      @update:model-value="updateRow(index, { normalized: $event as EmbeddingCapabilityRow['normalized'] })"
+                      @update:model-value="
+                        updateRow(index, { normalized: $event as EmbeddingCapabilityRow['normalized'] })
+                      "
                       @update:menu="$emit('menu-update', $event)"
                     />
                   </v-col>
@@ -188,7 +181,7 @@ import { useI18n } from '../../i18n'
 import {
   createEmbeddingCapabilityRow,
   normalizeSelectableString,
-  type EmbeddingCapabilityRow,
+  type EmbeddingCapabilityRow
 } from '../../utils/channelPayload'
 
 type ModelOptionValue = string | { title: string; value: string } | null
@@ -214,7 +207,7 @@ const newModelName = computed(() => normalizeSelectableString(newModel.value).tr
 const normalizedOptions = computed(() => [
   { title: t('addChannel.embeddingNormalizedUnknown'), value: '' },
   { title: t('addChannel.embeddingNormalizedTrue'), value: 'true' },
-  { title: t('addChannel.embeddingNormalizedFalse'), value: 'false' },
+  { title: t('addChannel.embeddingNormalizedFalse'), value: 'false' }
 ])
 
 const nextRowId = () => Date.now() + Math.floor(Math.random() * 1000)
@@ -241,7 +234,9 @@ function addRow() {
 function handleNewModelUpdate(value: ModelOptionValue) {
   newModel.value = value
   const model = normalizeSelectableString(value).trim()
-  const selectedKnownModel = props.targetModelOptions.some(option => option.value.trim().toLowerCase() === model.toLowerCase())
+  const selectedKnownModel = props.targetModelOptions.some(
+    option => option.value.trim().toLowerCase() === model.toLowerCase()
+  )
   if (selectedKnownModel) {
     addRow()
   }

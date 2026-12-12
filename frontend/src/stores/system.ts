@@ -25,7 +25,7 @@ export const useSystemStore = defineStore('system', () => {
     hasUpdate: false,
     releaseUrl: null,
     lastCheckTime: 0,
-    status: 'checking',
+    status: 'checking'
   })
 
   // 版本检查加载状态
@@ -100,7 +100,7 @@ export const useSystemStore = defineStore('system', () => {
       hasUpdate: false,
       releaseUrl: null,
       lastCheckTime: 0,
-      status: 'checking',
+      status: 'checking'
     }
     isCheckingVersion.value = false
     fuzzyModeLoading.value = false
@@ -127,6 +127,6 @@ export const useSystemStore = defineStore('system', () => {
     setFuzzyModeLoading,
     setFuzzyModeLoadError,
     setUpdateDialogOpen,
-    resetSystemState,
+    resetSystemState
   }
 })

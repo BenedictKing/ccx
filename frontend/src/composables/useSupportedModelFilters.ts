@@ -1,8 +1,5 @@
 import { computed, ref } from 'vue'
-import {
-  filterValidSupportedModelPatterns,
-  parseSupportedModelInput,
-} from '../utils/add-channel-modal-state'
+import { filterValidSupportedModelPatterns, parseSupportedModelInput } from '../utils/add-channel-modal-state'
 import { normalizeSelectableString } from '../utils/channelPayload'
 
 type Translator = (key: string) => string
@@ -16,9 +13,7 @@ export function useSupportedModelFilters(form: FormLike, t: Translator) {
   const supportedModelsError = ref('')
 
   const handleSupportedModelsChange = (values: Array<string | { title: string; value: string }>) => {
-    const normalizedValues = values
-      .map(normalizeSelectableString)
-      .flatMap(parseSupportedModelInput)
+    const normalizedValues = values.map(normalizeSelectableString).flatMap(parseSupportedModelInput)
 
     const { validPatterns, hasInvalidPatterns } = filterValidSupportedModelPatterns(normalizedValues)
     form.supportedModels = validPatterns
@@ -43,6 +38,6 @@ export function useSupportedModelFilters(form: FormLike, t: Translator) {
     supportedModelsError,
     handleSupportedModelsChange,
     isSupportedModelSelected,
-    appendSupportedModelFilter,
+    appendSupportedModelFilter
   }
 }

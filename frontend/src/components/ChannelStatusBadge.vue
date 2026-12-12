@@ -15,21 +15,19 @@
       <v-icon :size="iconSize" class="status-icon">{{ statusIcon }}</v-icon>
       <span v-if="showLabel" class="status-label">{{ statusLabel }}</span>
     </div>
-    <v-tooltip
-      v-if="hovered"
-      v-model="hovered"
-      activator="parent"
-      location="top"
-      content-class="ccx-tooltip"
-    >
+    <v-tooltip v-if="hovered" v-model="hovered" activator="parent" location="top" content-class="ccx-tooltip">
       <div class="tooltip-content">
         <div class="font-weight-bold mb-1">{{ statusLabel }}</div>
         <template v-if="metrics">
           <div class="text-caption">
             <div>{{ t('status.metrics.requests') }}: {{ metrics.requestCount }}</div>
             <div>{{ t('status.metrics.successRate') }}: {{ metrics.successRate?.toFixed(1) || 0 }}%</div>
-            <div v-if="metrics.lastSuccessAt">{{ t('status.metrics.lastSuccess') }}: {{ formatTime(metrics.lastSuccessAt) }}</div>
-            <div v-if="metrics.lastFailureAt">{{ t('status.metrics.lastFailure') }}: {{ formatTime(metrics.lastFailureAt) }}</div>
+            <div v-if="metrics.lastSuccessAt">
+              {{ t('status.metrics.lastSuccess') }}: {{ formatTime(metrics.lastSuccessAt) }}
+            </div>
+            <div v-if="metrics.lastFailureAt">
+              {{ t('status.metrics.lastFailure') }}: {{ formatTime(metrics.lastFailureAt) }}
+            </div>
           </div>
         </template>
         <div v-else class="text-caption text-medium-emphasis">{{ t('status.metrics.noData') }}</div>
@@ -45,15 +43,18 @@ import { useI18n } from '../i18n'
 
 type DisplayStatus = 'normal' | 'paused' | 'tripped' | 'probing' | 'disabled' | 'error' | 'unknown'
 
-const props = withDefaults(defineProps<{
-  status: ChannelStatus | 'healthy' | 'error' | 'unknown'
-  metrics?: ChannelMetrics
-  showLabel?: boolean
-  size?: 'small' | 'default' | 'large'
-}>(), {
-  showLabel: true,
-  size: 'default'
-})
+const props = withDefaults(
+  defineProps<{
+    status: ChannelStatus | 'healthy' | 'error' | 'unknown'
+    metrics?: ChannelMetrics
+    showLabel?: boolean
+    size?: 'small' | 'default' | 'large'
+  }>(),
+  {
+    showLabel: true,
+    size: 'default'
+  }
+)
 
 const { t } = useI18n()
 
@@ -127,9 +128,12 @@ const statusClass = computed(() => statusConfig.value.class)
 
 const iconSize = computed(() => {
   switch (props.size) {
-    case 'small': return 16
-    case 'large': return 24
-    default: return 20
+    case 'small':
+      return 16
+    case 'large':
+      return 24
+    default:
+      return 20
   }
 })
 
@@ -354,7 +358,8 @@ const formatTime = (dateStr: string): string => {
   }
 
   @keyframes pixel-pulse {
-    0%, 100% {
+    0%,
+    100% {
       opacity: 1;
     }
     50% {
@@ -365,7 +370,8 @@ const formatTime = (dateStr: string): string => {
 
 /* 像素风格闪烁动画 */
 @keyframes pixel-blink {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -379,5 +385,4 @@ const formatTime = (dateStr: string): string => {
 </style>
 
 <!-- 非 scoped 样式 - 用于 teleport 到 body 的 tooltip -->
-<style>
-</style>
+<style></style>

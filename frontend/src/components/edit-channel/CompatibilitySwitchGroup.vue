@@ -12,7 +12,8 @@
         :loading="diagnosing"
         prepend-icon="mdi-stethoscope"
         @click="$emit('diagnose')"
-      >{{ t('channelEditor.compat.diagnose') }}</v-btn>
+        >{{ t('channelEditor.compat.diagnose') }}</v-btn
+      >
       <v-btn
         v-else-if="channelType !== 'images' && channelType !== 'vectors' && diagnoseResult?.type === 'error'"
         size="x-small"
@@ -20,22 +21,27 @@
         color="error"
         prepend-icon="mdi-alert-circle"
         @click="$emit('diagnose')"
-      >{{ t('channelEditor.compat.diagnoseFailedShort') }}</v-btn>
+        >{{ t('channelEditor.compat.diagnoseFailedShort') }}</v-btn
+      >
       <v-btn
-        v-else-if="channelType !== 'images' && channelType !== 'vectors' && diagnoseResult && diagnoseResult.appliedCount > 0"
+        v-else-if="
+          channelType !== 'images' && channelType !== 'vectors' && diagnoseResult && diagnoseResult.appliedCount > 0
+        "
         size="x-small"
         variant="tonal"
         color="success"
         prepend-icon="mdi-check-circle"
         @click="$emit('diagnose')"
-      >{{ t('channelEditor.compat.diagnoseAppliedShort', { count: diagnoseResult.appliedCount }) }}</v-btn>
+        >{{ t('channelEditor.compat.diagnoseAppliedShort', { count: diagnoseResult.appliedCount }) }}</v-btn
+      >
       <v-btn
         v-else-if="channelType !== 'images' && channelType !== 'vectors' && diagnoseResult"
         size="x-small"
         variant="tonal"
         prepend-icon="mdi-check"
         @click="$emit('diagnose')"
-      >{{ t('channelEditor.compat.diagnoseNoChangeShort') }}</v-btn>
+        >{{ t('channelEditor.compat.diagnoseNoChangeShort') }}</v-btn
+      >
     </div>
 
     <v-expand-transition>
@@ -61,7 +67,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.codexNativeTools.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.codexNativeToolPassthrough" inset color="primary" hide-details @update:model-value="updateField('codexNativeToolPassthrough', $event)" />
+        <v-switch
+          :model-value="form.codexNativeToolPassthrough"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('codexNativeToolPassthrough', $event)"
+        />
       </div>
 
       <!-- Codex Tool Compat -->
@@ -73,7 +85,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.codexCompat.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.codexToolCompat" inset color="primary" hide-details @update:model-value="updateField('codexToolCompat', $event)" />
+        <v-switch
+          :model-value="form.codexToolCompat"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('codexToolCompat', $event)"
+        />
       </div>
 
       <!-- Responses Reasoning Fold -->
@@ -81,15 +99,28 @@
         <div class="d-flex align-center ga-2">
           <v-icon color="primary">mdi-cog</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.responsesReasoningFold.label') }}</div>
-            <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.responsesReasoningFold.hint') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.responsesReasoningFold.label') }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('channelEditor.compat.responsesReasoningFold.hint') }}
+            </div>
           </div>
         </div>
-        <v-switch :model-value="form.responsesReasoningFold" inset color="primary" hide-details @update:model-value="updateField('responsesReasoningFold', $event)" />
+        <v-switch
+          :model-value="form.responsesReasoningFold"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('responsesReasoningFold', $event)"
+        />
       </div>
 
       <!-- Strip Image Generation Tool -->
-      <div v-if="channelType === 'responses' || channelType === 'chat'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="channelType === 'responses' || channelType === 'chat'"
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="warning">mdi-filter-remove</v-icon>
           <div>
@@ -97,7 +128,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.stripImageGen.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.stripImageGenerationTool" inset color="warning" hide-details @update:model-value="updateField('stripImageGenerationTool', $event)" />
+        <v-switch
+          :model-value="form.stripImageGenerationTool"
+          inset
+          color="warning"
+          hide-details
+          @update:model-value="updateField('stripImageGenerationTool', $event)"
+        />
       </div>
 
       <!-- Convert Images URL to b64_json -->
@@ -105,11 +142,21 @@
         <div class="d-flex align-center ga-2">
           <v-icon color="primary">mdi-image-multiple</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.convertImageUrlToB64Json.label') }}</div>
-            <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.convertImageUrlToB64Json.hint') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.convertImageUrlToB64Json.label') }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('channelEditor.compat.convertImageUrlToB64Json.hint') }}
+            </div>
           </div>
         </div>
-        <v-switch :model-value="form.convertImageUrlToB64Json" inset color="primary" hide-details @update:model-value="updateField('convertImageUrlToB64Json', $event)" />
+        <v-switch
+          :model-value="form.convertImageUrlToB64Json"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('convertImageUrlToB64Json', $event)"
+        />
       </div>
 
       <!-- Normalize System Role To TopLevel -->
@@ -121,7 +168,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.normalizeSystem.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.normalizeSystemRoleToTopLevel" inset color="warning" hide-details @update:model-value="updateField('normalizeSystemRoleToTopLevel', $event)" />
+        <v-switch
+          :model-value="form.normalizeSystemRoleToTopLevel"
+          inset
+          color="warning"
+          hide-details
+          @update:model-value="updateField('normalizeSystemRoleToTopLevel', $event)"
+        />
       </div>
 
       <!-- Normalize Metadata UserId -->
@@ -133,7 +186,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.normalizeUserId.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.normalizeMetadataUserId" inset color="primary" hide-details @update:model-value="updateField('normalizeMetadataUserId', $event)" />
+        <v-switch
+          :model-value="form.normalizeMetadataUserId"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('normalizeMetadataUserId', $event)"
+        />
       </div>
 
       <!-- Strip Billing Header -->
@@ -141,11 +200,19 @@
         <div class="d-flex align-center ga-2">
           <v-icon color="warning">mdi-tag-off</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.stripBillingHeader.label') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.stripBillingHeader.label') }}
+            </div>
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.stripBillingHeader.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.stripBillingHeader" inset color="warning" hide-details @update:model-value="updateField('stripBillingHeader', $event)" />
+        <v-switch
+          :model-value="form.stripBillingHeader"
+          inset
+          color="warning"
+          hide-details
+          @update:model-value="updateField('stripBillingHeader', $event)"
+        />
       </div>
 
       <!-- Normalize Nonstandard Chat Roles -->
@@ -157,7 +224,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.normalizeRoles.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.normalizeNonstandardChatRoles" inset color="primary" hide-details @update:model-value="updateField('normalizeNonstandardChatRoles', $event)" />
+        <v-switch
+          :model-value="form.normalizeNonstandardChatRoles"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('normalizeNonstandardChatRoles', $event)"
+        />
       </div>
 
       <!-- Reasoning Param Style -->
@@ -176,7 +249,7 @@
           density="comfortable"
           hide-details
           class="channel-config-select"
-          style="max-width: 200px;"
+          style="max-width: 200px"
           eager
           @update:model-value="updateField('reasoningParamStyle', $event)"
           @update:menu="$emit('menu-update', $event)"
@@ -192,7 +265,13 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.fastMode.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.fastMode" inset color="primary" hide-details @update:model-value="updateField('fastMode', $event)" />
+        <v-switch
+          :model-value="form.fastMode"
+          inset
+          color="primary"
+          hide-details
+          @update:model-value="updateField('fastMode', $event)"
+        />
       </div>
 
       <!-- Text Verbosity -->
@@ -218,31 +297,69 @@
       </div>
 
       <!-- Inject Dummy Thought Signature (Gemini) -->
-      <div v-if="(channelType === 'gemini' || channelType === 'messages') && form.serviceType === 'gemini'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="(channelType === 'gemini' || channelType === 'messages') && form.serviceType === 'gemini'"
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="secondary">mdi-signature</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.injectDummySignature.label') }}</div>
-            <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.injectDummySignature.hint') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.injectDummySignature.label') }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('channelEditor.compat.injectDummySignature.hint') }}
+            </div>
           </div>
         </div>
-        <v-switch :model-value="form.injectDummyThoughtSignature" inset color="secondary" hide-details @update:model-value="updateField('injectDummyThoughtSignature', $event)" />
+        <v-switch
+          :model-value="form.injectDummyThoughtSignature"
+          inset
+          color="secondary"
+          hide-details
+          @update:model-value="updateField('injectDummyThoughtSignature', $event)"
+        />
       </div>
 
       <!-- Strip Thought Signature (Gemini) -->
-      <div v-if="form.serviceType === 'gemini' && (channelType === 'gemini' || channelType === 'messages' || channelType === 'chat' || channelType === 'responses')" class="d-flex align-center justify-space-between">
+      <div
+        v-if="
+          form.serviceType === 'gemini' &&
+          (channelType === 'gemini' ||
+            channelType === 'messages' ||
+            channelType === 'chat' ||
+            channelType === 'responses')
+        "
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="error">mdi-close-circle</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.stripThoughtSignature.label') }}</div>
-            <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.stripThoughtSignature.hint') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.stripThoughtSignature.label') }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('channelEditor.compat.stripThoughtSignature.hint') }}
+            </div>
           </div>
         </div>
-        <v-switch :model-value="form.stripThoughtSignature" inset color="error" hide-details @update:model-value="updateField('stripThoughtSignature', $event)" />
+        <v-switch
+          :model-value="form.stripThoughtSignature"
+          inset
+          color="error"
+          hide-details
+          @update:model-value="updateField('stripThoughtSignature', $event)"
+        />
       </div>
 
       <!-- Passback Reasoning Content (Claude) -->
-      <div v-if="(channelType === 'messages' || channelType === 'chat' || channelType === 'responses') && form.serviceType === 'claude'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="
+          (channelType === 'messages' || channelType === 'chat' || channelType === 'responses') &&
+          form.serviceType === 'claude'
+        "
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="secondary">mdi-brain</v-icon>
           <div>
@@ -250,11 +367,23 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.passbackReasoning.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.passbackReasoningContent" inset color="secondary" hide-details @update:model-value="updateField('passbackReasoningContent', $event)" />
+        <v-switch
+          :model-value="form.passbackReasoningContent"
+          inset
+          color="secondary"
+          hide-details
+          @update:model-value="updateField('passbackReasoningContent', $event)"
+        />
       </div>
 
       <!-- Passback Thinking Blocks (Claude) -->
-      <div v-if="(channelType === 'messages' || channelType === 'chat' || channelType === 'responses') && form.serviceType === 'claude'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="
+          (channelType === 'messages' || channelType === 'chat' || channelType === 'responses') &&
+          form.serviceType === 'claude'
+        "
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="secondary">mdi-head-snowflake</v-icon>
           <div>
@@ -262,11 +391,20 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.passbackThinking.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.passbackThinkingBlocks" inset color="secondary" hide-details @update:model-value="updateField('passbackThinkingBlocks', $event)" />
+        <v-switch
+          :model-value="form.passbackThinkingBlocks"
+          inset
+          color="secondary"
+          hide-details
+          @update:model-value="updateField('passbackThinkingBlocks', $event)"
+        />
       </div>
 
       <!-- Strip Empty Text Blocks (Claude) -->
-      <div v-if="channelType === 'messages' && form.serviceType === 'claude'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="channelType === 'messages' && form.serviceType === 'claude'"
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="warning">mdi-filter-remove</v-icon>
           <div>
@@ -274,16 +412,29 @@
             <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.stripEmptyBlocks.hint') }}</div>
           </div>
         </div>
-        <v-switch :model-value="form.stripEmptyTextBlocks" inset color="warning" hide-details @update:model-value="updateField('stripEmptyTextBlocks', $event)" />
+        <v-switch
+          :model-value="form.stripEmptyTextBlocks"
+          inset
+          color="warning"
+          hide-details
+          @update:model-value="updateField('stripEmptyTextBlocks', $event)"
+        />
       </div>
 
       <!-- Historical Image Turn Limit -->
-      <div v-if="channelType !== 'images' && channelType !== 'vectors'" class="d-flex align-center justify-space-between">
+      <div
+        v-if="channelType !== 'images' && channelType !== 'vectors'"
+        class="d-flex align-center justify-space-between"
+      >
         <div class="d-flex align-center ga-2">
           <v-icon color="primary">mdi-image-multiple</v-icon>
           <div>
-            <div class="section-title section-title--soft">{{ t('channelEditor.compat.historicalImageLimit.label') }}</div>
-            <div class="text-caption text-medium-emphasis">{{ t('channelEditor.compat.historicalImageLimit.hint') }}</div>
+            <div class="section-title section-title--soft">
+              {{ t('channelEditor.compat.historicalImageLimit.label') }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              {{ t('channelEditor.compat.historicalImageLimit.hint') }}
+            </div>
           </div>
         </div>
         <v-text-field
@@ -295,7 +446,7 @@
           density="comfortable"
           hide-details
           class="historical-image-limit-field"
-          style="max-width: 120px;"
+          style="max-width: 120px"
           @update:model-value="updateField('historicalImageTurnLimit', Number($event))"
         />
       </div>
@@ -344,7 +495,7 @@ defineProps<Props>()
 const emit = defineEmits<{
   'update:field': [field: keyof FormData, value: unknown]
   'menu-update': [open: boolean]
-  'diagnose': []
+  diagnose: []
 }>()
 
 const { t } = useI18n()

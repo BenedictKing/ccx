@@ -18,8 +18,11 @@
         variant="outlined"
         divided
       >
-        <v-btn size="x-small" value="successful_requests">{{ t('routing.successBasis') }}</v-btn
-        ><v-btn size="x-small" value="all_attempts">{{ t('routing.attemptBasis') }}</v-btn>
+        <v-btn size="x-small" value="successful_requests">{{ t('routing.successBasis') }}</v-btn><v-btn
+          size="x-small"
+          value="all_attempts"
+          >{{ t('routing.attemptBasis') }}</v-btn
+        >
       </v-btn-toggle>
       <v-btn size="small" variant="text" prepend-icon="mdi-history" @click="openHistory()">{{
         t('routing.history')
@@ -264,8 +267,7 @@
           <div class="routing-toolbar">
             <v-btn size="small" :disabled="!cursorHistory.length || drawerLoading" @click="previousPage">{{
               t('routing.previous')
-            }}</v-btn
-            ><v-btn size="small" :disabled="!requestPage?.nextCursor || drawerLoading" @click="nextPage">{{
+            }}</v-btn><v-btn size="small" :disabled="!requestPage?.nextCursor || drawerLoading" @click="nextPage">{{
               t('routing.next')
             }}</v-btn>
           </div>

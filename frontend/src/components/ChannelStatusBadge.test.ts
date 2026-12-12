@@ -15,13 +15,13 @@ const metrics = (circuitState: ChannelMetrics['circuitState']): ChannelMetrics =
   errorRate: 0,
   consecutiveFailures: 0,
   latency: 0,
-  circuitState,
+  circuitState
 })
 
 function renderBadge(metricsData?: ChannelMetrics) {
   return mount(ChannelStatusBadge, {
     props: { status: 'active', metrics: metricsData },
-    global: { stubs: { VIcon: true, VTooltip: true } },
+    global: { stubs: { VIcon: true, VTooltip: true } }
   })
 }
 
@@ -30,7 +30,7 @@ describe('ChannelStatusBadge 熔断状态', () => {
     [metrics('open'), 'status.tripped', 'status-tripped'],
     [metrics('half_open'), 'status.probing', 'status-probing'],
     [metrics('closed'), 'status.normal', 'status-normal'],
-    [undefined, 'status.normal', 'status-normal'],
+    [undefined, 'status.normal', 'status-normal']
   ])('按指标渲染状态徽标', (metricsData, label, statusClass) => {
     const wrapper = renderBadge(metricsData)
     expect(wrapper.text()).toContain(label)

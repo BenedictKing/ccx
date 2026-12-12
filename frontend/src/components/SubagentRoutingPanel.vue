@@ -24,7 +24,15 @@
           class="sa-search"
         />
       </section>
-      <v-alert v-if="errorMessage" type="error" variant="tonal" density="comfortable" class="sa-alert" closable @click:close="errorMessage = ''">
+      <v-alert
+        v-if="errorMessage"
+        type="error"
+        variant="tonal"
+        density="comfortable"
+        class="sa-alert"
+        closable
+        @click:close="errorMessage = ''"
+      >
         {{ errorMessage }}
       </v-alert>
 
@@ -39,7 +47,15 @@
           <div class="d-flex align-center ga-2">
             <span class="text-caption text-medium-emphasis">{{ t('orchestration.dragHint') }}</span>
             <v-progress-circular v-if="saving" indeterminate size="16" width="2" color="primary" />
-            <v-btn v-if="!activated" color="primary" variant="flat" size="small" class="sa-btn sa-btn--primary" :disabled="!canActivate" @click="persist">
+            <v-btn
+              v-if="!activated"
+              color="primary"
+              variant="flat"
+              size="small"
+              class="sa-btn sa-btn--primary"
+              :disabled="!canActivate"
+              @click="persist"
+            >
               {{ t('subagentRouting.activate') }}
             </v-btn>
           </div>
@@ -61,9 +77,17 @@
           @change="persist"
         >
           <template #item="{ element, index }">
-            <div v-show="matchesSearch(element)" class="sa-row" :class="{ 'sa-row--off': !element.enabled, 'sa-row--paused': element.status === 'suspended' }">
+            <div
+              v-show="matchesSearch(element)"
+              class="sa-row"
+              :class="{ 'sa-row--off': !element.enabled, 'sa-row--paused': element.status === 'suspended' }"
+            >
               <ChannelActivityBars :bars="getActivityBars(element.channelIndex)" />
-              <span class="sa-drag drag-handle" :title="t('subagentRouting.priorityHint')" :aria-label="t('subagentRouting.priorityHint')">
+              <span
+                class="sa-drag drag-handle"
+                :title="t('subagentRouting.priorityHint')"
+                :aria-label="t('subagentRouting.priorityHint')"
+              >
                 <v-icon size="small">mdi-drag-vertical</v-icon>
               </span>
               <span class="sa-rank">{{ index + 1 }}</span>
@@ -71,7 +95,13 @@
                 <div class="sa-row__title">
                   <span class="sa-name">{{ element.channelName }}</span>
                   <ChannelGroupMultiplierChip :channel="element" />
-                  <v-chip v-if="element.status === 'suspended'" size="x-small" color="warning" variant="tonal" class="sa-badge sa-badge--warn">
+                  <v-chip
+                    v-if="element.status === 'suspended'"
+                    size="x-small"
+                    color="warning"
+                    variant="tonal"
+                    class="sa-badge sa-badge--warn"
+                  >
                     {{ t('status.paused') }}
                   </v-chip>
                 </div>
@@ -79,7 +109,16 @@
               <div class="sa-row__tools">
                 <div class="sa-toggle" :title="t('subagentRouting.channelEnabled')">
                   <span class="sa-toggle__text">{{ t('subagentRouting.enabledShort') }}</span>
-                  <v-switch v-model="element.enabled" color="primary" density="compact" hide-details inset :disabled="saving || loading" :aria-label="t('subagentRouting.channelEnabled')" @update:model-value="persist" />
+                  <v-switch
+                    v-model="element.enabled"
+                    color="primary"
+                    density="compact"
+                    hide-details
+                    inset
+                    :disabled="saving || loading"
+                    :aria-label="t('subagentRouting.channelEnabled')"
+                    @update:model-value="persist"
+                  />
                 </div>
               </div>
             </div>
@@ -88,7 +127,6 @@
 
         <div v-if="!channels.length" class="sa-empty">{{ t('subagentRouting.noChannels') }}</div>
       </div>
-
     </template>
   </div>
 </template>
@@ -96,7 +134,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import draggable from 'vuedraggable'
-import { api, ApiError, type Channel, type ChannelRecentActivity, type SubagentRoutingChannelView, type SubagentRoutingView, type TextChannelKind } from '../services/api'
+import {
+  api,
+  ApiError,
+  type Channel,
+  type ChannelRecentActivity,
+  type SubagentRoutingChannelView,
+  type SubagentRoutingView,
+  type TextChannelKind
+} from '../services/api'
 import { useI18n } from '../i18n'
 import { useGlobalTick } from '../composables/useGlobalTick'
 import { useChannelActivity } from '../composables/useChannelActivity'
@@ -104,7 +150,11 @@ import ChannelGroupMultiplierChip from './channel-orchestration/ChannelGroupMult
 import ChannelActivityGradientDefs from './channel-orchestration/ChannelActivityGradientDefs.vue'
 import ChannelActivityBars from './channel-orchestration/ChannelActivityBars.vue'
 
-const props = defineProps<{ channelType: TextChannelKind; availableChannels?: Channel[]; dashboardRecentActivity?: ChannelRecentActivity[] }>()
+const props = defineProps<{
+  channelType: TextChannelKind
+  availableChannels?: Channel[]
+  dashboardRecentActivity?: ChannelRecentActivity[]
+}>()
 const emit = defineEmits<{ success: [message: string]; error: [message: string] }>()
 const { t } = useI18n()
 const loading = ref(false)
@@ -121,14 +171,24 @@ let latestView: SubagentRoutingView | undefined
 
 const recentActivity = ref<ChannelRecentActivity[]>([])
 const activityUpdateTick = ref(0)
-watch(() => props.dashboardRecentActivity, activity => { recentActivity.value = activity ?? [] }, { immediate: true })
+watch(
+  () => props.dashboardRecentActivity,
+  activity => {
+    recentActivity.value = activity ?? []
+  },
+  { immediate: true }
+)
 const { getActivityBars } = useChannelActivity(recentActivity, activityUpdateTick)
 const activityTick = useGlobalTick(2000, 'SubagentRouting-activity')
-activityTick.onTick(() => { activityUpdateTick.value++ })
+activityTick.onTick(() => {
+  activityUpdateTick.value++
+})
 
 const enabledCount = computed(() => channels.value.filter(channel => channel.enabled).length)
 // 暂停渠道不会被调度，无可调度渠道时子代理请求按普通请求改用普通渠道
-const usableCount = computed(() => channels.value.filter(channel => channel.enabled && channel.status === 'active').length)
+const usableCount = computed(
+  () => channels.value.filter(channel => channel.enabled && channel.status === 'active').length
+)
 const searchActive = computed(() => Boolean(searchQuery.value?.trim()))
 // 加载失败时没有服务端视图，禁止把空策略写回。
 const canPersist = computed(() => Boolean(latestView) && !loading.value && !saving.value)
@@ -136,9 +196,12 @@ const canActivate = computed(() => canPersist.value && !activated.value)
 
 // 备用池不属于子代理选择空间；保存时只写回可见渠道。
 function viewChannels(view: SubagentRoutingView) {
-  return (view.channels || []).filter(channel => channel.status !== 'disabled').map(channel => ({
-    ...channel, enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled
-  }))
+  return (view.channels || [])
+    .filter(channel => channel.status !== 'disabled')
+    .map(channel => ({
+      ...channel,
+      enabled: view.policy.channels.find(entry => entry.channelUid === channel.channelUid)?.enabled ?? channel.enabled
+    }))
 }
 
 function applyView(view: SubagentRoutingView) {
@@ -159,7 +222,8 @@ async function load(background = false) {
     const view = await api.getSubagentRouting(props.channelType)
     if (sequence === requestSequence) applyView(view)
   } catch (error) {
-    if (sequence === requestSequence && !background) errorMessage.value = error instanceof Error ? error.message : String(error)
+    if (sequence === requestSequence && !background)
+      errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
     if (pendingLoad === sequence) {
       pendingLoad = 0
@@ -170,7 +234,9 @@ async function load(background = false) {
 
 function matchesSearch(channel: SubagentRoutingChannelView) {
   const query = searchQuery.value?.trim().toLowerCase()
-  return !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query)
+  return (
+    !query || channel.channelName.toLowerCase().includes(query) || channel.serviceType.toLowerCase().includes(query)
+  )
 }
 
 function policyChannels(list: SubagentRoutingChannelView[]) {
@@ -202,9 +268,13 @@ async function persist() {
     if (sequence !== requestSequence) return
     let message = error instanceof Error ? error.message : String(error)
     let restored = false
-    if (error instanceof ApiError && error.status === 409 &&
-      typeof error.details === 'object' && error.details !== null &&
-      (error.details as { code?: unknown }).code === 'SUBAGENT_ROUTING_CONFLICT') {
+    if (
+      error instanceof ApiError &&
+      error.status === 409 &&
+      typeof error.details === 'object' &&
+      error.details !== null &&
+      (error.details as { code?: unknown }).code === 'SUBAGENT_ROUTING_CONFLICT'
+    ) {
       try {
         const view = await api.getSubagentRouting(props.channelType)
         if (sequence !== requestSequence) return
@@ -225,17 +295,33 @@ async function persist() {
   }
 }
 
-watch(() => props.channelType, () => {
-  searchQuery.value = ''
-  channels.value = []
-  latestView = undefined
-  void load()
-}, { immediate: true })
+watch(
+  () => props.channelType,
+  () => {
+    searchQuery.value = ''
+    channels.value = []
+    latestView = undefined
+    void load()
+  },
+  { immediate: true }
+)
 // 只在影响子代理视图的渠道字段变化时后台刷新，dashboard 轮询换新数组本身不触发读取。
-const channelSignature = computed(() => JSON.stringify((props.availableChannels ?? []).map(channel => [
-  channel.channelUid, channel.name, channel.serviceType, channel.status, channel.priority, channel.siteGroup, channel.groupMultiplier
-])))
-watch(channelSignature, () => { void load(true) })
+const channelSignature = computed(() =>
+  JSON.stringify(
+    (props.availableChannels ?? []).map(channel => [
+      channel.channelUid,
+      channel.name,
+      channel.serviceType,
+      channel.status,
+      channel.priority,
+      channel.siteGroup,
+      channel.groupMultiplier
+    ])
+  )
+)
+watch(channelSignature, () => {
+  void load(true)
+})
 </script>
 
 <style scoped>
@@ -251,8 +337,12 @@ watch(channelSignature, () => { void load(true) })
   box-shadow: none;
   overflow: visible;
 }
-.v-theme--dark .subagent-panel { --sa-ink: rgba(255, 255, 255, 0.78); }
-.v-theme--dark .sa-toggle__text { color: rgba(var(--v-theme-on-surface), 0.82); }
+.v-theme--dark .subagent-panel {
+  --sa-ink: rgba(255, 255, 255, 0.78);
+}
+.v-theme--dark .sa-toggle__text {
+  color: rgba(var(--v-theme-on-surface), 0.82);
+}
 
 /* Shared retro badge */
 .sa-badge.v-chip {
@@ -275,9 +365,17 @@ watch(channelSignature, () => { void load(true) })
   box-shadow: 3px 3px 0 0 var(--sa-ink);
   letter-spacing: 0;
 }
-.sa-btn.v-btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 0 var(--sa-ink); }
-.sa-btn.v-btn:active { transform: translate(2px, 2px); box-shadow: none; }
-.sa-btn--primary.v-btn { color: #fff; }
+.sa-btn.v-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 var(--sa-ink);
+}
+.sa-btn.v-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.sa-btn--primary.v-btn {
+  color: #fff;
+}
 
 /* Notices */
 .sa-notice {
@@ -292,18 +390,31 @@ watch(channelSignature, () => { void load(true) })
   line-height: 1.5;
   background: rgba(var(--v-theme-info), 0.08);
 }
-.sa-notice--warn { background: rgba(var(--v-theme-warning), 0.12); }
-.sa-notice__icon { flex: 0 0 auto; margin-top: 2px; }
+.sa-notice--warn {
+  background: rgba(var(--v-theme-warning), 0.12);
+}
+.sa-notice__icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
 .sa-alert.v-alert {
   margin: 0 0 12px;
   border: var(--sa-edge);
   border-radius: 0;
   box-shadow: var(--sa-shadow);
 }
-.sa-skeleton { padding: 20px; }
+.sa-skeleton {
+  padding: 20px;
+}
 
 /* Toolbar: mode toggle + search */
-.sa-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
+.sa-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+}
 .sa-sequence-toolbar {
   display: flex;
   align-items: center;
@@ -311,10 +422,20 @@ watch(channelSignature, () => { void load(true) })
   gap: 16px;
   margin-bottom: 8px;
 }
-.sa-search { width: clamp(220px, 28vw, 320px); max-width: 100%; flex: 0 1 auto; }
+.sa-search {
+  width: clamp(220px, 28vw, 320px);
+  max-width: 100%;
+  flex: 0 1 auto;
+}
 /* Channel list */
-.sa-list-wrap { padding: 12px 0 8px; }
-.sa-list { display: flex; flex-direction: column; gap: 8px; }
+.sa-list-wrap {
+  padding: 12px 0 8px;
+}
+.sa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .sa-row {
   position: relative;
   display: grid;
@@ -329,9 +450,17 @@ watch(channelSignature, () => { void load(true) })
   border: var(--sa-edge);
   box-shadow: var(--sa-shadow);
   overflow: hidden;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.1s ease, opacity 0.1s ease;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    background-color 0.1s ease,
+    opacity 0.1s ease;
 }
-.sa-row:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 0 var(--sa-ink); background: rgba(var(--v-theme-primary), 0.06); }
+.sa-row:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 0 var(--sa-ink);
+  background: rgba(var(--v-theme-primary), 0.06);
+}
 /* 与普通请求页签的暂停行共用同一组状态色变量，不另立一套配色 */
 .sa-row--paused {
   background: var(--ccx-channel-row-suspended-bg);
@@ -342,8 +471,15 @@ watch(channelSignature, () => { void load(true) })
   background: var(--ccx-channel-row-suspended-hover-bg);
   box-shadow: var(--ccx-channel-row-shadow-hover);
 }
-.sa-row--off { opacity: 0.58; }
-.ghost { opacity: 0.5; background: rgba(var(--v-theme-primary), 0.18); border: 2px dashed rgb(var(--v-theme-primary)); box-shadow: none; }
+.sa-row--off {
+  opacity: 0.58;
+}
+.ghost {
+  opacity: 0.5;
+  background: rgba(var(--v-theme-primary), 0.18);
+  border: 2px dashed rgb(var(--v-theme-primary));
+  box-shadow: none;
+}
 
 .sa-drag {
   display: flex;
@@ -354,8 +490,12 @@ watch(channelSignature, () => { void load(true) })
   cursor: grab;
   color: rgba(var(--v-theme-on-surface), 0.82);
 }
-.sa-drag:hover { background: rgba(var(--v-theme-primary), 0.18); }
-.sa-drag:active { cursor: grabbing; }
+.sa-drag:hover {
+  background: rgba(var(--v-theme-primary), 0.18);
+}
+.sa-drag:active {
+  cursor: grabbing;
+}
 .sa-rank {
   display: flex;
   align-items: center;
@@ -376,14 +516,50 @@ watch(channelSignature, () => { void load(true) })
   position: relative;
   z-index: 1;
 }
-.sa-row__body { min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; }
-.sa-row__title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.sa-name { font-size: 0.875rem; font-weight: 700; color: rgb(var(--v-theme-on-surface)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sa-row__tools { display: flex; align-items: center; }
-.sa-toggle { display: flex; align-items: center; gap: 8px; }
-.sa-toggle__text { font-size: 0.75rem; font-weight: 700; color: rgba(var(--v-theme-on-surface), 0.72); white-space: nowrap; }
-.sa-toggle :deep(.v-switch__track) { border-radius: 0 !important; border: var(--sa-edge); }
-.sa-toggle :deep(.v-switch__thumb) { border-radius: 0 !important; }
+.sa-row__body {
+  min-width: 0;
+  min-height: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sa-row__title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.sa-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: rgb(var(--v-theme-on-surface));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-row__tools {
+  display: flex;
+  align-items: center;
+}
+.sa-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sa-toggle__text {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  white-space: nowrap;
+}
+.sa-toggle :deep(.v-switch__track) {
+  border-radius: 0 !important;
+  border: var(--sa-edge);
+}
+.sa-toggle :deep(.v-switch__thumb) {
+  border-radius: 0 !important;
+}
 
 .sa-empty {
   padding: 34px 16px;
@@ -394,16 +570,40 @@ watch(channelSignature, () => { void load(true) })
 }
 
 @media (max-width: 700px) {
-  .sa-toolbar { flex-direction: column; align-items: stretch; gap: 8px; }
-  .sa-search { width: 100%; }
-  .sa-row { grid-template-columns: 26px 28px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
-  .sa-row__body { min-height: 0; }
-  .sa-row__tools { justify-content: flex-end; }
-  .sa-toggle__text { display: none; }
-  .sa-row:hover { transform: none; }
+  .sa-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .sa-search {
+    width: 100%;
+  }
+  .sa-row {
+    grid-template-columns: 26px 28px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 9px;
+  }
+  .sa-row__body {
+    min-height: 0;
+  }
+  .sa-row__tools {
+    justify-content: flex-end;
+  }
+  .sa-toggle__text {
+    display: none;
+  }
+  .sa-row:hover {
+    transform: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sa-row, .sa-btn.v-btn { transition: none; }
-  .sa-row:hover, .sa-btn.v-btn:hover { transform: none; }
+  .sa-row,
+  .sa-btn.v-btn {
+    transition: none;
+  }
+  .sa-row:hover,
+  .sa-btn.v-btn:hover {
+    transform: none;
+  }
 }
 </style>

@@ -1,9 +1,14 @@
-import { channelEditPatch, stableStringify } from "../../../shared/channel-edit-patch"
+import { channelEditPatch, stableStringify } from '../../../shared/channel-edit-patch'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { useDialogStore } from '../stores/dialog'
-import type { Channel, ChannelDiscoveryRequest, ChannelDiscoveryResponse, ChannelDiscoveryTargetClient } from '../services/api'
+import type {
+  Channel,
+  ChannelDiscoveryRequest,
+  ChannelDiscoveryResponse,
+  ChannelDiscoveryTargetClient
+} from '../services/api'
 import { ApiService } from '../services/api'
 import { supportsAdvancedChannelOptions, supportsReasoningMapping } from '../utils/channelAdvancedOptions'
 import {
@@ -17,13 +22,13 @@ import {
   normalizeSelectableString,
   resolveBuiltinUpstreamModelCapability,
   type EmbeddingCapabilityRow,
-  type ModelCapabilityRow,
+  type ModelCapabilityRow
 } from '../utils/channelPayload'
 import {
   resolveChannelWatcherAction,
   syncBaseUrlsFormState,
   filterValidSupportedModelPatterns,
-  parseSupportedModelInput,
+  parseSupportedModelInput
 } from '../utils/add-channel-modal-state'
 import { streamTimeoutPresets } from '../utils/streamTimeoutPresets'
 import { useI18n } from '../i18n'
@@ -50,14 +55,19 @@ export interface EditChannelModalProps {
 
 export type EditChannelModalEmits = {
   'update:show': [value: boolean]
-  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { sourceChannel: Channel; editPatch?: Partial<Channel> }]
+  save: [
+    channel: Omit<Channel, 'index' | 'latency' | 'status'>,
+    options?: { sourceChannel: Channel; editPatch?: Partial<Channel> }
+  ]
   error: [message: string]
   success: [message: string]
   updated: []
 }
 
 type EditChannelModalEmit = <K extends keyof EditChannelModalEmits>(event: K, ...args: EditChannelModalEmits[K]) => void
-type ResolvedEditChannelModalProps = Readonly<EditChannelModalProps & { channelType: NonNullable<EditChannelModalProps['channelType']> }>
+type ResolvedEditChannelModalProps = Readonly<
+  EditChannelModalProps & { channelType: NonNullable<EditChannelModalProps['channelType']> }
+>
 
 type ChannelDiscoverySessionStatus = 'running' | 'success' | 'error'
 
@@ -98,19 +108,17 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   const formBaseUrlPreview = ref('')
   let formBaseUrlPreviewTimer: number | null = null
 
-  const {
-    activeSection,
-    sections,
-    scrollToSection,
-    setSectionRef,
-    attachScrollListener,
-    detachScrollListener,
-  } = useEditChannelSectionNav(t)
+  const { activeSection, sections, scrollToSection, setSectionRef, attachScrollListener, detachScrollListener } =
+    useEditChannelSectionNav(t)
 
   const { isAnySelectMenuOpen, suppressDialogEscapeUntil, onMenuUpdate } = useDialogMenuWorkaround()
 
-  const supportsOpenAIAdvancedOptions = computed(() => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType))
-  const supportsReasoningMappingOptions = computed(() => props.channelType !== 'vectors' && supportsReasoningMapping(form.serviceType))
+  const supportsOpenAIAdvancedOptions = computed(
+    () => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType)
+  )
+  const supportsReasoningMappingOptions = computed(
+    () => props.channelType !== 'vectors' && supportsReasoningMapping(form.serviceType)
+  )
   const supportsChatRoleNormalization = computed(() => {
     return props.channelType === 'chat' || (props.channelType === 'responses' && form.serviceType === 'openai')
   })
@@ -184,13 +192,16 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     noVisionModels: [] as string[],
     visionFallbackModel: '',
     visionFallbackReasoningEffort: '' as 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | '',
-    historicalImageTurnLimit: 0,
+    historicalImageTurnLimit: 0
   })
 
-  const managedMultiplier = computed(() => !!props.channel?.siteAccountUid &&
-    !!props.channel.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId))
+  const managedMultiplier = computed(
+    () => !!props.channel?.siteAccountUid && !!props.channel.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId)
+  )
 
-  watch(() => [props.channel, props.channel?.apiKeyConfigs, props.channel?.groupMultiplier, managedMultiplier.value] as const,
+  watch(
+    () =>
+      [props.channel, props.channel?.apiKeyConfigs, props.channel?.groupMultiplier, managedMultiplier.value] as const,
     ([channel, saved, multiplier, managed], [previousChannel, previous, previousMultiplier]) => {
       if (!props.show || !channel?.channelUid || channel !== previousChannel) return
       if (managed || form.groupMultiplier === (previousMultiplier ?? null)) {
@@ -210,14 +221,17 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
         const draft = form.apiKeyConfigs?.find(config => config.key === key)
         if (draft) {
           Object.assign(draft, {
-            sourceAccountUid: after?.sourceAccountUid, sourceRemoteTokenId: after?.sourceRemoteTokenId,
-            quotaGroup: after?.quotaGroup, remoteStatus: after?.remoteStatus,
+            sourceAccountUid: after?.sourceAccountUid,
+            sourceRemoteTokenId: after?.sourceRemoteTokenId,
+            quotaGroup: after?.quotaGroup,
+            remoteStatus: after?.remoteStatus
           })
         } else if (after) {
-          (form.apiKeyConfigs ??= []).push({ ...after })
+          ;(form.apiKeyConfigs ??= []).push({ ...after })
         }
       }
-    })
+    }
+  )
   const channelTypeRef = computed(() => props.channelType)
   const {
     serviceTypeOptions,
@@ -226,7 +240,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     targetModelPlaceholder,
     reasoningEffortOptions,
     reasoningParamStyleOptions,
-    textVerbosityOptions,
+    textVerbosityOptions
   } = useEditChannelOptions(channelTypeRef, form, t)
   // 源模型候选由 ModelMappingSection 按实时映射行过滤，避免新增/删除后使用旧表单状态。
 
@@ -240,11 +254,14 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.baseUrls = baseUrls
   })
 
-  watch(() => form.serviceType, () => {
-    const { baseUrl, baseUrls } = syncBaseUrlsFormState(baseUrlsText.value, form.serviceType)
-    form.baseUrl = baseUrl
-    form.baseUrls = baseUrls
-  })
+  watch(
+    () => form.serviceType,
+    () => {
+      const { baseUrl, baseUrls } = syncBaseUrlsFormState(baseUrlsText.value, form.serviceType)
+      form.baseUrl = baseUrl
+      form.baseUrls = baseUrls
+    }
+  )
 
   // 模型映射行数据结构（改用数组存储，支持直接编辑）
   interface ModelMappingRow {
@@ -269,7 +286,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     const seen = new Set<string>()
     const models = [
       ...modelMappingRows.value.map(row => normalizeSelectableString(row.target).trim()),
-      normalizeSelectableString(form.visionFallbackModel).trim(),
+      normalizeSelectableString(form.visionFallbackModel).trim()
     ]
 
     return models.filter(model => {
@@ -342,12 +359,17 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     requestTimeoutMs: (value: string | number | null) => {
       if (value === null || value === undefined || value === '') return true
       const timeout = Number(value)
-      return (Number.isInteger(timeout) && timeout >= 1000 && timeout <= 300000) || t('addChannel.requestTimeoutMsInvalid')
+      return (
+        (Number.isInteger(timeout) && timeout >= 1000 && timeout <= 300000) || t('addChannel.requestTimeoutMsInvalid')
+      )
     },
     responseHeaderTimeoutMs: (value: string | number | null) => {
       if (value === null || value === undefined || value === '') return true
       const timeout = Number(value)
-      return (Number.isInteger(timeout) && timeout >= 1000 && timeout <= 300000) || t('addChannel.responseHeaderTimeoutMsInvalid')
+      return (
+        (Number.isInteger(timeout) && timeout >= 1000 && timeout <= 300000) ||
+        t('addChannel.responseHeaderTimeoutMsInvalid')
+      )
     }
   }
 
@@ -356,7 +378,9 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   const isEditing = computed(() => dialogMode.value === 'edit')
   const isMac = computed(() => typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform))
   const hasDisabledKeysAvailable = computed(() => visibleDisabledKeys.value.length > 0)
-  const hasConfigurableKeys = computed(() => form.apiKeys.length > 0 || (isEditing.value && hasDisabledKeysAvailable.value))
+  const hasConfigurableKeys = computed(
+    () => form.apiKeys.length > 0 || (isEditing.value && hasDisabledKeysAvailable.value)
+  )
 
   const { selectedStreamTimeoutStrategy, applyStreamTimeoutStrategy } = useStreamTimeoutStrategy(form)
 
@@ -365,7 +389,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     selectedSupportedModelSet,
     supportedModelsError,
     handleSupportedModelsChange,
-    appendSupportedModelFilter,
+    appendSupportedModelFilter
   } = useSupportedModelFilters(form, t)
 
   const modelCapabilitiesError = computed(() => {
@@ -405,7 +429,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
           ? t('channelDiscovery.capabilitySupported')
           : t('channelDiscovery.capabilityUnsupported'),
         color: capabilities.toolCalls.supported ? 'success' : 'warning',
-        detail: capabilities.toolCalls.evidence || capabilities.toolCalls.error || '',
+        detail: capabilities.toolCalls.evidence || capabilities.toolCalls.error || ''
       })
     }
     if (capabilities.vision?.tested) {
@@ -416,7 +440,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
           ? t('channelDiscovery.capabilitySupported')
           : t('channelDiscovery.capabilityUnsupported'),
         color: capabilities.vision.supported ? 'success' : 'warning',
-        detail: capabilities.vision.evidence || capabilities.vision.error || '',
+        detail: capabilities.vision.evidence || capabilities.vision.error || ''
       })
     }
     if (capabilities.thinkingPassback?.tested) {
@@ -427,7 +451,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
           ? t('channelDiscovery.capabilityRequired')
           : t('channelDiscovery.capabilityNotRequired'),
         color: capabilities.thinkingPassback.required ? 'secondary' : 'success',
-        detail: capabilities.thinkingPassback.evidence || capabilities.thinkingPassback.error || '',
+        detail: capabilities.thinkingPassback.evidence || capabilities.thinkingPassback.error || ''
       })
     }
     return entries
@@ -487,7 +511,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       insecureSkipVerify: form.insecureSkipVerify,
       modelMapping: draftModelMapping(),
       reasoningMapping: draftReasoningMapping(),
-      targetClients: discoveryTargetClients(),
+      targetClients: discoveryTargetClients()
     }
   }
 
@@ -496,9 +520,11 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
   const isCurrentDiscoverySession = (session: ChannelDiscoverySession) => {
     const request = buildChannelDiscoveryRequest()
-    return !!request
-      && session.ownerKey === channelDiscoveryOwnerKey()
-      && session.requestKey === channelDiscoveryRequestKey(request)
+    return (
+      !!request &&
+      session.ownerKey === channelDiscoveryOwnerKey() &&
+      session.requestKey === channelDiscoveryRequestKey(request)
+    )
   }
 
   const syncChannelDiscoverySessionToState = (session: ChannelDiscoverySession) => {
@@ -563,9 +589,10 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       requestKey,
       status: 'running',
       result: null,
-      error: '',
+      error: ''
     }
-    session.promise = apiService.discoverChannelConfig(request)
+    session.promise = apiService
+      .discoverChannelConfig(request)
       .then(result => {
         session.status = 'success'
         session.result = result
@@ -615,7 +642,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       source,
       target,
       reasoning: (recommendation.reasoningMapping?.[source] || '') as ModelMappingRow['reasoning'],
-      noVision: noVisionSet.has(target),
+      noVision: noVisionSet.has(target)
     }))
     form.modelMapping = { ...mapping }
     form.reasoningMapping = { ...(recommendation.reasoningMapping || {}) } as typeof form.reasoningMapping
@@ -642,9 +669,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   const syncModelCapabilitiesFromMapping = () => {
     if (props.channelType === 'vectors') return
     const existingModels = new Set(
-      form.modelCapabilityRows
-        .map(row => normalizeSelectableString(row.model).trim().toLowerCase())
-        .filter(Boolean)
+      form.modelCapabilityRows.map(row => normalizeSelectableString(row.model).trim().toLowerCase()).filter(Boolean)
     )
     const rowsToAdd = mappedTargetModels.value
       .filter(isCompleteMappedTargetModel)
@@ -656,7 +681,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
           model,
           builtin?.capability,
           builtin ? 'builtin' : 'custom',
-          builtin?.pattern || '',
+          builtin?.pattern || ''
         )
       })
     if (!rowsToAdd.length) return
@@ -666,9 +691,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   const syncEmbeddingCapabilitiesFromMapping = () => {
     if (props.channelType !== 'vectors') return
     const existingModels = new Set(
-      form.embeddingCapabilityRows
-        .map(row => normalizeSelectableString(row.model).trim().toLowerCase())
-        .filter(Boolean)
+      form.embeddingCapabilityRows.map(row => normalizeSelectableString(row.model).trim().toLowerCase()).filter(Boolean)
     )
     const rowsToAdd = mappedTargetModels.value
       .filter(isCompleteMappedTargetModel)
@@ -715,7 +738,12 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     const hasValidBaseUrl = form.serviceType === 'copilot' || (!!form.baseUrl.trim() && isValidUrl(form.baseUrl))
     const hasValidApiKeys = form.serviceType === 'copilot' || hasConfigurableKeys.value
     return (
-      !!form.name.trim() && !!form.serviceType && hasValidBaseUrl && hasValidApiKeys && !modelCapabilitiesError.value && !embeddingCapabilitiesError.value
+      !!form.name.trim() &&
+      !!form.serviceType &&
+      hasValidBaseUrl &&
+      hasValidApiKeys &&
+      !modelCapabilitiesError.value &&
+      !embeddingCapabilitiesError.value
     )
   })
 
@@ -726,11 +754,13 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     const editing = isEditing.value ? props.channel : undefined
     const payload = buildChannelPayload(form, {
       channelType: props.channelType,
-      original: editing ? {
-        defaultCapability: editing.defaultCapability,
-        allowUnknownContext: editing.allowUnknownContext,
-        apiKeys: baselineApiKeys.value,
-      } : undefined,
+      original: editing
+        ? {
+            defaultCapability: editing.defaultCapability,
+            allowUnknownContext: editing.allowUnknownContext,
+            apiKeys: baselineApiKeys.value
+          }
+        : undefined
     })
     if (managedMultiplier.value) delete payload.groupMultiplier
     applyVisionFallbackReasoning(payload)
@@ -787,14 +817,20 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
   // 以打开时的提交内容为基线；映射行在提交前才同步进 form，因此单独纳入比较。
   const initialSubmitSnapshot = ref('')
-  const currentSubmitSnapshot = () => stableStringify({
-    payload: buildSubmitPayload(),
-    modelMapping: draftModelMapping(),
-    reasoningMapping: draftReasoningMapping(),
-    noVisionModels: modelMappingRows.value.filter(row => row.noVision && row.target).map(row => row.target),
-  })
-  const hasUnsavedChanges = computed(() => props.show && isEditing.value &&
-    initialSubmitSnapshot.value !== '' && currentSubmitSnapshot() !== initialSubmitSnapshot.value)
+  const currentSubmitSnapshot = () =>
+    stableStringify({
+      payload: buildSubmitPayload(),
+      modelMapping: draftModelMapping(),
+      reasoningMapping: draftReasoningMapping(),
+      noVisionModels: modelMappingRows.value.filter(row => row.noVision && row.target).map(row => row.target)
+    })
+  const hasUnsavedChanges = computed(
+    () =>
+      props.show &&
+      isEditing.value &&
+      initialSubmitSnapshot.value !== '' &&
+      currentSubmitSnapshot() !== initialSubmitSnapshot.value
+  )
 
   // 表单操作
   const resetForm = () => {
@@ -877,13 +913,13 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     fetchingModels.value = false
     fetchModelsError.value = ''
     keyModelsStatus.value.clear()
-
-    }
+  }
 
   const loadChannelData = (channel: Channel) => {
     resetTransientUiState()
     form.name = channel.name
-    form.serviceType = props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : channel.serviceType
+    form.serviceType =
+      props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : channel.serviceType
     form.authHeader = channel.authHeader || 'auto'
     form.baseUrl = channel.baseUrl
     form.baseUrls = channel.baseUrls || []
@@ -899,9 +935,8 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.description = channel.description || ''
 
     // 同步 baseUrlsText（优先使用 baseUrls，否则使用 baseUrl），保留用户显式配置的原始 URL 形式
-    const rawUrls = channel.baseUrls && channel.baseUrls.length > 0
-      ? channel.baseUrls
-      : (channel.baseUrl ? [channel.baseUrl] : [])
+    const rawUrls =
+      channel.baseUrls && channel.baseUrls.length > 0 ? channel.baseUrls : channel.baseUrl ? [channel.baseUrl] : []
     baseUrlsText.value = rawUrls.join('\n')
     const urls = syncBaseUrlsFormState(baseUrlsText.value, form.serviceType)
     form.baseUrl = urls.baseUrl
@@ -915,16 +950,20 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.apiKeyConfigs = channel.apiKeyConfigs
       ? channel.apiKeyConfigs.map(cfg => ({
           ...cfg,
-          models: cfg.models ? [...cfg.models] : undefined,
+          models: cfg.models ? [...cfg.models] : undefined
         }))
       : undefined
 
     form.modelMapping = { ...(channel.modelMapping || {}) }
-    form.modelCapabilitiesText = Object.keys(channel.modelCapabilities || {}).length > 0
-      ? JSON.stringify(normalizeModelCapabilities(channel.modelCapabilities), null, 2)
-      : ''
+    form.modelCapabilitiesText =
+      Object.keys(channel.modelCapabilities || {}).length > 0
+        ? JSON.stringify(normalizeModelCapabilities(channel.modelCapabilities), null, 2)
+        : ''
     form.modelCapabilityRows = modelCapabilitiesToRows(channel.modelCapabilities || {}, nextCapabilityRowId)
-    form.embeddingCapabilityRows = embeddingCapabilitiesToRows(channel.embeddingCapabilities || {}, nextEmbeddingCapabilityRowId)
+    form.embeddingCapabilityRows = embeddingCapabilitiesToRows(
+      channel.embeddingCapabilities || {},
+      nextEmbeddingCapabilityRowId
+    )
     form.defaultContextWindowTokens = channel.defaultCapability?.contextWindowTokens || null
     form.defaultMaxOutputTokens = channel.defaultCapability?.maxOutputTokens || null
     form.allowUnknownContext = !!channel.allowUnknownContext
@@ -940,15 +979,30 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.proxyUrl = channel.proxyUrl || ''
     form.requestTimeoutMs = channel.requestTimeoutMs || null
     form.responseHeaderTimeoutMs = channel.responseHeaderTimeoutMs || null
-    form.streamFirstContentTimeoutEnabled = !!(channel.streamFirstContentTimeoutMs && channel.streamFirstContentTimeoutMs > 0)
-    form.streamFirstContentTimeoutMs = channel.streamFirstContentTimeoutMs && channel.streamFirstContentTimeoutMs > 0 ? channel.streamFirstContentTimeoutMs : defaultStreamTimeouts.firstContentMs
+    form.streamFirstContentTimeoutEnabled = !!(
+      channel.streamFirstContentTimeoutMs && channel.streamFirstContentTimeoutMs > 0
+    )
+    form.streamFirstContentTimeoutMs =
+      channel.streamFirstContentTimeoutMs && channel.streamFirstContentTimeoutMs > 0
+        ? channel.streamFirstContentTimeoutMs
+        : defaultStreamTimeouts.firstContentMs
     form.streamInactivityTimeoutEnabled = !!(channel.streamInactivityTimeoutMs && channel.streamInactivityTimeoutMs > 0)
-    form.streamInactivityTimeoutMs = channel.streamInactivityTimeoutMs && channel.streamInactivityTimeoutMs > 0 ? channel.streamInactivityTimeoutMs : defaultStreamTimeouts.inactivityMs
-    form.streamToolCallIdleTimeoutEnabled = !!(channel.streamToolCallIdleTimeoutMs && channel.streamToolCallIdleTimeoutMs >= 30000)
-    form.streamToolCallIdleTimeoutMs = channel.streamToolCallIdleTimeoutMs && channel.streamToolCallIdleTimeoutMs >= 30000 ? channel.streamToolCallIdleTimeoutMs : defaultStreamTimeouts.toolCallIdleMs
-    form.rateLimitRpm = (channel.rateLimitRpm && channel.rateLimitRpm > 0) ? channel.rateLimitRpm : null
-    form.rateLimitWindowMinutes = (channel.rateLimitWindowMinutes && channel.rateLimitWindowMinutes > 0) ? channel.rateLimitWindowMinutes : null
-    form.rateLimitMaxConcurrent = (channel.rateLimitMaxConcurrent && channel.rateLimitMaxConcurrent > 0) ? channel.rateLimitMaxConcurrent : null
+    form.streamInactivityTimeoutMs =
+      channel.streamInactivityTimeoutMs && channel.streamInactivityTimeoutMs > 0
+        ? channel.streamInactivityTimeoutMs
+        : defaultStreamTimeouts.inactivityMs
+    form.streamToolCallIdleTimeoutEnabled = !!(
+      channel.streamToolCallIdleTimeoutMs && channel.streamToolCallIdleTimeoutMs >= 30000
+    )
+    form.streamToolCallIdleTimeoutMs =
+      channel.streamToolCallIdleTimeoutMs && channel.streamToolCallIdleTimeoutMs >= 30000
+        ? channel.streamToolCallIdleTimeoutMs
+        : defaultStreamTimeouts.toolCallIdleMs
+    form.rateLimitRpm = channel.rateLimitRpm && channel.rateLimitRpm > 0 ? channel.rateLimitRpm : null
+    form.rateLimitWindowMinutes =
+      channel.rateLimitWindowMinutes && channel.rateLimitWindowMinutes > 0 ? channel.rateLimitWindowMinutes : null
+    form.rateLimitMaxConcurrent =
+      channel.rateLimitMaxConcurrent && channel.rateLimitMaxConcurrent > 0 ? channel.rateLimitMaxConcurrent : null
     form.rateLimitAutoFromHeaders = channel.rateLimitAutoFromHeaders !== false
     form.routePrefix = channel.routePrefix || ''
     const { validPatterns, hasInvalidPatterns } = filterValidSupportedModelPatterns(channel.supportedModels || [])
@@ -968,7 +1022,8 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form.noVision = !!channel.noVision
     form.noVisionModels = [...(channel.noVisionModels || [])]
     form.visionFallbackModel = channel.visionFallbackModel || ''
-    form.visionFallbackReasoningEffort = (channel.reasoningMapping?.[form.visionFallbackModel] || '') as 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | ''
+    form.visionFallbackReasoningEffort = (channel.reasoningMapping?.[form.visionFallbackModel] || '') as
+      'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | ''
     form.historicalImageTurnLimit = channel.historicalImageTurnLimit ?? 0
 
     // 立即同步 baseUrl 到预览变量，避免等待 debounce
@@ -1008,7 +1063,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     removeDisabledKey,
     changingGroupModel,
     visibleDisabledGroupModels,
-    restoreDisabledGroupModel,
+    restoreDisabledGroupModel
   } = useDisabledApiKeys({
     apiService,
     channel: computed(() => props.channel),
@@ -1019,7 +1074,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       emit('error', t('toast.channelListChanged'))
       emit('updated')
     },
-    form,
+    form
   })
 
   // 提交状态：本地表单校验期间或父级保存在途时为 true；重复触发直接忽略，失败后由父级复位。
@@ -1033,7 +1088,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     fetchModelsError,
     keyModelsStatus,
     ensureTargetModelsLoaded,
-    fetchTargetModels,
+    fetchTargetModels
   } = useTargetModelFetch({
     apiService,
     channel: computed(() => props.channel),
@@ -1042,15 +1097,14 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     form,
     isEditing,
     t,
-    visibleDisabledKeys,
+    visibleDisabledKeys
   })
 
-  const {
-    baseUrlHasError,
-    expectedRequestUrls,
-    customHeadersArray,
-    updateCustomHeaders,
-  } = useChannelEditorFormDerived(channelTypeRef, form, baseUrlsText)
+  const { baseUrlHasError, expectedRequestUrls, customHeadersArray, updateCustomHeaders } = useChannelEditorFormDerived(
+    channelTypeRef,
+    form,
+    baseUrlsText
+  )
 
   // 将 modelMappingRows 转换为 form.modelMapping 对象（保存时使用）
   const syncModelMappingToForm = () => {
@@ -1106,12 +1160,12 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     showMessagesOpenAIChannelPresets,
     showClaudeChannelPresets,
     showCodexResponsesChannelPresets,
-    applyPreset,
+    applyPreset
   } = useEditChannelPresets({
     channelType: channelTypeRef,
     form,
     supportsOpenAIAdvancedOptions,
-    syncModelMappingRowsFromForm,
+    syncModelMappingRowsFromForm
   })
 
   // 辅助函数：更新表单字段
@@ -1145,9 +1199,10 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
 
       const channelData = buildSubmitPayload()
 
-      const editPatch = source && initialSubmitSnapshot.value
-        ? channelEditPatch(channelData, JSON.parse(initialSubmitSnapshot.value).payload as typeof channelData)
-        : undefined
+      const editPatch =
+        source && initialSubmitSnapshot.value
+          ? channelEditPatch(channelData, JSON.parse(initialSubmitSnapshot.value).payload as typeof channelData)
+          : undefined
       emit('save', channelData, source ? { sourceChannel: source, editPatch } : undefined)
       // 父级同步置位在途标志，但 saving prop 要到下一次渲染才传回；等一拍避免按钮 loading 闪烁。
       await nextTick()
@@ -1160,7 +1215,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     if (hasUnsavedChanges.value) {
       const discard = await dialogStore.confirm({
         message: t('toast.discardChannelDraft'),
-        color: 'warning',
+        color: 'warning'
       })
       if (!discard || !props.show) return false
     }
@@ -1178,7 +1233,10 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     if (props.channelType === 'images' || props.channelType === 'vectors') return
 
     diagnosingCompat.value = true
-    if (diagnoseTimer) { clearTimeout(diagnoseTimer); diagnoseTimer = null }
+    if (diagnoseTimer) {
+      clearTimeout(diagnoseTimer)
+      diagnoseTimer = null
+    }
     diagnoseResult.value = null
     try {
       const type = props.channelType as 'messages' | 'chat' | 'responses' | 'gemini'
@@ -1193,10 +1251,14 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       if (result.urlRecommendations?.recommended) {
         const current = result.urlRecommendations.current
         const recommended = result.urlRecommendations.recommended
-        const lines = baseUrlsText.value.split('\n').map(line => line.trim()).filter(Boolean)
-        const nextLines = lines.length > 0
-          ? lines.map((line, index) => (index === 0 || line === current) ? recommended : line)
-          : [recommended]
+        const lines = baseUrlsText.value
+          .split('\n')
+          .map(line => line.trim())
+          .filter(Boolean)
+        const nextLines =
+          lines.length > 0
+            ? lines.map((line, index) => (index === 0 || line === current ? recommended : line))
+            : [recommended]
         baseUrlsText.value = Array.from(new Set(nextLines)).join('\n')
         applied.push('baseUrl')
       }
@@ -1205,10 +1267,16 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
         : t('channelEditor.compat.diagnoseNoChange')
       diagnoseResult.value = { type: 'success', message, appliedCount: applied.length }
     } catch (e) {
-      diagnoseResult.value = { type: 'error', message: e instanceof Error ? e.message : t('channelEditor.compat.diagnoseFailed'), appliedCount: 0 }
+      diagnoseResult.value = {
+        type: 'error',
+        message: e instanceof Error ? e.message : t('channelEditor.compat.diagnoseFailed'),
+        appliedCount: 0
+      }
     } finally {
       diagnosingCompat.value = false
-      diagnoseTimer = setTimeout(() => { diagnoseResult.value = null }, 5000)
+      diagnoseTimer = setTimeout(() => {
+        diagnoseResult.value = null
+      }, 5000)
     }
   }
 
@@ -1219,7 +1287,10 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       if (newShow) {
         dialogMode.value = props.channel ? 'edit' : 'create'
         resetRestoredKeys()
-        if (diagnoseTimer) { clearTimeout(diagnoseTimer); diagnoseTimer = null }
+        if (diagnoseTimer) {
+          clearTimeout(diagnoseTimer)
+          diagnoseTimer = null
+        }
         diagnoseResult.value = null
 
         if (dialogMode.value === 'edit' && props.channel) {
@@ -1245,7 +1316,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
       const action = resolveChannelWatcherAction({
         show: props.show,
         newChannel,
-        oldChannel,
+        oldChannel
       })
 
       if (action === 'load-edit-channel' && newChannel) {
@@ -1264,7 +1335,7 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
   )
 
   watch(
-    () => props.show ? stableStringify(buildChannelDiscoveryRequest()) : '',
+    () => (props.show ? stableStringify(buildChannelDiscoveryRequest()) : ''),
     () => {
       if (props.show) {
         restoreChannelDiscoverySession()
@@ -1285,25 +1356,23 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     { immediate: true }
   )
 
-  watch(
-    mappedTargetModels,
-    () => {
-      syncModelCapabilitiesFromMappingWhenIdle()
-    }
-  )
+  watch(mappedTargetModels, () => {
+    syncModelCapabilitiesFromMappingWhenIdle()
+  })
 
   watch(
-    () => JSON.stringify({
-      baseUrl: form.baseUrl,
-      baseUrls: form.baseUrls,
-      apiKeys: form.apiKeys,
-      proxyUrl: form.proxyUrl,
-      insecureSkipVerify: form.insecureSkipVerify,
-      customHeaders: form.customHeaders,
-      authHeader: form.authHeader,
-      serviceType: form.serviceType,
-      routePrefix: form.routePrefix,
-    }),
+    () =>
+      JSON.stringify({
+        baseUrl: form.baseUrl,
+        baseUrls: form.baseUrls,
+        apiKeys: form.apiKeys,
+        proxyUrl: form.proxyUrl,
+        insecureSkipVerify: form.insecureSkipVerify,
+        customHeaders: form.customHeaders,
+        authHeader: form.authHeader,
+        serviceType: form.serviceType,
+        routePrefix: form.routePrefix
+      }),
     () => {
       resetTargetModelOptions()
       keyModelsStatus.value.clear()
@@ -1450,6 +1519,6 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     handleDiagnoseCompat,
     scrollToSection,
     setSectionRef,
-    t,
+    t
   }
 }

@@ -43,7 +43,7 @@ const looksLikeConfigKey = (token: string): boolean => {
     'type',
     'service_type',
     'provider',
-    'env',
+    'env'
   ])
   if (LOWERCASE_CONFIG_KEYS.has(token.toLowerCase())) {
     return true
@@ -205,7 +205,10 @@ const detectServiceTypeAndCleanUrl = (
     const parsed = new URL(cleanUrl)
     const path = parsed.pathname.toLowerCase()
 
-    const endpointRules: Array<{ pattern: RegExp; serviceType: 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot' }> = [
+    const endpointRules: Array<{
+      pattern: RegExp
+      serviceType: 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot'
+    }> = [
       { pattern: /\/v\d+[a-z]*\/messages(?:\/|$)/, serviceType: 'claude' },
       { pattern: /\/messages(?:\/|$)/, serviceType: 'claude' },
       { pattern: /\/v\d+[a-z]*\/embeddings(?:\/|$)/, serviceType: 'openai' },
@@ -216,7 +219,7 @@ const detectServiceTypeAndCleanUrl = (
       { pattern: /\/responses(?:\/|$)/, serviceType: 'responses' },
       { pattern: /\/v\d+[a-z]*\/models\/[^/]+:generatecontent(?:\/|$)/, serviceType: 'gemini' },
       { pattern: /\/models\/[^/]+:generatecontent(?:\/|$)/, serviceType: 'gemini' },
-      { pattern: /\/generatecontent(?:\/|$)/, serviceType: 'gemini' },
+      { pattern: /\/generatecontent(?:\/|$)/, serviceType: 'gemini' }
     ]
     for (const rule of endpointRules) {
       const match = path.match(rule.pattern)
@@ -237,7 +240,7 @@ const detectServiceTypeAndCleanUrl = (
       'https://ark.cn-beijing.volces.com/api/coding',
       'https://openrouter.ai/api',
       'https://api-inference.modelscope.cn',
-      'https://api.easytransnote.com/coding',
+      'https://api.easytransnote.com/coding'
     ])
     const knownOpenAIUrls = new Set([
       'https://api.deepseek.com/v1',
@@ -260,7 +263,7 @@ const detectServiceTypeAndCleanUrl = (
       'https://qianfan.baidubce.com/v2/coding',
       'https://openrouter.ai/api/v1',
       'https://api-inference.modelscope.cn/v1',
-      'https://api.easytransnote.com/coding/v1',
+      'https://api.easytransnote.com/coding/v1'
     ])
     if (knownClaudeUrls.has(urlKey)) {
       return { serviceType: 'claude', cleanedUrl: cleanUrl }
@@ -361,7 +364,10 @@ export const parseQuickInput = (
 
   // 先去重，再限制数量，避免误拒绝等效 URL
   const deduplicatedRawBaseUrls = Array.from(new Set(rawUrls)).slice(0, MAX_BASE_URLS)
-  const detectedBaseUrls = deduplicateBaseUrls(deduplicatedRawBaseUrls, detectedServiceType || fallbackServiceType).slice(0, MAX_BASE_URLS)
+  const detectedBaseUrls = deduplicateBaseUrls(
+    deduplicatedRawBaseUrls,
+    detectedServiceType || fallbackServiceType
+  ).slice(0, MAX_BASE_URLS)
 
   return {
     detectedBaseUrl: detectedBaseUrls[0] || '',

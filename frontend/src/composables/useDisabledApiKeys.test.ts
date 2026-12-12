@@ -9,29 +9,32 @@ type ChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 've
 function createState(channelType: ChannelType = 'chat', channelUid: string | null = 'channel-7') {
   const form = reactive<{ apiKeys: string[]; apiKeyConfigs?: APIKeyConfig[] }>({
     apiKeys: ['sk-test'],
-    apiKeyConfigs: [{ key: 'sk-test', weight: 2 }],
+    apiKeyConfigs: [{ key: 'sk-test', weight: 2 }]
   })
   const apiService = {
     setApiKeySuspended: vi.fn().mockResolvedValue(undefined),
     removeChannelApiKey: vi.fn().mockResolvedValue(undefined),
     restoreChannelApiKey: vi.fn().mockResolvedValue(undefined),
     restoreChannelApiKeyModel: vi.fn().mockResolvedValue(undefined),
-    updateGroupModelRestriction: vi.fn().mockResolvedValue({ success: true }),
+    updateGroupModelRestriction: vi.fn().mockResolvedValue({ success: true })
   } as unknown as ApiService
   const emitError = vi.fn()
   const onChannelConflict = vi.fn()
   const state = useDisabledApiKeys({
     apiService,
-    channel: computed(() => ({
-      index: 7,
-      channelUid: channelUid ?? undefined,
-      disabledApiKeys: [{ key: 'sk-blocked', reason: 'invalid', message: '', disabledAt: '' }],
-      disabledGroupModels: [{ quotaGroup: 'vip', model: 'Model-A', disabledAt: '' }],
-    } as Channel)),
+    channel: computed(
+      () =>
+        ({
+          index: 7,
+          channelUid: channelUid ?? undefined,
+          disabledApiKeys: [{ key: 'sk-blocked', reason: 'invalid', message: '', disabledAt: '' }],
+          disabledGroupModels: [{ quotaGroup: 'vip', model: 'Model-A', disabledAt: '' }]
+        }) as Channel
+    ),
     channelType: computed(() => channelType),
     emitError,
     onChannelConflict,
-    form,
+    form
   })
   return { apiService, form, state, emitError, onChannelConflict }
 }
@@ -47,7 +50,7 @@ describe('useDisabledApiKeys 暂停与恢复', () => {
     expect(form.apiKeyConfigs?.[0]).toMatchObject({
       key: 'sk-test',
       enabled: false,
-      weight: 2,
+      weight: 2
     })
     expect(state.suspendingKey.value).toBe('')
   })
@@ -92,14 +95,21 @@ describe('useDisabledApiKeys 暂停与恢复', () => {
       await state.restoreDisabledKey('sk-blocked')
       await state.restoreDisabledKeyModel('sk-blocked', 'model-a')
       expect(apiService.restoreChannelApiKey).toHaveBeenCalledWith(channelType, 7, 'sk-blocked', 'channel-7')
-      expect(apiService.restoreChannelApiKeyModel).toHaveBeenCalledWith(channelType, 7, 'sk-blocked', 'model-a', 'channel-7')
+      expect(apiService.restoreChannelApiKeyModel).toHaveBeenCalledWith(
+        channelType,
+        7,
+        'sk-blocked',
+        'model-a',
+        'channel-7'
+      )
     }
   )
 
   it('渠道身份冲突（409 CHANNEL_IDENTITY_CONFLICT）走刷新提示，不显示通用失败', async () => {
     const { apiService, state, emitError, onChannelConflict } = createState()
     vi.mocked(apiService.removeChannelApiKey).mockRejectedValue(
-      new ApiError('渠道身份冲突', 409, { error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }))
+      new ApiError('渠道身份冲突', 409, { error: '渠道身份冲突', code: 'CHANNEL_IDENTITY_CONFLICT' })
+    )
     await state.removeDisabledKey('sk-blocked')
     expect(emitError).not.toHaveBeenCalled()
     expect(onChannelConflict).toHaveBeenCalledTimes(1)
@@ -128,7 +138,15 @@ describe('useDisabledApiKeys 暂停与恢复', () => {
 
     await state.restoreDisabledGroupModel(record)
 
-    expect(apiService.updateGroupModelRestriction).toHaveBeenLastCalledWith('chat', 7, '', 'vip', 'Model-A', false, 'channel-7')
+    expect(apiService.updateGroupModelRestriction).toHaveBeenLastCalledWith(
+      'chat',
+      7,
+      '',
+      'vip',
+      'Model-A',
+      false,
+      'channel-7'
+    )
     expect(state.visibleDisabledGroupModels.value).toEqual([])
   })
 })

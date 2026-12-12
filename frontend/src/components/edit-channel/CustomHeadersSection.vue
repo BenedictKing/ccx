@@ -12,11 +12,7 @@
 
         <!-- 已添加的请求头列表 -->
         <v-list v-if="headers.length > 0" density="compact" class="mb-3">
-          <v-list-item
-            v-for="(header, index) in headers"
-            :key="`${header.key}-${index}`"
-            class="px-2"
-          >
+          <v-list-item v-for="(header, index) in headers" :key="`${header.key}-${index}`" class="px-2">
             <template #prepend>
               <v-icon size="small" color="primary">mdi-tag</v-icon>
             </template>
@@ -24,13 +20,7 @@
               <code>{{ header.key }}</code>: <span class="text-medium-emphasis">{{ header.value }}</span>
             </v-list-item-title>
             <template #append>
-              <v-btn
-                icon="mdi-delete"
-                size="x-small"
-                variant="text"
-                color="error"
-                @click="removeHeader(index)"
-              />
+              <v-btn icon="mdi-delete" size="x-small" variant="text" color="error" @click="removeHeader(index)" />
             </template>
           </v-list-item>
         </v-list>

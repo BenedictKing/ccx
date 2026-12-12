@@ -1,6 +1,8 @@
 <template>
   <v-chip
-    v-if="channel.latency !== undefined && channel.latencyTestTime && now - channel.latencyTestTime < LATENCY_VALID_DURATION"
+    v-if="
+      channel.latency !== undefined && channel.latencyTestTime && now - channel.latencyTestTime < LATENCY_VALID_DURATION
+    "
     size="x-small"
     :color="color"
     variant="tonal"

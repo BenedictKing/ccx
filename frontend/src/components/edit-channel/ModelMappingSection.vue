@@ -14,7 +14,7 @@
       <v-card-text class="pt-2">
         <div class="text-body-2 text-medium-emphasis mb-4">
           {{ modelMappingHint }}
-          <br/>
+          <br />
           <span class="text-caption text-primary">💡 {{ t('addChannel.modelHintTip') }}</span>
         </div>
 
@@ -172,7 +172,7 @@
                   <v-icon color="primary" class="arrow-icon" size="18">mdi-arrow-right</v-icon>
 
                   <!-- 目标模型输入包装 -->
-                  <div class="target-wrapper flex-grow-1" style="position: relative;">
+                  <div class="target-wrapper flex-grow-1" style="position: relative">
                     <span class="badge-title inner-label">TARGET</span>
                     <v-combobox
                       :model-value="row.target"
@@ -185,7 +185,12 @@
                       class="font-mono"
                       eager
                       @update:model-value="updateTarget(index, $event)"
-                      @focus="$emit('target-edit-start'); $emit('sync-upstream')"
+                      @focus="
+                        () => {
+                          $emit('target-edit-start')
+                          $emit('sync-upstream')
+                        }
+                      "
                       @blur="$emit('target-edit-end')"
                       @update:menu="$emit('menu-update', $event)"
                     />
@@ -209,7 +214,7 @@
                     hide-details
                     placeholder="reasoning"
                     class="flex-shrink-0"
-                    style="max-width: 120px;"
+                    style="max-width: 120px"
                   />
                 </div>
 
@@ -236,13 +241,7 @@
                     </template>
                   </v-tooltip>
 
-                  <v-btn
-                    size="small"
-                    color="error"
-                    icon
-                    variant="text"
-                    @click="removeMapping(index)"
-                  >
+                  <v-btn size="small" color="error" icon variant="text" @click="removeMapping(index)">
                     <v-icon :size="16">mdi-close</v-icon>
                   </v-btn>
                 </div>
@@ -286,7 +285,12 @@
               class="flex-grow-1 font-mono"
               clearable
               eager
-              @focus="$emit('target-edit-start'); $emit('sync-upstream')"
+              @focus="
+                () => {
+                  $emit('target-edit-start')
+                  $emit('sync-upstream')
+                }
+              "
               @blur="$emit('target-edit-end')"
               @update:menu="$emit('menu-update', $event)"
               @keyup.enter="handleAddMapping"
@@ -302,7 +306,7 @@
               hide-details
               clearable
               class="flex-shrink-0"
-              style="min-width: 120px;"
+              style="min-width: 120px"
               eager
               @update:menu="$emit('menu-update', $event)"
             />
@@ -385,11 +389,14 @@ const { t } = useI18n()
 const newMapping = ref<NewMapping>({
   source: '',
   target: '',
-  reasoningEffort: undefined,
+  reasoningEffort: undefined
 })
 
 const isMappingInputValid = computed(() => {
-  return !!(normalizeSelectableString(newMapping.value.source).trim() && normalizeSelectableString(newMapping.value.target).trim())
+  return !!(
+    normalizeSelectableString(newMapping.value.source).trim() &&
+    normalizeSelectableString(newMapping.value.target).trim()
+  )
 })
 
 const availableSourceModelOptions = computed(() => {
@@ -414,7 +421,7 @@ const handleAddMapping = () => {
     source,
     target,
     reasoning: (newMapping.value.reasoningEffort || '') as '' | 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max',
-    noVision: existingNoVision ?? rows[existingIndex]?.noVision ?? false,
+    noVision: existingNoVision ?? rows[existingIndex]?.noVision ?? false
   }
 
   const updatedRows = rows.filter(row => row.source.trim() !== source)
@@ -426,7 +433,7 @@ const handleAddMapping = () => {
   newMapping.value = {
     source: '',
     target: '',
-    reasoningEffort: undefined,
+    reasoningEffort: undefined
   }
 }
 
@@ -449,16 +456,17 @@ const updateTarget = (index: number, value: SelectableString) => {
   updated[index] = {
     ...updated[index],
     target,
-    noVision,
+    noVision
   }
   emit('update:mappingRows', setNoVisionForTarget(updated, target, noVision))
 }
 
-const normalizeMappingRows = (rows: MappingRow[]): MappingRow[] => rows.map(row => ({
-  ...row,
-  source: normalizeSelectableString(row.source),
-  target: normalizeSelectableString(row.target),
-}))
+const normalizeMappingRows = (rows: MappingRow[]): MappingRow[] =>
+  rows.map(row => ({
+    ...row,
+    source: normalizeSelectableString(row.source),
+    target: normalizeSelectableString(row.target)
+  }))
 
 const dedupeMappingRows = (rows: MappingRow[]): MappingRow[] => {
   const rowsBySource = new Map<string, MappingRow>()
@@ -477,21 +485,23 @@ const findNoVisionForTarget = (rows: MappingRow[], target: SelectableString): bo
 const setNoVisionForTarget = (rows: MappingRow[], target: SelectableString, noVision: boolean): MappingRow[] => {
   const targetKey = normalizeTargetKey(target)
   if (!targetKey) return rows
-  return rows.map(row => (
-    normalizeTargetKey(row.target) === targetKey ? { ...row, noVision } : row
-  ))
+  return rows.map(row => (normalizeTargetKey(row.target) === targetKey ? { ...row, noVision } : row))
 }
 
 const formatModelName = (value: MappingRow['source']) => normalizeSelectableString(value)
 
 const props = defineProps<Props>()
 
-watch(() => props.mappingRows, rows => {
-  const dedupedRows = dedupeMappingRows(normalizeMappingRows(rows))
-  if (dedupedRows.length !== rows.length) {
-    emit('update:mappingRows', dedupedRows)
-  }
-}, { immediate: true })
+watch(
+  () => props.mappingRows,
+  rows => {
+    const dedupedRows = dedupeMappingRows(normalizeMappingRows(rows))
+    if (dedupedRows.length !== rows.length) {
+      emit('update:mappingRows', dedupedRows)
+    }
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>

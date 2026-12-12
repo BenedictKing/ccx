@@ -97,7 +97,6 @@ export interface ChannelFormLike {
   noVisionModels: string[]
   visionFallbackModel: SelectableString
   historicalImageTurnLimit?: string | number | null
-
 }
 
 export type ChannelProtocol = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
@@ -113,7 +112,8 @@ function defaultCapabilityFromForm(form: ChannelFormLike): UpstreamModelCapabili
   const capability: UpstreamModelCapability = {}
   const contextWindowTokens = Number(form.defaultContextWindowTokens)
   const maxOutputTokens = Number(form.defaultMaxOutputTokens)
-  if (Number.isInteger(contextWindowTokens) && contextWindowTokens > 0) capability.contextWindowTokens = contextWindowTokens
+  if (Number.isInteger(contextWindowTokens) && contextWindowTokens > 0)
+    capability.contextWindowTokens = contextWindowTokens
   if (Number.isInteger(maxOutputTokens) && maxOutputTokens > 0) capability.maxOutputTokens = maxOutputTokens
   return capability
 }
@@ -122,7 +122,7 @@ function defaultCapabilityFromForm(form: ChannelFormLike): UpstreamModelCapabili
 function sameDefaultCapability(left: UpstreamModelCapability, right?: UpstreamModelCapability): boolean {
   const pick = (value?: UpstreamModelCapability) => ({
     contextWindowTokens: value?.contextWindowTokens || 0,
-    maxOutputTokens: value?.maxOutputTokens || 0,
+    maxOutputTokens: value?.maxOutputTokens || 0
   })
   const a = pick(left)
   const b = pick(right)
@@ -155,7 +155,7 @@ function createPricingFromRow(row: ModelCapabilityRow): UpstreamModelCapability[
   const currency = row.pricingCurrency.trim() || 'USD'
   const pricing: NonNullable<UpstreamModelCapability['pricing']> = {
     unit: `per_1m_tokens_${currency.toLowerCase()}`,
-    currency,
+    currency
   }
   if (inputCacheHitPrice !== null) pricing.inputCacheHitPrice = inputCacheHitPrice
   if (inputCacheMissPrice !== null) pricing.inputCacheMissPrice = inputCacheMissPrice
@@ -190,7 +190,8 @@ export function parseModelCapabilitiesText(text?: string): Record<string, Upstre
     const normalized: UpstreamModelCapability = {}
     const contextWindowTokens = capability.contextWindowTokens
     if (contextWindowTokens !== undefined) {
-      if (typeof contextWindowTokens !== 'number' || !Number.isInteger(contextWindowTokens) || contextWindowTokens < 0) return null
+      if (typeof contextWindowTokens !== 'number' || !Number.isInteger(contextWindowTokens) || contextWindowTokens < 0)
+        return null
       normalized.contextWindowTokens = contextWindowTokens
     }
     const maxOutputTokens = capability.maxOutputTokens
@@ -203,11 +204,13 @@ export function parseModelCapabilitiesText(text?: string): Record<string, Upstre
       normalized.thinkingMode = capability.thinkingMode
     }
     if (capability.reasoningEfforts !== undefined) {
-      if (!Array.isArray(capability.reasoningEfforts) || !capability.reasoningEfforts.every(v => typeof v === 'string')) return null
+      if (!Array.isArray(capability.reasoningEfforts) || !capability.reasoningEfforts.every(v => typeof v === 'string'))
+        return null
       normalized.reasoningEfforts = capability.reasoningEfforts
     }
     if (capability.pricing !== undefined) {
-      if (!capability.pricing || typeof capability.pricing !== 'object' || Array.isArray(capability.pricing)) return null
+      if (!capability.pricing || typeof capability.pricing !== 'object' || Array.isArray(capability.pricing))
+        return null
       const pricing = capability.pricing as Record<string, unknown>
       const normalizedPricing: NonNullable<UpstreamModelCapability['pricing']> = {}
       if (pricing.unit !== undefined) {
@@ -237,13 +240,15 @@ export function parseModelCapabilitiesText(text?: string): Record<string, Upstre
           }
           for (const key of ['inputTokensAbove', 'inputTokensUpTo'] as const) {
             if (tierRecord[key] !== undefined) {
-              if (typeof tierRecord[key] !== 'number' || !Number.isInteger(tierRecord[key]) || tierRecord[key] < 0) return null
+              if (typeof tierRecord[key] !== 'number' || !Number.isInteger(tierRecord[key]) || tierRecord[key] < 0)
+                return null
               normalizedTier[key] = tierRecord[key]
             }
           }
           for (const key of ['inputCacheHitPrice', 'inputCacheMissPrice', 'outputPrice'] as const) {
             if (tierRecord[key] !== undefined) {
-              if (typeof tierRecord[key] !== 'number' || !Number.isFinite(tierRecord[key]) || tierRecord[key] < 0) return null
+              if (typeof tierRecord[key] !== 'number' || !Number.isFinite(tierRecord[key]) || tierRecord[key] < 0)
+                return null
               normalizedTier[key] = tierRecord[key]
             }
           }
@@ -271,7 +276,9 @@ function matchesModelPattern(pattern: string, model: string): boolean {
   }
 }
 
-export function resolveBuiltinUpstreamModelCapability(model: string): { capability: UpstreamModelCapability; pattern: string } | null {
+export function resolveBuiltinUpstreamModelCapability(
+  model: string
+): { capability: UpstreamModelCapability; pattern: string } | null {
   const trimmed = model.trim()
   if (!trimmed) return null
   if (builtinUpstreamModelCapabilities[trimmed]) {
@@ -294,7 +301,7 @@ export function createModelCapabilityRow(
   model = '',
   capability?: UpstreamModelCapability,
   source: 'builtin' | 'custom' = 'custom',
-  matchedPattern = '',
+  matchedPattern = ''
 ): ModelCapabilityRow {
   return {
     id,
@@ -314,7 +321,7 @@ export function createModelCapabilityRow(
     displayName: capability?.displayName || '',
     description: capability?.description || '',
     source,
-    matchedPattern,
+    matchedPattern
   }
 }
 
@@ -333,17 +340,22 @@ export function capabilityRowDefaultsFromBuiltin(capability: UpstreamModelCapabi
     defaultOutputTokens: capability.defaultOutputTokens,
     recommendedOutputTokens: capability.recommendedOutputTokens,
     displayName: capability.displayName || '',
-    description: capability.description || '',
+    description: capability.description || ''
   }
 }
 
-export function modelCapabilitiesToRows(record: Record<string, UpstreamModelCapability> | undefined, nextId: () => number): ModelCapabilityRow[] {
+export function modelCapabilitiesToRows(
+  record: Record<string, UpstreamModelCapability> | undefined,
+  nextId: () => number
+): ModelCapabilityRow[] {
   return Object.entries(record || {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([model, capability]) => createModelCapabilityRow(nextId(), model, capability, 'custom'))
 }
 
-export function modelCapabilityRowsToRecord(rows: ModelCapabilityRow[] = []): Record<string, UpstreamModelCapability> | null {
+export function modelCapabilityRowsToRecord(
+  rows: ModelCapabilityRow[] = []
+): Record<string, UpstreamModelCapability> | null {
   const result: Record<string, UpstreamModelCapability> = {}
   for (const row of rows) {
     const model = row.model.trim()
@@ -391,7 +403,7 @@ export function modelCapabilityRowsToRecord(rows: ModelCapabilityRow[] = []): Re
 export function createEmbeddingCapabilityRow(
   id: number,
   model = '',
-  capability?: EmbeddingCapability,
+  capability?: EmbeddingCapability
 ): EmbeddingCapabilityRow {
   return {
     id,
@@ -399,11 +411,14 @@ export function createEmbeddingCapabilityRow(
     embeddingSpaceId: capability?.embeddingSpaceId || '',
     dimensions: capability?.dimensions ?? null,
     supportedDimensionsText: capability?.supportedDimensions?.join(', ') || '',
-    normalized: capability?.normalized === undefined ? '' : capability.normalized ? 'true' : 'false',
+    normalized: capability?.normalized === undefined ? '' : capability.normalized ? 'true' : 'false'
   }
 }
 
-export function embeddingCapabilitiesToRows(record: Record<string, EmbeddingCapability> | undefined, nextId: () => number): EmbeddingCapabilityRow[] {
+export function embeddingCapabilitiesToRows(
+  record: Record<string, EmbeddingCapability> | undefined,
+  nextId: () => number
+): EmbeddingCapabilityRow[] {
   return Object.entries(record || {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([model, capability]) => createEmbeddingCapabilityRow(nextId(), model, capability))
@@ -429,7 +444,9 @@ function parsePositiveIntegerList(text: string): number[] | null {
   return values
 }
 
-export function embeddingCapabilityRowsToRecord(rows: EmbeddingCapabilityRow[] = []): Record<string, EmbeddingCapability> | null {
+export function embeddingCapabilityRowsToRecord(
+  rows: EmbeddingCapabilityRow[] = []
+): Record<string, EmbeddingCapability> | null {
   const result: Record<string, EmbeddingCapability> = {}
   for (const row of rows) {
     const model = normalizeSelectableString(row.model).trim()
@@ -506,7 +523,7 @@ export function buildChannelPayload(
       key: cfg.key.trim(),
       name: cfg.name?.trim() || undefined,
       quotaGroup: cfg.quotaGroup?.trim() || undefined,
-      models: Array.isArray(cfg.models) ? cfg.models.map(model => model.trim()).filter(Boolean) : undefined,
+      models: Array.isArray(cfg.models) ? cfg.models.map(model => model.trim()).filter(Boolean) : undefined
     }))
   const advancedOptions = normalizeAdvancedChannelOptions(form.serviceType, {
     reasoningMapping: form.reasoningMapping,
@@ -538,9 +555,10 @@ export function buildChannelPayload(
     ? embeddingCapabilityRowsToRecord(form.embeddingCapabilityRows)
     : {}
 
-  const normalizeMetadataUserId = options.channelType === undefined
-    ? form.normalizeMetadataUserId
-    : options.channelType === 'messages' && form.normalizeMetadataUserId
+  const normalizeMetadataUserId =
+    options.channelType === undefined
+      ? form.normalizeMetadataUserId
+      : options.channelType === 'messages' && form.normalizeMetadataUserId
 
   const channelData: Omit<Channel, 'index' | 'latency' | 'status'> = {
     name: form.name.trim(),
@@ -580,7 +598,7 @@ export function buildChannelPayload(
     convertImageUrlToB64Json: !!form.convertImageUrlToB64Json,
     noVision: form.noVision,
     noVisionModels: form.noVisionModels,
-    visionFallbackModel: normalizeSelectableString(form.visionFallbackModel),
+    visionFallbackModel: normalizeSelectableString(form.visionFallbackModel)
   }
 
   // 默认能力与未知上下文开关：编辑时只提交用户实际改动的项，打开一次编辑不得清掉后台或站点写入的渠道默认能力。
@@ -604,9 +622,8 @@ export function buildChannelPayload(
   // 历史图片轮次限制：始终发送（含 0），使编辑场景能把渠道级限制清回不裁剪。
   // 0=不限制；后端会对 >0 的值应用 2-10 约束。空/非整数/负数归一为 0。
   const historicalImageTurnLimit = Number(form.historicalImageTurnLimit)
-  channelData.historicalImageTurnLimit = Number.isInteger(historicalImageTurnLimit) && historicalImageTurnLimit > 0
-    ? historicalImageTurnLimit
-    : 0
+  channelData.historicalImageTurnLimit =
+    Number.isInteger(historicalImageTurnLimit) && historicalImageTurnLimit > 0 ? historicalImageTurnLimit : 0
 
   if (form.apiKeyConfigs !== undefined) {
     channelData.apiKeyConfigs = processedApiKeyConfigs
@@ -628,7 +645,11 @@ export function buildChannelPayload(
   }
 
   const responseHeaderTimeoutMs = Number(form.responseHeaderTimeoutMs)
-  if (Number.isInteger(responseHeaderTimeoutMs) && responseHeaderTimeoutMs >= 1000 && responseHeaderTimeoutMs <= 300000) {
+  if (
+    Number.isInteger(responseHeaderTimeoutMs) &&
+    responseHeaderTimeoutMs >= 1000 &&
+    responseHeaderTimeoutMs <= 300000
+  ) {
     channelData.responseHeaderTimeoutMs = responseHeaderTimeoutMs
   }
 

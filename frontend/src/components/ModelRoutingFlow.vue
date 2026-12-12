@@ -1,7 +1,12 @@
 <template>
   <div class="model-routing-flow">
     <div class="routing-flow">
-      <svg :viewBox="'0 0 ' + graph.width + ' ' + graph.height" :height="graph.height" role="group" :aria-label="t('routing.flowLabel')">
+      <svg
+        :viewBox="'0 0 ' + graph.width + ' ' + graph.height"
+        :height="graph.height"
+        role="group"
+        :aria-label="t('routing.flowLabel')"
+      >
         <rect
           v-for="channel in graph.channels"
           :key="channel.key"
@@ -92,13 +97,13 @@
     <div class="routing-mobile">
       <section v-for="channel in graph.channels" :key="channel.key" class="mobile-channel">
         <button class="mobile-channel-heading" @click="select('channelUid', channel.key)">
-          <strong>{{ channel.name }}</strong
-          ><span>{{ channel.count }} · {{ share(channel.count) }}</span>
+          <strong>{{ channel.name }}</strong><span>{{ channel.count }} · {{ share(channel.count) }}</span>
         </button>
         <div v-for="model in channel.models" :key="model.key" class="mobile-model">
           <button class="mobile-model-heading" @click="select('sentModel', model.name, channel.key)">
-            <strong>{{ model.name || t('routing.unknownModel') }}</strong
-            ><span>{{ model.count }} · {{ share(model.count) }}</span>
+            <strong>{{ model.name || t('routing.unknownModel') }}</strong><span
+              >{{ model.count }} · {{ share(model.count) }}</span
+            >
           </button>
           <button
             v-for="link in graph.links.filter(
@@ -108,8 +113,7 @@
             class="mobile-path"
             @click="emit('path', link.path)"
           >
-            <span>{{ link.path.requestedModel || t('routing.unknownModel') }}</span
-            ><span>{{ link.path.count }} →</span>
+            <span>{{ link.path.requestedModel || t('routing.unknownModel') }}</span><span>{{ link.path.count }} →</span>
           </button>
         </div>
       </section>

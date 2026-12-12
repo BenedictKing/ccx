@@ -1,15 +1,41 @@
 <template>
   <div class="site-onboarding-wizard">
-    <v-alert v-if="verifyError" type="warning" variant="tonal" density="compact" class="mb-3">{{ verifyError }}</v-alert>
+    <v-alert v-if="verifyError" type="warning" variant="tonal" density="compact" class="mb-3">{{
+      verifyError
+    }}</v-alert>
     <div class="d-sm-none text-subtitle-2 mb-2">{{ step }} / {{ stepTitles.length }} {{ stepTitles[step - 1] }}</div>
     <v-stepper v-model="step" :items="stepTitles" alt-labels hide-actions class="mb-4">
       <template #[`item.1`]>
         <v-card variant="flat">
           <v-card-text>
-            <v-select v-model="existingAccountUid" :items="existingAccounts" item-title="baseUrl" item-value="uid" :label="t('siteOnboarding.existingAccount')" clearable variant="outlined" density="compact" @update:model-value="selectAccount" />
+            <v-select
+              v-model="existingAccountUid"
+              :items="existingAccounts"
+              item-title="baseUrl"
+              item-value="uid"
+              :label="t('siteOnboarding.existingAccount')"
+              clearable
+              variant="outlined"
+              density="compact"
+              @update:model-value="selectAccount"
+            />
             <v-row dense>
-              <v-col cols="6"><v-select v-model="form.siteType" :items="['newapi', 'sub2api']" :label="t('siteOnboarding.siteType')" variant="outlined" density="compact" /></v-col>
-              <v-col cols="6"><v-select v-model="form.credentialMode" :items="credentialModes" :label="t('siteOnboarding.credentialMode')" variant="outlined" density="compact" /></v-col>
+              <v-col cols="6"
+                ><v-select
+                  v-model="form.siteType"
+                  :items="['newapi', 'sub2api']"
+                  :label="t('siteOnboarding.siteType')"
+                  variant="outlined"
+                  density="compact"
+              /></v-col>
+              <v-col cols="6"
+                ><v-select
+                  v-model="form.credentialMode"
+                  :items="credentialModes"
+                  :label="t('siteOnboarding.credentialMode')"
+                  variant="outlined"
+                  density="compact"
+              /></v-col>
             </v-row>
             <v-text-field
               v-model="form.baseUrl"
@@ -53,7 +79,12 @@
               </v-col>
             </v-row>
             <div class="d-flex ga-2 mt-4">
-              <v-btn color="primary" :loading="verifying" :disabled="!form.baseUrl || (!form.accessToken && !existingAccountUid)" @click="verifyAndContinue">
+              <v-btn
+                color="primary"
+                :loading="verifying"
+                :disabled="!form.baseUrl || (!form.accessToken && !existingAccountUid)"
+                @click="verifyAndContinue"
+              >
                 {{ t('siteOnboarding.verifyAndContinue') }}
               </v-btn>
             </div>
@@ -64,7 +95,14 @@
       <template #[`item.2`]>
         <v-card variant="flat">
           <v-card-text>
-            <v-select v-model="agent" :items="agents" :label="t('siteOnboarding.agent')" variant="outlined" density="compact" @update:model-value="selectAgent" />
+            <v-select
+              v-model="agent"
+              :items="agents"
+              :label="t('siteOnboarding.agent')"
+              variant="outlined"
+              density="compact"
+              @update:model-value="selectAgent"
+            />
             <v-select
               v-model="protocol"
               :items="protocols"
@@ -74,7 +112,19 @@
               class="mb-3"
               :disabled="agent === 'claude' || agent === 'codex'"
             />
-            <v-combobox v-model="selectedModels" :items="availableModels" :label="t('siteOnboarding.targetModels')" :hint="t('siteOnboarding.modelFirstHint')" persistent-hint multiple chips closable-chips variant="outlined" density="compact" class="mb-4" />
+            <v-combobox
+              v-model="selectedModels"
+              :items="availableModels"
+              :label="t('siteOnboarding.targetModels')"
+              :hint="t('siteOnboarding.modelFirstHint')"
+              persistent-hint
+              multiple
+              chips
+              closable-chips
+              variant="outlined"
+              density="compact"
+              class="mb-4"
+            />
             <v-text-field
               v-if="form.credentialMode !== 'key'"
               v-model.number="maxMultiplier"
@@ -107,13 +157,27 @@
                     <span v-else-if="group.modelsUnknown">{{ t('siteOnboarding.modelsUnknown') }}</span>
                     <span v-else>{{ group.models?.length ?? 0 }}</span>
                   </td>
-                  <td><v-select :model-value="existingTokenIds[group.name] || 0" :items="keyOptions(group.name)" variant="outlined" density="compact" hide-details style="min-width: 160px" @update:model-value="existingTokenIds[group.name] = $event" /></td>
+                  <td>
+                    <v-select
+                      :model-value="existingTokenIds[group.name] || 0"
+                      :items="keyOptions(group.name)"
+                      variant="outlined"
+                      density="compact"
+                      hide-details
+                      style="min-width: 160px"
+                      @update:model-value="existingTokenIds[group.name] = $event"
+                    />
+                  </td>
                 </tr>
               </tbody>
             </v-table>
             <div class="d-flex ga-2 mt-4">
               <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
-              <v-btn color="primary" :disabled="selectedGroups.length === 0 || selectedModels.length === 0" @click="step = 3">
+              <v-btn
+                color="primary"
+                :disabled="selectedGroups.length === 0 || selectedModels.length === 0"
+                @click="step = 3"
+              >
                 {{ t('siteOnboarding.next') }}
               </v-btn>
             </div>
@@ -124,14 +188,57 @@
       <template #[`item.3`]>
         <v-card variant="flat">
           <v-card-text>
-            <v-alert variant="tonal" type="info" class="mb-3">{{ t('siteOnboarding.mappingHint', { agent, model: selectedModels[0] || '' }) }}</v-alert>
-            <v-switch v-model="allowModelFallback" :disabled="selectedModels.length < 2" :label="t('siteOnboarding.allowFallback')" :hint="t('siteOnboarding.fallbackOrder', { models: selectedModels.join(' → ') })" persistent-hint />
-            <v-switch v-if="form.credentialMode === 'management'" v-model="autoSyncGroups" :label="t('siteOnboarding.autoGroups')" :hint="t('siteOnboarding.autoGroupsHint')" persistent-hint />
-            <v-row dense class="my-3"><v-col cols="6"><v-text-field v-model.number="maxAttempts" type="number" min="1" max="30" :label="t('siteOnboarding.maxAttempts')" variant="outlined" density="compact" /></v-col><v-col cols="6"><v-text-field v-model.number="maxWaitSeconds" type="number" min="1" max="300" :label="t('siteOnboarding.retryWindow')" variant="outlined" density="compact" /></v-col></v-row>
+            <v-alert variant="tonal" type="info" class="mb-3">{{
+              t('siteOnboarding.mappingHint', { agent, model: selectedModels[0] || '' })
+            }}</v-alert>
+            <v-switch
+              v-model="allowModelFallback"
+              :disabled="selectedModels.length < 2"
+              :label="t('siteOnboarding.allowFallback')"
+              :hint="t('siteOnboarding.fallbackOrder', { models: selectedModels.join(' → ') })"
+              persistent-hint
+            />
+            <v-switch
+              v-if="form.credentialMode === 'management'"
+              v-model="autoSyncGroups"
+              :label="t('siteOnboarding.autoGroups')"
+              :hint="t('siteOnboarding.autoGroupsHint')"
+              persistent-hint
+            />
+            <v-row dense class="my-3"
+              ><v-col cols="6"
+                ><v-text-field
+                  v-model.number="maxAttempts"
+                  type="number"
+                  min="1"
+                  max="30"
+                  :label="t('siteOnboarding.maxAttempts')"
+                  variant="outlined"
+                  density="compact" /></v-col
+              ><v-col cols="6"
+                ><v-text-field
+                  v-model.number="maxWaitSeconds"
+                  type="number"
+                  min="1"
+                  max="300"
+                  :label="t('siteOnboarding.retryWindow')"
+                  variant="outlined"
+                  density="compact" /></v-col
+            ></v-row>
             <div class="text-subtitle-2 mb-2">{{ t('siteOnboarding.modelMapping') }}</div>
             <div v-for="(row, idx) in mappingRows" :key="idx" class="d-flex ga-2 mb-2">
-              <v-text-field v-model="row.from" :placeholder="t('siteOnboarding.mappingFrom')" variant="outlined" density="compact" />
-              <v-text-field v-model="row.to" :placeholder="t('siteOnboarding.mappingTo')" variant="outlined" density="compact" />
+              <v-text-field
+                v-model="row.from"
+                :placeholder="t('siteOnboarding.mappingFrom')"
+                variant="outlined"
+                density="compact"
+              />
+              <v-text-field
+                v-model="row.to"
+                :placeholder="t('siteOnboarding.mappingTo')"
+                variant="outlined"
+                density="compact"
+              />
               <v-btn icon="mdi-close" variant="text" size="small" @click="mappingRows.splice(idx, 1)" />
             </div>
             <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="mappingRows.push({ from: '', to: '' })">
@@ -150,9 +257,16 @@
       <template #[`item.4`]>
         <v-card variant="flat">
           <v-card-text>
-            <v-alert v-if="provisionResult?.groups.some(group => !group.skipped)" type="info" variant="tonal" class="mb-3">
+            <v-alert
+              v-if="provisionResult?.groups.some(group => !group.skipped)"
+              type="info"
+              variant="tonal"
+              class="mb-3"
+            >
               {{ t('siteOnboarding.connectionReady') }}
-              <div class="mt-2"><code>{{ connectionUrl }}</code></div>
+              <div class="mt-2">
+                <code>{{ connectionUrl }}</code>
+              </div>
               <div>{{ t('siteOnboarding.targetModels') }}: {{ selectedModels.join(', ') }}</div>
             </v-alert>
             <v-table v-if="provisionResult" density="compact">
@@ -174,11 +288,18 @@
                     <v-chip v-else size="small" color="warning">{{ group.skipped }}</v-chip>
                   </td>
                   <td>
-                    <v-chip v-if="!group.skipped" size="small" variant="outlined">{{ evidenceLabel(group.group) }}</v-chip>
+                    <v-chip v-if="!group.skipped" size="small" variant="outlined">{{
+                      evidenceLabel(group.group)
+                    }}</v-chip>
                   </td>
                   <td>
                     <template v-if="!group.skipped">
-                      <v-btn size="small" variant="text" :loading="verifyingGroup === group.group" @click="verifyReal(group.group)">
+                      <v-btn
+                        size="small"
+                        variant="text"
+                        :loading="verifyingGroup === group.group"
+                        @click="verifyReal(group.group)"
+                      >
                         {{ t('siteOnboarding.verifyReal') }}
                       </v-btn>
                     </template>
@@ -186,12 +307,22 @@
                 </tr>
               </tbody>
             </v-table>
-            <v-alert v-if="realVerifyMessage" :type="realVerifySuccess ? 'success' : 'warning'" variant="tonal" density="compact" class="mt-3">
+            <v-alert
+              v-if="realVerifyMessage"
+              :type="realVerifySuccess ? 'success' : 'warning'"
+              variant="tonal"
+              density="compact"
+              class="mt-3"
+            >
               {{ realVerifyMessage }}
-              <div v-if="!realVerifySuccess" class="text-caption mt-1">{{ t('siteOnboarding.probeFailureNotFatal') }}</div>
+              <div v-if="!realVerifySuccess" class="text-caption mt-1">
+                {{ t('siteOnboarding.probeFailureNotFatal') }}
+              </div>
             </v-alert>
             <div class="d-flex ga-2 mt-4">
-              <v-btn variant="text" :loading="reconciling" @click="reconcile">{{ t('siteOnboarding.reconcile') }}</v-btn>
+              <v-btn variant="text" :loading="reconciling" @click="reconcile">{{
+                t('siteOnboarding.reconcile')
+              }}</v-btn>
               <v-btn color="primary" @click="$emit('provisioned')">{{ t('siteOnboarding.finish') }}</v-btn>
             </div>
           </v-card-text>
@@ -226,16 +357,33 @@ const authModes = [
 ]
 const protocols = ['messages', 'chat', 'responses', 'gemini']
 
-const agents = [{ title: 'Claude Code', value: 'claude' }, { title: 'Codex', value: 'codex' }, { title: 'OpenCode', value: 'opencode' }, { title: 'API', value: 'custom' }]
+const agents = [
+  { title: 'Claude Code', value: 'claude' },
+  { title: 'Codex', value: 'codex' },
+  { title: 'OpenCode', value: 'opencode' },
+  { title: 'API', value: 'custom' }
+]
 const agent = ref('codex')
-const credentialModes = computed(() => [{ title: t('siteOnboarding.managementCredential'), value: 'management' }, { title: t('siteOnboarding.inferenceKey'), value: 'key' }])
+const credentialModes = computed(() => [
+  { title: t('siteOnboarding.managementCredential'), value: 'management' },
+  { title: t('siteOnboarding.inferenceKey'), value: 'key' }
+])
 const existingAccounts = ref<SiteAccount[]>([])
 const existingAccountUid = ref<string | null>(null)
 const remoteKeys = ref<SiteRemoteKey[]>([])
 const existingTokenIds = ref<Record<string, number>>({})
-onMounted(async () => { existingAccounts.value = (await api.listSiteAccounts()).accounts })
+onMounted(async () => {
+  existingAccounts.value = (await api.listSiteAccounts()).accounts
+})
 
-const form = ref({ siteType: 'newapi', credentialMode: 'management' as 'management' | 'key', baseUrl: '', accessToken: '', userId: '', authTokenMode: 'bearer' })
+const form = ref({
+  siteType: 'newapi',
+  credentialMode: 'management' as 'management' | 'key',
+  baseUrl: '',
+  accessToken: '',
+  userId: '',
+  authTokenMode: 'bearer'
+})
 const account = ref<SiteAccount | null>(null)
 const verifying = ref(false)
 const verifyError = ref('')
@@ -262,12 +410,22 @@ const verifyingGroup = ref('')
 const realVerifyMessage = ref('')
 const realVerifySuccess = ref(false)
 const reconciling = ref(false)
-const connectionUrl = computed(() => `${window.location.origin}${protocol.value === 'gemini' ? '/v1beta' : protocol.value === 'messages' ? '' : '/v1'}`)
+const connectionUrl = computed(
+  () =>
+    `${window.location.origin}${protocol.value === 'gemini' ? '/v1beta' : protocol.value === 'messages' ? '' : '/v1'}`
+)
 
 function selectAccount(uid: string | null) {
   const selected = existingAccounts.value.find(item => item.uid === uid)
   if (!selected) return
-  form.value = { siteType: selected.siteType, credentialMode: selected.credentialMode || 'management', baseUrl: selected.baseUrl, accessToken: '', userId: selected.userId || '', authTokenMode: selected.authTokenMode || 'bearer' }
+  form.value = {
+    siteType: selected.siteType,
+    credentialMode: selected.credentialMode || 'management',
+    baseUrl: selected.baseUrl,
+    accessToken: '',
+    userId: selected.userId || '',
+    authTokenMode: selected.authTokenMode || 'bearer'
+  }
   restorePlan(selected)
 }
 function restorePlan(selected: SiteAccount) {
@@ -280,7 +438,9 @@ function restorePlan(selected: SiteAccount) {
   maxAttempts.value = plan.maxAttempts || 6
   maxWaitSeconds.value = plan.maxWaitSeconds || 90
   existingTokenIds.value = { ...(plan.existingTokenIds || {}) }
-  mappingRows.value = Object.entries(plan.modelMapping || {}).filter(([from, to]) => from !== to && !(['claude', 'gpt'].includes(from) && to === plan.models?.[0])).map(([from, to]) => ({ from, to }))
+  mappingRows.value = Object.entries(plan.modelMapping || {})
+    .filter(([from, to]) => from !== to && !(['claude', 'gpt'].includes(from) && to === plan.models?.[0]))
+    .map(([from, to]) => ({ from, to }))
 }
 function selectAgent() {
   if (agent.value === 'claude') protocol.value = 'messages'
@@ -289,14 +449,32 @@ function selectAgent() {
   if (selected) restorePlan(selected)
 }
 function groupEligible(group: SiteGroupPreview) {
-  return !group.error && Number.isFinite(group.ratio) && group.ratio <= maxMultiplier.value && selectedModels.value.length > 0 && (group.modelsUnknown || selectedModels.value.some(model => group.models?.includes(model)))
+  return (
+    !group.error &&
+    Number.isFinite(group.ratio) &&
+    group.ratio <= maxMultiplier.value &&
+    selectedModels.value.length > 0 &&
+    (group.modelsUnknown || selectedModels.value.some(model => group.models?.includes(model)))
+  )
 }
 function keyOptions(group: string) {
-  return [{ title: t('siteOnboarding.createKey'), value: 0 }, ...remoteKeys.value.filter(key => key.group === group && (key.status === 0 || key.status === 1)).map(key => ({ title: key.name, value: key.id }))]
+  return [
+    { title: t('siteOnboarding.createKey'), value: 0 },
+    ...remoteKeys.value
+      .filter(key => key.group === group && (key.status === 0 || key.status === 1))
+      .map(key => ({ title: key.name, value: key.id }))
+  ]
 }
-watch([selectedModels, maxMultiplier, groupsPreview], () => {
-  selectedGroups.value = form.value.credentialMode === 'key' ? ['imported'] : groupsPreview.value.filter(groupEligible).map(group => group.name)
-}, { deep: true })
+watch(
+  [selectedModels, maxMultiplier, groupsPreview],
+  () => {
+    selectedGroups.value =
+      form.value.credentialMode === 'key'
+        ? ['imported']
+        : groupsPreview.value.filter(groupEligible).map(group => group.name)
+  },
+  { deep: true }
+)
 
 const availableModels = computed(() => {
   const models = new Set<string>()
@@ -345,10 +523,19 @@ async function loadGroups() {
     groupsPreview.value = (response.groups ?? []).sort((a, b) => a.ratio - b.ratio || a.name.localeCompare(b.name))
     if (response.error) verifyError.value = response.error
     if (form.value.credentialMode !== 'key') {
-      try { remoteKeys.value = (await api.getSiteAccountKeys(account.value.uid)).keys || [] } catch { remoteKeys.value = [] }
+      try {
+        remoteKeys.value = (await api.getSiteAccountKeys(account.value.uid)).keys || []
+      } catch {
+        remoteKeys.value = []
+      }
     }
     const plan = account.value.plans?.find(item => item.protocol === protocol.value)
-    if (plan?.groups?.length) { await nextTick(); selectedGroups.value = plan.groups.filter(name => groupsPreview.value.some(group => group.name === name && groupEligible(group))) }
+    if (plan?.groups?.length) {
+      await nextTick()
+      selectedGroups.value = plan.groups.filter(name =>
+        groupsPreview.value.some(group => group.name === name && groupEligible(group))
+      )
+    }
   } finally {
     loadingGroups.value = false
   }
@@ -369,7 +556,9 @@ async function provision() {
       agent: agent.value,
       allowModelFallback: allowModelFallback.value,
       autoSyncGroups: autoSyncGroups.value,
-      excludeGroups: groupsPreview.value.filter(group => groupEligible(group) && !selectedGroups.value.includes(group.name)).map(group => group.name),
+      excludeGroups: groupsPreview.value
+        .filter(group => groupEligible(group) && !selectedGroups.value.includes(group.name))
+        .map(group => group.name),
       maxAttempts: maxAttempts.value,
       maxWaitSeconds: maxWaitSeconds.value,
       existingTokenIds: existingTokenIds.value,
@@ -391,14 +580,23 @@ async function provision() {
 
 function evidenceLabel(group: string): string {
   const evidence = account.value?.evidence?.find(e => e.group === group && e.protocol === protocol.value)
-  const labels = { configured: 'siteOnboarding.configured', info_verified: 'siteOnboarding.infoVerified', real_request: 'siteOnboarding.realVerified' }
+  const labels = {
+    configured: 'siteOnboarding.configured',
+    info_verified: 'siteOnboarding.infoVerified',
+    real_request: 'siteOnboarding.realVerified'
+  }
   return t(labels[evidence?.level as keyof typeof labels] || labels.configured)
 }
 
 async function verifyReal(group: string) {
   if (!account.value) return
   const groupModels = groupsPreview.value.find(item => item.name === group)?.models ?? []
-  const model = selectedModels.value.find(item => form.value.credentialMode === 'key' || groupsPreview.value.find(g => g.name === group)?.modelsUnknown || groupModels.includes(item))
+  const model = selectedModels.value.find(
+    item =>
+      form.value.credentialMode === 'key' ||
+      groupsPreview.value.find(g => g.name === group)?.modelsUnknown ||
+      groupModels.includes(item)
+  )
   if (!model) return
   verifyingGroup.value = group
   try {
@@ -406,7 +604,7 @@ async function verifyReal(group: string) {
     realVerifySuccess.value = result.success
     realVerifyMessage.value = result.success
       ? t('siteOnboarding.realVerifySuccess', { group, model })
-      : (result.error || t('siteOnboarding.realVerifyFailed'))
+      : result.error || t('siteOnboarding.realVerifyFailed')
     const { accounts } = await api.listSiteAccounts()
     account.value = accounts.find(item => item.uid === account.value?.uid) ?? account.value
   } catch (err) {
@@ -423,9 +621,10 @@ async function reconcile() {
   try {
     const { actions } = await api.reconcileSiteAccount(account.value.uid)
     realVerifySuccess.value = !actions.some(action => action.action === 'error')
-    realVerifyMessage.value = actions.length === 0
-      ? t('siteOnboarding.reconcileClean')
-      : actions.map(a => a.group ? `${a.protocol}/${a.group}: ${a.detail}` : a.detail).join('\n')
+    realVerifyMessage.value =
+      actions.length === 0
+        ? t('siteOnboarding.reconcileClean')
+        : actions.map(a => (a.group ? `${a.protocol}/${a.group}: ${a.detail}` : a.detail)).join('\n')
   } catch (error) {
     realVerifySuccess.value = false
     realVerifyMessage.value = error instanceof Error ? error.message : String(error)

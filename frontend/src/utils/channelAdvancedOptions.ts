@@ -15,7 +15,9 @@ export const supportsAdvancedChannelOptions = (serviceType: ChannelServiceType):
 }
 
 export const supportsReasoningMapping = (serviceType: ChannelServiceType): boolean => {
-  return serviceType === 'openai' || serviceType === 'responses' || serviceType === 'copilot' || serviceType === 'claude'
+  return (
+    serviceType === 'openai' || serviceType === 'responses' || serviceType === 'copilot' || serviceType === 'claude'
+  )
 }
 
 export const normalizeAdvancedChannelOptions = (

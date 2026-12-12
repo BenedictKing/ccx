@@ -35,7 +35,6 @@
 </template>
 
 <script setup lang="ts">
-
 interface Props {
   isEditing: boolean
   channelType?: 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
@@ -54,7 +53,7 @@ interface Props {
 withDefaults(defineProps<Props>(), {
   channelType: 'messages',
   noVision: false,
-  avatarColor: 'primary',
+  avatarColor: 'primary'
 })
 
 defineEmits<{

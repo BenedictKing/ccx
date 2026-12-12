@@ -180,17 +180,30 @@ html {
 
 /* HUD Animations */
 @keyframes ccx-led-pulse {
-  0%, 100% { box-shadow: 0 0 3px 1px var(--ccx-led-streaming-glow); }
-  50%      { box-shadow: 0 0 8px 3px var(--ccx-led-streaming-glow); }
+  0%,
+  100% {
+    box-shadow: 0 0 3px 1px var(--ccx-led-streaming-glow);
+  }
+  50% {
+    box-shadow: 0 0 8px 3px var(--ccx-led-streaming-glow);
+  }
 }
 
 @keyframes ccx-slide-in {
-  from { opacity: 0; transform: translateX(-6px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

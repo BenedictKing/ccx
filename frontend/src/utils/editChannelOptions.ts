@@ -7,18 +7,14 @@ type FormLike = {
   modelMapping: Record<string, string>
 }
 
-export function useEditChannelOptions(
-  channelType: ComputedRef<ChannelType>,
-  form: FormLike,
-  t: Translator,
-) {
+export function useEditChannelOptions(channelType: ComputedRef<ChannelType>, form: FormLike, t: Translator) {
   const serviceTypeOptions = computed(() => {
     const allOptions = [
       { title: 'OpenAI Chat', value: 'openai' },
       { title: 'Claude', value: 'claude' },
       { title: 'Gemini', value: 'gemini' },
       { title: 'Responses (Codex)', value: 'responses' },
-      { title: 'GitHub Copilot', value: 'copilot' },
+      { title: 'GitHub Copilot', value: 'copilot' }
     ]
 
     const reorder = (options: typeof allOptions, first: string) => {
@@ -54,7 +50,7 @@ export function useEditChannelOptions(
         { title: 'gpt-image-2', value: 'gpt-image-2' },
         { title: 'gpt-image-1', value: 'gpt-image-1' },
         { title: 'dall-e-3', value: 'dall-e-3' },
-        { title: 'dall-e-2', value: 'dall-e-2' },
+        { title: 'dall-e-2', value: 'dall-e-2' }
       ]
     }
     if (channelType.value === 'vectors') {
@@ -70,14 +66,14 @@ export function useEditChannelOptions(
         { title: 'gemini-2.5-pro', value: 'gemini-2.5-pro' },
         { title: 'gemini-2.5-flash', value: 'gemini-2.5-flash' },
         { title: 'gemini-2.5-flash-lite', value: 'gemini-2.5-flash-lite' },
-        { title: 'gemini-2', value: 'gemini-2' },
+        { title: 'gemini-2', value: 'gemini-2' }
       ]
     }
     return [
       { title: 'fable', value: 'fable' },
       { title: 'opus', value: 'opus' },
       { title: 'sonnet', value: 'sonnet' },
-      { title: 'haiku', value: 'haiku' },
+      { title: 'haiku', value: 'haiku' }
     ]
   })
 
@@ -125,19 +121,19 @@ export function useEditChannelOptions(
     { title: 'Medium', value: 'medium' },
     { title: 'High', value: 'high' },
     { title: 'XHigh', value: 'xhigh' },
-    { title: 'Max', value: 'max' },
+    { title: 'Max', value: 'max' }
   ]
 
   const reasoningParamStyleOptions = [
     { title: 'reasoning.effort', value: 'reasoning' },
     { title: 'reasoning_effort', value: 'reasoning_effort' },
-    { title: 'thinking (JD/GLM)', value: 'thinking' },
+    { title: 'thinking (JD/GLM)', value: 'thinking' }
   ]
 
   const textVerbosityOptions = [
     { title: 'Low', value: 'low' },
     { title: 'Medium', value: 'medium' },
-    { title: 'High', value: 'high' },
+    { title: 'High', value: 'high' }
   ]
 
   return {
@@ -148,6 +144,6 @@ export function useEditChannelOptions(
     targetModelPlaceholder,
     reasoningEffortOptions,
     reasoningParamStyleOptions,
-    textVerbosityOptions,
+    textVerbosityOptions
   }
 }

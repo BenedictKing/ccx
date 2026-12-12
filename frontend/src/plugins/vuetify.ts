@@ -13,7 +13,12 @@ import { VAppBar } from 'vuetify/components/VAppBar'
 import { VCard, VCardTitle, VCardSubtitle, VCardText, VCardActions } from 'vuetify/components/VCard'
 import { VDialog } from 'vuetify/components/VDialog'
 import { VOverlay } from 'vuetify/components/VOverlay'
-import { VExpansionPanels, VExpansionPanel, VExpansionPanelTitle, VExpansionPanelText } from 'vuetify/components/VExpansionPanel'
+import {
+  VExpansionPanels,
+  VExpansionPanel,
+  VExpansionPanelTitle,
+  VExpansionPanelText
+} from 'vuetify/components/VExpansionPanel'
 
 // 表单组件
 import { VForm } from 'vuetify/components/VForm'
@@ -229,53 +234,53 @@ import {
   mdiImageMultiple,
   mdiShapeOutline,
   mdiVectorPoint,
-  mdiVectorPolyline,
+  mdiVectorPolyline
 } from '@mdi/js'
 
 // 图标名称到 SVG path 的映射 (使用 kebab-case)
 const iconMap: Record<string, string> = {
   // Vuetify 内部使用的图标别名
-  'complete': mdiCheck,
-  'cancel': mdiCloseCircle,
-  'close': mdiClose,
-  'delete': mdiDelete,
-  'clear': mdiClose,
-  'success': mdiCheckCircle,
-  'info': mdiInformation,
-  'warning': mdiAlert,
+  complete: mdiCheck,
+  cancel: mdiCloseCircle,
+  close: mdiClose,
+  delete: mdiDelete,
+  clear: mdiClose,
+  success: mdiCheckCircle,
+  info: mdiInformation,
+  warning: mdiAlert,
   'alert-octagon': mdiAlertOctagon,
-  'error': mdiAlertCircle,
-  'prev': mdiChevronLeft,
-  'next': mdiChevronRight,
-  'checkboxOn': mdiCheckboxMarked,
-  'checkboxOff': mdiCheckboxBlankOutline,
-  'checkboxIndeterminate': mdiMinusBox,
-  'delimiter': mdiCircle,
-  'sortAsc': mdiArrowUpBold,
-  'sortDesc': mdiArrowDownBold,
-  'expand': mdiChevronDown,
-  'menu': mdiMenuDown,
-  'subgroup': mdiMenuDown,
-  'dropdown': mdiMenuDown,
-  'radioOn': mdiRadioboxMarked,
-  'radioOff': mdiRadioboxBlank,
-  'edit': mdiPencil,
-  'ratingEmpty': mdiStarOutline,
-  'ratingFull': mdiStar,
-  'ratingHalf': mdiStarHalf,
-  'loading': mdiLoading,
-  'first': mdiPageFirst,
-  'last': mdiPageLast,
-  'unfold': mdiUnfoldMoreHorizontal,
-  'file': mdiPaperclip,
-  'plus': mdiPlus,
+  error: mdiAlertCircle,
+  prev: mdiChevronLeft,
+  next: mdiChevronRight,
+  checkboxOn: mdiCheckboxMarked,
+  checkboxOff: mdiCheckboxBlankOutline,
+  checkboxIndeterminate: mdiMinusBox,
+  delimiter: mdiCircle,
+  sortAsc: mdiArrowUpBold,
+  sortDesc: mdiArrowDownBold,
+  expand: mdiChevronDown,
+  menu: mdiMenuDown,
+  subgroup: mdiMenuDown,
+  dropdown: mdiMenuDown,
+  radioOn: mdiRadioboxMarked,
+  radioOff: mdiRadioboxBlank,
+  edit: mdiPencil,
+  ratingEmpty: mdiStarOutline,
+  ratingFull: mdiStar,
+  ratingHalf: mdiStarHalf,
+  loading: mdiLoading,
+  first: mdiPageFirst,
+  last: mdiPageLast,
+  unfold: mdiUnfoldMoreHorizontal,
+  file: mdiPaperclip,
+  plus: mdiPlus,
   'plus-circle-outline': mdiPlusCircleOutline,
-  'minus': mdiMinusBox,
-  'calendar': mdiCalendar,
-  'treeviewCollapse': mdiMenuDown,
-  'treeviewExpand': mdiMenuUp,
-  'eyeDropper': mdiEyedropper,
-  'eye': mdiEye,
+  minus: mdiMinusBox,
+  calendar: mdiCalendar,
+  treeviewCollapse: mdiMenuDown,
+  treeviewExpand: mdiMenuUp,
+  eyeDropper: mdiEyedropper,
+  eye: mdiEye,
   'eye-off': mdiEyeOff,
 
   // 布局与导航
@@ -287,16 +292,16 @@ const iconMap: Record<string, string> = {
   'chevron-left': mdiChevronLeft,
   'chevron-right': mdiChevronRight,
   'dots-vertical': mdiDotsVertical,
-  'logout': mdiLogout,
+  logout: mdiLogout,
   'archive-outline': mdiArchiveOutline,
   'menu-down': mdiMenuDown,
   'menu-up': mdiMenuUp,
 
   // 操作按钮
-  'pencil': mdiPencil,
-  'refresh': mdiRefresh,
-  'download': mdiDownload,
-  'check': mdiCheck,
+  pencil: mdiPencil,
+  refresh: mdiRefresh,
+  download: mdiDownload,
+  check: mdiCheck,
   'check-bold': mdiCheckBold,
   'content-copy': mdiContentCopy,
   'arrow-up-bold': mdiArrowUpBold,
@@ -320,7 +325,7 @@ const iconMap: Record<string, string> = {
   'alert-circle-outline': mdiAlertCircleOutline,
   'close-circle': mdiCloseCircle,
   'help-circle': mdiHelpCircle,
-  'alert': mdiAlert,
+  alert: mdiAlert,
 
   // 防护盾牌图标
   'shield-refresh': mdiShieldRefresh,
@@ -330,36 +335,36 @@ const iconMap: Record<string, string> = {
   'shape-outline': mdiShapeOutline,
 
   // 功能图标
-  'key': mdiKey,
+  key: mdiKey,
   'key-plus': mdiKeyPlus,
   'key-chain': mdiKeyChain,
-  'speedometer': mdiSpeedometer,
+  speedometer: mdiSpeedometer,
   'speedometer-slow': mdiSpeedometerSlow,
   'rocket-launch': mdiRocketLaunch,
   'playlist-remove': mdiPlaylistRemove,
-  'tag': mdiTag,
-  'information': mdiInformation,
-  'cog': mdiCog,
+  tag: mdiTag,
+  information: mdiInformation,
+  cog: mdiCog,
   'cog-outline': mdiCogOutline,
-  'web': mdiWeb,
+  web: mdiWeb,
   'shield-alert': mdiShieldAlert,
-  'text': mdiText,
-  'tune': mdiTune,
+  text: mdiText,
+  tune: mdiTune,
   'image-sync': mdiImageSync,
   'image-outline': mdiImageOutline,
   'image-multiple': mdiImageMultiple,
   'dice-6': mdiDice6,
   'heart-pulse': mdiHeartPulse,
   'server-network': mdiServerNetwork,
-  'network': mdiNetwork,
-  'pin': mdiPin,
+  network: mdiNetwork,
+  pin: mdiPin,
   'pin-outline': mdiPinOutline,
   'lightning-bolt': mdiLightningBolt,
   'fast-forward': mdiFastForward,
   'form-textbox': mdiFormTextbox,
-  'identifier': mdiIdentifier,
+  identifier: mdiIdentifier,
   'clock-outline': mdiClockOutline,
-  'paperclip': mdiPaperclip,
+  paperclip: mdiPaperclip,
   'eye-dropper': mdiEyedropper,
 
   // 主题切换
@@ -367,14 +372,14 @@ const iconMap: Record<string, string> = {
   'white-balance-sunny': mdiWhiteBalanceSunny,
 
   // 服务类型图标
-  'robot': mdiRobot,
+  robot: mdiRobot,
   'robot-outline': mdiRobotOutline,
   'chat-processing-outline': mdiChatProcessingOutline,
   'message-processing': mdiMessageProcessing,
   'diamond-stone': mdiDiamondStone,
-  'api': mdiApi,
-  'console': mdiConsole,
-  'google': mdiGoogle,
+  api: mdiApi,
+  console: mdiConsole,
+  google: mdiGoogle,
 
   // 复选框和单选框
   'checkbox-marked': mdiCheckboxMarked,
@@ -384,7 +389,7 @@ const iconMap: Record<string, string> = {
   'radiobox-blank': mdiRadioboxBlank,
 
   // 评分
-  'star': mdiStar,
+  star: mdiStar,
   'star-outline': mdiStarOutline,
   'star-half': mdiStarHalf,
 
@@ -394,7 +399,7 @@ const iconMap: Record<string, string> = {
 
   // 其他
   'unfold-more-horizontal': mdiUnfoldMoreHorizontal,
-  'circle': mdiCircle,
+  circle: mdiCircle,
 
   // 图表与数据
   'chart-timeline-variant': mdiChartTimelineVariant,
@@ -403,48 +408,48 @@ const iconMap: Record<string, string> = {
   'chart-line-variant': mdiChartLineVariant,
   'view-dashboard-outline': mdiViewDashboardOutline,
   'code-braces': mdiCodeBraces,
-  'database': mdiDatabase,
+  database: mdiDatabase,
   'text-box-check-outline': mdiTextBoxCheckOutline,
 
   // 签名图标
-  'signature': mdiSignature,
+  signature: mdiSignature,
 
   // 置顶/置底操作
   'arrow-collapse-up': mdiArrowCollapseUp,
   'arrow-collapse-down': mdiArrowCollapseDown,
 
   // 日志与历史
-  'history': mdiHistory,
+  history: mdiHistory,
   'format-list-bulleted': mdiFormatListBulleted,
   'format-align-justify': mdiFormatAlignJustify,
-  'stethoscope': mdiStethoscope,
+  stethoscope: mdiStethoscope,
 
   // 计费头
   'tag-off': mdiTagOff,
 
   // 模型白名单
-  'brain': mdiBrain,
+  brain: mdiBrain,
   'head-snowflake': mdiHeadSnowflake,
 
   // 能力测试
   'test-tube': mdiTestTube,
   'minus-circle': mdiMinusCircle,
-  'magnify': mdiMagnify,
+  magnify: mdiMagnify,
   'skip-next': mdiSkipNext,
   'timer-sand': mdiTimerSand,
   'timer-outline': mdiTimerOutline,
-  'tools': mdiTools,
+  tools: mdiTools,
   'progress-clock': mdiProgressClock,
-  'routes': mdiRoutes,
-  'play': mdiPlay,
-  'pause': mdiPause,
+  routes: mdiRoutes,
+  play: mdiPlay,
+  pause: mdiPause,
   'delete-outline': mdiDeleteOutline,
-  'restore': mdiRestore,
+  restore: mdiRestore,
   'key-remove': mdiKeyRemove,
   'key-alert': mdiKeyAlert,
   'cash-remove': mdiCashRemove,
   'cash-multiple': mdiCashMultiple,
-  'cash': mdiCash,
+  cash: mdiCash,
 
   // 渠道配置
   'account-switch': mdiAccountSwitch,
@@ -455,12 +460,12 @@ const iconMap: Record<string, string> = {
   'source-branch': mdiSourceBranch,
   'drag-horizontal-variant': mdiDragHorizontalVariant,
   'filter-remove': mdiFilterRemove,
-  'filter': mdiFilter,
-  'timer': mdiTimer,
-  'update': mdiUpdate,
-  'cached': mdiCached,
+  filter: mdiFilter,
+  timer: mdiTimer,
+  update: mdiUpdate,
+  cached: mdiCached,
   'auto-fix': mdiAutoFix,
-  'radar': mdiRadar,
+  radar: mdiRadar
 }
 
 // 自定义 SVG iconset - 处理 mdi-xxx 字符串格式
@@ -482,23 +487,27 @@ const customSvgIconSet: IconSet = {
       return h('span', `[${iconName}]`)
     }
 
-    return h('svg', {
-      class: 'v-icon__svg',
-      xmlns: 'http://www.w3.org/2000/svg',
-      viewBox: '0 0 24 24',
-      role: 'img',
-      'aria-hidden': 'true',
-      style: {
-        fontSize: 'inherit',
-        width: '1em',
-        height: '1em',
+    return h(
+      'svg',
+      {
+        class: 'v-icon__svg',
+        xmlns: 'http://www.w3.org/2000/svg',
+        viewBox: '0 0 24 24',
+        role: 'img',
+        'aria-hidden': 'true',
+        style: {
+          fontSize: 'inherit',
+          width: '1em',
+          height: '1em'
+        }
       },
-    }, [
-      h('path', {
-        d: svgPath,
-        fill: 'currentColor',
-      })
-    ])
+      [
+        h('path', {
+          d: svgPath,
+          fill: 'currentColor'
+        })
+      ]
+    )
   }
 }
 
@@ -612,11 +621,11 @@ export default createVuetify({
     VWindow,
     VWindowItem,
     // 过渡
-    VExpandTransition,
+    VExpandTransition
   },
   directives: {
     Ripple,
-    ClickOutside,
+    ClickOutside
   },
   icons: {
     defaultSet: 'mdi',

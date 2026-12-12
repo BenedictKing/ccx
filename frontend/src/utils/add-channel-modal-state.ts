@@ -28,7 +28,10 @@ export function resolveChannelWatcherAction(params: {
   return 'reset-new-form'
 }
 
-export function syncBaseUrlsFormState(rawText: string, serviceType: ServiceType): {
+export function syncBaseUrlsFormState(
+  rawText: string,
+  serviceType: ServiceType
+): {
   baseUrl: string
   baseUrls: string[]
 } {
@@ -86,7 +89,7 @@ const MULTI_PART_PUBLIC_SUFFIXES = new Set([
   'vercel.app',
   'netlify.app',
   'onrender.com',
-  'railway.app',
+  'railway.app'
 ])
 
 const GENERIC_HOST_PREFIXES = new Set(['www', 'api', 'apis', 'openapi', 'gateway', 'proxy'])
@@ -94,11 +97,14 @@ const MAX_CHANNEL_NAME_PREFIX_LENGTH = 40
 
 function isIPv4Address(hostname: string): boolean {
   const parts = hostname.split('.')
-  return parts.length === 4 && parts.every(part => {
-    if (!/^\d+$/.test(part)) return false
-    const value = Number(part)
-    return value >= 0 && value <= 255
-  })
+  return (
+    parts.length === 4 &&
+    parts.every(part => {
+      if (!/^\d+$/.test(part)) return false
+      const value = Number(part)
+      return value >= 0 && value <= 255
+    })
+  )
 }
 
 function slugifyHostPart(value: string): string {

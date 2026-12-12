@@ -9,15 +9,35 @@ import api from '../../services/api'
 vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('../../services/api', () => ({ default: { listSiteAccounts: vi.fn() } }))
 
-const box = defineComponent({ setup(_, { slots }) { return () => h('div', slots.default?.()) } })
-const field = defineComponent({ props: ['label', 'modelValue'], emits: ['update:modelValue'], setup: () => () => h('div') })
-const button = defineComponent({ emits: ['click'], setup(_, { slots, emit }) { return () => h('button', { onClick: () => emit('click') }, slots.default?.()) } })
-const account = { uid: 'account-1', siteType: 'newapi', baseUrl: 'https://relay.example', createdAt: '', updatedAt: '', siteRechargePrice: 7.3 }
+const box = defineComponent({
+  setup(_, { slots }) {
+    return () => h('div', slots.default?.())
+  }
+})
+const field = defineComponent({
+  props: ['label', 'modelValue'],
+  emits: ['update:modelValue'],
+  setup: () => () => h('div')
+})
+const button = defineComponent({
+  emits: ['click'],
+  setup(_, { slots, emit }) {
+    return () => h('button', { onClick: () => emit('click') }, slots.default?.())
+  }
+})
+const account = {
+  uid: 'account-1',
+  siteType: 'newapi',
+  baseUrl: 'https://relay.example',
+  createdAt: '',
+  updatedAt: '',
+  siteRechargePrice: 7.3
+}
 
 function renderField(props: Record<string, unknown> = {}) {
   return mount(GroupMultiplierField, {
     props,
-    global: { stubs: { VTextField: field, VBtn: button, VChip: box, VIcon: box } },
+    global: { stubs: { VTextField: field, VBtn: button, VChip: box, VIcon: box } }
   })
 }
 
@@ -46,13 +66,18 @@ describe('渠道充值汇率字段', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('channelEditor.group.siteRechargePrice')
     expect(wrapper.emitted('update:rechargeRate')).toBeUndefined()
-    await wrapper.findAll('button').find(item => item.text() === 'channelEditor.group.useSiteRechargePrice')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find(item => item.text() === 'channelEditor.group.useSiteRechargePrice')!
+      .trigger('click')
     expect(wrapper.emitted('update:rechargeRate')).toEqual([[7.3]])
   })
 
   it('已采用站点价格时隐藏采用按钮', async () => {
     const wrapper = renderField({ rechargeRate: 7.3, siteAccountUid: 'account-1' })
     await flushPromises()
-    expect(wrapper.findAll('button').some(item => item.text() === 'channelEditor.group.useSiteRechargePrice')).toBe(false)
+    expect(wrapper.findAll('button').some(item => item.text() === 'channelEditor.group.useSiteRechargePrice')).toBe(
+      false
+    )
   })
 })

@@ -12,7 +12,9 @@
             <div class="timeout-control-header">
               <span class="timeout-label">{{ t('channelEditor.transport.requestTimeout.label') }}</span>
               <div class="timeout-header-actions">
-                <span class="timeout-value">{{ requestTimeoutEnabled ? `${requestTimeoutSeconds}s` : t('addChannel.streamTimeoutStrategyInherit') }}</span>
+                <span class="timeout-value">{{
+                  requestTimeoutEnabled ? `${requestTimeoutSeconds}s` : t('addChannel.streamTimeoutStrategyInherit')
+                }}</span>
                 <v-switch
                   :model-value="requestTimeoutEnabled"
                   color="primary"
@@ -33,16 +35,18 @@
               :disabled="!requestTimeoutEnabled"
               @input="emitSeconds('update:requestTimeoutMs', $event)"
             />
-            <div class="timeout-range">
-              <span>1s</span><span>300s</span>
-            </div>
+            <div class="timeout-range"><span>1s</span><span>300s</span></div>
           </div>
 
           <div class="timeout-control" :class="{ 'timeout-control--disabled': !responseHeaderTimeoutEnabled }">
             <div class="timeout-control-header">
               <span class="timeout-label">{{ t('channelEditor.transport.responseHeaderTimeout.label') }}</span>
               <div class="timeout-header-actions">
-                <span class="timeout-value">{{ responseHeaderTimeoutEnabled ? `${responseHeaderTimeoutSeconds}s` : t('addChannel.streamTimeoutStrategyInherit') }}</span>
+                <span class="timeout-value">{{
+                  responseHeaderTimeoutEnabled
+                    ? `${responseHeaderTimeoutSeconds}s`
+                    : t('addChannel.streamTimeoutStrategyInherit')
+                }}</span>
                 <v-switch
                   :model-value="responseHeaderTimeoutEnabled"
                   color="primary"
@@ -63,16 +67,18 @@
               :disabled="!responseHeaderTimeoutEnabled"
               @input="emitSeconds('update:responseHeaderTimeoutMs', $event)"
             />
-            <div class="timeout-range">
-              <span>1s</span><span>300s</span>
-            </div>
+            <div class="timeout-range"><span>1s</span><span>300s</span></div>
           </div>
         </div>
 
         <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
           <span class="section-title">{{ t('addChannel.streamTimeoutStrategyLabel') }}</span>
           <span class="text-caption text-medium-emphasis">
-            {{ selectedStrategy === 'inherit' ? t('addChannel.streamTimeoutInheritHint') : t('addChannel.streamTimeoutOverrideHint') }}
+            {{
+              selectedStrategy === 'inherit'
+                ? t('addChannel.streamTimeoutInheritHint')
+                : t('addChannel.streamTimeoutOverrideHint')
+            }}
           </span>
         </div>
         <v-btn-toggle
@@ -108,9 +114,7 @@
               :disabled="!firstContentEnabled"
               @input="emitNumber('update:firstContentMs', $event)"
             />
-            <div class="timeout-range">
-              <span>5s</span><span>300s</span>
-            </div>
+            <div class="timeout-range"><span>5s</span><span>300s</span></div>
           </div>
 
           <!-- 首字后断流超时 -->
@@ -129,9 +133,7 @@
               :disabled="!inactivityEnabled"
               @input="emitNumber('update:inactivityMs', $event)"
             />
-            <div class="timeout-range">
-              <span>1s</span><span>180s</span>
-            </div>
+            <div class="timeout-range"><span>1s</span><span>180s</span></div>
           </div>
 
           <!-- 工具调用空闲超时 -->
@@ -150,9 +152,7 @@
               :disabled="!toolCallIdleEnabled"
               @input="emitNumber('update:toolCallIdleMs', $event)"
             />
-            <div class="timeout-range">
-              <span>30s</span><span>300s</span>
-            </div>
+            <div class="timeout-range"><span>30s</span><span>300s</span></div>
           </div>
         </div>
       </v-col>
@@ -215,10 +215,7 @@ const setResponseHeaderTimeoutEnabled = (enabled: boolean) => {
   emit('update:responseHeaderTimeoutMs', enabled ? DEFAULT_OPTIONAL_TIMEOUT_MS : null)
 }
 
-const emitSeconds = (
-  eventName: 'update:requestTimeoutMs' | 'update:responseHeaderTimeoutMs',
-  event: Event,
-) => {
+const emitSeconds = (eventName: 'update:requestTimeoutMs' | 'update:responseHeaderTimeoutMs', event: Event) => {
   const target = event.target
   if (!(target instanceof window.HTMLInputElement)) return
   const value = Number(target.value) * 1000
@@ -231,7 +228,7 @@ const emitSeconds = (
 
 const emitNumber = (
   eventName: 'update:firstContentMs' | 'update:inactivityMs' | 'update:toolCallIdleMs',
-  event: Event,
+  event: Event
 ) => {
   const target = event.target
   if (!(target instanceof window.HTMLInputElement)) return

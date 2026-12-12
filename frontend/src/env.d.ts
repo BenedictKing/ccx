@@ -23,12 +23,14 @@ declare global {
     }
   }
 
-  var __CCX_I18N__: {
-    global: {
-      locale: { value: SupportedLocale }
-      t: {
-        (_key: string, _params?: Record<string, string | number>): string
+  var __CCX_I18N__:
+    | {
+        global: {
+          locale: { value: SupportedLocale }
+          t: {
+            (_key: string, _params?: Record<string, string | number>): string
+          }
+        }
       }
-    }
-  } | undefined
+    | undefined
 }

@@ -67,9 +67,7 @@ class VersionService {
       const now = Date.now()
 
       // 根据状态选择不同的缓存时长
-      const cacheDuration = versionInfo.status === 'error'
-        ? ERROR_CACHE_DURATION
-        : CACHE_DURATION
+      const cacheDuration = versionInfo.status === 'error' ? ERROR_CACHE_DURATION : CACHE_DURATION
 
       // 检查缓存是否过期
       if (now - versionInfo.lastCheckTime > cacheDuration) {
@@ -113,8 +111,7 @@ class VersionService {
    * @returns -1: current < latest (有更新), 0: 相等, 1: current > latest
    */
   private compareVersions(current: string, latest: string): number {
-    const numericParts = (version: string) =>
-      version.replace(/^v/, '').split(/[-+]/, 1)[0].split('.').map(Number)
+    const numericParts = (version: string) => version.replace(/^v/, '').split(/[-+]/, 1)[0].split('.').map(Number)
     const currentParts = numericParts(current)
     const latestParts = numericParts(latest)
 
@@ -140,22 +137,17 @@ class VersionService {
   private async fetchLatestVersion(): Promise<GitHubRelease | null> {
     try {
       // 使用 /releases 端点获取最近的发布列表，然后过滤出第一个正式版本
-      const response = await fetch(
-        'https://api.github.com/repos/BenedictKing/ccx/releases?per_page=10',
-        {
-          headers: {
-            Accept: 'application/vnd.github.v3+json',
-          },
-          signal: AbortSignal.timeout(GITHUB_API_TIMEOUT),
-        }
-      )
+      const response = await fetch('https://api.github.com/repos/BenedictKing/ccx/releases?per_page=10', {
+        headers: {
+          Accept: 'application/vnd.github.v3+json'
+        },
+        signal: AbortSignal.timeout(GITHUB_API_TIMEOUT)
+      })
 
       if (response.status === 200) {
         const releases: GitHubRelease[] = await response.json()
         // 过滤掉预发布版本，返回第一个正式版本
-        const stableRelease = releases.find(
-          release => !release.prerelease && !this.isPrerelease(release.tag_name)
-        )
+        const stableRelease = releases.find(release => !release.prerelease && !this.isPrerelease(release.tag_name))
         return stableRelease || null
       }
       return null
@@ -178,7 +170,7 @@ class VersionService {
         hasUpdate: false,
         releaseUrl: null,
         lastCheckTime: Date.now(),
-        status: 'error',
+        status: 'error'
       }
     }
 
@@ -196,7 +188,7 @@ class VersionService {
       hasUpdate: false,
       releaseUrl: null,
       lastCheckTime: Date.now(),
-      status: 'checking',
+      status: 'checking'
     }
 
     // 获取最新版本

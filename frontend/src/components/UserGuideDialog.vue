@@ -98,31 +98,41 @@
             >
               <span class="demo-handle"><v-icon size="16" color="grey">mdi-drag-vertical</v-icon></span>
               <span class="demo-priority">{{ row.priority }}</span>
-              <span class="demo-status"><ChannelStatusBadge :status="row.status" :show-label="false" size="small" /></span>
+              <span class="demo-status"
+                ><ChannelStatusBadge :status="row.status" :show-label="false" size="small"
+              /></span>
               <span class="demo-name">{{ row.name }}</span>
               <span class="demo-mid text-caption text-medium-emphasis">15m · 99%</span>
               <span class="demo-keys"><v-icon size="14">mdi-key</v-icon> {{ row.keys }}</span>
               <span class="demo-actions">
-                <v-icon
-                  v-if="row.status === 'suspended'"
-                  size="18"
-                  color="warning"
-                  class="demo-action-icon"
-                >mdi-refresh</v-icon>
+                <v-icon v-if="row.status === 'suspended'" size="18" color="warning" class="demo-action-icon"
+                  >mdi-refresh</v-icon
+                >
                 <v-icon size="18" class="demo-action-icon">mdi-history</v-icon>
               </span>
             </div>
           </div>
 
           <ul class="guide-click-list">
-            <li><v-icon size="16" color="primary" class="mr-2">mdi-pencil</v-icon>{{ t('guide.channelList.clickName') }}</li>
-            <li><v-icon size="16" color="primary" class="mr-2">mdi-chart-areaspline</v-icon>{{ t('guide.channelList.clickRow') }}</li>
-            <li><v-icon size="16" color="primary" class="mr-2">mdi-history</v-icon>{{ t('guide.channelList.clickLogs') }}</li>
-            <li><v-icon size="16" color="warning" class="mr-2">mdi-refresh</v-icon>{{ t('guide.channelList.clickResume') }}</li>
-            <li><v-icon size="16" color="grey" class="mr-2">mdi-drag-vertical</v-icon>{{ t('guide.channelList.drag') }}</li>
+            <li>
+              <v-icon size="16" color="primary" class="mr-2">mdi-pencil</v-icon>{{ t('guide.channelList.clickName') }}
+            </li>
+            <li>
+              <v-icon size="16" color="primary" class="mr-2">mdi-chart-areaspline</v-icon
+              >{{ t('guide.channelList.clickRow') }}
+            </li>
+            <li>
+              <v-icon size="16" color="primary" class="mr-2">mdi-history</v-icon>{{ t('guide.channelList.clickLogs') }}
+            </li>
+            <li>
+              <v-icon size="16" color="warning" class="mr-2">mdi-refresh</v-icon
+              >{{ t('guide.channelList.clickResume') }}
+            </li>
+            <li>
+              <v-icon size="16" color="grey" class="mr-2">mdi-drag-vertical</v-icon>{{ t('guide.channelList.drag') }}
+            </li>
           </ul>
         </section>
-
       </v-card-text>
 
       <v-divider />
@@ -133,7 +143,13 @@
           {{ t('guide.prev') }}
         </v-btn>
         <v-spacer />
-        <v-btn v-if="step < STEP_COUNT - 1" color="primary" variant="elevated" append-icon="mdi-arrow-right" @click="next">
+        <v-btn
+          v-if="step < STEP_COUNT - 1"
+          color="primary"
+          variant="elevated"
+          append-icon="mdi-arrow-right"
+          @click="next"
+        >
           {{ t('guide.next') }}
           <span class="shortcut-hint ml-2 text-xs opacity-50">Enter</span>
         </v-btn>
@@ -169,15 +185,15 @@ const step = ref(0)
 // 每次打开指引时回到第一步
 watch(
   () => props.modelValue,
-  (open) => {
+  open => {
     if (open) step.value = 0
-  },
+  }
 )
 
 // 渠道列表示意行：一个正常、一个暂停
 const demoRows = computed<Array<{ priority: number; status: ChannelStatus; name: string; keys: number }>>(() => [
   { priority: 1, status: 'active', name: t('guide.channelList.demoNormalName'), keys: 3 },
-  { priority: 2, status: 'suspended', name: t('guide.channelList.demoPausedName'), keys: 2 },
+  { priority: 2, status: 'suspended', name: t('guide.channelList.demoPausedName'), keys: 2 }
 ])
 
 function prev() {

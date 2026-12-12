@@ -69,7 +69,7 @@ function fireListeners(listeners: Set<() => void | Promise<void>>): void {
       const result = fn()
       // 如果返回 Promise，静默吞掉未捕获异常
       if (result && typeof (result as Promise<void>).catch === 'function') {
-        (result as Promise<void>).catch(err => console.warn('[useGlobalTick] listener error:', err))
+        ;(result as Promise<void>).catch(err => console.warn('[useGlobalTick] listener error:', err))
       }
     } catch (err) {
       console.warn('[useGlobalTick] listener error:', err)
@@ -86,13 +86,15 @@ function getOrCreateEntry(intervalMs: number): TimerEntry {
   const isHiddenAtCreate = typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
   const entry: TimerEntry = {
-    intervalId: isHiddenAtCreate ? null : setInterval(() => {
-      entry.lastTickAt = Date.now()
-      fireListeners(entry.listeners)
-    }, intervalMs),
+    intervalId: isHiddenAtCreate
+      ? null
+      : setInterval(() => {
+          entry.lastTickAt = Date.now()
+          fireListeners(entry.listeners)
+        }, intervalMs),
     listeners: new Set(),
     lastTickAt: Date.now(),
-    paused: isHiddenAtCreate,
+    paused: isHiddenAtCreate
   }
   entries.set(intervalMs, entry)
   return entry
@@ -130,8 +132,12 @@ export function useGlobalTick(intervalMs: number, _debugName?: string): GlobalTi
   let paused = false // 组件级暂停标志
 
   // 组件级 pause：暂停接收 tick（不影响其他订阅者）
-  const pause = (): void => { paused = true }
-  const resume = (): void => { paused = false }
+  const pause = (): void => {
+    paused = true
+  }
+  const resume = (): void => {
+    paused = false
+  }
 
   // 关键：在 setup 同步阶段就注册 onUnmounted（而不是在 onTick 里），
   // 这样即使用户在 onMounted 回调里才调 onTick，卸载清理依旧生效。

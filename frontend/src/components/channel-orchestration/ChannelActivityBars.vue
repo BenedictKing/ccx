@@ -5,12 +5,7 @@ defineProps<{ bars: ActivityBar[] }>()
 </script>
 
 <template>
-  <svg
-    class="activity-chart-bg"
-    aria-hidden="true"
-    preserveAspectRatio="none"
-    viewBox="0 0 150 100"
-  >
+  <svg class="activity-chart-bg" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 150 100">
     <template v-for="(bar, index) in bars" :key="index">
       <rect
         v-if="bar.v"

@@ -92,7 +92,13 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     if (!channel || suspendingKey.value) return
     suspendingKey.value = apiKey
     try {
-      await options.apiService.setApiKeySuspended(options.channelType.value, channel.index, apiKey, suspended, channelUid())
+      await options.apiService.setApiKeySuspended(
+        options.channelType.value,
+        channel.index,
+        apiKey,
+        suspended,
+        channelUid()
+      )
       setKeyEnabled(apiKey, suspended ? false : undefined)
     } catch (error) {
       reportError(error, suspended ? 'Suspend failed' : 'Resume failed')
@@ -162,7 +168,13 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     if (!channel) return
     restoringKeyModel.value = keyModelKey(apiKey, model)
     try {
-      await options.apiService.restoreChannelApiKeyModel(options.channelType.value, channel.index, apiKey, model, channelUid())
+      await options.apiService.restoreChannelApiKeyModel(
+        options.channelType.value,
+        channel.index,
+        apiKey,
+        model,
+        channelUid()
+      )
       localRestoredKeyModels.value.add(keyModelKey(apiKey, model))
     } catch (error) {
       reportError(error, 'Restore failed')
@@ -189,6 +201,6 @@ export function useDisabledApiKeys(options: DisabledApiKeyOptions) {
     removeDisabledKey,
     changingGroupModel,
     visibleDisabledGroupModels,
-    restoreDisabledGroupModel,
+    restoreDisabledGroupModel
   }
 }

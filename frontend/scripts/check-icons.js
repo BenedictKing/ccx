@@ -23,7 +23,8 @@ export function parseIconConfig(source) {
   const imports = new Set(importBlock?.[1].match(/\bmdi[A-Z]\w*\b/g) || [])
   const mapBlock = source.match(/const\s+iconMap[^=]*=\s*\{([\s\S]*?)\n\}/)
   const mappings = new Map()
-  const pattern = /['"]([\w-]+)['"]\s*:\s*(mdi[A-Z]\w*)/g
+  // 键上的引号可省略：Prettier 会去掉无连字符键的引号（web: mdiWeb）
+  const pattern = /['"]?([\w-]+)['"]?\s*:\s*(mdi[A-Z]\w*)/g
   for (const match of mapBlock?.[1].matchAll(pattern) || []) {
     mappings.set(match[1], { binding: match[2], line: lineAt(source, mapBlock.index + match.index) })
   }
@@ -41,7 +42,7 @@ export function checkIcons(frontendRoot) {
       issues.push({
         file: 'src/plugins/vuetify.ts',
         line: mapping.line,
-        message: `iconMap 的 ${name} 引用了 ${mapping.binding}，但没有从 @mdi/js 导入`,
+        message: `iconMap 的 ${name} 引用了 ${mapping.binding}，但没有从 @mdi/js 导入`
       })
     }
   }
@@ -63,7 +64,7 @@ export function checkIcons(frontendRoot) {
         issues.push({
           file: relative(frontendRoot, path).split(sep).join('/'),
           line: lineAt(source, match.index),
-          message: `使用了 ${icon}，但 vuetify.ts 的 iconMap 未注册 ${name}`,
+          message: `使用了 ${icon}，但 vuetify.ts 的 iconMap 未注册 ${name}`
         })
       }
     }
@@ -84,7 +85,9 @@ function main() {
     process.exitCode = 1
     return
   }
-  console.log(`✓ SVG 图标检查通过：${result.fileCount} 个源文件，${result.usageCount} 处使用，${result.mappingCount} 个映射`)
+  console.log(
+    `✓ SVG 图标检查通过：${result.fileCount} 个源文件，${result.usageCount} 处使用，${result.mappingCount} 个映射`
+  )
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

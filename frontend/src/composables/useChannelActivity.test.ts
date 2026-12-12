@@ -8,7 +8,7 @@ const segment = (requestCount: number, successCount: number, failureCount: numbe
   successCount,
   failureCount,
   inputTokens: 0,
-  outputTokens: 0,
+  outputTokens: 0
 })
 
 function makeActivity(overrides: Partial<ChannelRecentActivity> = {}): ChannelRecentActivity {
@@ -18,7 +18,7 @@ function makeActivity(overrides: Partial<ChannelRecentActivity> = {}): ChannelRe
     totalSegs: 4,
     rpm: 0,
     tpm: 0,
-    ...overrides,
+    ...overrides
   }
 }
 
@@ -28,8 +28,8 @@ describe('useChannelActivity', () => {
       segments: {
         0: segment(2, 2, 0),
         1: segment(2, 1, 1),
-        2: segment(1, 0, 1),
-      },
+        2: segment(1, 0, 1)
+      }
     })
     const tick = ref(0)
     const { getActivityBars } = useChannelActivity(ref([activity]), tick)
@@ -43,7 +43,7 @@ describe('useChannelActivity', () => {
       x: 3.75,
       y: 15,
       width: 30,
-      height: 85,
+      height: 85
     })
     expect(bars[1].v).toBe(1)
     expect(bars[1].g).toBe(3)
@@ -67,7 +67,7 @@ describe('useChannelActivity', () => {
     const activities = ref([
       makeActivity({ channelIndex: 7, rpm: 0, tpm: 0 }),
       makeActivity({ channelIndex: 8, rpm: 9.44, tpm: 1234 }),
-      makeActivity({ channelIndex: 9, rpm: 12.6, tpm: 1234567 }),
+      makeActivity({ channelIndex: 9, rpm: 12.6, tpm: 1234567 })
     ])
     const { formatRPM, formatTPM } = useChannelActivity(activities)
 
@@ -85,8 +85,8 @@ describe('useChannelActivity', () => {
     const activity = makeActivity({
       segments: {
         0: segment(3, 3, 0),
-        1: segment(4, 1, 3),
-      },
+        1: segment(4, 1, 3)
+      }
     })
     const { _getActivityAreaPath, _getActivityGradient } = useChannelActivity(ref([activity]), ref(0))
 

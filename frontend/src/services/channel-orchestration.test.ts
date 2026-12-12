@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { API_BASE, ApiError, api, channelKindFromRoute, isChannelIdentityConflict, type Channel, type ChannelKind } from './api'
+import {
+  API_BASE,
+  ApiError,
+  api,
+  channelKindFromRoute,
+  isChannelIdentityConflict,
+  type Channel,
+  type ChannelKind
+} from './api'
 
 const protocols: ChannelKind[] = ['messages', 'chat', 'responses', 'gemini', 'images', 'vectors']
 const fetchMock = vi.fn<typeof fetch>()
@@ -30,15 +38,13 @@ describe('渠道编排管理 API', () => {
 
     const base = `${API_BASE}/${type}/channels`
     const query = type === 'messages' ? '' : `?type=${type}`
-    expect(fetchMock.mock.calls.map(([url, init]) => [
-      url, init?.method ?? 'GET', init?.body
-    ])).toEqual([
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET', init?.body])).toEqual([
       [`${base}/metrics`, 'GET', undefined],
       [`${API_BASE}/messages/channels/scheduler/stats${query}`, 'GET', undefined],
       [`${base}/reorder`, 'POST', '{"order":[3,1,2]}'],
       [`${base}/7/status`, 'PATCH', '{"status":"active"}'],
       [`${base}/7/resume`, 'POST', undefined],
-      [`${base}/7/promotion`, 'POST', '{"duration":300}'],
+      [`${base}/7/promotion`, 'POST', '{"duration":300}']
     ])
   })
 
@@ -54,36 +60,43 @@ describe('渠道编排管理 API', () => {
 
     const base = `${API_BASE}/${type}/channels/7/keys`
     const encodedKey = encodeURIComponent(apiKey)
-    expect(fetchMock.mock.calls.map(([url, init]) => [
-      url, init?.method ?? 'GET', init?.body
-    ])).toEqual([
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET', init?.body])).toEqual([
       [base, 'POST', JSON.stringify({ apiKey })],
       [`${base}/${encodedKey}`, 'DELETE', undefined],
       [`${base}/restore`, 'POST', JSON.stringify({ apiKey })],
       [`${base}/restore-model`, 'POST', JSON.stringify({ apiKey, model: 'model/A' })],
       [`${base}/${encodedKey}/top`, 'POST', undefined],
-      [`${base}/${encodedKey}/bottom`, 'POST', undefined],
+      [`${base}/${encodedKey}/bottom`, 'POST', undefined]
     ])
   })
 
   it.each(protocols)('单渠道与批量延迟请求使用 %s 路由', async type => {
     const single = { channelUid: 'measured', success: true, latency: 1, status: 'ok' }
     const batch = [{ id: 7, name: 'channel', channelUid: 'measured', latency: 2, status: 'error' }]
-    const payload = type === 'messages' || type === 'responses' ? batch : {
-      channels: [{ index: 7, name: 'channel', channelUid: 'measured', latency: 2, success: false }]
-    }
+    const payload =
+      type === 'messages' || type === 'responses'
+        ? batch
+        : {
+            channels: [{ index: 7, name: 'channel', channelUid: 'measured', latency: 2, success: false }]
+          }
     fetchMock.mockResolvedValueOnce(Response.json(single)).mockResolvedValueOnce(Response.json(payload))
     expect(await api.pingChannel(type, 7)).toEqual(single)
     expect(await api.pingAllChannels(type)).toEqual(batch)
     expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
-      [`${API_BASE}/${type}/ping/7`, 'GET'], [`${API_BASE}/${type}/ping`, 'GET']
+      [`${API_BASE}/${type}/ping/7`, 'GET'],
+      [`${API_BASE}/${type}/ping`, 'GET']
     ])
   })
 
   it.each(protocols)('%s 共用渠道 CRUD 请求且保留 UID 守卫', async type => {
     const channels = [{ index: 4, name: 'existing', channelUid: 'source' }]
     for (const response of [{ channels }, {}, {}, {}]) fetchMock.mockResolvedValueOnce(Response.json(response))
-    const channel = { name: 'created', serviceType: 'openai', baseUrl: 'https://example.test', apiKeys: ['secret'] } satisfies Omit<Channel, 'index' | 'latency' | 'status'>
+    const channel = {
+      name: 'created',
+      serviceType: 'openai',
+      baseUrl: 'https://example.test',
+      apiKeys: ['secret']
+    } satisfies Omit<Channel, 'index' | 'latency' | 'status'>
     const update = { name: 'updated', requestTimeoutMs: 12000 }
     const uid = 'channel /?&='
 
@@ -96,7 +109,7 @@ describe('渠道编排管理 API', () => {
       [`${API_BASE}/${type}/channels`, 'GET', undefined],
       [`${API_BASE}/${type}/channels`, 'POST', JSON.stringify(channel)],
       [`${API_BASE}/${type}/channels/4`, 'PUT', JSON.stringify(update)],
-      [`${API_BASE}/${type}/channels/4?${new URLSearchParams({ expectedChannelUid: uid })}`, 'DELETE', undefined],
+      [`${API_BASE}/${type}/channels/4?${new URLSearchParams({ expectedChannelUid: uid })}`, 'DELETE', undefined]
     ])
   })
 
@@ -126,7 +139,7 @@ describe('渠道编排管理 API', () => {
       [`${base}/keys/suspend?${query}`, 'POST'],
       [`${base}/keys/resume?${query}`, 'POST'],
       [`${base}/keys/restore?${query}`, 'POST'],
-      [`${base}/keys/group-model/disable?${query}`, 'POST'],
+      [`${base}/keys/group-model/disable?${query}`, 'POST']
     ])
     // 渠道更新请求体携带 Key 基线，UID 只出现在查询参数中。
     expect(fetchMock.mock.calls[0][1]?.body).toBe('{"name":"renamed","baseApiKeys":["a"]}')
@@ -138,7 +151,9 @@ describe('渠道编排管理 API', () => {
     await api.setChannelStatus('messages', 7, 'active')
     await api.restoreChannelApiKey('messages', 7, 'sk', '')
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
-      `${API_BASE}/messages/channels/7`, `${API_BASE}/messages/channels/7/status`, `${API_BASE}/messages/channels/7/keys/restore`,
+      `${API_BASE}/messages/channels/7`,
+      `${API_BASE}/messages/channels/7/status`,
+      `${API_BASE}/messages/channels/7/keys/restore`
     ])
   })
 
@@ -148,12 +163,16 @@ describe('渠道编排管理 API', () => {
     await api.reorderChannels('messages', [1, 0], ['b'])
     await api.reorderChannels('messages', [1, 0], ['b', undefined])
     expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual([
-      '{"order":[1,0],"channelUids":["b","a"]}', '{"order":[1,0]}', '{"order":[1,0]}',
+      '{"order":[1,0],"channelUids":["b","a"]}',
+      '{"order":[1,0]}',
+      '{"order":[1,0]}'
     ])
   })
 
   it('只有 409 + CHANNEL_IDENTITY_CONFLICT 才识别为渠道身份冲突', async () => {
-    fetchMock.mockResolvedValueOnce(Response.json({ error: '冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 }))
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: '冲突', code: 'CHANNEL_IDENTITY_CONFLICT' }, { status: 409 })
+    )
     const conflict = api.setChannelStatus('messages', 0, 'active')
     await expect(conflict).rejects.toMatchObject({ status: 409 })
     const conflictError = await conflict.catch((error: unknown) => error)

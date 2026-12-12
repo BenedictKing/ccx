@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 import router from './index'
 
 vi.mock('@/stores/auth', () => ({
-  useAuthStore: () => ({ isAuthenticated: true }),
+  useAuthStore: () => ({ isAuthenticated: true })
 }))
 
 vi.mock('@/views/ChannelsView.vue', () => ({
-  default: { template: '<div>channels</div>' },
+  default: { template: '<div>channels</div>' }
 }))
 
 describe('旧页面导航兼容', () => {

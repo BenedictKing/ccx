@@ -10,7 +10,14 @@
     <!-- Header -->
     <div class="chart-header d-flex align-center justify-space-between mb-3 flex-wrap ga-2">
       <div class="d-flex align-center ga-2">
-        <v-btn-toggle v-model="selectedDuration" mandatory density="compact" variant="outlined" divided :disabled="isLoading">
+        <v-btn-toggle
+          v-model="selectedDuration"
+          mandatory
+          density="compact"
+          variant="outlined"
+          divided
+          :disabled="isLoading"
+        >
           <v-btn value="1h" size="x-small">{{ t('chart.1h') }}</v-btn>
           <v-btn value="6h" size="x-small">{{ t('chart.6h') }}</v-btn>
           <v-btn value="24h" size="x-small">{{ t('chart.24h') }}</v-btn>
@@ -50,14 +57,25 @@
     </div>
 
     <!-- Empty -->
-    <div v-else-if="!hasData" class="d-flex flex-column justify-center align-center text-medium-emphasis" style="height: 200px">
+    <div
+      v-else-if="!hasData"
+      class="d-flex flex-column justify-center align-center text-medium-emphasis"
+      style="height: 200px"
+    >
       <v-icon size="40" color="grey-lighten-1">mdi-chart-timeline-variant</v-icon>
       <div class="text-caption mt-2">{{ t('chart.noModelRequestsInRange') }}</div>
     </div>
 
     <!-- Chart -->
     <div v-else>
-      <apexchart ref="chartRef" :key="`model-stats-${selectedView}`" type="area" :height="200" :options="chartOptions" :series="chartSeries" />
+      <apexchart
+        ref="chartRef"
+        :key="`model-stats-${selectedView}`"
+        type="area"
+        :height="200"
+        :options="chartOptions"
+        :series="chartSeries"
+      />
     </div>
   </div>
 </template>
@@ -104,8 +122,16 @@ const chartRef = ref<InstanceType<typeof VueApexCharts> | null>(null)
 
 // Model color palette
 const modelColors = [
-  '#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444',
-  '#06b6d4', '#ec4899', '#84cc16', '#f59e0b', '#6366f1'
+  '#3b82f6',
+  '#10b981',
+  '#f97316',
+  '#8b5cf6',
+  '#ef4444',
+  '#06b6d4',
+  '#ec4899',
+  '#84cc16',
+  '#f59e0b',
+  '#6366f1'
 ]
 
 const formatNumber = (num: number): string => {
@@ -128,24 +154,21 @@ const sortedModels = computed(() => {
     .sort((a, b) => b.totalRequests - a.totalRequests)
 })
 
-const topModels = computed(() =>
-  sortedModels.value.slice(0, 5).map(m => ({ name: m.name, count: m.totalRequests }))
-)
+const topModels = computed(() => sortedModels.value.slice(0, 5).map(m => ({ name: m.name, count: m.totalRequests })))
 
-const hasData = computed(() =>
-  sortedModels.value.some(m => m.totalRequests > 0)
-)
+const hasData = computed(() => sortedModels.value.some(m => m.totalRequests > 0))
 
 const chartSeries = computed(() => {
   return sortedModels.value.map(m => ({
     name: m.name,
     data: m.points.map(p => ({
       x: new Date(p.timestamp).getTime(),
-      y: selectedView.value === 'requests'
-        ? p.requestCount
-        : selectedView.value === 'tokens'
-          ? p.inputTokens + p.outputTokens
-          : (p.cacheReadTokens || 0) + (p.cacheCreationTokens || 0)
+      y:
+        selectedView.value === 'requests'
+          ? p.requestCount
+          : selectedView.value === 'tokens'
+            ? p.inputTokens + p.outputTokens
+            : (p.cacheReadTokens || 0) + (p.cacheCreationTokens || 0)
     }))
   }))
 })
@@ -183,7 +206,7 @@ const chartOptions = computed<ApexOptions>(() => ({
   },
   yaxis: {
     labels: {
-      formatter: (val: number) => selectedView.value === 'requests' ? Math.round(val).toString() : formatNumber(val),
+      formatter: (val: number) => (selectedView.value === 'requests' ? Math.round(val).toString() : formatNumber(val)),
       style: { fontSize: '11px' }
     },
     min: 0
@@ -191,9 +214,10 @@ const chartOptions = computed<ApexOptions>(() => ({
   tooltip: {
     x: { format: 'MM-dd HH:mm' },
     y: {
-      formatter: (val: number) => selectedView.value === 'requests'
-        ? `${Math.round(val)} ${t('chart.requestUnit')}`
-        : `${formatNumber(val)} ${t('chart.tokenUnit')}`
+      formatter: (val: number) =>
+        selectedView.value === 'requests'
+          ? `${Math.round(val)} ${t('chart.requestUnit')}`
+          : `${formatNumber(val)} ${t('chart.tokenUnit')}`
     }
   },
   legend: {
@@ -209,7 +233,7 @@ let requestVersion = 0
 let isRefreshing = false
 const refreshData = async (silent = false) => {
   if (!silent) stopAutoRefresh()
-  if (silent && isRefreshing) return  // P1 fix: 防止并发请求叠加
+  if (silent && isRefreshing) return // P1 fix: 防止并发请求叠加
   const currentVersion = ++requestVersion
   isRefreshing = true
   if (!silent) isLoading.value = true
@@ -247,17 +271,29 @@ const refreshData = async (silent = false) => {
 // Auto refresh (使用全局 tick，visibility hidden 时自动暂停)
 const autoRefreshTick = useGlobalTick(5000, 'ModelStats')
 let autoRefreshActive = false
-const startAutoRefresh = () => { autoRefreshActive = true }
-const stopAutoRefresh = () => { autoRefreshActive = false }
+const startAutoRefresh = () => {
+  autoRefreshActive = true
+}
+const stopAutoRefresh = () => {
+  autoRefreshActive = false
+}
 
-watch(selectedDuration, (v) => { localStorage.setItem(storageKey('duration'), v); refreshData() })
-watch(selectedView, (v) => { localStorage.setItem(storageKey('view'), v) })
-watch(() => props.apiType, (t) => {
-  const p = loadPref(t)
-  selectedDuration.value = p.duration as Duration
-  selectedView.value = p.view as ViewMode
+watch(selectedDuration, v => {
+  localStorage.setItem(storageKey('duration'), v)
   refreshData()
 })
+watch(selectedView, v => {
+  localStorage.setItem(storageKey('view'), v)
+})
+watch(
+  () => props.apiType,
+  t => {
+    const p = loadPref(t)
+    selectedDuration.value = p.duration as Duration
+    selectedView.value = p.view as ViewMode
+    refreshData()
+  }
+)
 
 onMounted(() => {
   // 注册 tick 回调（global tick，与其他 5s 组件共用 setInterval）
@@ -266,7 +302,9 @@ onMounted(() => {
   })
   refreshData()
 })
-onUnmounted(() => { stopAutoRefresh() })
+onUnmounted(() => {
+  stopAutoRefresh()
+})
 </script>
 
 <style scoped>

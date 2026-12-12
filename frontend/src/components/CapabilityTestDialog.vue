@@ -80,7 +80,7 @@
                 {{ t('capability.cancelled') }}
               </v-chip>
               <v-chip
-                v-for="proto in (job?.compatibleProtocols ?? [])"
+                v-for="proto in job?.compatibleProtocols ?? []"
                 :key="proto"
                 :color="getProtocolColor(proto)"
                 size="small"
@@ -89,11 +89,28 @@
                 <v-icon start size="small">{{ getProtocolIcon(proto) }}</v-icon>
                 {{ getProtocolDisplayName(proto) }}
               </v-chip>
-              <v-chip v-if="hasNoCompatibleProtocolsYet && (state === 'completed' || state === 'cancelled')" color="grey" size="small" variant="tonal">
+              <v-chip
+                v-if="hasNoCompatibleProtocolsYet && (state === 'completed' || state === 'cancelled')"
+                color="grey"
+                size="small"
+                variant="tonal"
+              >
                 {{ t('capability.noCompatibleProtocols') }}
               </v-chip>
-              <v-chip v-else-if="hasNoCompatibleProtocolsYet && state !== 'idle'" color="grey" size="small" variant="tonal" class="d-flex align-center ga-2">
-                <v-progress-circular v-if="state === 'pending' || state === 'running'" indeterminate size="12" width="2" color="primary" />
+              <v-chip
+                v-else-if="hasNoCompatibleProtocolsYet && state !== 'idle'"
+                color="grey"
+                size="small"
+                variant="tonal"
+                class="d-flex align-center ga-2"
+              >
+                <v-progress-circular
+                  v-if="state === 'pending' || state === 'running'"
+                  indeterminate
+                  size="12"
+                  width="2"
+                  color="primary"
+                />
                 <span>{{ state === 'pending' ? t('capability.modelQueued') : t('capability.protocolRunning') }}</span>
               </v-chip>
               <label class="capability-rpm-inline" :aria-label="t('capability.rpmLabel')">
@@ -111,7 +128,12 @@
               </label>
 
               <span v-if="job?.progress?.totalModels && isJobActiveLike" class="text-caption text-medium-emphasis">
-                {{ t('capability.progressSummary', { done: job.progress.completedModels, total: job.progress.totalModels }) }}
+                {{
+                  t('capability.progressSummary', {
+                    done: job.progress.completedModels,
+                    total: job.progress.totalModels
+                  })
+                }}
               </span>
               <span v-if="snapshotUpdatedText" class="text-caption text-medium-emphasis">
                 {{ snapshotUpdatedText }}
@@ -153,15 +175,23 @@
                   </v-btn>
                   <template v-if="!isProtocolFailed(test)">
                     <div class="d-flex align-center ga-1">
-                      <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{ getProtocolStatusIcon(test) }}</v-icon>
-                      <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{ getProtocolStatusText(test) }}</span>
+                      <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{
+                        getProtocolStatusIcon(test)
+                      }}</v-icon>
+                      <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{
+                        getProtocolStatusText(test)
+                      }}</span>
                     </div>
                   </template>
                   <v-tooltip v-else :text="getProtocolErrorText(test)" location="top" content-class="error-tooltip">
                     <template #activator="{ props: activatorProps }">
                       <div v-bind="activatorProps" class="d-flex align-center ga-1">
-                        <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{ getProtocolStatusIcon(test) }}</v-icon>
-                        <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{ getProtocolStatusText(test) }}</span>
+                        <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{
+                          getProtocolStatusIcon(test)
+                        }}</v-icon>
+                        <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{
+                          getProtocolStatusText(test)
+                        }}</span>
                       </div>
                     </template>
                   </v-tooltip>
@@ -201,21 +231,34 @@
                   <td>
                     <template v-if="!isProtocolFailed(test)">
                       <div class="d-flex align-center ga-1">
-                        <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{ getProtocolStatusIcon(test) }}</v-icon>
-                        <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{ getProtocolStatusText(test) }}</span>
+                        <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{
+                          getProtocolStatusIcon(test)
+                        }}</v-icon>
+                        <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{
+                          getProtocolStatusText(test)
+                        }}</span>
                       </div>
                     </template>
                     <v-tooltip v-else :text="getProtocolErrorText(test)" location="top" content-class="error-tooltip">
                       <template #activator="{ props: activatorProps }">
                         <div v-bind="activatorProps" class="d-flex align-center ga-1">
-                          <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{ getProtocolStatusIcon(test) }}</v-icon>
-                          <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{ getProtocolStatusText(test) }}</span>
+                          <v-icon :color="getProtocolStatusIconColor(test)" size="small">{{
+                            getProtocolStatusIcon(test)
+                          }}</v-icon>
+                          <span :class="['text-body-2', getProtocolStatusTextClass(test)]">{{
+                            getProtocolStatusText(test)
+                          }}</span>
                         </div>
                       </template>
                     </v-tooltip>
                   </td>
                   <td>
-                    <span :class="['success-ratio-text', getSuccessCount(test) === getAttemptedModels(test) ? 'is-success' : 'is-partial']">
+                    <span
+                      :class="[
+                        'success-ratio-text',
+                        getSuccessCount(test) === getAttemptedModels(test) ? 'is-success' : 'is-partial'
+                      ]"
+                    >
                       {{ formatSuccessRatio(test) }}
                     </span>
                   </td>
@@ -261,10 +304,18 @@
                       >
                         {{ t('capability.copyToTab') }}
                       </v-btn>
-                      <v-chip v-else-if="isCurrentTabProtocol(test.protocol)" size="x-small" color="grey" variant="tonal">
+                      <v-chip
+                        v-else-if="isCurrentTabProtocol(test.protocol)"
+                        size="x-small"
+                        color="grey"
+                        variant="tonal"
+                      >
                         {{ t('capability.currentTab') }}
                       </v-chip>
-                      <div v-else-if="!test.success && !isCurrentTabProtocol(test.protocol)" class="d-flex flex-wrap ga-1">
+                      <div
+                        v-else-if="!test.success && !isCurrentTabProtocol(test.protocol)"
+                        class="d-flex flex-wrap ga-1"
+                      >
                         <v-btn
                           v-for="successProto in getSuccessfulProtocols()"
                           :key="successProto"
@@ -346,7 +397,6 @@
               </v-tooltip>
             </div>
           </div> -->
-
         </div>
       </v-card-text>
     </v-card>
@@ -356,11 +406,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { api } from '../services/api'
-import type {
-  CapabilityTestJob,
-  CapabilityProtocolJobResult,
-  Channel
-} from '../services/api'
+import type { CapabilityTestJob, CapabilityProtocolJobResult, Channel } from '../services/api'
 import { useI18n } from '../i18n'
 import { useTargetModelFetch } from '../composables/useTargetModelFetch'
 import CapabilityModelResults from './CapabilityModelResults.vue'
@@ -378,10 +424,10 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   'update:capabilityRpm': [value: number]
-  'copyToTab': [targetProtocol: string, serviceProtocol?: string]
-  'cancel': []
-  'retryModel': [protocol: string, model: string]
-  'testProtocol': [protocol: string, models?: string[], options?: { force: boolean }]
+  copyToTab: [targetProtocol: string, serviceProtocol?: string]
+  cancel: []
+  retryModel: [protocol: string, model: string]
+  testProtocol: [protocol: string, models?: string[], options?: { force: boolean }]
 }>()
 
 const { t } = useI18n()
@@ -396,11 +442,16 @@ const modelsForm = reactive({
   customHeaders: {} as Record<string, string>,
   insecureSkipVerify: false,
   proxyUrl: '',
-  serviceType: 'claude' as Channel['serviceType'],
+  serviceType: 'claude' as Channel['serviceType']
 })
 const {
-  targetModelOptions, fetchingModels, fetchModelsError, keyModelsStatus,
-  resetTargetModelOptions, fetchTargetModels, ensureTargetModelsLoaded,
+  targetModelOptions,
+  fetchingModels,
+  fetchModelsError,
+  keyModelsStatus,
+  resetTargetModelOptions,
+  fetchTargetModels,
+  ensureTargetModelsLoaded
 } = useTargetModelFetch({
   apiService: api,
   channel: computed(() => props.channel),
@@ -412,7 +463,7 @@ const {
   form: modelsForm,
   isEditing: computed(() => true),
   t,
-  visibleDisabledKeys: computed(() => props.channel?.disabledApiKeys ?? []),
+  visibleDisabledKeys: computed(() => props.channel?.disabledApiKeys ?? [])
 })
 
 const refreshModels = () => {
@@ -421,51 +472,68 @@ const refreshModels = () => {
   return fetchTargetModels()
 }
 
-watch(() => [props.modelValue, props.channel] as const, ([open, channel]) => {
-  const source = open ? channel : null
-  customModel.value = ''
-  resetTargetModelOptions()
-  keyModelsStatus.value.clear()
-  fetchModelsError.value = ''
-  Object.assign(modelsForm, {
-    apiKeys: [...(source?.apiKeys ?? [])],
-    authHeader: source?.authHeader || 'auto',
-    baseUrl: source?.baseUrl || source?.baseUrls?.[0] || '',
-    customHeaders: { ...source?.customHeaders },
-    insecureSkipVerify: source?.insecureSkipVerify ?? false,
-    proxyUrl: source?.proxyUrl ?? '',
-    serviceType: source?.serviceType ?? 'claude',
-  })
-  if (source) void fetchTargetModels()
-}, { immediate: true })
+watch(
+  () => [props.modelValue, props.channel] as const,
+  ([open, channel]) => {
+    const source = open ? channel : null
+    customModel.value = ''
+    resetTargetModelOptions()
+    keyModelsStatus.value.clear()
+    fetchModelsError.value = ''
+    Object.assign(modelsForm, {
+      apiKeys: [...(source?.apiKeys ?? [])],
+      authHeader: source?.authHeader || 'auto',
+      baseUrl: source?.baseUrl || source?.baseUrls?.[0] || '',
+      customHeaders: { ...source?.customHeaders },
+      insecureSkipVerify: source?.insecureSkipVerify ?? false,
+      proxyUrl: source?.proxyUrl ?? '',
+      serviceType: source?.serviceType ?? 'claude'
+    })
+    if (source) void fetchTargetModels()
+  },
+  { immediate: true }
+)
 const DEFAULT_CAPABILITY_TEST_RPM = 30
 const rpmValue = ref(DEFAULT_CAPABILITY_TEST_RPM)
 
-watch(() => props.capabilityRpm, (value) => {
-  rpmValue.value = value >= 1 && value <= 60 ? Math.floor(value) : DEFAULT_CAPABILITY_TEST_RPM
-}, { immediate: true })
+watch(
+  () => props.capabilityRpm,
+  value => {
+    rpmValue.value = value >= 1 && value <= 60 ? Math.floor(value) : DEFAULT_CAPABILITY_TEST_RPM
+  },
+  { immediate: true }
+)
 
-watch(() => props.modelValue, (open) => {
-  if (open) {
-    errorMessage.value = ''
-    cancelling.value = false
+watch(
+  () => props.modelValue,
+  open => {
+    if (open) {
+      errorMessage.value = ''
+      cancelling.value = false
+    }
   }
-})
+)
 
-watch(() => props.capabilityJob?.jobId ?? '', (nextJobId, prevJobId) => {
-  if (nextJobId !== prevJobId) {
-    errorMessage.value = ''
+watch(
+  () => props.capabilityJob?.jobId ?? '',
+  (nextJobId, prevJobId) => {
+    if (nextJobId !== prevJobId) {
+      errorMessage.value = ''
+    }
   }
-})
+)
 
-watch(() => props.capabilityJob?.error, (error) => {
-  if (!error) return
-  if (error === 'no_api_key') {
-    errorMessage.value = t('capability.noApiKeyError')
-    return
+watch(
+  () => props.capabilityJob?.error,
+  error => {
+    if (!error) return
+    if (error === 'no_api_key') {
+      errorMessage.value = t('capability.noApiKeyError')
+      return
+    }
+    errorMessage.value = t('capability.genericJobError', { message: error })
   }
-  errorMessage.value = t('capability.genericJobError', { message: error })
-})
+)
 
 const state = computed(() => {
   if (errorMessage.value) return 'error'
@@ -484,7 +552,7 @@ const hasNoCompatibleProtocolsYet = computed(() => (job.value?.compatibleProtoco
 const _hasRedirectTests = computed(() => (job.value?.redirectTests ?? []).length > 0)
 
 // 当状态离开 running 时复位 cancelling（覆盖取消失败、重测恢复等场景）
-watch(state, (newState) => {
+watch(state, newState => {
   if (newState !== 'running') {
     cancelling.value = false
   }
@@ -499,21 +567,26 @@ const isCompositeProtocol = (protocol: string): boolean => protocol.includes('->
 
 // 基础协议校验：直接匹配已知协议，或从复合协议中提取 from 部分校验
 const isKnownProtocol = (protocol: string): boolean => {
-  if (knownBaseProtocols.includes(protocol as typeof knownBaseProtocols[number])) return true
+  if (knownBaseProtocols.includes(protocol as (typeof knownBaseProtocols)[number])) return true
   if (isCompositeProtocol(protocol)) {
     const from = protocol.split('->')[0]
-    return knownBaseProtocols.includes(from as typeof knownBaseProtocols[number])
+    return knownBaseProtocols.includes(from as (typeof knownBaseProtocols)[number])
   }
   return false
 }
 
 const getRunModeLabel = (mode: string) => {
   switch (mode) {
-    case 'cache_hit': return t('capability.runModeCacheHit')
-    case 'reused_running': return t('capability.runModeReusedRunning')
-    case 'resumed_cancelled': return t('capability.runModeResumedCancelled')
-    case 'reused_previous_results': return t('capability.runModeReusedPreviousResults')
-    default: return mode
+    case 'cache_hit':
+      return t('capability.runModeCacheHit')
+    case 'reused_running':
+      return t('capability.runModeReusedRunning')
+    case 'resumed_cancelled':
+      return t('capability.runModeResumedCancelled')
+    case 'reused_previous_results':
+      return t('capability.runModeReusedPreviousResults')
+    default:
+      return mode
   }
 }
 
@@ -568,9 +641,7 @@ const getProtocolIcon = (protocol: string): string => {
 
 const getSuccessfulProtocols = () => {
   if (!job.value) return []
-  return job.value.tests
-    .filter(t => t.success && !isCompositeProtocol(t.protocol))
-    .map(t => t.protocol)
+  return job.value.tests.filter(t => t.success && !isCompositeProtocol(t.protocol)).map(t => t.protocol)
 }
 
 // 协议排序：复合协议始终排在第一位，其余按固定顺序
@@ -587,14 +658,16 @@ const sortedTests = computed(() => {
       if (aIsComposite && !bIsComposite) return -1
       if (!aIsComposite && bIsComposite) return 1
       // 同类型内按基础协议顺序排序
-      const getBase = (p: string) => isCompositeProtocol(p) ? p.split('->')[0] : p
+      const getBase = (p: string) => (isCompositeProtocol(p) ? p.split('->')[0] : p)
       const indexA = baseProtocolOrder.indexOf(getBase(a.protocol))
       const indexB = baseProtocolOrder.indexOf(getBase(b.protocol))
       return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB)
     })
 })
 
-const getProtocolDisplayState = (test: CapabilityProtocolJobResult): 'idle' | 'pending' | 'running' | 'success' | 'partial' | 'cancelled' | 'failed' => {
+const getProtocolDisplayState = (
+  test: CapabilityProtocolJobResult
+): 'idle' | 'pending' | 'running' | 'success' | 'partial' | 'cancelled' | 'failed' => {
   if ((test.status as any) === 'idle') return 'idle'
   if (test.lifecycle === 'active') return 'running'
   if (test.lifecycle === 'pending') return 'pending'
@@ -615,44 +688,67 @@ const isProtocolBusy = (test: CapabilityProtocolJobResult): boolean => {
 
 const getProtocolStatusIcon = (test: CapabilityProtocolJobResult): string => {
   switch (getProtocolDisplayState(test)) {
-    case 'idle': return 'mdi-clock-outline'
-    case 'pending': return 'mdi-timer-sand'
-    case 'running': return 'mdi-progress-clock'
-    case 'success': return 'mdi-check-circle'
-    case 'partial': return 'mdi-alert-circle'
-    case 'cancelled': return 'mdi-stop-circle-outline'
-    default: return 'mdi-close-circle'
+    case 'idle':
+      return 'mdi-clock-outline'
+    case 'pending':
+      return 'mdi-timer-sand'
+    case 'running':
+      return 'mdi-progress-clock'
+    case 'success':
+      return 'mdi-check-circle'
+    case 'partial':
+      return 'mdi-alert-circle'
+    case 'cancelled':
+      return 'mdi-stop-circle-outline'
+    default:
+      return 'mdi-close-circle'
   }
 }
 
 const getProtocolStatusIconColor = (test: CapabilityProtocolJobResult): string => {
   switch (getProtocolDisplayState(test)) {
-    case 'success': return 'success'
-    case 'partial': return 'warning'
-    case 'failed': return 'error'
-    case 'cancelled': return 'grey'
-    default: return 'primary'
+    case 'success':
+      return 'success'
+    case 'partial':
+      return 'warning'
+    case 'failed':
+      return 'error'
+    case 'cancelled':
+      return 'grey'
+    default:
+      return 'primary'
   }
 }
 
 const getProtocolStatusText = (test: CapabilityProtocolJobResult): string => {
   switch (getProtocolDisplayState(test)) {
-    case 'idle': return t('capability.notStarted')
-    case 'pending': return t('capability.modelQueued')
-    case 'running': return t('capability.protocolRunning')
-    case 'success': return t('capability.success')
-    case 'partial': return t('capability.partial')
-    case 'cancelled': return t('capability.cancelled')
-    default: return t('capability.failed')
+    case 'idle':
+      return t('capability.notStarted')
+    case 'pending':
+      return t('capability.modelQueued')
+    case 'running':
+      return t('capability.protocolRunning')
+    case 'success':
+      return t('capability.success')
+    case 'partial':
+      return t('capability.partial')
+    case 'cancelled':
+      return t('capability.cancelled')
+    default:
+      return t('capability.failed')
   }
 }
 
 const getProtocolStatusTextClass = (test: CapabilityProtocolJobResult): string => {
   switch (getProtocolDisplayState(test)) {
-    case 'success': return 'text-success'
-    case 'partial': return 'text-warning'
-    case 'failed': return 'text-error'
-    default: return 'text-medium-emphasis'
+    case 'success':
+      return 'text-success'
+    case 'partial':
+      return 'text-warning'
+    case 'failed':
+      return 'text-error'
+    default:
+      return 'text-medium-emphasis'
   }
 }
 
@@ -688,7 +784,9 @@ const formatSuccessRatio = (test: CapabilityProtocolJobResult): string => {
 }
 
 const getAverageLatency = (test: CapabilityProtocolJobResult): number => {
-  const successModels = (test.modelResults ?? []).filter(m => m.success && typeof m.latency === 'number' && m.latency >= 0)
+  const successModels = (test.modelResults ?? []).filter(
+    m => m.success && typeof m.latency === 'number' && m.latency >= 0
+  )
   if (successModels.length === 0) return -1
   const total = successModels.reduce((sum, m) => sum + m.latency, 0)
   return Math.round(total / successModels.length)

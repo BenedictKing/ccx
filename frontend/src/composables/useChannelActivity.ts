@@ -18,8 +18,8 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
   })
 
   const maxRequestsHistory = ref(new Map<number, { max: number; updatedAt: number }>())
-  const DECAY_HALF_LIFE = 5 * 60 * 1000  // Half-life: 5 minutes
-  const MIN_MAX_REQUESTS = 1  // Minimum baseline value to avoid division by zero
+  const DECAY_HALF_LIFE = 5 * 60 * 1000 // Half-life: 5 minutes
+  const MIN_MAX_REQUESTS = 1 // Minimum baseline value to avoid division by zero
 
   const getDecayedMax = (record: { max: number; updatedAt: number }, now: number): number => {
     const elapsed = now - record.updatedAt
@@ -27,7 +27,7 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
     return Math.max(MIN_MAX_REQUESTS, record.max * decayFactor)
   }
 
-  watch(activityMap, (newMap) => {
+  watch(activityMap, newMap => {
     const now = Date.now()
     for (const [channelIndex, activity] of newMap.entries()) {
       const segments = expandSparseSegments(activity)
@@ -62,7 +62,7 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
     return activityMap.value.get(channelIndex)
   }
 
-  const activityBarsPersistentCache = new Map<number, { segments: ActivitySegment[], bars: ActivityBar[] }>()
+  const activityBarsPersistentCache = new Map<number, { segments: ActivitySegment[]; bars: ActivityBar[] }>()
 
   const activityBarsCache = computed(() => {
     const cache = new Map<number, ActivityBar[]>()
@@ -182,7 +182,7 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
 
     const points: { x: number; y: number }[] = []
     for (let i = 0; i < numSegments; i++) {
-      points.push({ x: i, y: 100 - (smoothedData[i] / maxRequests * 85) })
+      points.push({ x: i, y: 100 - (smoothedData[i] / maxRequests) * 85 })
     }
     if (points.length < 2) return ''
 
@@ -198,10 +198,10 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
       const p1 = points[i]
       const p2 = points[i + 1]
       const p3 = points[Math.min(points.length - 1, i + 2)]
-      const cp1x = p1.x + (p2.x - p0.x) * tension / 6
-      const cp1y = p1.y + (p2.y - p0.y) * tension / 6
-      const cp2x = p2.x - (p3.x - p1.x) * tension / 6
-      const cp2y = p2.y - (p3.y - p1.y) * tension / 6
+      const cp1x = p1.x + ((p2.x - p0.x) * tension) / 6
+      const cp1y = p1.y + ((p2.y - p0.y) * tension) / 6
+      const cp2x = p2.x - ((p3.x - p1.x) * tension) / 6
+      const cp2y = p2.y - ((p3.y - p1.y) * tension) / 6
       parts.push(`C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`)
     }
     return parts.join(' ')
@@ -261,11 +261,13 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
       else segmentColors.push('rgba(74, 222, 128, 0.30)')
     }
 
-    const stops = segmentColors.map((color, i) => {
-      const start = (i / numSegments * 100).toFixed(3)
-      const end = ((i + 1) / numSegments * 100).toFixed(3)
-      return `${color} ${start}%, ${color} ${end}%`
-    }).join(', ')
+    const stops = segmentColors
+      .map((color, i) => {
+        const start = ((i / numSegments) * 100).toFixed(3)
+        const end = (((i + 1) / numSegments) * 100).toFixed(3)
+        return `${color} ${start}%, ${color} ${end}%`
+      })
+      .join(', ')
 
     return `linear-gradient(to right, ${stops})`
   }
@@ -300,6 +302,6 @@ export function useChannelActivity(recentActivity: Ref<ChannelRecentActivity[]>,
     _getActivityGradient,
     formatRPM,
     formatTPM,
-    hasActivityData,
+    hasActivityData
   }
 }

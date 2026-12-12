@@ -13,7 +13,7 @@ export function useEditChannelSectionNav(t: Translator) {
     { id: 'auth', label: t('channelEditor.nav.auth') },
     { id: 'redirect', label: t('channelEditor.nav.redirect') },
     { id: 'advanced', label: t('channelEditor.nav.advanced') },
-    { id: 'custom', label: t('channelEditor.nav.custom') },
+    { id: 'custom', label: t('channelEditor.nav.custom') }
   ]
 
   function detachScrollListener() {
@@ -72,6 +72,6 @@ export function useEditChannelSectionNav(t: Translator) {
     setSectionRef,
     updateActiveSectionFromScroll,
     attachScrollListener,
-    detachScrollListener,
+    detachScrollListener
   }
 }

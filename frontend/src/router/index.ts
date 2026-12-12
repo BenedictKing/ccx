@@ -4,12 +4,12 @@ import { useAuthStore } from '@/stores/auth'
 const routes = [
   {
     path: '/',
-    redirect: '/channels/messages'  // 默认跳转到 Messages
+    redirect: '/channels/messages' // 默认跳转到 Messages
   },
   {
-    path: '/channels/:type',  // 动态参数匹配 messages/responses/gemini
-    component: () => import('@/views/ChannelsView.vue'),  // 懒加载
-    props: true,  // 将路由参数作为 props 传递
+    path: '/channels/:type', // 动态参数匹配 messages/responses/gemini
+    component: () => import('@/views/ChannelsView.vue'), // 懒加载
+    props: true, // 将路由参数作为 props 传递
     meta: { requiresAuth: true }
   },
   {
@@ -25,7 +25,7 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(),  // 使用 HTML5 History 模式
+  history: createWebHistory(), // 使用 HTML5 History 模式
   routes
 })
 

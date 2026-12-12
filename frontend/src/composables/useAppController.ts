@@ -1,7 +1,14 @@
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
-import { api, fetchHealth, ApiError, SessionUnauthorizedError, isChannelIdentityConflict, type Channel } from '../services/api'
+import {
+  api,
+  fetchHealth,
+  ApiError,
+  SessionUnauthorizedError,
+  isChannelIdentityConflict,
+  type Channel
+} from '../services/api'
 import { versionService } from '../services/version'
 import { useAuthStore } from '../stores/auth'
 import { useChannelStore } from '../stores/channel'
@@ -16,7 +23,7 @@ import { useToasts } from './useToasts'
 import { streamTimeoutPresets as sharedStreamPresets } from '../utils/streamTimeoutPresets'
 
 export function useAppController() {
-// 路由
+  // 路由
   const route = useRoute()
 
   // Vuetify主题
@@ -44,15 +51,18 @@ export function useAppController() {
   const systemStore = useSystemStore() as any
   const { locale, t, setLocale } = useI18n()
 
-  const languageOptions: Array<{ value: SupportedLocale, label: string, shortLabel: string }> = [
+  const languageOptions: Array<{ value: SupportedLocale; label: string; shortLabel: string }> = [
     { value: 'en', label: 'English', shortLabel: 'EN' },
     { value: 'id', label: 'Bahasa Indonesia', shortLabel: 'ID' },
-    { value: 'zh-CN', label: '简体中文', shortLabel: '中' },
+    { value: 'zh-CN', label: '简体中文', shortLabel: '中' }
   ]
 
   const currentLocale = computed(() => locale.value)
   const currentLanguageShortLabel = computed(() => {
-    return languageOptions.find(option => option.value === currentLocale.value)?.shortLabel ?? currentLocale.value.slice(0, 2).toUpperCase()
+    return (
+      languageOptions.find(option => option.value === currentLocale.value)?.shortLabel ??
+      currentLocale.value.slice(0, 2).toUpperCase()
+    )
   })
 
   // API 类型 Tab 选项（移动端下拉菜单使用）
@@ -63,19 +73,21 @@ export function useAppController() {
     { value: 'images', labelKey: 'app.tabs.images', route: '/channels/images', icon: 'mdi-image-outline' },
     { value: 'vectors', labelKey: 'app.tabs.vectors', route: '/channels/vectors', icon: 'mdi-vector-point' },
     { value: 'gemini', labelKey: 'app.tabs.gemini', route: '/channels/gemini', icon: 'mdi-google' },
-    { value: 'site-onboarding', labelKey: 'app.tabs.siteOnboarding', route: '/site-onboarding', icon: 'mdi-web' },
+    { value: 'site-onboarding', labelKey: 'app.tabs.siteOnboarding', route: '/site-onboarding', icon: 'mdi-web' }
   ] as const
 
   const translatedApiTabOptions = computed(() => {
     return apiTabOptions.map(tab => ({
       ...tab,
-      label: t(tab.labelKey),
+      label: t(tab.labelKey)
     }))
   })
   const isDesktopWebUI = new URLSearchParams(window.location.search).get('ccx_desktop') === '1'
 
   const currentTabLabel = computed(() => {
-    return translatedApiTabOptions.value.find(tab => tab.value === channelStore.activeTab)?.label || channelStore.activeTab
+    return (
+      translatedApiTabOptions.value.find(tab => tab.value === channelStore.activeTab)?.label || channelStore.activeTab
+    )
   })
 
   const activeTrafficTitle = computed(() => t('app.stats.trafficTitle', { tab: currentTabLabel.value }))
@@ -136,7 +148,15 @@ export function useAppController() {
   // 新增/编辑渠道的在途标志：提交期间按钮 loading 并禁用，重复触发直接忽略，失败或完成后复位。
   const isSavingChannel = ref(false)
 
-  const saveChannel = async (channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean; sourceChannel?: Channel; editPatch?: Partial<Channel> }) => {
+  const saveChannel = async (
+    channel: Omit<Channel, 'index' | 'latency' | 'status'>,
+    options?: {
+      isQuickAdd?: boolean
+      triggerCapabilityTest?: boolean
+      sourceChannel?: Channel
+      editPatch?: Partial<Channel>
+    }
+  ) => {
     if (isSavingChannel.value) return undefined
     const editing: Channel | null = options?.sourceChannel ?? dialogStore.editingChannel
     if (editing) {
@@ -150,7 +170,10 @@ export function useAppController() {
     const page = channelStore.channelPageVersion
     isSavingChannel.value = true
     try {
-      const result = await channelStore.saveChannel(channel, editing?.index ?? null, { ...options, expectedChannelUid: editing?.channelUid })
+      const result = await channelStore.saveChannel(channel, editing?.index ?? null, {
+        ...options,
+        expectedChannelUid: editing?.channelUid
+      })
       if (page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel) return result
       showToast(result.message, 'success')
       if (result.quickAddMessage) {
@@ -166,9 +189,12 @@ export function useAppController() {
         // 下标位置的渠道已被其他渠道接替：刷新后按打开时 UID 重定位，保留同一编辑对象与表单草稿。
         if (isChannelIdentityConflict(error)) {
           const refreshed = await refreshChannelsWithResult()
-          if (!refreshed || page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel) return undefined
+          if (!refreshed || page !== channelStore.channelPageVersion || editing !== dialogStore.editingChannel)
+            return undefined
           if (editing?.channelUid) {
-            const relocated = channelStore.currentChannelsData.channels.find((row: Channel) => row.channelUid === editing.channelUid)
+            const relocated = channelStore.currentChannelsData.channels.find(
+              (row: Channel) => row.channelUid === editing.channelUid
+            )
             if (!relocated) {
               dialogStore.closeEditChannelModal()
               showToast(t('toast.channelDeleted'), 'error')
@@ -219,7 +245,7 @@ export function useAppController() {
     const ok = await dialogStore.confirm({
       message: t('toast.confirmDeleteChannel', { name: source.name }),
       confirmText: t('app.actions.delete'),
-      channelUid: expectedChannelUid,
+      channelUid: expectedChannelUid
     })
     if (!ok || page !== channelStore.channelPageVersion) return
     if (channelAt(channelId)?.channelUid !== expectedChannelUid) {
@@ -269,7 +295,10 @@ export function useAppController() {
         showToast(t('toast.channelListChanged'), 'error')
         await refreshChannels()
       } else {
-        showToast(t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+        showToast(
+          t('toast.apiKeyAddFailed', { message: error instanceof Error ? error.message : t('system.unknown') }),
+          'error'
+        )
       }
     }
   }
@@ -281,37 +310,78 @@ export function useAppController() {
       // 不再使用 Toast，延迟结果直接显示在渠道列表中
     } catch (error) {
       if (page !== channelStore.channelPageVersion) return
-      showToast(t('toast.latencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      showToast(
+        t('toast.latencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }),
+        'error'
+      )
     }
   }
 
   // ============== 能力测试 ==============
   const {
-    showCapabilityTestDialog, capabilityTestChannelName, capabilityTestChannel, capabilityTestChannelId,
-    capabilityTestChannelType, capabilityTestSourceTab, capabilityTestDialogRef,
-    capabilityTestJobId, capabilityPollers, capabilityTestJob, capabilityTestRpm,
-    capabilityTestPreviousJobId, capabilityRetryPendingUntil,
-    isCapabilityChannelKind, capabilityPlaceholderModels, getPlaceholderModelsForProtocol,
-    capabilityBaseProtocolOrder, capabilityNativeServiceTypeByProtocol,
-    getCapabilityNativeServiceType, isCapabilityProtocol, buildCapabilityModels,
-    buildCapabilityProtocolResult, toRetryingCapabilityModel, markCapabilityModelRetrying,
-    applyCapabilityRetryPending, isIdleCapabilityTest, isActiveCapabilityTest,
-    isBusyCapabilityTest, isPendingCapabilityTest, isSuccessfulCapabilityTest,
-    getCapabilityAggregateState, buildCapabilityProgress, mergeCapabilityProtocolResult,
-    normalizeCapabilityTests, buildCapabilityIdleJob, mergeCapabilityJob,
-    getCapabilitySnapshotJobId, buildCapabilityJobFromSnapshot,
-    collectActiveJobIds, isCapabilityJobTerminal, stopCapabilityPolling,
-    stopAllCapabilityPolling, startCapabilityPolling, updateCapabilityJob,
-    getCapabilityPreviousJobId, testChannelCapability, retestCapabilityModel, handleTestCapabilityProtocol,
-    handleTestCapabilityProtocolWithModels, handleCancelCapabilityTest,
-    handleRetryCapabilityModel, handleCopyToTab,
+    showCapabilityTestDialog,
+    capabilityTestChannelName,
+    capabilityTestChannel,
+    capabilityTestChannelId,
+    capabilityTestChannelType,
+    capabilityTestSourceTab,
+    capabilityTestDialogRef,
+    capabilityTestJobId,
+    capabilityPollers,
+    capabilityTestJob,
+    capabilityTestRpm,
+    capabilityTestPreviousJobId,
+    capabilityRetryPendingUntil,
+    isCapabilityChannelKind,
+    capabilityPlaceholderModels,
+    getPlaceholderModelsForProtocol,
+    capabilityBaseProtocolOrder,
+    capabilityNativeServiceTypeByProtocol,
+    getCapabilityNativeServiceType,
+    isCapabilityProtocol,
+    buildCapabilityModels,
+    buildCapabilityProtocolResult,
+    toRetryingCapabilityModel,
+    markCapabilityModelRetrying,
+    applyCapabilityRetryPending,
+    isIdleCapabilityTest,
+    isActiveCapabilityTest,
+    isBusyCapabilityTest,
+    isPendingCapabilityTest,
+    isSuccessfulCapabilityTest,
+    getCapabilityAggregateState,
+    buildCapabilityProgress,
+    mergeCapabilityProtocolResult,
+    normalizeCapabilityTests,
+    buildCapabilityIdleJob,
+    mergeCapabilityJob,
+    getCapabilitySnapshotJobId,
+    buildCapabilityJobFromSnapshot,
+    collectActiveJobIds,
+    isCapabilityJobTerminal,
+    stopCapabilityPolling,
+    stopAllCapabilityPolling,
+    startCapabilityPolling,
+    updateCapabilityJob,
+    getCapabilityPreviousJobId,
+    testChannelCapability,
+    retestCapabilityModel,
+    handleTestCapabilityProtocol,
+    handleTestCapabilityProtocolWithModels,
+    handleCancelCapabilityTest,
+    handleRetryCapabilityModel,
+    handleCopyToTab
   } = useCapabilityTestManager(channelStore, dialogStore, showToast, t, refreshChannels)
 
-  watch(() => route.fullPath, () => {
-    dialogStore.closeEditChannelModal()
-    if (dialogStore.confirmChannelUid) dialogStore.resolveConfirm(false)
-    showCapabilityTestDialog.value = false
-  }, { flush: 'sync' })
+  watch(
+    () => route.fullPath,
+    () => {
+      dialogStore.closeEditChannelModal()
+      if (dialogStore.confirmChannelUid) dialogStore.resolveConfirm(false)
+      showCapabilityTestDialog.value = false
+    },
+    { flush: 'sync' }
+  )
 
   const pingAllChannels = async () => {
     const page = channelStore.channelPageVersion
@@ -320,7 +390,10 @@ export function useAppController() {
       // 不再使用 Toast，延迟结果直接显示在渠道列表中
     } catch (error) {
       if (page !== channelStore.channelPageVersion) return
-      showToast(t('toast.batchLatencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      showToast(
+        t('toast.batchLatencyFailed', { message: error instanceof Error ? error.message : t('system.unknown') }),
+        'error'
+      )
     }
   }
 
@@ -352,9 +425,18 @@ export function useAppController() {
       await api.setFuzzyMode(!preferencesStore.fuzzyModeEnabled)
       if (session !== authStore.sessionVersion) return
       preferencesStore.toggleFuzzyMode()
-      showToast(t('toast.fuzzyToggled', { state: preferencesStore.fuzzyModeEnabled ? t('common.enabled') : t('common.disabled') }), 'success')
+      showToast(
+        t('toast.fuzzyToggled', {
+          state: preferencesStore.fuzzyModeEnabled ? t('common.enabled') : t('common.disabled')
+        }),
+        'success'
+      )
     } catch (e) {
-      if (session === authStore.sessionVersion) showToast(t('toast.fuzzyToggleFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion)
+        showToast(
+          t('toast.fuzzyToggleFailed', { message: e instanceof Error ? e.message : t('system.unknown') }),
+          'error'
+        )
     } finally {
       if (session === authStore.sessionVersion) systemStore.setFuzzyModeLoading(false)
     }
@@ -368,18 +450,21 @@ export function useAppController() {
   }
 
   // 指引关闭后标记已看过，避免下次自动弹出
-  watch(showGuide, (open) => {
+  watch(showGuide, open => {
     if (!open) preferencesStore.markGuideSeen()
   })
 
   // 首次认证成功后自动弹出一次指引（仅独立 WebUI，桌面端内嵌不打扰）
   // 直接 watch authStore（在前文已定义），避免引用尚未声明的 isAuthenticated computed
-  watch(() => authStore.isAuthenticated, (authed) => {
-    const isEmbedded = typeof window !== 'undefined' && window.self !== window.top
-    if (authed && !preferencesStore.hasSeenGuide && !isEmbedded) {
-      showGuide.value = true
+  watch(
+    () => authStore.isAuthenticated,
+    authed => {
+      const isEmbedded = typeof window !== 'undefined' && window.self !== window.top
+      if (authed && !preferencesStore.hasSeenGuide && !isEmbedded) {
+        showGuide.value = true
+      }
     }
-  })
+  )
 
   // 熔断器配置
   const circuitBreakerDialogOpen = ref(false)
@@ -387,28 +472,81 @@ export function useAppController() {
   const activePreset = ref('balanced')
   const cbForm = reactive({
     windowSize: 20,
-    failureThreshold: 0.70,
+    failureThreshold: 0.7,
     consecutiveFailuresThreshold: 5,
     requestTimeoutMs: 300000,
     responseHeaderTimeoutMs: 120000,
     streamFirstContentTimeoutMs: 90000,
     streamInactivityTimeoutMs: 90000,
-    streamToolCallIdleTimeoutMs: 300000,
+    streamToolCallIdleTimeoutMs: 300000
   })
 
   // 预设向更宽松方向平移一档：原温和→均衡、原均衡→激进、原激进移除（需手动自定义）
   // 新增更宽松的温和策略，降低新用户误熔断概率
   const cbPresets = [
-    { key: 'gentle', labelKey: 'dialog.circuitBreaker.presetGentle' as const, windowSize: 50, failureThreshold: 0.85, consecutiveFailuresThreshold: 10, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 300000, streamFirstContentTimeoutMs: sharedStreamPresets.gentle.firstContentMs, streamInactivityTimeoutMs: sharedStreamPresets.gentle.inactivityMs, streamToolCallIdleTimeoutMs: sharedStreamPresets.gentle.toolCallIdleMs },
-    { key: 'balanced', labelKey: 'dialog.circuitBreaker.presetBalanced' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: sharedStreamPresets.balanced.firstContentMs, streamInactivityTimeoutMs: sharedStreamPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: sharedStreamPresets.balanced.toolCallIdleMs },
-    { key: 'aggressive', labelKey: 'dialog.circuitBreaker.presetAggressive' as const, windowSize: 10, failureThreshold: 0.50, consecutiveFailuresThreshold: 3, requestTimeoutMs: 120000, responseHeaderTimeoutMs: 60000, streamFirstContentTimeoutMs: sharedStreamPresets.aggressive.firstContentMs, streamInactivityTimeoutMs: sharedStreamPresets.aggressive.inactivityMs, streamToolCallIdleTimeoutMs: sharedStreamPresets.aggressive.toolCallIdleMs },
-    { key: 'custom', labelKey: 'dialog.circuitBreaker.presetCustom' as const, windowSize: 20, failureThreshold: 0.70, consecutiveFailuresThreshold: 5, requestTimeoutMs: 300000, responseHeaderTimeoutMs: 120000, streamFirstContentTimeoutMs: sharedStreamPresets.balanced.firstContentMs, streamInactivityTimeoutMs: sharedStreamPresets.balanced.inactivityMs, streamToolCallIdleTimeoutMs: sharedStreamPresets.balanced.toolCallIdleMs },
+    {
+      key: 'gentle',
+      labelKey: 'dialog.circuitBreaker.presetGentle' as const,
+      windowSize: 50,
+      failureThreshold: 0.85,
+      consecutiveFailuresThreshold: 10,
+      requestTimeoutMs: 300000,
+      responseHeaderTimeoutMs: 300000,
+      streamFirstContentTimeoutMs: sharedStreamPresets.gentle.firstContentMs,
+      streamInactivityTimeoutMs: sharedStreamPresets.gentle.inactivityMs,
+      streamToolCallIdleTimeoutMs: sharedStreamPresets.gentle.toolCallIdleMs
+    },
+    {
+      key: 'balanced',
+      labelKey: 'dialog.circuitBreaker.presetBalanced' as const,
+      windowSize: 20,
+      failureThreshold: 0.7,
+      consecutiveFailuresThreshold: 5,
+      requestTimeoutMs: 300000,
+      responseHeaderTimeoutMs: 120000,
+      streamFirstContentTimeoutMs: sharedStreamPresets.balanced.firstContentMs,
+      streamInactivityTimeoutMs: sharedStreamPresets.balanced.inactivityMs,
+      streamToolCallIdleTimeoutMs: sharedStreamPresets.balanced.toolCallIdleMs
+    },
+    {
+      key: 'aggressive',
+      labelKey: 'dialog.circuitBreaker.presetAggressive' as const,
+      windowSize: 10,
+      failureThreshold: 0.5,
+      consecutiveFailuresThreshold: 3,
+      requestTimeoutMs: 120000,
+      responseHeaderTimeoutMs: 60000,
+      streamFirstContentTimeoutMs: sharedStreamPresets.aggressive.firstContentMs,
+      streamInactivityTimeoutMs: sharedStreamPresets.aggressive.inactivityMs,
+      streamToolCallIdleTimeoutMs: sharedStreamPresets.aggressive.toolCallIdleMs
+    },
+    {
+      key: 'custom',
+      labelKey: 'dialog.circuitBreaker.presetCustom' as const,
+      windowSize: 20,
+      failureThreshold: 0.7,
+      consecutiveFailuresThreshold: 5,
+      requestTimeoutMs: 300000,
+      responseHeaderTimeoutMs: 120000,
+      streamFirstContentTimeoutMs: sharedStreamPresets.balanced.firstContentMs,
+      streamInactivityTimeoutMs: sharedStreamPresets.balanced.inactivityMs,
+      streamToolCallIdleTimeoutMs: sharedStreamPresets.balanced.toolCallIdleMs
+    }
   ]
 
   const matchPreset = () => {
     for (const p of cbPresets) {
       if (p.key === 'custom') continue
-      if (cbForm.windowSize === p.windowSize && cbForm.failureThreshold === p.failureThreshold && cbForm.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold && cbForm.requestTimeoutMs === p.requestTimeoutMs && cbForm.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs && cbForm.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs && cbForm.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs && cbForm.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs) {
+      if (
+        cbForm.windowSize === p.windowSize &&
+        cbForm.failureThreshold === p.failureThreshold &&
+        cbForm.consecutiveFailuresThreshold === p.consecutiveFailuresThreshold &&
+        cbForm.requestTimeoutMs === p.requestTimeoutMs &&
+        cbForm.responseHeaderTimeoutMs === p.responseHeaderTimeoutMs &&
+        cbForm.streamFirstContentTimeoutMs === p.streamFirstContentTimeoutMs &&
+        cbForm.streamInactivityTimeoutMs === p.streamInactivityTimeoutMs &&
+        cbForm.streamToolCallIdleTimeoutMs === p.streamToolCallIdleTimeoutMs
+      ) {
         activePreset.value = p.key
         return
       }
@@ -416,7 +554,7 @@ export function useAppController() {
     activePreset.value = 'custom'
   }
 
-  const applyPreset = (preset: typeof cbPresets[number]) => {
+  const applyPreset = (preset: (typeof cbPresets)[number]) => {
     if (preset.key === 'custom') return
     cbForm.windowSize = preset.windowSize
     cbForm.failureThreshold = preset.failureThreshold
@@ -461,11 +599,24 @@ export function useAppController() {
       cbForm.windowSize = params.windowSize
       cbForm.failureThreshold = params.failureThreshold
       cbForm.consecutiveFailuresThreshold = params.consecutiveFailuresThreshold
-      cbForm.requestTimeoutMs = params.requestTimeoutMs && params.requestTimeoutMs >= 1000 ? params.requestTimeoutMs : 300000
-      cbForm.responseHeaderTimeoutMs = params.responseHeaderTimeoutMs && params.responseHeaderTimeoutMs >= 1000 ? params.responseHeaderTimeoutMs : 120000
-      cbForm.streamFirstContentTimeoutMs = params.streamFirstContentTimeoutMs && params.streamFirstContentTimeoutMs >= 5000 ? params.streamFirstContentTimeoutMs : 90000
-      cbForm.streamInactivityTimeoutMs = params.streamInactivityTimeoutMs && params.streamInactivityTimeoutMs >= 1000 ? params.streamInactivityTimeoutMs : 90000
-      cbForm.streamToolCallIdleTimeoutMs = params.streamToolCallIdleTimeoutMs && params.streamToolCallIdleTimeoutMs >= 30000 ? params.streamToolCallIdleTimeoutMs : 300000
+      cbForm.requestTimeoutMs =
+        params.requestTimeoutMs && params.requestTimeoutMs >= 1000 ? params.requestTimeoutMs : 300000
+      cbForm.responseHeaderTimeoutMs =
+        params.responseHeaderTimeoutMs && params.responseHeaderTimeoutMs >= 1000
+          ? params.responseHeaderTimeoutMs
+          : 120000
+      cbForm.streamFirstContentTimeoutMs =
+        params.streamFirstContentTimeoutMs && params.streamFirstContentTimeoutMs >= 5000
+          ? params.streamFirstContentTimeoutMs
+          : 90000
+      cbForm.streamInactivityTimeoutMs =
+        params.streamInactivityTimeoutMs && params.streamInactivityTimeoutMs >= 1000
+          ? params.streamInactivityTimeoutMs
+          : 90000
+      cbForm.streamToolCallIdleTimeoutMs =
+        params.streamToolCallIdleTimeoutMs && params.streamToolCallIdleTimeoutMs >= 30000
+          ? params.streamToolCallIdleTimeoutMs
+          : 300000
       matchPreset()
     } catch (e) {
       console.error('Failed to load circuit breaker config:', e)
@@ -485,13 +636,17 @@ export function useAppController() {
         responseHeaderTimeoutMs: cbForm.responseHeaderTimeoutMs,
         streamFirstContentTimeoutMs: cbForm.streamFirstContentTimeoutMs,
         streamInactivityTimeoutMs: cbForm.streamInactivityTimeoutMs,
-        streamToolCallIdleTimeoutMs: cbForm.streamToolCallIdleTimeoutMs,
+        streamToolCallIdleTimeoutMs: cbForm.streamToolCallIdleTimeoutMs
       })
       if (session !== authStore.sessionVersion) return
       circuitBreakerDialogOpen.value = false
       showToast(t('toast.circuitBreakerSaved'), 'success')
     } catch (e) {
-      if (session === authStore.sessionVersion) showToast(t('toast.circuitBreakerFailed', { message: e instanceof Error ? e.message : t('system.unknown') }), 'error')
+      if (session === authStore.sessionVersion)
+        showToast(
+          t('toast.circuitBreakerFailed', { message: e instanceof Error ? e.message : t('system.unknown') }),
+          'error'
+        )
     } finally {
       if (session === authStore.sessionVersion) cbSaving.value = false
     }
@@ -638,7 +793,10 @@ export function useAppController() {
       }
 
       console.warn('自动认证暂时失败:', error)
-      showToast(t('toast.cannotVerifyAccessKey', { message: error instanceof Error ? error.message : t('system.unknown') }), 'warning')
+      showToast(
+        t('toast.cannotVerifyAccessKey', { message: error instanceof Error ? error.message : t('system.unknown') }),
+        'warning'
+      )
       // 非 401：保留密钥，继续尝试连接后端（后续刷新会更新系统状态）
       return true
     } finally {
@@ -716,7 +874,9 @@ export function useAppController() {
             authStore.setAuthLockout(new Date(Date.now() + 5 * 60 * 1000))
             authStore.setAuthError(t('toast.tooManyAttempts'))
           } else {
-            authStore.setAuthError(t('toast.accessKeyInvalidRemaining', { remaining: MAX_AUTH_ATTEMPTS - authStore.authAttempts }))
+            authStore.setAuthError(
+              t('toast.accessKeyInvalidRemaining', { remaining: MAX_AUTH_ATTEMPTS - authStore.authAttempts })
+            )
           }
         } else {
           // 桌面端 iframe 自动注入密钥时不消耗手动登录尝试次数，避免重复 postMessage 触发本地锁定
@@ -726,7 +886,10 @@ export function useAppController() {
         return
       }
 
-      showToast(t('toast.cannotVerifyAccessKey', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      showToast(
+        t('toast.cannotVerifyAccessKey', { message: error instanceof Error ? error.message : t('system.unknown') }),
+        'error'
+      )
     } finally {
       if (session === authStore.sessionVersion) authStore.setAuthLoading(false)
     }
@@ -748,7 +911,10 @@ export function useAppController() {
     if (error instanceof ApiError && error.status === 401) {
       authStore.setAuthError(t('toast.authInvalid'))
     } else {
-      showToast(t('toast.operationFailed', { message: error instanceof Error ? error.message : t('system.unknown') }), 'error')
+      showToast(
+        t('toast.operationFailed', { message: error instanceof Error ? error.message : t('system.unknown') }),
+        'error'
+      )
     }
   }
 
@@ -776,7 +942,7 @@ export function useAppController() {
           hasUpdate: false,
           releaseUrl: null,
           lastCheckTime: 0,
-          status: 'error',
+          status: 'error'
         })
       }
     } catch (error) {
@@ -788,7 +954,7 @@ export function useAppController() {
         hasUpdate: false,
         releaseUrl: null,
         lastCheckTime: 0,
-        status: 'error',
+        status: 'error'
       })
     } finally {
       systemStore.setCheckingVersion(false)
@@ -802,9 +968,10 @@ export function useAppController() {
 
   // 监听系统主题变化（setup 阶段注册，onUnmounted 清理，避免泄漏）
   // 守卫非浏览器环境（SSR / vitest 非 jsdom）：避免 ReferenceError: window is not defined
-  const mediaQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null
+  const mediaQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null
   const handlePref = () => {
     if (preferencesStore.darkModePreference === 'auto') setDarkMode('auto')
   }
@@ -831,7 +998,9 @@ export function useAppController() {
       checkVersion()
 
       // 监听 UpdateDialog 手动触发的版本检查
-      window.addEventListener('ccx-check-version', () => { checkVersion() })
+      window.addEventListener('ccx-check-version', () => {
+        checkVersion()
+      })
     }
 
     const desktopAutoLogin = window.self !== window.top && isDesktopWebUI
@@ -912,34 +1081,44 @@ export function useAppController() {
   }
 
   // 监听 Tab 切换，刷新对应数据
-  watch(() => channelStore.activeTab, async () => {
-    if (isAuthenticated.value) {
-      try {
-        await channelStore.refreshChannels()
-      } catch (error) {
-        console.error('切换 Tab 刷新失败:', error)
+  watch(
+    () => channelStore.activeTab,
+    async () => {
+      if (isAuthenticated.value) {
+        try {
+          await channelStore.refreshChannels()
+        } catch (error) {
+          console.error('切换 Tab 刷新失败:', error)
+        }
       }
     }
-  })
+  )
 
   // 监听认证状态变化
-  watch(() => authStore.sessionVersion, () => {
-    showCapabilityTestDialog.value = false
-    systemStore.setFuzzyModeLoading(false)
-    cbSaving.value = false
-    if (isAuthenticated.value) {
-      startAutoRefresh()
-    } else {
-      stopAutoRefresh()
-    }
-  }, { flush: 'sync' })
+  watch(
+    () => authStore.sessionVersion,
+    () => {
+      showCapabilityTestDialog.value = false
+      systemStore.setFuzzyModeLoading(false)
+      cbSaving.value = false
+      if (isAuthenticated.value) {
+        startAutoRefresh()
+      } else {
+        stopAutoRefresh()
+      }
+    },
+    { flush: 'sync' }
+  )
 
   // 监听自动刷新状态，更新 systemStatus
-  watch(() => channelStore.lastRefreshSuccess, (success) => {
-    if (isAuthenticated.value) {
-      systemStore.setSystemStatus(success ? 'running' : 'error')
+  watch(
+    () => channelStore.lastRefreshSuccess,
+    success => {
+      if (isAuthenticated.value) {
+        systemStore.setSystemStatus(success ? 'running' : 'error')
+      }
     }
-  })
+  )
 
   // 在组件卸载时清除定时器和事件监听器
   onUnmounted(() => {
@@ -1058,6 +1237,6 @@ export function useAppController() {
     showAuthDialog,
     handleAuthSubmit,
     handleLogout,
-    handleVersionClick,
+    handleVersionClick
   }
 }

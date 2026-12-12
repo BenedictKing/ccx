@@ -13,21 +13,35 @@ import { usePreferencesStore } from './preferences'
 
 vi.mock('vuetify', () => ({ useTheme: () => ({ change() {} }) }))
 vi.mock('../i18n', async original => ({
-  ...await original<typeof import('../i18n')>(),
-  useI18n: () => ({ t: (key: string) => key }),
+  ...(await original<typeof import('../i18n')>()),
+  useI18n: () => ({ t: (key: string) => key })
 }))
 
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => { resolve = done })
+  const promise = new Promise<T>(done => {
+    resolve = done
+  })
   return { promise, resolve }
 }
 
 const channel = (name: string): Channel => ({
-  index: 0, name, channelUid: name, status: 'suspended', serviceType: 'openai', baseUrl: '', apiKeys: [],
+  index: 0,
+  name,
+  channelUid: name,
+  status: 'suspended',
+  serviceType: 'openai',
+  baseUrl: '',
+  apiKeys: []
 })
-const stats = { activeChannelCount: 1, multiChannelMode: false, traceAffinityCount: 0,
-  traceAffinityTTL: '30m', failureThreshold: 50, windowSize: 10 }
+const stats = {
+  activeChannelCount: 1,
+  multiChannelMode: false,
+  traceAffinityCount: 0,
+  traceAffinityTTL: '30m',
+  failureThreshold: 50,
+  windowSize: 10
+}
 const dashboard = (name: string) => ({ channels: [channel(name)], metrics: [], stats })
 const wire = vi.fn<typeof fetch>()
 
@@ -36,9 +50,17 @@ beforeEach(() => {
   setActivePinia(createPinia())
   window.history.replaceState(null, '', '/?ccx_desktop=1')
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  vi.stubGlobal('fetch', wire.mockReset().mockImplementation(() => { throw new Error('未配置的模拟请求') }))
+  vi.stubGlobal(
+    'fetch',
+    wire.mockReset().mockImplementation(() => {
+      throw new Error('未配置的模拟请求')
+    })
+  )
 })
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 async function openClient(savedKey?: string) {
   const pinia = createPinia()
@@ -46,9 +68,17 @@ async function openClient(savedKey?: string) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/channels/:type', component: {} }] })
   await router.push('/channels/images')
   let controller!: ReturnType<typeof useAppController>
-  mount(defineComponent({ setup() { controller = useAppController(); return () => h('div') } }), {
-    global: { plugins: [pinia, router] },
-  })
+  mount(
+    defineComponent({
+      setup() {
+        controller = useAppController()
+        return () => h('div')
+      }
+    }),
+    {
+      global: { plugins: [pinia, router] }
+    }
+  )
   await flushPromises()
   return { controller, auth: useAuthStore(pinia), store: useChannelStore(pinia), pinia }
 }
@@ -74,9 +104,16 @@ describe('Web 登录会话', () => {
     auth.setApiKey('fixture')
     const paused = deferred<void>()
     const response = new Response()
-    const body = format === 'json'
-      ? vi.spyOn(response, 'text').mockImplementation(async () => { await paused.promise; return '{}' })
-      : vi.spyOn(response, 'blob').mockImplementation(async () => { await paused.promise; return new Blob() })
+    const body =
+      format === 'json'
+        ? vi.spyOn(response, 'text').mockImplementation(async () => {
+            await paused.promise
+            return '{}'
+          })
+        : vi.spyOn(response, 'blob').mockImplementation(async () => {
+            await paused.promise
+            return new Blob()
+          })
     wire.mockResolvedValueOnce(response)
     const read = format === 'json' ? api.getChannels() : api.downloadUsageReport('2026-01', '', 'day')
     await flushPromises()
@@ -107,8 +144,12 @@ describe('Web 登录会话', () => {
     auth.setApiKey('first')
     const old = deferred<ReturnType<typeof dashboard>>()
     const fresh = deferred<ReturnType<typeof dashboard>>()
-    const reads = vi.spyOn(api, 'getChannelDashboard').mockResolvedValueOnce(dashboard('old'))
-      .mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise).mockResolvedValueOnce(dashboard('final'))
+    const reads = vi
+      .spyOn(api, 'getChannelDashboard')
+      .mockResolvedValueOnce(dashboard('old'))
+      .mockReturnValueOnce(old.promise)
+      .mockReturnValueOnce(fresh.promise)
+      .mockResolvedValueOnce(dashboard('final'))
     await store.refreshChannels()
     const previous = [store.refreshChannels(), store.refreshChannels()]
     if (cause === '注销') controller.handleLogout()
@@ -231,12 +272,16 @@ describe('Web 登录会话', () => {
     auth.setApiKey('fixture')
     usePreferencesStore(pinia).setNewChannelPlacement('top')
     const paused = deferred<void>()
-    vi.spyOn(api, 'addChannel').mockImplementation(async () => { if (stage === '添加') await paused.promise })
+    vi.spyOn(api, 'addChannel').mockImplementation(async () => {
+      if (stage === '添加') await paused.promise
+    })
     const read = vi.spyOn(api, 'getChannelDashboard').mockImplementation(async () => {
       if (stage === '读回') await paused.promise
       return dashboard('created')
     })
-    const order = vi.spyOn(api, 'reorderChannels').mockImplementation(async () => { if (stage === '排序') await paused.promise })
+    const order = vi.spyOn(api, 'reorderChannels').mockImplementation(async () => {
+      if (stage === '排序') await paused.promise
+    })
     const promote = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const work = store.saveChannel(channel('created'), null, { isQuickAdd: true })
     await flushPromises()
@@ -264,22 +309,63 @@ describe('促销续写', () => {
     const status = vi.spyOn(api, 'setChannelStatus').mockResolvedValue()
     const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
     const box = { template: '<div><slot /></div>' }
-    const metric = { channelIndex: 0, requestCount: 1, successCount: 1, failureCount: 0, successRate: 100, errorRate: 0,
-      consecutiveFailures: 0, latency: 0, circuitState: 'open' as const }
+    const metric = {
+      channelIndex: 0,
+      requestCount: 1,
+      successCount: 1,
+      failureCount: 0,
+      successRate: 100,
+      errorRate: 0,
+      consecutiveFailures: 0,
+      latency: 0,
+      circuitState: 'open' as const
+    }
     const wrapper = mount(ChannelOrchestration, {
-      props: { channels: [{ ...channel('source'), status: 'active' }], currentChannelIndex: -1, channelType: 'images',
-        dashboardMetrics: [metric], dashboardStats: stats },
-      global: { plugins: [pinia], stubs: {
-        VCard: box, VCardTitle: box, VAvatar: box, VChip: box, VIcon: box, VList: box, VListItemTitle: box,
-        VExpandTransition: box, VDivider: true, VBtn: box, VTextField: true, VTooltip: true, VMenu: box, VProgressCircular: true,
-        VListItem: { template: '<button><slot /></button>' }, ChannelStatusBadge: true, ChannelLogsDialog: true,
-        draggable: { props: ['modelValue'], template: '<div><slot v-for="(element,index) in modelValue" name="item" :element="element" :index="index" /></div>' },
-      } },
+      props: {
+        channels: [{ ...channel('source'), status: 'active' }],
+        currentChannelIndex: -1,
+        channelType: 'images',
+        dashboardMetrics: [metric],
+        dashboardStats: stats
+      },
+      global: {
+        plugins: [pinia],
+        stubs: {
+          VCard: box,
+          VCardTitle: box,
+          VAvatar: box,
+          VChip: box,
+          VIcon: box,
+          VList: box,
+          VListItemTitle: box,
+          VExpandTransition: box,
+          VDivider: true,
+          VBtn: box,
+          VTextField: true,
+          VTooltip: true,
+          VMenu: box,
+          VProgressCircular: true,
+          VListItem: { template: '<button><slot /></button>' },
+          ChannelStatusBadge: true,
+          ChannelLogsDialog: true,
+          draggable: {
+            props: ['modelValue'],
+            template:
+              '<div><slot v-for="(element,index) in modelValue" name="item" :element="element" :index="index" /></div>'
+          }
+        }
+      }
     })
-    await wrapper.findAll('button').find(button => button.text() === 'orchestration.promotion')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'orchestration.promotion')!
+      .trigger('click')
     expect(resume.mock.calls).toEqual([['images', 0, 'source']])
     await wrapper.setProps({ channelType: 'vectors' })
-    if (step !== '切协议') { auth.clearAuth(); auth.setApiKey('fixture') }
+    if (step !== '切协议') {
+      auth.clearAuth()
+      auth.setApiKey('fixture')
+    }
     await nextTick()
     paused.resolve()
     await flushPromises()

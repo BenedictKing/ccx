@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectiveChartIntervalMs, isLongChartDuration, selectDenseSamplingInterval } from '../../../shared/chart-sampling'
+import {
+  effectiveChartIntervalMs,
+  isLongChartDuration,
+  selectDenseSamplingInterval
+} from '../../../shared/chart-sampling'
 
 describe('共享图表采样', () => {
   afterEach(() => vi.useRealTimers())
@@ -8,12 +12,17 @@ describe('共享图表采样', () => {
     [3 * 60 * 60 * 1000, undefined, '1m'],
     [10 * 60 * 60 * 1000, undefined, '5m'],
     [10 * 60 * 60 * 1000, 60, undefined],
-    [91 * 24 * 60 * 60 * 1000, undefined, undefined],
+    [91 * 24 * 60 * 60 * 1000, undefined, undefined]
   ])('只在区间能提高精度时选择密集采样', (span, current, expected) => {
     const now = Date.parse('2026-11-28T00:00:00Z')
     vi.useFakeTimers()
     vi.setSystemTime(now)
-    const result = selectDenseSamplingInterval('7d', [{ timestamp: new Date(now - span).toISOString() }], () => true, current)
+    const result = selectDenseSamplingInterval(
+      '7d',
+      [{ timestamp: new Date(now - span).toISOString() }],
+      () => true,
+      current
+    )
     expect(result).toBe(expected)
   })
 

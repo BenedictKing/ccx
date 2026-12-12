@@ -4,7 +4,7 @@ import { applyPingResult } from '../../../shared/channel-ping'
 import {
   LATENCY_VALID_DURATION,
   freezeImmutableFields,
-  mergeChannelsWithLocalData,
+  mergeChannelsWithLocalData
 } from '../../../shared/channel-merge'
 
 function makeChannel(overrides: Partial<Channel> = {}): Channel {
@@ -14,7 +14,7 @@ function makeChannel(overrides: Partial<Channel> = {}): Channel {
     baseUrl: 'https://example.com',
     apiKeys: ['key1'],
     index: 0,
-    ...overrides,
+    ...overrides
   }
 }
 
@@ -55,12 +55,15 @@ describe('mergeChannelsWithLocalData', () => {
 
   it.each([
     { kind: '旧渠道', original: { name: '原渠道' }, inserted: { name: '新渠道' }, expected: undefined },
-    { kind: '同名不同 UID', original: { channelUid: 'a' }, inserted: { channelUid: 'b' }, expected: 42 },
+    { kind: '同名不同 UID', original: { channelUid: 'a' }, inserted: { channelUid: 'b' }, expected: 42 }
   ])('$kind 在首位插入时，只有确认过 UID 的测量可移动', ({ original, inserted, expected }) => {
     const source = { ...makeChannel(), ...original }
     const cached = { ...source }
     applyPingResult(cached, { channelUid: source.channelUid, latency: 42, status: 'healthy' }, NOW - 1)
-    const fresh = [{ ...makeChannel(), ...inserted, latency: 7 }, { ...source, index: 1 }]
+    const fresh = [
+      { ...makeChannel(), ...inserted, latency: 7 },
+      { ...source, index: 1 }
+    ]
     const result = mergeChannelsWithLocalData(fresh, [cached], NOW)
 
     expect(result.map(ch => ch.latency)).toEqual([7, expected])
@@ -68,7 +71,7 @@ describe('mergeChannelsWithLocalData', () => {
 
   it.each([
     { previous: { channelUid: 'a' }, next: {} },
-    { previous: {}, next: { channelUid: 'a' } },
+    { previous: {}, next: { channelUid: 'a' } }
   ])('只有一侧提供 UID 时不猜测归属', ({ previous, next }) => {
     const cached = { ...makeChannel(), ...previous, latency: 42, latencyTestTime: NOW - 1 }
     const fresh = { ...makeChannel(), ...next }
@@ -84,7 +87,7 @@ describe('mergeChannelsWithLocalData', () => {
   it('existingChannels 为空时，直接返回新数组并冻结字段', () => {
     const newChannels = [
       makeChannel({ index: 0, apiKeys: ['a'], modelMapping: { x: 'y' } }),
-      makeChannel({ index: 1, apiKeys: ['b'] }),
+      makeChannel({ index: 1, apiKeys: ['b'] })
     ]
     const result = mergeChannelsWithLocalData(newChannels, undefined, NOW)
     expect(result).toBe(newChannels)
@@ -94,9 +97,7 @@ describe('mergeChannelsWithLocalData', () => {
   })
 
   it('latencyTestTime 在 5 分钟内，保留本地 latency', () => {
-    const existing = [
-      makeChannel({ index: 0, latency: 42, latencyTestTime: NOW - 60_000 }),
-    ]
+    const existing = [makeChannel({ index: 0, latency: 42, latencyTestTime: NOW - 60_000 })]
     const fresh = [makeChannel({ index: 0, latency: undefined })]
     const result = mergeChannelsWithLocalData(fresh, existing, NOW)
     expect(result[0].latency).toBe(42)
@@ -104,9 +105,7 @@ describe('mergeChannelsWithLocalData', () => {
   })
 
   it('latencyTestTime 超过 5 分钟，丢弃本地 latency', () => {
-    const existing = [
-      makeChannel({ index: 0, latency: 42, latencyTestTime: NOW - LATENCY_VALID_DURATION - 1 }),
-    ]
+    const existing = [makeChannel({ index: 0, latency: 42, latencyTestTime: NOW - LATENCY_VALID_DURATION - 1 })]
     const fresh = [makeChannel({ index: 0, latency: undefined })]
     const result = mergeChannelsWithLocalData(fresh, existing, NOW)
     expect(result[0].latency).toBeUndefined()
@@ -115,13 +114,9 @@ describe('mergeChannelsWithLocalData', () => {
   it('列表顺序改变后仍保留各旧渠道的 latency', () => {
     const existing = [
       makeChannel({ index: 5, latency: 100, latencyTestTime: NOW - 1_000 }),
-      makeChannel({ index: 2, latency: 50, latencyTestTime: NOW - 1_000 }),
+      makeChannel({ index: 2, latency: 50, latencyTestTime: NOW - 1_000 })
     ]
-    const fresh = [
-      makeChannel({ index: 2 }),
-      makeChannel({ index: 5 }),
-      makeChannel({ index: 8 }),
-    ]
+    const fresh = [makeChannel({ index: 2 }), makeChannel({ index: 5 }), makeChannel({ index: 8 })]
     const result = mergeChannelsWithLocalData(fresh, existing, NOW)
     expect(result[0].latency).toBe(50)
     expect(result[1].latency).toBe(100)
@@ -131,7 +126,7 @@ describe('mergeChannelsWithLocalData', () => {
   it('所有返回的 channel 都冻结了 apiKeys / modelMapping', () => {
     const fresh = [
       makeChannel({ index: 0, apiKeys: ['a'], modelMapping: { x: 'y' } }),
-      makeChannel({ index: 1, apiKeys: ['b'] }),
+      makeChannel({ index: 1, apiKeys: ['b'] })
     ]
     const result = mergeChannelsWithLocalData(fresh, [], NOW)
     for (const ch of result) {
@@ -145,7 +140,7 @@ describe('mergeChannelsWithLocalData', () => {
       makeChannel({ index: 0, name: 'first' }),
       makeChannel({ index: -1, name: 'invalid' }),
       makeChannel({ index: 0, name: 'duplicate' }),
-      makeChannel({ index: 2, name: 'second' }),
+      makeChannel({ index: 2, name: 'second' })
     ]
 
     const result = mergeChannelsWithLocalData(fresh, undefined, NOW)

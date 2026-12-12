@@ -8,13 +8,7 @@
       @focusin="isMainHovered = true"
       @focusout="isMainHovered = false"
     >
-      <v-chip
-        size="x-small"
-        variant="outlined"
-        :color="mainColor"
-        class="keys-chip"
-        @click="emit('edit')"
-      >
+      <v-chip size="x-small" variant="outlined" :color="mainColor" class="keys-chip" @click="emit('edit')">
         <v-icon start size="x-small">mdi-key</v-icon>
         {{ mainLabel }}
         <template v-if="pausedCount">
@@ -25,11 +19,21 @@
           </span>
         </template>
       </v-chip>
-      <v-tooltip v-if="isMainHovered && (mainDescription || blacklisted.length || pausedCount)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
+      <v-tooltip
+        v-if="isMainHovered && (mainDescription || blacklisted.length || pausedCount)"
+        :model-value="true"
+        activator="parent"
+        location="top"
+        content-class="ccx-tooltip"
+      >
         <div v-if="mainDescription" class="font-weight-bold">{{ mainDescription }}</div>
-        <div v-if="pausedCount" class="font-weight-bold">{{ t('orchestration.pausedKeys', { count: pausedCount }) }}</div>
+        <div v-if="pausedCount" class="font-weight-bold">
+          {{ t('orchestration.pausedKeys', { count: pausedCount }) }}
+        </div>
         <template v-if="summary.blocked.length">
-          <div class="font-weight-bold">{{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}</div>
+          <div class="font-weight-bold">
+            {{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}
+          </div>
           <div v-for="item in summary.blocked" :key="item.key" class="text-caption">{{ keyDetails(item) }}</div>
         </template>
         <div v-for="item in summary.notes" :key="item.key" class="text-caption">{{ keyDetails(item) }}</div>
@@ -41,7 +45,6 @@
         </template>
       </v-tooltip>
     </span>
-
   </div>
 </template>
 
@@ -58,7 +61,7 @@ import {
   pausedChannelApiKeyCount,
   uniqueDisabledApiKeys,
   type KeyIssue,
-  type KeyStatusItem,
+  type KeyStatusItem
 } from '../../utils/channelApiKeys'
 
 const props = defineProps<{
@@ -75,11 +78,16 @@ const { t } = useI18n()
 
 const isMainHovered = ref(false)
 
-const summary = computed(() => channelKeySchedulability({
-  ...props.channel,
-  channelCooldownUntil: props.metrics?.cooldownUntil,
-  keyStates: props.metrics?.keyStates,
-}, props.now))
+const summary = computed(() =>
+  channelKeySchedulability(
+    {
+      ...props.channel,
+      channelCooldownUntil: props.metrics?.cooldownUntil,
+      keyStates: props.metrics?.keyStates
+    },
+    props.now
+  )
+)
 
 const pausedCount = computed(() => pausedChannelApiKeyCount(props.channel))
 

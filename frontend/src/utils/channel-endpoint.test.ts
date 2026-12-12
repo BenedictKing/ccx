@@ -12,7 +12,7 @@ describe('渠道请求端点策略', () => {
     ['responses', 'gemini', '/models/{model}:generateContent'],
     ['responses', 'openai', '/chat/completions'],
     ['images', 'gemini', '/images/generations'],
-    ['vectors', 'claude', '/embeddings'],
+    ['vectors', 'claude', '/embeddings']
   ] as const)('%s / %s 使用唯一约定的端点', (channel, service, expected) => {
     expect(expectedChannelEndpoint(channel, service)).toBe(expected)
   })

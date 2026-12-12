@@ -12,7 +12,15 @@
     <div class="chart-header d-flex align-center justify-space-between mb-3">
       <div class="d-flex align-center ga-2">
         <!-- Duration selector -->
-        <v-btn-toggle v-model="selectedDuration" mandatory density="compact" variant="outlined" divided :disabled="isLoading" class="chart-control-toggle">
+        <v-btn-toggle
+          v-model="selectedDuration"
+          mandatory
+          density="compact"
+          variant="outlined"
+          divided
+          :disabled="isLoading"
+          class="chart-control-toggle"
+        >
           <v-btn value="1h" size="x-small" class="chart-control-btn">{{ t('chart.1h') }}</v-btn>
           <v-btn value="6h" size="x-small" class="chart-control-btn">{{ t('chart.6h') }}</v-btn>
           <v-btn value="24h" size="x-small" class="chart-control-btn">{{ t('chart.24h') }}</v-btn>
@@ -31,7 +39,15 @@
       </div>
 
       <!-- View switcher -->
-      <v-btn-toggle v-model="selectedView" mandatory density="compact" variant="outlined" divided :disabled="isLoading" class="chart-control-toggle">
+      <v-btn-toggle
+        v-model="selectedView"
+        mandatory
+        density="compact"
+        variant="outlined"
+        divided
+        :disabled="isLoading"
+        class="chart-control-toggle"
+      >
         <v-btn value="traffic" size="x-small" class="chart-control-btn">
           <v-icon size="small" class="mr-1">mdi-chart-line</v-icon>
           {{ t('chart.traffic') }}
@@ -59,7 +75,14 @@
       </div>
       <div class="summary-card">
         <div class="summary-label">{{ t('chart.successRate') }}</div>
-        <div class="summary-value" :class="{ 'text-success': summaryData.avgSuccessRate >= 95, 'text-warning': summaryData.avgSuccessRate >= 80 && summaryData.avgSuccessRate < 95, 'text-error': summaryData.avgSuccessRate < 80 }">
+        <div
+          class="summary-value"
+          :class="{
+            'text-success': summaryData.avgSuccessRate >= 95,
+            'text-warning': summaryData.avgSuccessRate >= 80 && summaryData.avgSuccessRate < 95,
+            'text-error': summaryData.avgSuccessRate < 80
+          }"
+        >
           {{ summaryData.avgSuccessRate.toFixed(1) }}%
         </div>
       </div>
@@ -73,12 +96,17 @@
       </div>
       <div v-if="summaryData.totalCacheReadTokens > 0 || summaryData.totalCacheCreationTokens > 0" class="summary-card">
         <div class="summary-label">{{ t('chart.cacheRw') }}</div>
-        <div class="summary-value">{{ formatNumber(summaryData.totalCacheReadTokens) }} / {{ formatNumber(summaryData.totalCacheCreationTokens) }}</div>
+        <div class="summary-value">
+          {{ formatNumber(summaryData.totalCacheReadTokens) }} /
+          {{ formatNumber(summaryData.totalCacheCreationTokens) }}
+        </div>
       </div>
       <div v-if="(summaryData.totalCostUSD || 0) > 0" class="summary-card">
         <div class="summary-label">{{ t('chart.totalCost') }}</div>
         <div class="summary-value">${{ formatCost(summaryData.totalCostUSD || 0) }}</div>
-        <div v-if="(summaryData.totalCostCNY || 0) > 0" class="text-caption text-medium-emphasis">{{ t('chart.totalCostCNY', { amount: formatCost(summaryData.totalCostCNY || 0) }) }}</div>
+        <div v-if="(summaryData.totalCostCNY || 0) > 0" class="text-caption text-medium-emphasis">
+          {{ t('chart.totalCostCNY', { amount: formatCost(summaryData.totalCostCNY || 0) }) }}
+        </div>
       </div>
     </div>
 
@@ -88,7 +116,11 @@
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!hasData" class="d-flex flex-column justify-center align-center text-medium-emphasis" style="height: 200px">
+    <div
+      v-else-if="!hasData"
+      class="d-flex flex-column justify-center align-center text-medium-emphasis"
+      style="height: 200px"
+    >
       <v-icon size="40" color="grey-lighten-1">mdi-chart-timeline-variant</v-icon>
       <div class="text-caption mt-2">{{ t('chart.noKeyUsageInRange') }}</div>
     </div>
@@ -104,7 +136,6 @@
         :series="chartSeries"
       />
     </div>
-
   </div>
 </template>
 
@@ -153,7 +184,11 @@ const loadSavedPreferences = (channelType: string): { view: ViewMode; duration: 
     const savedDuration = window.localStorage.getItem(getStorageKey(channelType, 'duration')) as Duration | null
     return {
       view: savedView && ['traffic', 'tokens', 'cache', 'cost'].includes(savedView) ? savedView : 'traffic',
-      duration: savedDuration && ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(savedDuration) ? savedDuration : '1h'
+      duration:
+        savedDuration &&
+        ['1h', '6h', '24h', 'today', '7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(savedDuration)
+          ? savedDuration
+          : '1h'
     }
   } catch {
     return { view: 'traffic', duration: '1h' }
@@ -184,9 +219,9 @@ const isRefreshing = ref(false) // includes auto-refresh (silent) requests
 const historyData = ref<ChannelKeyMetricsHistoryResponse | null>(null)
 const samplingKey = computed(() => `${props.channelType}:${props.channelId}:${selectedDuration.value}`)
 const adaptiveInterval = ref<{ key: string; interval: string } | null>(null)
-const currentAdaptiveInterval = computed(() => (
+const currentAdaptiveInterval = computed(() =>
   adaptiveInterval.value?.key === samplingKey.value ? adaptiveInterval.value.interval : undefined
-))
+)
 const showError = ref(false)
 const errorMessage = ref('')
 
@@ -220,7 +255,7 @@ const keyColors = [
   '#06b6d4', // Cyan
   '#f43f5e', // Rose
   '#84cc16', // Lime
-  '#6366f1', // Indigo
+  '#6366f1' // Indigo
 ]
 
 // Failure rate threshold: show red background when exceeded
@@ -229,16 +264,16 @@ const FAILURE_RATE_THRESHOLD = 0.1 // 10%
 // Aggregation interval settings (kept consistent with the backend selectIntervalForDuration)
 // Keep each default range under 200 buckets.
 const AGGREGATION_INTERVALS: Record<Duration, number> = {
-  '1h': 60000,          // 1 minute
-  '6h': 300000,         // 5 minutes
-  '24h': 900000,        // 15 minutes
-  'today': 300000,       // 5 minutes fallback
-  '7d': 3600000,        // 1 hour
-  '30d': 14400000,      // 4 hours
-  '90d': 43200000,      // 12 hours
-  '180d': 86400000,     // 24 hours
-  '365d': 172800000,    // 48 hours
-  'thisyear': 43200000  // 12 hours fallback
+  '1h': 60000, // 1 minute
+  '6h': 300000, // 5 minutes
+  '24h': 900000, // 15 minutes
+  today: 300000, // 5 minutes fallback
+  '7d': 3600000, // 1 hour
+  '30d': 14400000, // 4 hours
+  '90d': 43200000, // 12 hours
+  '180d': 86400000, // 24 hours
+  '365d': 172800000, // 48 hours
+  thisyear: 43200000 // 12 hours fallback
 }
 
 // Get the aggregation interval based on the selected duration
@@ -274,9 +309,13 @@ const summaryData = computed<GlobalStatsSummary | null>(() => {
   if (historyData.value.summary) return historyData.value.summary
   // Fallback: aggregate from displayed keys
   if (!historyData.value.keys?.length) return null
-  let totalRequests = 0, totalSuccess = 0, totalFailure = 0
-  let totalInputTokens = 0, totalOutputTokens = 0
-  let totalCacheCreationTokens = 0, totalCacheReadTokens = 0
+  let totalRequests = 0,
+    totalSuccess = 0,
+    totalFailure = 0
+  let totalInputTokens = 0,
+    totalOutputTokens = 0
+  let totalCacheCreationTokens = 0,
+    totalCacheReadTokens = 0
   for (const key of historyData.value.keys) {
     for (const p of key.dataPoints) {
       totalRequests += p.requestCount
@@ -401,11 +440,12 @@ const firstNonEmptyTimestamp = computed(() => {
   historyData.value.keys.forEach(keyData => {
     if (!keyData.dataPoints?.length) return
     keyData.dataPoints.forEach(dp => {
-      const hasVisibleData = selectedView.value === 'traffic' || selectedView.value === 'cost'
-        ? dp.requestCount > 0
-        : selectedView.value === 'tokens'
-          ? dp.inputTokens > 0 || dp.outputTokens > 0
-          : dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
+      const hasVisibleData =
+        selectedView.value === 'traffic' || selectedView.value === 'cost'
+          ? dp.requestCount > 0
+          : selectedView.value === 'tokens'
+            ? dp.inputTokens > 0 || dp.outputTokens > 0
+            : dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0
       if (hasVisibleData) {
         const ts = new Date(dp.timestamp).getTime()
         if (ts < earliest) earliest = ts
@@ -547,7 +587,9 @@ const chartOptions = computed<ApexOptions>(() => {
       min: xaxisMin.value,
       labels: {
         datetimeUTC: false,
-        format: ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value) ? 'MM-dd HH:mm' : 'HH:mm',
+        format: ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value)
+          ? 'MM-dd HH:mm'
+          : 'HH:mm',
         style: { fontSize: '11px', colors: theme.global.current.value.dark ? '#9ca3af' : '#6b7280' }
       },
       axisBorder: { show: false },
@@ -616,8 +658,14 @@ const buildChartSeries = (data: ChannelKeyMetricsHistoryResponse | null) => {
       // Bidirectional mode: create two series per key (Input/Output or Read/Write)
       const inLabel = mode === 'tokens' ? 'Input' : 'Cache Read'
       const outLabel = mode === 'tokens' ? 'Output' : 'Cache Write'
-      const inTotal = keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens), 0)
-      const outTotal = keyData.dataPoints.reduce((sum, dp) => sum + (mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens), 0)
+      const inTotal = keyData.dataPoints.reduce(
+        (sum, dp) => sum + (mode === 'tokens' ? dp.inputTokens : dp.cacheReadTokens),
+        0
+      )
+      const outTotal = keyData.dataPoints.reduce(
+        (sum, dp) => sum + (mode === 'tokens' ? dp.outputTokens : dp.cacheCreationTokens),
+        0
+      )
 
       // Forward direction (Input/Read)
       if (inTotal > 0) {
@@ -729,10 +777,11 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
 
   historyData.value.keys.forEach((keyData, keyIndex) => {
     // Use filter to accumulate all data points in the same time bucket (defensive programming)
-    const matchingPoints = keyData.dataPoints?.filter(p => {
-      const dpTimestamp = new Date(p.timestamp).getTime()
-      return alignToBucket(dpTimestamp, interval) === alignedTimestamp
-    }) || []
+    const matchingPoints =
+      keyData.dataPoints?.filter(p => {
+        const dpTimestamp = new Date(p.timestamp).getTime()
+        return alignToBucket(dpTimestamp, interval) === alignedTimestamp
+      }) || []
 
     if (matchingPoints.length > 0) {
       // Aggregate statistics from all matching points
@@ -763,7 +812,7 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
 
   if (keyStats.length === 0) return ''
 
-  const grandFailureRate = grandTotal > 0 ? (grandFailure / grandTotal * 100).toFixed(1) : '0'
+  const grandFailureRate = grandTotal > 0 ? ((grandFailure / grandTotal) * 100).toFixed(1) : '0'
   const hasFailure = grandFailure > 0
 
   // Build HTML
@@ -772,7 +821,7 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
 
   // Details for each key
   keyStats.forEach(stat => {
-    const failureRate = stat.total > 0 ? (stat.failure / stat.total * 100).toFixed(0) : '0'
+    const failureRate = stat.total > 0 ? ((stat.failure / stat.total) * 100).toFixed(0) : '0'
     const hasKeyFailure = stat.failure > 0
     html += `<div style="display: flex; align-items: center; margin: 4px 0;">`
     html += `<span style="width: 10px; height: 10px; border-radius: 50%; background: ${stat.color}; margin-right: 6px;"></span>`
@@ -801,18 +850,24 @@ const buildTrafficTooltip = ({ seriesIndex, dataPointIndex, w }: any): string =>
 // Helper: get duration in milliseconds
 const _getDurationMs = (duration: Duration): number => {
   switch (duration) {
-    case '1h': return 60 * 60 * 1000
-    case '6h': return 6 * 60 * 60 * 1000
-    case '24h': return 24 * 60 * 60 * 1000
-    case '7d': return 7 * 24 * 60 * 60 * 1000
-    case '30d': return 30 * 24 * 60 * 60 * 1000
+    case '1h':
+      return 60 * 60 * 1000
+    case '6h':
+      return 6 * 60 * 60 * 1000
+    case '24h':
+      return 24 * 60 * 60 * 1000
+    case '7d':
+      return 7 * 24 * 60 * 60 * 1000
+    case '30d':
+      return 30 * 24 * 60 * 60 * 1000
     case 'today': {
       // Calculate milliseconds from the start of today to now
       const now = new Date()
       const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate())
       return now.getTime() - startOfDay.getTime()
     }
-    default: return 6 * 60 * 60 * 1000
+    default:
+      return 6 * 60 * 60 * 1000
   }
 }
 
@@ -826,7 +881,7 @@ const getDashArray = (): number | number[] => {
   // Use actual series names to determine dash pattern
   const series = chartSeriesData.value.series
   const inLabel = selectedView.value === 'tokens' ? 'Input' : 'Cache Read'
-  const dashArray: number[] = series.map(s => s.name.endsWith(` ${inLabel}`) ? 0 : 5)
+  const dashArray: number[] = series.map(s => (s.name.endsWith(` ${inLabel}`) ? 0 : 5))
   return dashArray.length > 0 ? dashArray : 0
 }
 
@@ -885,7 +940,12 @@ const withAdaptiveInterval = async (duration: Duration): Promise<ChannelKeyMetri
   const denseInterval = selectDenseSamplingInterval(
     duration,
     points,
-    dp => dp.requestCount > 0 || dp.inputTokens > 0 || dp.outputTokens > 0 || dp.cacheReadTokens > 0 || dp.cacheCreationTokens > 0,
+    dp =>
+      dp.requestCount > 0 ||
+      dp.inputTokens > 0 ||
+      dp.outputTokens > 0 ||
+      dp.cacheReadTokens > 0 ||
+      dp.cacheCreationTokens > 0,
     newData.summary?.intervalSeconds
   )
   if (!denseInterval) {
@@ -915,7 +975,8 @@ const refreshData = async (isAutoRefresh = false) => {
     if (requestId !== refreshRequestId) return
 
     // Check if we can use updateSeries (same keys structure)
-    const canUpdateInPlace = isAutoRefresh &&
+    const canUpdateInPlace =
+      isAutoRefresh &&
       chartRef.value &&
       historyData.value?.keys?.length === newData.keys?.length &&
       historyData.value?.keys?.every((k, i) => k.keyMask === newData.keys[i].keyMask)
@@ -949,36 +1010,50 @@ const refreshData = async (isAutoRefresh = false) => {
 }
 
 // Watchers
-watch(selectedDuration, () => {
-  savePreference(props.channelType, 'duration', selectedDuration.value)
-  adaptiveInterval.value = null
-  refreshData()
-}, { flush: 'sync' })
+watch(
+  selectedDuration,
+  () => {
+    savePreference(props.channelType, 'duration', selectedDuration.value)
+    adaptiveInterval.value = null
+    refreshData()
+  },
+  { flush: 'sync' }
+)
 
-watch(selectedView, () => {
-  savePreference(props.channelType, 'viewMode', selectedView.value)
-  // View change doesn't need to refetch, just re-render chart
-}, { flush: 'sync' })
+watch(
+  selectedView,
+  () => {
+    savePreference(props.channelType, 'viewMode', selectedView.value)
+    // View change doesn't need to refetch, just re-render chart
+  },
+  { flush: 'sync' }
+)
 
 // Watch channelType changes to reload preferences and refresh data
-watch(() => props.channelType, (newChannelType) => {
-  const prefs = loadSavedPreferences(newChannelType)
-  const oldDuration = selectedDuration.value
-  selectedView.value = prefs.view
-  selectedDuration.value = prefs.duration
-  historyData.value = null
-  adaptiveInterval.value = null
-  // Only explicitly refresh if duration didn't change (otherwise duration watcher handles it)
-  if (oldDuration === prefs.duration) {
+watch(
+  () => props.channelType,
+  newChannelType => {
+    const prefs = loadSavedPreferences(newChannelType)
+    const oldDuration = selectedDuration.value
+    selectedView.value = prefs.view
+    selectedDuration.value = prefs.duration
+    historyData.value = null
+    adaptiveInterval.value = null
+    // Only explicitly refresh if duration didn't change (otherwise duration watcher handles it)
+    if (oldDuration === prefs.duration) {
+      refreshData()
+    }
+  }
+)
+
+watch(
+  () => props.channelId,
+  () => {
+    historyData.value = null
+    adaptiveInterval.value = null
     refreshData()
   }
-})
-
-watch(() => props.channelId, () => {
-  historyData.value = null
-  adaptiveInterval.value = null
-  refreshData()
-})
+)
 
 // Initial load and start auto refresh
 onMounted(() => {

@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
         styles: {
           configFile: 'src/styles/settings.scss'
         }
-      }),
+      })
     ],
     resolve: {
       alias: {
@@ -32,12 +32,12 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       // vue-i18n 11.x 与 Vite 8 的 esbuild 预构建不兼容，
       // 预构建会丢失 init_runtime_dom_esm_bundler / init_shared_esm_bundler 的 import
-      exclude: ['vue-i18n'],
+      exclude: ['vue-i18n']
     },
     define: {
       __APP_UI_LANGUAGE__: JSON.stringify(uiLanguage),
       __VUE_I18N_FULL_INSTALL__: false,
-      __VUE_I18N_LEGACY_API__: false,
+      __VUE_I18N_LEGACY_API__: false
     },
     server: {
       port: frontendPort,

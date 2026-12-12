@@ -13,7 +13,7 @@ type FormLike = {
 export function useChannelEditorFormDerived(
   channelType: RefLike<ChannelType>,
   form: FormLike,
-  baseUrlsText: RefLike<string>,
+  baseUrlsText: RefLike<string>
 ) {
   const baseUrlHasError = computed(() => {
     const value = form.baseUrl
@@ -32,7 +32,10 @@ export function useChannelEditorFormDerived(
       channelType.value,
       form.serviceType,
       undefined,
-      baseUrlsText.value.split('\n').map(url => url.trim()).filter(Boolean),
+      baseUrlsText.value
+        .split('\n')
+        .map(url => url.trim())
+        .filter(Boolean)
     )
   })
 
@@ -54,6 +57,6 @@ export function useChannelEditorFormDerived(
     baseUrlHasError,
     expectedRequestUrls,
     customHeadersArray,
-    updateCustomHeaders,
+    updateCustomHeaders
   }
 }

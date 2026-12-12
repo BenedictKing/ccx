@@ -123,16 +123,13 @@ function buildModelsURL(baseURL: string): string {
 /**
  * 直接从上游获取模型列表（前端直连）
  */
-export async function fetchUpstreamModels(
-  baseUrl: string,
-  apiKey: string
-): Promise<ModelsResponse> {
+export async function fetchUpstreamModels(baseUrl: string, apiKey: string): Promise<ModelsResponse> {
   const url = buildModelsURL(baseUrl)
 
   const response = await fetch(url, {
     method: 'GET',
     headers: {
-      'Authorization': `Bearer ${apiKey}`
+      Authorization: `Bearer ${apiKey}`
     },
     signal: AbortSignal.timeout(10000) // 10秒超时
   })
@@ -169,7 +166,7 @@ export async function fetchUpstreamModels(
  * 注意：/health 端点不需要认证，直接请求根路径
  */
 export const fetchHealth = async (): Promise<HealthResponse> => {
-  const baseUrl = import.meta.env.PROD ? '' : (import.meta.env.VITE_BACKEND_URL || '')
+  const baseUrl = import.meta.env.PROD ? '' : import.meta.env.VITE_BACKEND_URL || ''
   const response = await fetch(`${baseUrl}/health`)
   if (!response.ok) {
     throw new Error(`Health check failed: ${response.status}`)

@@ -16,7 +16,7 @@ export function useToasts() {
       success: 'success',
       error: 'error',
       warning: 'warning',
-      info: 'info',
+      info: 'info'
     }
     return colorMap[type] || 'info'
   }
@@ -26,7 +26,7 @@ export function useToasts() {
       success: 'mdi-check-circle',
       error: 'mdi-alert-circle',
       warning: 'mdi-alert',
-      info: 'mdi-information',
+      info: 'mdi-information'
     }
     return iconMap[type] || 'mdi-information'
   }
@@ -54,6 +54,6 @@ export function useToasts() {
     getToastIcon,
     showToast,
     showErrorToast,
-    showSuccessToast,
+    showSuccessToast
   }
 }

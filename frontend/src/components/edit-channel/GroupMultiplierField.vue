@@ -92,20 +92,32 @@ const { t } = useI18n()
 
 // 站点公示充值价格只作参考：展示并提供一键采用，不自动写入渠道。
 const siteRechargePrice = ref<number | null>(null)
-watch(() => props.siteAccountUid, async uid => {
-  siteRechargePrice.value = null
-  if (!uid) return
-  try {
-    const { accounts } = await api.listSiteAccounts()
-    if (props.siteAccountUid !== uid) return
-    siteRechargePrice.value = accounts.find(account => account.uid === uid)?.siteRechargePrice ?? null
-  } catch {
-    // 参考值读取失败不影响渠道编辑。
-  }
-}, { immediate: true })
+watch(
+  () => props.siteAccountUid,
+  async uid => {
+    siteRechargePrice.value = null
+    if (!uid) return
+    try {
+      const { accounts } = await api.listSiteAccounts()
+      if (props.siteAccountUid !== uid) return
+      siteRechargePrice.value = accounts.find(account => account.uid === uid)?.siteRechargePrice ?? null
+    } catch {
+      // 参考值读取失败不影响渠道编辑。
+    }
+  },
+  { immediate: true }
+)
 
-const validMultiplier = (value: unknown) => value == null || value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0) || t('channelEditor.auth.multiplierInvalid')
-const validRechargeRate = (value: unknown) => value == null || value === '' || (Number.isFinite(Number(value)) && Number(value) > 0) || t('channelEditor.auth.rechargeRateInvalid')
+const validMultiplier = (value: unknown) =>
+  value == null ||
+  value === '' ||
+  (Number.isFinite(Number(value)) && Number(value) >= 0) ||
+  t('channelEditor.auth.multiplierInvalid')
+const validRechargeRate = (value: unknown) =>
+  value == null ||
+  value === '' ||
+  (Number.isFinite(Number(value)) && Number(value) > 0) ||
+  t('channelEditor.auth.rechargeRateInvalid')
 const updateMultiplier = (value: unknown) => {
   emit('update:groupMultiplier', value == null || value === '' ? null : Number(value))
 }

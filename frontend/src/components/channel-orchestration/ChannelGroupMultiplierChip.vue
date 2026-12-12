@@ -24,9 +24,11 @@ const props = defineProps<{ channel: Pick<Channel, 'groupMultiplier' | 'siteGrou
 const { t } = useI18n()
 
 const label = computed(() => formatGroupMultiplier(props.channel.groupMultiplier))
-const tooltip = computed(() => props.channel.siteGroup
-  ? t('orchestration.groupMultiplierWithGroup', { ratio: label.value ?? '', group: props.channel.siteGroup })
-  : t('orchestration.groupMultiplier', { ratio: label.value ?? '' }))
+const tooltip = computed(() =>
+  props.channel.siteGroup
+    ? t('orchestration.groupMultiplierWithGroup', { ratio: label.value ?? '', group: props.channel.siteGroup })
+    : t('orchestration.groupMultiplier', { ratio: label.value ?? '' })
+)
 </script>
 
 <style scoped>

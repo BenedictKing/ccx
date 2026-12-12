@@ -71,7 +71,10 @@
                         </v-chip>
                       </div>
 
-                      <div class="d-flex align-center ga-3 pa-3 rounded-lg upstream-type-card" :style="upstreamTypeCardStyle">
+                      <div
+                        class="d-flex align-center ga-3 pa-3 rounded-lg upstream-type-card"
+                        :style="upstreamTypeCardStyle"
+                      >
                         <v-icon :color="quickServiceTypeColor" size="20">{{ quickServiceTypeIcon }}</v-icon>
                         <div class="text-caption text-medium-emphasis flex-shrink-0">
                           {{ t('channelEditor.basic.serviceType.label') }}
@@ -119,7 +122,9 @@
                       >
                         <v-icon color="primary" size="20">mdi-arrow-collapse-down</v-icon>
                         <div class="flex-grow-1">
-                          <div class="text-body-2 font-weight-medium">{{ t('addChannel.newChannelPlacementLabel') }}</div>
+                          <div class="text-body-2 font-weight-medium">
+                            {{ t('addChannel.newChannelPlacementLabel') }}
+                          </div>
                         </div>
                         <v-switch
                           :model-value="getNewChannelPlacement() === 'bottom'"
@@ -195,12 +200,15 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   saving: false,
-  channelType: 'messages',
+  channelType: 'messages'
 })
 
 const emit = defineEmits<{
   'update:show': [value: boolean]
-  save: [channel: Omit<Channel, 'index' | 'latency' | 'status'>, options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean }]
+  save: [
+    channel: Omit<Channel, 'index' | 'latency' | 'status'>,
+    options?: { isQuickAdd?: boolean; triggerCapabilityTest?: boolean }
+  ]
   error: [message: string]
 }>()
 
@@ -229,7 +237,7 @@ const headerClasses = computed(() => {
 const avatarColor = computed(() => 'primary')
 
 const headerIconStyle = computed(() => ({
-  color: 'rgb(var(--v-theme-on-primary))',
+  color: 'rgb(var(--v-theme-on-primary))'
 }))
 
 const subtitleClasses = computed(() => {
@@ -243,7 +251,7 @@ const serviceTypeOptions = computed(() => {
     { title: 'Claude', value: 'claude' as const },
     { title: 'Gemini', value: 'gemini' as const },
     { title: 'Responses (Codex)', value: 'responses' as const },
-    { title: 'GitHub Copilot', value: 'copilot' as const },
+    { title: 'GitHub Copilot', value: 'copilot' as const }
   ]
 
   const reorder = (options: typeof allOptions, first: ServiceType) => {
@@ -278,9 +286,7 @@ const recommendedServiceType = computed<ServiceType | null>(() => {
 const headerServiceTypeItems = computed(() => {
   const suffix = t('addChannel.serviceTypeRecommendedSuffix')
   return serviceTypeOptions.value.map(option =>
-    option.value === recommendedServiceType.value
-      ? { ...option, title: `${option.title}${suffix}` }
-      : option
+    option.value === recommendedServiceType.value ? { ...option, title: `${option.title}${suffix}` } : option
   )
 })
 
@@ -290,7 +296,7 @@ const quickServiceTypeIcon = computed(() => {
     claude: 'mdi-message-processing',
     gemini: 'mdi-diamond-stone',
     responses: 'mdi-rocket-launch',
-    copilot: 'mdi-code-braces',
+    copilot: 'mdi-code-braces'
   }
   return iconMap[quickServiceType.value] || 'mdi-api'
 })
@@ -301,7 +307,7 @@ const quickServiceTypeColor = computed(() => {
     claude: 'orange',
     gemini: 'purple',
     responses: 'success',
-    copilot: 'grey-darken-2',
+    copilot: 'grey-darken-2'
   }
   return colorMap[quickServiceType.value] || 'primary'
 })
@@ -312,11 +318,11 @@ const upstreamTypeCardStyle = computed(() => {
     claude: '249, 115, 22',
     gemini: '168, 85, 247',
     responses: '34, 197, 94',
-    copilot: '36, 41, 47',
+    copilot: '36, 41, 47'
   }
   const rgb = rgbMap[quickServiceType.value] || '99, 102, 241'
   return {
-    background: `rgba(${rgb}, 0.1)`,
+    background: `rgba(${rgb}, 0.1)`
   }
 })
 
@@ -380,16 +386,14 @@ function generateRandomString(length: number): string {
 }
 
 function parseQuickInput() {
-  const fallbackServiceType = props.channelType === 'images' || props.channelType === 'vectors'
-    ? 'openai'
-    : quickServiceType.value
+  const fallbackServiceType =
+    props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : quickServiceType.value
   const result = parseQuickInputUtil(quickInput.value, fallbackServiceType)
   detectedBaseUrl.value = result.detectedBaseUrl
   detectedBaseUrls.value = result.detectedBaseUrls
   detectedApiKeys.value = result.detectedApiKeys
-  detectedServiceType.value = props.channelType === 'images' || props.channelType === 'vectors'
-    ? 'openai'
-    : result.detectedServiceType
+  detectedServiceType.value =
+    props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : result.detectedServiceType
 
   if (!quickServiceTypeTouched.value && detectedServiceType.value) {
     quickServiceType.value = detectedServiceType.value
@@ -411,7 +415,8 @@ function handleServiceTypeChange(value: ServiceType) {
 
 function getExpectedRequestUrl(inputBaseUrl: string): string {
   if (!inputBaseUrl) return ''
-  const serviceType = props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : quickServiceType.value
+  const serviceType =
+    props.channelType === 'images' || props.channelType === 'vectors' ? 'openai' : quickServiceType.value
   return buildExpectedRequestUrls(props.channelType, serviceType, inputBaseUrl)[0]?.expectedUrl || ''
 }
 
@@ -427,9 +432,7 @@ function resetQuickState() {
 }
 
 function togglePlacement() {
-  preferencesStore.setNewChannelPlacement(
-    getNewChannelPlacement() === 'bottom' ? 'top' : 'bottom',
-  )
+  preferencesStore.setNewChannelPlacement(getNewChannelPlacement() === 'bottom' ? 'top' : 'bottom')
 }
 
 function handleQuickSubmit() {
@@ -443,7 +446,7 @@ function handleQuickSubmit() {
     baseUrl: detectedBaseUrl.value,
     baseUrls: detectedBaseUrls.value,
     apiKeys: detectedApiKeys.value,
-    modelMapping: {},
+    modelMapping: {}
   }
 
   if (props.channelType !== 'messages') {
@@ -548,7 +551,9 @@ onUnmounted(() => {
 }
 .placement-switch-card {
   border: 1px solid rgba(var(--v-theme-outline), 0.32);
-  transition: border-color 0.15s ease, background 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
 }
 .placement-switch-card:hover {
   border-color: rgba(var(--v-theme-primary), 0.45);

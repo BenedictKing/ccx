@@ -8,16 +8,16 @@ import ModelCapabilitySection from './ModelCapabilitySection.vue'
 
 vi.mock('../../i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key,
-  }),
+    t: (key: string) => key
+  })
 }))
 
 const passthroughStub = defineComponent({
-  template: '<div><slot /></div>',
+  template: '<div><slot /></div>'
 })
 
 const tooltipStub = defineComponent({
-  template: '<div><slot name="activator" :props="{}" /><slot /></div>',
+  template: '<div><slot name="activator" :props="{}" /><slot /></div>'
 })
 
 const comboboxStub = defineComponent({
@@ -35,9 +35,9 @@ const comboboxStub = defineComponent({
     'modelValue',
     'noDataText',
     'placeholder',
-    'variant',
+    'variant'
   ],
-  template: '<div />',
+  template: '<div />'
 })
 
 const vuetifyStubs = {
@@ -51,7 +51,7 @@ const vuetifyStubs = {
   VIcon: passthroughStub,
   VRow: passthroughStub,
   VTextField: passthroughStub,
-  VTooltip: tooltipStub,
+  VTooltip: tooltipStub
 }
 
 describe('ModelCapabilitySection', () => {
@@ -63,11 +63,11 @@ describe('ModelCapabilitySection', () => {
         mappedTargetModels: [],
         fetchingModels: false,
         fetchModelsError: '',
-        error: '',
+        error: ''
       },
       global: {
-        stubs: vuetifyStubs,
-      },
+        stubs: vuetifyStubs
+      }
     })
 
     const modelCombobox = wrapper
@@ -77,7 +77,7 @@ describe('ModelCapabilitySection', () => {
     expect(modelCombobox).toBeTruthy()
     expect(modelCombobox?.props('menuProps')).toMatchObject({
       attach: 'body',
-      zIndex: expect.any(Number),
+      zIndex: expect.any(Number)
     })
     expect(modelCombobox?.props('menuProps').zIndex).toBeGreaterThan(2000)
   })

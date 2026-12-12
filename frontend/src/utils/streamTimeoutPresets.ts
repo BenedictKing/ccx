@@ -3,7 +3,7 @@
 export const streamTimeoutPresets = {
   gentle: { firstContentMs: 240000, inactivityMs: 180000, toolCallIdleMs: 300000 },
   balanced: { firstContentMs: 90000, inactivityMs: 90000, toolCallIdleMs: 300000 },
-  aggressive: { firstContentMs: 60000, inactivityMs: 60000, toolCallIdleMs: 180000 },
+  aggressive: { firstContentMs: 60000, inactivityMs: 60000, toolCallIdleMs: 180000 }
 } as const
 
 export type StreamTimeoutPresetKey = 'gentle' | 'balanced' | 'aggressive'

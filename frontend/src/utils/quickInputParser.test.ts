@@ -166,7 +166,8 @@ describe('API Key 识别', () => {
 
   describe('JWT 格式', () => {
     it('应识别有效的 JWT', () => {
-      const validJwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'
+      const validJwt =
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'
       expect(isValidApiKey(validJwt)).toBe(true)
     })
 
@@ -317,7 +318,9 @@ describe('综合解析场景', () => {
   })
 
   it('应根据 Gemini generateContent 协议路径推断上游类型并移除端点路径', () => {
-    const result = parseQuickInput('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent AIza1234567890abcdefghijklmnopqrstuv')
+    const result = parseQuickInput(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro:generateContent AIza1234567890abcdefghijklmnopqrstuv'
+    )
     expect(result.detectedServiceType).toBe('gemini')
     expect(result.detectedBaseUrl).toBe('https://generativelanguage.googleapis.com')
   })
@@ -447,7 +450,6 @@ describe('综合解析场景', () => {
     expect(result.detectedBaseUrl).toBe('https://chybenzun.top')
     expect(result.detectedBaseUrls).toEqual(['https://chybenzun.top'])
   })
-
 })
 
 describe('引号内容提取', () => {
@@ -578,10 +580,7 @@ sk-key1234567890`
 https://api.example.com/v1#
 sk-key1234567890`
     const result = parseQuickInput(input)
-    expect(result.detectedBaseUrls).toEqual([
-      'https://api.example.com',
-      'https://api.example.com/v1#'
-    ])
+    expect(result.detectedBaseUrls).toEqual(['https://api.example.com', 'https://api.example.com/v1#'])
   })
 
   it('应保留原始 URL 列表，供后续按最终 serviceType 重算', () => {
@@ -624,10 +623,7 @@ https://api.example.com/v1/#
 https://api.example.com/v1
 sk-key1234567890`
     const result = parseQuickInput(input)
-    expect(result.detectedBaseUrls).toEqual([
-      'https://api.example.com/v1#',
-      'https://api.example.com'
-    ])
+    expect(result.detectedBaseUrls).toEqual(['https://api.example.com/v1#', 'https://api.example.com'])
   })
 
   it('应保留不同的 URL', () => {
@@ -635,10 +631,7 @@ sk-key1234567890`
 https://backup.example.com/v1
 sk-key1234567890`
     const result = parseQuickInput(input)
-    expect(result.detectedBaseUrls).toEqual([
-      'https://api.example.com',
-      'https://backup.example.com'
-    ])
+    expect(result.detectedBaseUrls).toEqual(['https://api.example.com', 'https://backup.example.com'])
   })
 })
 

@@ -36,11 +36,7 @@
               </v-chip>
             </div>
 
-            <div
-              v-for="(row, index) in rows"
-              :key="row.id"
-              class="capability-card rounded-lg overflow-hidden"
-            >
+            <div v-for="(row, index) in rows" :key="row.id" class="capability-card rounded-lg overflow-hidden">
               <div class="capability-card-header d-flex align-center justify-space-between ga-3 px-3 py-2">
                 <div class="d-flex align-center ga-2 min-width-0">
                   <div class="model-avatar flex-shrink-0">{{ modelInitial(row) }}</div>
@@ -61,14 +57,7 @@
                 </div>
                 <v-tooltip :text="t('app.actions.delete')" location="top" :open-delay="150">
                   <template #activator="{ props: tip }">
-                    <v-btn
-                      v-bind="tip"
-                      size="small"
-                      color="error"
-                      icon
-                      variant="text"
-                      @click="removeRow(index)"
-                    >
+                    <v-btn v-bind="tip" size="small" color="error" icon variant="text" @click="removeRow(index)">
                       <v-icon size="16">mdi-close</v-icon>
                     </v-btn>
                   </template>
@@ -156,7 +145,11 @@
                     </span>
                     <span v-if="row.defaultOutputTokens && row.recommendedOutputTokens"> · </span>
                     <span v-if="row.recommendedOutputTokens">
-                      {{ t('addChannel.recommendedOutputTokensMeta', { tokens: formatTokens(row.recommendedOutputTokens) }) }}
+                      {{
+                        t('addChannel.recommendedOutputTokensMeta', {
+                          tokens: formatTokens(row.recommendedOutputTokens)
+                        })
+                      }}
                     </span>
                   </div>
                 </div>
@@ -267,7 +260,6 @@
         <div v-if="fetchModelsError" class="text-error text-caption mt-2">
           {{ fetchModelsError }}
         </div>
-
       </v-card-text>
     </v-card>
   </div>
@@ -280,7 +272,7 @@ import {
   createModelCapabilityRow,
   normalizeSelectableString,
   resolveBuiltinUpstreamModelCapability,
-  type ModelCapabilityRow,
+  type ModelCapabilityRow
 } from '../../utils/channelPayload'
 
 type SelectableString = string | { title?: string; value?: unknown } | null | undefined
@@ -344,9 +336,9 @@ function updateRows(rows: ModelCapabilityRow[]) {
 }
 
 function updateRow(index: number, patch: Partial<ModelCapabilityRow>) {
-  const rows = props.rows.map((row, rowIndex) => (
+  const rows = props.rows.map((row, rowIndex) =>
     rowIndex === index ? { ...row, ...patch, source: patch.source || row.source } : row
-  ))
+  )
   updateRows(rows)
 }
 
@@ -384,7 +376,7 @@ function addRow() {
     model,
     builtin?.capability,
     builtin ? 'builtin' : 'custom',
-    builtin?.pattern || '',
+    builtin?.pattern || ''
   )
   updateRows([...props.rows, row])
   newModel.value = ''
@@ -393,9 +385,9 @@ function addRow() {
 function handleNewModelUpdate(value: ModelOptionValue) {
   newModel.value = value
   const model = normalizeSelectableString(value).trim()
-  const selectedKnownModel = props.targetModelOptions.some(option => (
-    option.value.trim().toLowerCase() === model.toLowerCase()
-  ))
+  const selectedKnownModel = props.targetModelOptions.some(
+    option => option.value.trim().toLowerCase() === model.toLowerCase()
+  )
   if (selectedKnownModel) {
     addRow()
   }
@@ -481,5 +473,4 @@ function removeRow(index: number) {
   letter-spacing: 0.5px;
   font-weight: 600;
 }
-
 </style>

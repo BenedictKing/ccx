@@ -11,7 +11,7 @@ import { registerGlobalTick, useGlobalTick, __resetForTests__ } from './useGloba
 function setVisibility(state: 'visible' | 'hidden'): void {
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
-    get: () => state,
+    get: () => state
   })
   document.dispatchEvent(new Event('visibilitychange'))
 }
@@ -62,7 +62,9 @@ describe('registerGlobalTick', () => {
     expect(b).toHaveBeenCalledTimes(1)
     expect(c).toHaveBeenCalledTimes(1)
 
-    u1(); u2(); u3()
+    u1()
+    u2()
+    u3()
   })
 
   it('不同 interval 各自独立', () => {
@@ -83,7 +85,8 @@ describe('registerGlobalTick', () => {
     expect(fastCb).toHaveBeenCalledTimes(3)
     expect(slowCb).toHaveBeenCalledTimes(1)
 
-    u1(); u2()
+    u1()
+    u2()
   })
 
   it('unsubscribe 后不再接收回调', () => {
@@ -171,7 +174,9 @@ describe('registerGlobalTick', () => {
   })
 
   it('回调抛错不影响其他订阅者', () => {
-    const bad = vi.fn(() => { throw new Error('boom') })
+    const bad = vi.fn(() => {
+      throw new Error('boom')
+    })
     const good = vi.fn()
 
     // 静默 console.warn
@@ -185,7 +190,8 @@ describe('registerGlobalTick', () => {
     expect(good).toHaveBeenCalledTimes(1) // 仍然被调用
     expect(warnSpy).toHaveBeenCalled()
 
-    u1(); u2()
+    u1()
+    u2()
   })
 
   it('P1 fix: tab 隐藏时首次注册订阅不应启动 setInterval', () => {
@@ -236,7 +242,7 @@ describe('useGlobalTick (组件级)', () => {
         const tick = useGlobalTick(1000, 'test')
         tick.onTick(fn)
         return () => h('div')
-      },
+      }
     })
 
     const wrapper = mount(TestComp)
@@ -259,7 +265,9 @@ describe('useGlobalTick (组件级)', () => {
         // 暴露 pause/resume 到测试
         return { pause: tick.pause, resume: tick.resume, render: () => h('div') }
       },
-      render() { return h('div') },
+      render() {
+        return h('div')
+      }
     })
 
     const wrapper = mount(TestComp)
@@ -297,7 +305,7 @@ describe('useGlobalTick (组件级)', () => {
           tick.onTick(fn)
         })
         return () => h('div')
-      },
+      }
     })
 
     const wrapper = mount(TestComp)
@@ -322,7 +330,7 @@ describe('useGlobalTick (组件级)', () => {
         const tick = useGlobalTick(500, 'async-reject')
         tick.onTick(rejectingAsync)
         return () => h('div')
-      },
+      }
     })
 
     const wrapper = mount(TestComp)

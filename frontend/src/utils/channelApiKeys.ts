@@ -2,11 +2,7 @@ import type { DisabledGroupModelInfo } from '../services/api-types'
 
 export function groupModelPolicyKey(record: Pick<DisabledGroupModelInfo, 'quotaGroup' | 'key' | 'model'>): string {
   const group = record.quotaGroup?.trim() || ''
-  return JSON.stringify([
-    group ? 'group' : 'key',
-    group || record.key?.trim() || '',
-    record.model.trim().toLowerCase(),
-  ])
+  return JSON.stringify([group ? 'group' : 'key', group || record.key?.trim() || '', record.model.trim().toLowerCase()])
 }
 
 export {
@@ -22,5 +18,5 @@ export {
   type KeyIssue,
   type KeyIssueKind,
   type KeySchedulability,
-  type KeyStatusItem,
+  type KeyStatusItem
 } from '../../../shared/channel-key-status'

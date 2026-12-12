@@ -13,14 +13,25 @@ import i18n from '../i18n/vue-i18n'
 vi.mock('vuetify', () => ({ useTheme: () => ({ change() {} }) }))
 
 const row = (name = 'messages'): Channel => ({
-  name, index: 0, channelUid: name, serviceType: 'openai', baseUrl: 'https://example.test',
-  apiKeys: ['key'], status: 'active',
+  name,
+  index: 0,
+  channelUid: name,
+  serviceType: 'openai',
+  baseUrl: 'https://example.test',
+  apiKeys: ['key'],
+  status: 'active'
 })
 const dashboard = (channels: Channel[]) => ({
   channels,
   metrics: [],
-  stats: { activeChannelCount: 1, multiChannelMode: false, traceAffinityCount: 0,
-    traceAffinityTTL: '30m', failureThreshold: 50, windowSize: 10 },
+  stats: {
+    activeChannelCount: 1,
+    multiChannelMode: false,
+    traceAffinityCount: 0,
+    traceAffinityTTL: '30m',
+    failureThreshold: 50,
+    windowSize: 10
+  }
 })
 
 enableAutoUnmount(afterEach)
@@ -30,17 +41,31 @@ beforeEach(() => {
   vi.spyOn(api, 'getChannelDashboard').mockImplementation(async () => dashboard([row()]))
   vi.spyOn(api, 'getChannelCapabilitySnapshot').mockRejectedValue(new ApiError('no snapshot', 404))
 })
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 async function openEditor() {
   const pinia = createPinia()
-  const router = createRouter({ history: createMemoryHistory(), routes: [
-    { path: '/channels/:type', component: {} }, { path: '/site-onboarding', component: {} },
-  ] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/channels/:type', component: {} },
+      { path: '/site-onboarding', component: {} }
+    ]
+  })
   await router.push('/channels/messages')
   let app!: ReturnType<typeof useAppController>
-  mount(defineComponent({ setup() { app = useAppController(); return () => h('div') } }),
-    { global: { plugins: [pinia, router, i18n] } })
+  mount(
+    defineComponent({
+      setup() {
+        app = useAppController()
+        return () => h('div')
+      }
+    }),
+    { global: { plugins: [pinia, router, i18n] } }
+  )
   const store = useChannelStore(pinia)
   await store.refreshChannels()
 
@@ -49,15 +74,29 @@ async function openEditor() {
     if (event === 'save') void app.saveChannel(args[0] as Channel, args[1] as { sourceChannel: Channel })
   })
   let editor!: ReturnType<typeof useEditChannelModal>
-  mount(defineComponent({ setup() {
-    editor = useEditChannelModal({
-      get show() { return app.dialogStore.showEditChannelModal },
-      get channel() { return app.dialogStore.editingChannel },
-      get saving() { return app.isSavingChannel.value },
-      channelType: 'messages',
-    }, emit)
-    return () => h('div')
-  } }), { global: { plugins: [pinia, router, i18n] } })
+  mount(
+    defineComponent({
+      setup() {
+        editor = useEditChannelModal(
+          {
+            get show() {
+              return app.dialogStore.showEditChannelModal
+            },
+            get channel() {
+              return app.dialogStore.editingChannel
+            },
+            get saving() {
+              return app.isSavingChannel.value
+            },
+            channelType: 'messages'
+          },
+          emit
+        )
+        return () => h('div')
+      }
+    }),
+    { global: { plugins: [pinia, router, i18n] } }
+  )
   app.editChannel(store.currentChannelsData.channels[0])
   await nextTick()
   await flushPromises()

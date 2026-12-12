@@ -10,8 +10,8 @@ import ModelMappingSection from './ModelMappingSection.vue'
 
 vi.mock('../../i18n', () => ({
   useI18n: () => ({
-    t: (key: string) => key,
-  }),
+    t: (key: string) => key
+  })
 }))
 
 interface MappingRow {
@@ -23,24 +23,24 @@ interface MappingRow {
 }
 
 const passthroughStub = defineComponent({
-  template: '<div><slot /></div>',
+  template: '<div><slot /></div>'
 })
 
 const buttonStub = defineComponent({
   name: 'VBtn',
   emits: ['click'],
-  template: '<button @click="$emit(\'click\')"><slot /></button>',
+  template: '<button @click="$emit(\'click\')"><slot /></button>'
 })
 
 const comboboxStub = defineComponent({
   name: 'VCombobox',
   props: ['items', 'label', 'modelValue'],
   emits: ['update:modelValue'],
-  template: '<div />',
+  template: '<div />'
 })
 
 const tooltipStub = defineComponent({
-  template: '<div><slot name="activator" :props="{}" /><slot /></div>',
+  template: '<div><slot name="activator" :props="{}" /><slot /></div>'
 })
 
 const vuetifyStubs = {
@@ -52,58 +52,58 @@ const vuetifyStubs = {
   VCombobox: comboboxStub,
   VIcon: passthroughStub,
   VSelect: passthroughStub,
-  VTooltip: tooltipStub,
+  VTooltip: tooltipStub
 }
 
 const sourceModelOptions = [
   { title: 'astra', value: 'astra' },
   { title: 'sol', value: 'sol' },
-  { title: 'terra', value: 'terra' },
+  { title: 'terra', value: 'terra' }
 ]
 
-const mountSection = (mappingRows: MappingRow[], useRealCombobox = false) => mount(ModelMappingSection, {
-  props: {
-    mappingRows,
-    sourceModelOptions,
-    targetModelOptions: [],
-    fetchingModels: false,
-    sourceMappingError: '',
-    fetchModelsError: '',
-    modelMappingHint: '',
-    targetModelPlaceholder: '',
-    showModelMappingPresets: false,
-    showMessagesOpenAIChannelPresets: false,
-    showClaudeChannelPresets: false,
-    showCodexResponsesChannelPresets: false,
-    supportsReasoningMappingOptions: false,
-    reasoningEffortOptions: [],
-  },
-  global: {
-    components: useRealCombobox ? { VCombobox: vuetifyComponents.VCombobox } : {},
-    plugins: useRealCombobox ? [createVuetify({ components: vuetifyComponents })] : [],
-    stubs: useRealCombobox ? { ...vuetifyStubs, VCombobox: false } : vuetifyStubs,
-  },
-})
+const mountSection = (mappingRows: MappingRow[], useRealCombobox = false) =>
+  mount(ModelMappingSection, {
+    props: {
+      mappingRows,
+      sourceModelOptions,
+      targetModelOptions: [],
+      fetchingModels: false,
+      sourceMappingError: '',
+      fetchModelsError: '',
+      modelMappingHint: '',
+      targetModelPlaceholder: '',
+      showModelMappingPresets: false,
+      showMessagesOpenAIChannelPresets: false,
+      showClaudeChannelPresets: false,
+      showCodexResponsesChannelPresets: false,
+      supportsReasoningMappingOptions: false,
+      reasoningEffortOptions: []
+    },
+    global: {
+      components: useRealCombobox ? { VCombobox: vuetifyComponents.VCombobox } : {},
+      plugins: useRealCombobox ? [createVuetify({ components: vuetifyComponents })] : [],
+      stubs: useRealCombobox ? { ...vuetifyStubs, VCombobox: false } : vuetifyStubs
+    }
+  })
 
 afterEach(() => vi.unstubAllGlobals())
 
-const findNewMappingInput = (wrapper: ReturnType<typeof mountSection>, label: string) => wrapper
-  .findAllComponents({ name: 'VCombobox' })
-  .find(combobox => combobox.props('label') === label)
+const findNewMappingInput = (wrapper: ReturnType<typeof mountSection>, label: string) =>
+  wrapper.findAllComponents({ name: 'VCombobox' }).find(combobox => combobox.props('label') === label)
 
 describe('ModelMappingSection', () => {
   it('自动去除历史重复源模型并保留最后一项', () => {
     const duplicateRows: MappingRow[] = [
       { id: 1, source: 'sol', target: 'old-target' },
       { id: 2, source: 'astra', target: 'astra-target' },
-      { id: 3, source: 'sol', target: 'new-target' },
+      { id: 3, source: 'sol', target: 'new-target' }
     ]
     const wrapper = mountSection(duplicateRows)
 
     const emittedRows = wrapper.emitted('update:mappingRows')?.[0]?.[0] as MappingRow[]
     expect(emittedRows).toEqual([
       { id: 3, source: 'sol', target: 'new-target' },
-      { id: 2, source: 'astra', target: 'astra-target' },
+      { id: 2, source: 'astra', target: 'astra-target' }
     ])
   })
 
@@ -113,7 +113,7 @@ describe('ModelMappingSection', () => {
 
     expect(sourceInput?.props('items')).toEqual([
       { title: 'astra', value: 'astra' },
-      { title: 'terra', value: 'terra' },
+      { title: 'terra', value: 'terra' }
     ])
 
     await wrapper.setProps({ mappingRows: [] })
@@ -123,7 +123,7 @@ describe('ModelMappingSection', () => {
   it('新增相同源模型时更新原行而不是追加重复行', async () => {
     const wrapper = mountSection([
       { id: 1, source: 'sol', target: 'old-target', noVision: true },
-      { id: 2, source: 'astra', target: 'astra-target' },
+      { id: 2, source: 'astra', target: 'astra-target' }
     ])
     const sourceInput = findNewMappingInput(wrapper, 'channelEditor.mapping.source.label')
     const targetInput = findNewMappingInput(wrapper, 'channelEditor.mapping.target.label')
@@ -141,17 +141,20 @@ describe('ModelMappingSection', () => {
       id: 1,
       source: 'sol',
       target: 'new-target',
-      noVision: true,
+      noVision: true
     })
     expect(emittedRows[1]).toMatchObject({ id: 2, source: 'astra' })
   })
 
   it('允许直接手输未列出的源模型和目标并添加', async () => {
-    vi.stubGlobal('ResizeObserver', class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    })
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    )
     const wrapper = mountSection([], true)
     const comboboxes = wrapper.findAllComponents(vuetifyComponents.VCombobox)
 
@@ -168,23 +171,38 @@ describe('ModelMappingSection', () => {
     expect(emittedRows).toHaveLength(1)
     expect(emittedRows[0]).toMatchObject({
       source: 'custom-codex-model',
-      target: 'custom-upstream-model',
+      target: 'custom-upstream-model'
     })
   })
 
   it.each([
     {
       props: { showModelMappingPresets: true, showMessagesOpenAIChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
+      presets: [
+        ['DeepSeek', 'deepseek'],
+        ['Kimi', 'kimi'],
+        ['GLM', 'glm'],
+        ['MiniMax', 'minimax']
+      ]
     },
     {
       props: { showClaudeChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
+      presets: [
+        ['DeepSeek', 'deepseek'],
+        ['Kimi', 'kimi'],
+        ['GLM', 'glm'],
+        ['MiniMax', 'minimax']
+      ]
     },
     {
       props: { showCodexResponsesChannelPresets: true },
-      presets: [['DeepSeek', 'deepseek'], ['Kimi', 'kimi'], ['GLM', 'glm'], ['MiniMax', 'minimax']],
-    },
+      presets: [
+        ['DeepSeek', 'deepseek'],
+        ['Kimi', 'kimi'],
+        ['GLM', 'glm'],
+        ['MiniMax', 'minimax']
+      ]
+    }
   ])('按网关约定展示并触发一键预设', async ({ props, presets }) => {
     const wrapper = mountSection([])
     await wrapper.setProps(props)

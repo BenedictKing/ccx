@@ -72,8 +72,14 @@
               <span class="tooltip-label">{{ t('capability.modelStatus') }}</span>
               <span class="tooltip-value">{{ getModelStatusText(modelResult) }}</span>
             </div>
-            <div v-if="getModelDisplayState(modelResult) !== 'idle'" class="tooltip-error">{{ getModelTooltipError(modelResult) }}</div>
-            <div v-if="getModelRetryHintVisible(modelResult)" class="tooltip-retry">{{ getModelDisplayState(modelResult) === 'idle' ? t('capability.testModel') : t('capability.retryModel') }}</div>
+            <div v-if="getModelDisplayState(modelResult) !== 'idle'" class="tooltip-error">
+              {{ getModelTooltipError(modelResult) }}
+            </div>
+            <div v-if="getModelRetryHintVisible(modelResult)" class="tooltip-retry">
+              {{
+                getModelDisplayState(modelResult) === 'idle' ? t('capability.testModel') : t('capability.retryModel')
+              }}
+            </div>
           </div>
         </v-tooltip>
       </div>
@@ -99,16 +105,22 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
-  'retryModel': [protocol: string, model: string]
+  retryModel: [protocol: string, model: string]
 }>()
 
 const { t } = useI18n()
 
-const modelResults = computed(() => Array.isArray(props.test.modelResults) ? props.test.modelResults : [])
-const shouldShowPendingPlaceholder = computed(() => modelResults.value.length === 0 && (props.test.lifecycle === 'pending' || props.test.lifecycle === 'active'))
-const shouldShowDetailsUnavailable = computed(() => modelResults.value.length === 0 && !shouldShowPendingPlaceholder.value)
+const modelResults = computed(() => (Array.isArray(props.test.modelResults) ? props.test.modelResults : []))
+const shouldShowPendingPlaceholder = computed(
+  () => modelResults.value.length === 0 && (props.test.lifecycle === 'pending' || props.test.lifecycle === 'active')
+)
+const shouldShowDetailsUnavailable = computed(
+  () => modelResults.value.length === 0 && !shouldShowPendingPlaceholder.value
+)
 
-const getModelDisplayState = (modelResult: CapabilityModelJobResult): 'idle' | 'pending' | 'running' | 'success' | 'cancelled' | 'skipped' | 'failed' => {
+const getModelDisplayState = (
+  modelResult: CapabilityModelJobResult
+): 'idle' | 'pending' | 'running' | 'success' | 'cancelled' | 'skipped' | 'failed' => {
   if ((modelResult.status as any) === 'idle') return 'idle'
   if (modelResult.lifecycle === 'pending') return 'pending'
   if (modelResult.lifecycle === 'active') return 'running'
@@ -120,44 +132,66 @@ const getModelDisplayState = (modelResult: CapabilityModelJobResult): 'idle' | '
 
 const getModelBadgeClass = (modelResult: CapabilityModelJobResult): string => {
   switch (getModelDisplayState(modelResult)) {
-    case 'idle': return 'skipped-badge'
-    case 'running': return 'running-badge'
-    case 'pending': return 'queued-badge'
-    case 'success': return 'success-badge'
+    case 'idle':
+      return 'skipped-badge'
+    case 'running':
+      return 'running-badge'
+    case 'pending':
+      return 'queued-badge'
+    case 'success':
+      return 'success-badge'
     case 'cancelled':
-    case 'skipped': return 'skipped-badge'
-    default: return 'error-badge'
+    case 'skipped':
+      return 'skipped-badge'
+    default:
+      return 'error-badge'
   }
 }
 
 const getModelStatusIcon = (modelResult: CapabilityModelJobResult): string => {
   switch (getModelDisplayState(modelResult)) {
-    case 'idle': return 'mdi-clock-outline'
-    case 'pending': return 'mdi-timer-sand'
-    case 'running': return 'mdi-progress-clock'
-    case 'cancelled': return 'mdi-stop-circle-outline'
-    case 'skipped': return 'mdi-skip-next'
-    case 'success': return 'mdi-check-circle'
-    default: return 'mdi-close-circle'
+    case 'idle':
+      return 'mdi-clock-outline'
+    case 'pending':
+      return 'mdi-timer-sand'
+    case 'running':
+      return 'mdi-progress-clock'
+    case 'cancelled':
+      return 'mdi-stop-circle-outline'
+    case 'skipped':
+      return 'mdi-skip-next'
+    case 'success':
+      return 'mdi-check-circle'
+    default:
+      return 'mdi-close-circle'
   }
 }
 
 const getModelStatusLabel = (status: string, modelResult?: CapabilityModelJobResult) => {
   if (modelResult?.lifecycle === 'cancelled' || modelResult?.outcome === 'cancelled') return t('capability.cancelled')
   switch (status) {
-    case 'idle': return t('capability.notStarted')
-    case 'queued': return t('capability.modelQueued')
-    case 'running': return t('capability.modelRunning')
-    case 'success': return t('capability.modelSuccess')
-    case 'failed': return t('capability.modelFailed')
-    case 'skipped': return t('capability.modelSkipped')
-    default: return status
+    case 'idle':
+      return t('capability.notStarted')
+    case 'queued':
+      return t('capability.modelQueued')
+    case 'running':
+      return t('capability.modelRunning')
+    case 'success':
+      return t('capability.modelSuccess')
+    case 'failed':
+      return t('capability.modelFailed')
+    case 'skipped':
+      return t('capability.modelSkipped')
+    default:
+      return status
   }
 }
 
 const isModelRetryable = (modelResult: CapabilityModelJobResult): boolean => {
   const displayState = getModelDisplayState(modelResult)
-  return displayState === 'failed' || displayState === 'cancelled' || displayState === 'skipped' || displayState === 'idle'
+  return (
+    displayState === 'failed' || displayState === 'cancelled' || displayState === 'skipped' || displayState === 'idle'
+  )
 }
 
 const isModelPending = (modelResult: CapabilityModelJobResult): boolean => {
@@ -178,23 +212,30 @@ const getModelTooltipError = (modelResult: CapabilityModelJobResult): string => 
   return modelResult.error || t('capability.failedTooltip')
 }
 
-const formatLatency = (latency: number): string => latency >= 0 ? `${latency}ms` : '-'
+const formatLatency = (latency: number): string => (latency >= 0 ? `${latency}ms` : '-')
 
 const formatStreaming = (modelResult: CapabilityModelJobResult): string => {
   if (!modelResult.success) return '-'
   return modelResult.streamingSupported ? t('capability.supported') : t('capability.unsupported')
 }
 
-const isModelSuccessful = (modelResult: CapabilityModelJobResult): boolean => getModelDisplayState(modelResult) === 'success'
+const isModelSuccessful = (modelResult: CapabilityModelJobResult): boolean =>
+  getModelDisplayState(modelResult) === 'success'
 const getModelTooltipView = (modelResult: CapabilityModelJobResult): 'success' | 'pending' | 'failed' => {
   if (isModelSuccessful(modelResult)) return 'success'
   if (getModelDisplayState(modelResult) === 'idle') return 'failed'
   if (isModelPending(modelResult)) return 'pending'
   return 'failed'
 }
-const getModelStatusText = (modelResult: CapabilityModelJobResult): string => getModelStatusLabel(modelResult.status, modelResult)
-const canRetryModel = (modelResult: CapabilityModelJobResult): boolean => Boolean(props.retryEnabled) && isModelRetryable(modelResult)
-const getModelBadgeClasses = (modelResult: CapabilityModelJobResult): string[] => ['model-result-badge', getModelBadgeClass(modelResult), canRetryModel(modelResult) ? 'retryable-badge' : '']
+const getModelStatusText = (modelResult: CapabilityModelJobResult): string =>
+  getModelStatusLabel(modelResult.status, modelResult)
+const canRetryModel = (modelResult: CapabilityModelJobResult): boolean =>
+  Boolean(props.retryEnabled) && isModelRetryable(modelResult)
+const getModelBadgeClasses = (modelResult: CapabilityModelJobResult): string[] => [
+  'model-result-badge',
+  getModelBadgeClass(modelResult),
+  canRetryModel(modelResult) ? 'retryable-badge' : ''
+]
 const getModelTooltipClasses = (modelResult: CapabilityModelJobResult): string => getTooltipClass(modelResult)
 const getModelRetryHintVisible = (modelResult: CapabilityModelJobResult): boolean => canRetryModel(modelResult)
 const shouldRetryModel = (modelResult: CapabilityModelJobResult): boolean => canRetryModel(modelResult)
@@ -203,7 +244,6 @@ const getModelTooltipLatencyText = (modelResult: CapabilityModelJobResult): stri
 const isRedirectedModel = (modelResult: CapabilityModelJobResult): boolean => {
   return Boolean(modelResult.actualModel && modelResult.actualModel !== modelResult.model)
 }
-
 </script>
 
 <style scoped>

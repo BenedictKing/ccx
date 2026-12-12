@@ -52,10 +52,10 @@ export interface ChannelMetrics {
   requestCount: number
   successCount: number
   failureCount: number
-  successRate: number       // 0-100
-  errorRate: number         // 0-100
+  successRate: number // 0-100
+  errorRate: number // 0-100
   consecutiveFailures: number
-  latency: number           // ms
+  latency: number // ms
   circuitState?: CircuitState
   circuitBrokenAt?: string
   nextRetryAt?: string
@@ -77,28 +77,28 @@ export interface ChannelMetrics {
 }
 
 export interface KeyRuntimeState {
-  cooldownUntil?: string  // Key 或 quota group 限流冷却截止（RFC3339）
-  circuitState?: 'open' | 'half_open'  // 仅非 closed 时返回
-  nextRetryAt?: string    // open 状态下次探测时间（RFC3339）
+  cooldownUntil?: string // Key 或 quota group 限流冷却截止（RFC3339）
+  circuitState?: 'open' | 'half_open' // 仅非 closed 时返回
+  nextRetryAt?: string // open 状态下次探测时间（RFC3339）
 }
 
 export interface DisabledKeyInfo {
   key: string
-  reason: string      // "authentication_error" / "permission_error" / "insufficient_balance"
+  reason: string // "authentication_error" / "permission_error" / "insufficient_balance"
   message: string
-  disabledAt: string  // ISO8601 时间戳
-  recoverAt?: string  // 自动恢复时间（可选，ISO8601）
+  disabledAt: string // ISO8601 时间戳
+  recoverAt?: string // 自动恢复时间（可选，ISO8601）
   config?: APIKeyConfig // 拉黑前的 key 配置快照，restore 时恢复
 }
 
 // 被限制的 (Key, 模型) 组合（model_not_found 等场景，仅限制该 Key 对该模型的路由）
 export interface DisabledKeyModelInfo {
   key: string
-  model: string       // 触发限制的模型
-  reason: string      // "model_not_found"
+  model: string // 触发限制的模型
+  reason: string // "model_not_found"
   message: string
-  disabledAt: string  // ISO8601 时间戳
-  recoverAt: string   // 自动恢复时间（ISO8601）
+  disabledAt: string // ISO8601 时间戳
+  recoverAt: string // 自动恢复时间（ISO8601）
 }
 
 export interface DisabledGroupModelInfo {
@@ -185,13 +185,13 @@ export interface Channel {
   serviceType: 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot'
   authHeader?: ChannelAuthHeader | ''
   baseUrl: string
-  baseUrls?: string[]                // 多 BaseURL 支持（failover 模式）
+  baseUrls?: string[] // 多 BaseURL 支持（failover 模式）
   apiKeys: string[]
-  baseApiKeys?: string[]             // 仅编辑提交：打开表单时的可用 Key 快照，供后端三方合并，避免复活编辑期间被拉黑的 Key
+  baseApiKeys?: string[] // 仅编辑提交：打开表单时的可用 Key 快照，供后端三方合并，避免复活编辑期间被拉黑的 Key
   apiKeyConfigs?: APIKeyConfig[]
-  disabledApiKeys?: DisabledKeyInfo[]  // 被拉黑的 API Key
-  disabledKeyModels?: DisabledKeyModelInfo[]  // 被限制的 (Key, 模型) 组合
-  disabledGroupModels?: DisabledGroupModelInfo[]  // 人工禁用的 (配额组, 模型) 组合
+  disabledApiKeys?: DisabledKeyInfo[] // 被拉黑的 API Key
+  disabledKeyModels?: DisabledKeyModelInfo[] // 被限制的 (Key, 模型) 组合
+  disabledGroupModels?: DisabledGroupModelInfo[] // 人工禁用的 (配额组, 模型) 组合
   historicalApiKeys?: string[]
   description?: string
   website?: string
@@ -205,55 +205,55 @@ export interface Channel {
   reasoningParamStyle?: 'reasoning' | 'reasoning_effort' | 'thinking'
   textVerbosity?: 'low' | 'medium' | 'high' | ''
   fastMode?: boolean
-  customHeaders?: Record<string, string>  // 自定义请求头
-  proxyUrl?: string                        // HTTP/HTTPS/SOCKS5 代理 URL
-  requestTimeoutMs?: number                // 非流式上游请求超时时间（毫秒，0/空=继承全局）
-  responseHeaderTimeoutMs?: number         // 等待上游 HTTP 响应头超时时间（毫秒，0/空=继承全局）
-  streamFirstContentTimeoutMs?: number     // 流式首字等待超时（毫秒，0/空=继承全局）
-  streamInactivityTimeoutMs?: number       // 流式首字后断流超时（毫秒，0/空=继承全局）
-  streamToolCallIdleTimeoutMs?: number     // 工具调用空闲超时（毫秒，0/空=继承全局）
-  routePrefix?: string                     // 路由前缀（如 "kimi"，访问 /kimi/v1/messages）
-  autoBlacklistBalance?: boolean           // 余额不足自动拉黑（默认 true）
-  circuitBreakerDisabled?: boolean         // 禁用该渠道自动熔断（默认 false）
-  normalizeMetadataUserId?: boolean        // 规范化 metadata.user_id（默认 false）
-  stripBillingHeader?: boolean             // Messages 渠道特定：转发前移除 system 中 cch= 计费参数（默认 true）
-  stripEmptyTextBlocks?: boolean           // Claude 协议特定：转发前移除裸空 text content block（兼容严格校验的第三方上游）
-  normalizeSystemRoleToTopLevel?: boolean  // Claude 协议特定：将 messages 中 system 角色抽取回顶层 system 字段（兼容仅支持 user/assistant 的旧上游）
-  codexNativeToolPassthrough?: boolean    // Codex 原生工具透传（默认 true）
-  codexToolCompat?: boolean               // Codex 工具兼容（默认 true）
-  responsesReasoningFold?: boolean        // Responses 推理续接折叠：截断推理时自动续轮（默认 false）
-  normalizeNonstandardChatRoles?: boolean  // OpenAI Chat 上游：将非标准 role 改写为 user（默认 true）
-  stripCodexClientTools?: boolean          // Responses 上游：透传前剥离 Codex CLI 0.130+ 客户端专属工具条目（默认 true）
-  stripImageGenerationTool?: boolean       // Responses/Chat 上游：移除 image_generation 工具（默认 true）
-  convertImageUrlToB64Json?: boolean       // Images 上游：将仅返回 URL 的 b64_json 请求响应转换为 base64
-  latency?: number | null      // 本地探测失败为 null，未测试为 undefined
+  customHeaders?: Record<string, string> // 自定义请求头
+  proxyUrl?: string // HTTP/HTTPS/SOCKS5 代理 URL
+  requestTimeoutMs?: number // 非流式上游请求超时时间（毫秒，0/空=继承全局）
+  responseHeaderTimeoutMs?: number // 等待上游 HTTP 响应头超时时间（毫秒，0/空=继承全局）
+  streamFirstContentTimeoutMs?: number // 流式首字等待超时（毫秒，0/空=继承全局）
+  streamInactivityTimeoutMs?: number // 流式首字后断流超时（毫秒，0/空=继承全局）
+  streamToolCallIdleTimeoutMs?: number // 工具调用空闲超时（毫秒，0/空=继承全局）
+  routePrefix?: string // 路由前缀（如 "kimi"，访问 /kimi/v1/messages）
+  autoBlacklistBalance?: boolean // 余额不足自动拉黑（默认 true）
+  circuitBreakerDisabled?: boolean // 禁用该渠道自动熔断（默认 false）
+  normalizeMetadataUserId?: boolean // 规范化 metadata.user_id（默认 false）
+  stripBillingHeader?: boolean // Messages 渠道特定：转发前移除 system 中 cch= 计费参数（默认 true）
+  stripEmptyTextBlocks?: boolean // Claude 协议特定：转发前移除裸空 text content block（兼容严格校验的第三方上游）
+  normalizeSystemRoleToTopLevel?: boolean // Claude 协议特定：将 messages 中 system 角色抽取回顶层 system 字段（兼容仅支持 user/assistant 的旧上游）
+  codexNativeToolPassthrough?: boolean // Codex 原生工具透传（默认 true）
+  codexToolCompat?: boolean // Codex 工具兼容（默认 true）
+  responsesReasoningFold?: boolean // Responses 推理续接折叠：截断推理时自动续轮（默认 false）
+  normalizeNonstandardChatRoles?: boolean // OpenAI Chat 上游：将非标准 role 改写为 user（默认 true）
+  stripCodexClientTools?: boolean // Responses 上游：透传前剥离 Codex CLI 0.130+ 客户端专属工具条目（默认 true）
+  stripImageGenerationTool?: boolean // Responses/Chat 上游：移除 image_generation 工具（默认 true）
+  convertImageUrlToB64Json?: boolean // Images 上游：将仅返回 URL 的 b64_json 请求响应转换为 base64
+  latency?: number | null // 本地探测失败为 null，未测试为 undefined
   status?: ChannelStatus | 'healthy' | 'error' | 'unknown' | ''
   index: number
   pinned?: boolean
   // 多渠道调度相关字段
-  priority?: number          // 渠道优先级（数字越小优先级越高）
-  metrics?: ChannelMetrics   // 实时指标
-  suspendReason?: string     // 熔断原因
-  promotionUntil?: string    // 促销期截止时间（ISO 格式）
-  latencyTestTime?: number   // 延迟测试时间戳（用于 5 分钟后自动清除显示）
-  lowQuality?: boolean       // 低质量渠道标记：启用后强制本地估算 token，偏差>5%时使用本地值
-  injectDummyThoughtSignature?: boolean  // Gemini 特定：为 functionCall 注入 dummy thought_signature（兼容第三方 API）
-  stripThoughtSignature?: boolean        // Gemini 特定：移除 thought_signature 字段（兼容旧版 Gemini API）
-  passbackReasoningContent?: boolean     // Claude 协议特定：将 thinking 块转为 reasoning_content 回传（兼容 mimo 等上游）
-  passbackThinkingBlocks?: boolean       // Claude 协议特定：将真实 reasoning_content 投影为 content[].thinking（兼容 DeepSeek/GLM 等严格 thinking 上游）
-  supportedModels?: string[]  // 支持的模型白名单（空=全部），支持通配符如 gpt-4*
-  noVision?: boolean                       // 整个渠道不支持图片输入
-  noVisionModels?: string[]                // 不支持图片输入的模型列表（匹配 modelMapping 后的实际模型名）
-  visionFallbackModel?: string               // 含图请求命中 noVisionModels 时使用的替代模型
+  priority?: number // 渠道优先级（数字越小优先级越高）
+  metrics?: ChannelMetrics // 实时指标
+  suspendReason?: string // 熔断原因
+  promotionUntil?: string // 促销期截止时间（ISO 格式）
+  latencyTestTime?: number // 延迟测试时间戳（用于 5 分钟后自动清除显示）
+  lowQuality?: boolean // 低质量渠道标记：启用后强制本地估算 token，偏差>5%时使用本地值
+  injectDummyThoughtSignature?: boolean // Gemini 特定：为 functionCall 注入 dummy thought_signature（兼容第三方 API）
+  stripThoughtSignature?: boolean // Gemini 特定：移除 thought_signature 字段（兼容旧版 Gemini API）
+  passbackReasoningContent?: boolean // Claude 协议特定：将 thinking 块转为 reasoning_content 回传（兼容 mimo 等上游）
+  passbackThinkingBlocks?: boolean // Claude 协议特定：将真实 reasoning_content 投影为 content[].thinking（兼容 DeepSeek/GLM 等严格 thinking 上游）
+  supportedModels?: string[] // 支持的模型白名单（空=全部），支持通配符如 gpt-4*
+  noVision?: boolean // 整个渠道不支持图片输入
+  noVisionModels?: string[] // 不支持图片输入的模型列表（匹配 modelMapping 后的实际模型名）
+  visionFallbackModel?: string // 含图请求命中 noVisionModels 时使用的替代模型
   // 主动限速（渠道级生产代理限速，区别于能力测试的 rpm）
-  rateLimitRpm?: number                      // 每分钟请求数上限（0/空=不限）
-  rateLimitWindowMinutes?: number            // 滑动窗口时长（秒，0/空=默认60秒）
-  rateLimitBurst?: number                    // 已废弃，保留仅为兼容性
-  rateLimitMaxConcurrent?: number            // 最大并发上游请求数（0/空=不限）
-  rateLimitAutoFromHeaders?: boolean         // 自动从上游响应头解析限流信息并动态调速（默认 true）
-  historicalImageTurnLimit?: number          // 历史图片轮次限制（0=不限制，2-10=裁剪历史图片）
-  compactModel?: string                      // 本地 compact 时使用的上游模型名（不经过 modelMapping，为空则使用原始请求的模型）
-  rpm?: number                // 能力测试发送速率（仅影响能力测试）
+  rateLimitRpm?: number // 每分钟请求数上限（0/空=不限）
+  rateLimitWindowMinutes?: number // 滑动窗口时长（秒，0/空=默认60秒）
+  rateLimitBurst?: number // 已废弃，保留仅为兼容性
+  rateLimitMaxConcurrent?: number // 最大并发上游请求数（0/空=不限）
+  rateLimitAutoFromHeaders?: boolean // 自动从上游响应头解析限流信息并动态调速（默认 true）
+  historicalImageTurnLimit?: number // 历史图片轮次限制（0=不限制，2-10=裁剪历史图片）
+  compactModel?: string // 本地 compact 时使用的上游模型名（不经过 modelMapping，为空则使用原始请求的模型）
+  rpm?: number // 能力测试发送速率（仅影响能力测试）
 }
 
 export interface ChannelsResponse {
@@ -266,8 +266,8 @@ export interface ChannelDashboardResponse {
   channels: Channel[]
   metrics: ChannelMetrics[]
   stats: SchedulerStatsResponse
-  recentActivity?: ChannelRecentActivity[]  // 最近 15 分钟分段活跃度
-  subagentRecentActivity?: ChannelRecentActivity[] | null  // 仅经子代理渠道池路由的活跃度（文本协议）
+  recentActivity?: ChannelRecentActivity[] // 最近 15 分钟分段活跃度
+  subagentRecentActivity?: ChannelRecentActivity[] | null // 仅经子代理渠道池路由的活跃度（文本协议）
 }
 
 export interface SchedulerStatsResponse {
@@ -364,7 +364,8 @@ export interface StartCapabilityTestOptions {
 
 export type CapabilityLifecycle = 'pending' | 'active' | 'done' | 'cancelled'
 export type CapabilityOutcome = 'unknown' | 'success' | 'failed' | 'partial' | 'cancelled'
-export type CapabilityRunMode = 'fresh' | 'reused_running' | 'resumed_cancelled' | 'cache_hit' | 'reused_previous_results'
+export type CapabilityRunMode =
+  'fresh' | 'reused_running' | 'resumed_cancelled' | 'cache_hit' | 'reused_previous_results'
 
 export type CapabilityTestJobStatus = 'idle' | 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
 export type CapabilityProtocolJobStatus = 'idle' | 'queued' | 'running' | 'completed' | 'failed'
@@ -447,8 +448,8 @@ export interface CapabilityTestJob {
 
 // RedirectModelResult 单个探测模型经 ModelMapping 后的测试结果
 export interface RedirectModelResult {
-  probeModel: string      // 原生探测模型名
-  actualModel: string     // ModelMapping 后实际发给上游的模型名
+  probeModel: string // 原生探测模型名
+  actualModel: string // ModelMapping 后实际发给上游的模型名
   success: boolean
   latency: number
   streamingSupported?: boolean
@@ -542,7 +543,7 @@ export interface KeyHistoryDataPoint {
 // 单个 Key 的历史数据
 export interface KeyHistoryData {
   keyMask: string
-  model?: string  // 模型名（可选，用于 Key+Model 组合显示）
+  model?: string // 模型名（可选，用于 Key+Model 组合显示）
   color: string
   dataPoints: KeyHistoryDataPoint[]
 }
@@ -629,27 +630,27 @@ export interface ChannelLogEntry {
   inputTokens?: number
   outputTokens?: number
   cacheCreationTokens?: number
-  cacheCreation5mTokens?: number  // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时才有）
-  cacheCreation1hTokens?: number  // 缓存写入中 1 小时 TTL 的部分（上游给出分档时才有）
+  cacheCreation5mTokens?: number // 缓存写入中 5 分钟 TTL 的部分（上游给出分档时才有）
+  cacheCreation1hTokens?: number // 缓存写入中 1 小时 TTL 的部分（上游给出分档时才有）
   cacheReadTokens?: number
   contextTokens?: number
   estimatedContextTokens?: number
   tokensPerSecond?: number
-  isStream?: boolean  // 客户端请求是否流式；缺省表示旧日志未记录
-  costUSD?: number    // 查询时按当前价格与 Key 倍率估算
-  costCNY?: number    // 查询时按渠道充值汇率折算
+  isStream?: boolean // 客户端请求是否流式；缺省表示旧日志未记录
+  costUSD?: number // 查询时按当前价格与 Key 倍率估算
+  costCNY?: number // 查询时按渠道充值汇率折算
   success: boolean
   keyMask: string
   baseUrl: string
   errorInfo: string
   isRetry: boolean
-  interfaceType?: string  // 接口类型（Messages/Responses/Gemini）
+  interfaceType?: string // 接口类型（Messages/Responses/Gemini）
   requestSource?: string
   selectionReason?: string
   selectionTraceSummary?: string
 
   // 请求生命周期状态
-  status: string  // pending/connecting/first_byte/streaming/completed/failed/cancelled
+  status: string // pending/connecting/first_byte/streaming/completed/failed/cancelled
   startTime: string
   connectedAt?: string
   firstByteAt?: string
@@ -659,12 +660,12 @@ export interface ChannelLogEntry {
   maxToolCallIdleMs?: number
 
   // 代理上下文观测（subagent 识别）
-  agentRole?: string         // main | subagent
-  agentType?: string         // codex_subagent | claude_code_subagent
-  parentThreadId?: string    // Codex parent thread id
-  agentConfidence?: string   // exact
+  agentRole?: string // main | subagent
+  agentType?: string // codex_subagent | claude_code_subagent
+  parentThreadId?: string // Codex parent thread id
+  agentConfidence?: string // exact
   subagentPolicyApplied?: boolean
-  sessionId?: string         // 扁平化会话标识（用于请求关联）
+  sessionId?: string // 扁平化会话标识（用于请求关联）
 }
 
 export interface ChannelLogRetestRequest {
@@ -693,10 +694,10 @@ export interface ActivitySegment {
 // 渠道最近活跃度数据（稀疏格式，减少 JSON 体积）
 export interface ChannelRecentActivity {
   channelIndex: number
-  segments: Record<number, ActivitySegment> | ActivitySegment[]  // 稀疏 Map 或数组格式（兼容旧版）
-  totalSegs: number                                               // 总段数（固定 150）
-  rpm: number                                                     // 15分钟平均 RPM
-  tpm: number                                                     // 15分钟平均 TPM
+  segments: Record<number, ActivitySegment> | ActivitySegment[] // 稀疏 Map 或数组格式（兼容旧版）
+  totalSegs: number // 总段数（固定 150）
+  rpm: number // 15分钟平均 RPM
+  tpm: number // 15分钟平均 TPM
 }
 
 export interface ModelEntry {

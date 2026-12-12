@@ -13,17 +13,23 @@ type FormLike = {
 
 export function useStreamTimeoutStrategy(form: FormLike) {
   const selectedStreamTimeoutStrategy = computed(() => {
-    if (!form.streamFirstContentTimeoutEnabled && !form.streamInactivityTimeoutEnabled && !form.streamToolCallIdleTimeoutEnabled) {
+    if (
+      !form.streamFirstContentTimeoutEnabled &&
+      !form.streamInactivityTimeoutEnabled &&
+      !form.streamToolCallIdleTimeoutEnabled
+    ) {
       return 'inherit'
     }
-    for (const [key, preset] of Object.entries(streamTimeoutPresets) as Array<[StreamTimeoutPresetKey, { firstContentMs: number; inactivityMs: number; toolCallIdleMs: number }]>) {
+    for (const [key, preset] of Object.entries(streamTimeoutPresets) as Array<
+      [StreamTimeoutPresetKey, { firstContentMs: number; inactivityMs: number; toolCallIdleMs: number }]
+    >) {
       if (
-        form.streamFirstContentTimeoutEnabled
-        && form.streamInactivityTimeoutEnabled
-        && form.streamToolCallIdleTimeoutEnabled
-        && form.streamFirstContentTimeoutMs === preset.firstContentMs
-        && form.streamInactivityTimeoutMs === preset.inactivityMs
-        && form.streamToolCallIdleTimeoutMs === preset.toolCallIdleMs
+        form.streamFirstContentTimeoutEnabled &&
+        form.streamInactivityTimeoutEnabled &&
+        form.streamToolCallIdleTimeoutEnabled &&
+        form.streamFirstContentTimeoutMs === preset.firstContentMs &&
+        form.streamInactivityTimeoutMs === preset.inactivityMs &&
+        form.streamToolCallIdleTimeoutMs === preset.toolCallIdleMs
       ) {
         return key
       }
@@ -52,6 +58,6 @@ export function useStreamTimeoutStrategy(form: FormLike) {
 
   return {
     selectedStreamTimeoutStrategy,
-    applyStreamTimeoutStrategy,
+    applyStreamTimeoutStrategy
   }
 }

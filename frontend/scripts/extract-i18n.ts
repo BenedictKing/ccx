@@ -16,7 +16,7 @@ mkdirSync(outDir, { recursive: true })
 const files = {
   'en.json': enMessages,
   'zh-CN.json': zhCNMessages,
-  'id.json': idMessages,
+  'id.json': idMessages
 }
 
 for (const [filename, messages] of Object.entries(files)) {

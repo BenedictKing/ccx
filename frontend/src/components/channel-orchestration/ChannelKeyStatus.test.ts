@@ -8,15 +8,15 @@ import ChannelKeyStatus from './ChannelKeyStatus.vue'
 
 vi.mock('../../i18n', () => ({
   useI18n: () => ({
-    t: (key: string, params?: Record<string, unknown>) => (params ? `${key}${JSON.stringify(params)}` : key),
-  }),
+    t: (key: string, params?: Record<string, unknown>) => (params ? `${key}${JSON.stringify(params)}` : key)
+  })
 }))
 
 const chipStub = defineComponent({
   name: 'VChip',
   props: { color: { type: String, default: undefined } },
   emits: ['click'],
-  template: '<span class="chip" :data-color="color" v-bind="$attrs" @click="$emit(\'click\')"><slot /></span>',
+  template: '<span class="chip" :data-color="color" v-bind="$attrs" @click="$emit(\'click\')"><slot /></span>'
 })
 const tooltipStub = defineComponent({ name: 'VTooltip', template: '<div class="tooltip"><slot /></div>' })
 const iconStub = defineComponent({ name: 'VIcon', template: '<i />' })
@@ -25,24 +25,40 @@ const now = Date.parse('2026-12-07T03:00:00Z')
 const resetAt = '2026-12-07T05:49:29Z'
 
 const channel: Channel = {
-  name: 'open-bigmodel', index: 0, baseUrl: 'https://open.bigmodel.cn', serviceType: 'claude', status: 'active',
+  name: 'open-bigmodel',
+  index: 0,
+  baseUrl: 'https://open.bigmodel.cn',
+  serviceType: 'claude',
+  status: 'active',
   apiKeys: ['sk-live-0000000000000001', 'sk-cool-0000000000000002', 'sk-paused-0000000000000003'],
   apiKeyConfigs: [{ key: 'sk-paused-0000000000000003', enabled: false }],
   disabledApiKeys: [
-    { key: 'sk-usage-000000000000003', reason: 'usage_limit', message: '', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt },
-    { key: 'sk-auth-0000000000000004', reason: 'authentication_error', message: '', disabledAt: '2026-12-07T02:22:48Z' },
-  ],
+    {
+      key: 'sk-usage-000000000000003',
+      reason: 'usage_limit',
+      message: '',
+      disabledAt: '2026-12-07T02:22:48Z',
+      recoverAt: resetAt
+    },
+    { key: 'sk-auth-0000000000000004', reason: 'authentication_error', message: '', disabledAt: '2026-12-07T02:22:48Z' }
+  ]
 }
 const metrics = {
-  channelIndex: 0, requestCount: 0, successCount: 0, failureCount: 0, successRate: 100, errorRate: 0,
-  consecutiveFailures: 0, latency: 0,
-  keyStates: [{}, { cooldownUntil: resetAt }, {}],
+  channelIndex: 0,
+  requestCount: 0,
+  successCount: 0,
+  failureCount: 0,
+  successRate: 100,
+  errorRate: 0,
+  consecutiveFailures: 0,
+  latency: 0,
+  keyStates: [{}, { cooldownUntil: resetAt }, {}]
 } as ChannelMetrics
 
 function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> = {}) {
   return mount(ChannelKeyStatus, {
     props: { channel, metrics, now, ...props },
-    global: { stubs: { VChip: chipStub, VTooltip: tooltipStub, VIcon: iconStub } },
+    global: { stubs: { VChip: chipStub, VTooltip: tooltipStub, VIcon: iconStub } }
   })
 }
 
@@ -73,7 +89,9 @@ describe('ChannelKeyStatus', () => {
   })
 
   it('没有可调度 Key 时主徽标为错误色；无运行态数据时与旧显示一致', () => {
-    const blocked = render({ metrics: { ...metrics, keyStates: [{ cooldownUntil: resetAt }, { circuitState: 'open' }] } })
+    const blocked = render({
+      metrics: { ...metrics, keyStates: [{ cooldownUntil: resetAt }, { circuitState: 'open' }] }
+    })
     expect(blocked.findAll('.chip')[0].text()).toContain('0/4')
     expect(blocked.findAll('.chip')[0].attributes('data-color')).toBe('error')
 

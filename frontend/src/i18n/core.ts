@@ -6,7 +6,7 @@ const SUPPORTED_LOCALE_MAP: Record<string, SupportedLocale> = {
   id: 'id',
   'id-id': 'id',
   zh: 'zh-CN',
-  'zh-cn': 'zh-CN',
+  'zh-cn': 'zh-CN'
 }
 
 export const DEFAULT_LOCALE: SupportedLocale = 'zh-CN'
@@ -21,10 +21,7 @@ export function isSupportedLocale(locale?: string | null): boolean {
   return !!SUPPORTED_LOCALE_MAP[locale.trim().toLowerCase()]
 }
 
-export function resolveInitialLocale(
-  persistedLocale?: string | null,
-  runtimeLocale?: string | null,
-): SupportedLocale {
+export function resolveInitialLocale(persistedLocale?: string | null, runtimeLocale?: string | null): SupportedLocale {
   if (isSupportedLocale(persistedLocale)) return normalizeLocale(persistedLocale)
   if (isSupportedLocale(runtimeLocale)) return normalizeLocale(runtimeLocale)
   return DEFAULT_LOCALE

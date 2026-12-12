@@ -100,12 +100,21 @@
                 :api-key="bindingKey"
                 :mode="bindingMode"
                 @update:show="!$event && (bindingKey = '')"
-                @updated="bindingKey = ''; emit('updated')"
+                @updated="
+                  () => {
+                    bindingKey = ''
+                    emit('updated')
+                  }
+                "
               />
             </section>
 
             <!-- 模型重定向（模型映射 + Vision 回退 + 模型过滤） -->
-            <section :ref="(el: any) => setSectionRef('redirect', el)" data-section-id="redirect" class="pa-6 scroll-mt-4">
+            <section
+              :ref="(el: any) => setSectionRef('redirect', el)"
+              data-section-id="redirect"
+              class="pa-6 scroll-mt-4"
+            >
               <v-alert
                 v-if="supportsChannelDiscovery"
                 class="mb-6"
@@ -151,7 +160,11 @@
                 <div v-if="channelDiscoveryResult" class="mt-3 d-flex flex-column ga-3">
                   <div class="d-flex align-center ga-2 flex-wrap">
                     <v-chip size="small" color="primary" variant="tonal">
-                      {{ t('channelDiscovery.recommendedKind', { kind: channelDiscoveryResult.recommendation.channelKind || '-' }) }}
+                      {{
+                        t('channelDiscovery.recommendedKind', {
+                          kind: channelDiscoveryResult.recommendation.channelKind || '-'
+                        })
+                      }}
                     </v-chip>
                     <v-chip size="small" color="success" variant="tonal">
                       {{ t('channelDiscovery.modelsFound', { count: channelDiscoveryResult.models.items.length }) }}
@@ -228,12 +241,7 @@
                         :open-delay="150"
                       >
                         <template #activator="{ props: tooltipProps }">
-                          <v-chip
-                            v-bind="tooltipProps"
-                            size="small"
-                            :color="capability.color"
-                            variant="tonal"
-                          >
+                          <v-chip v-bind="tooltipProps" size="small" :color="capability.color" variant="tonal">
                             {{ capability.label }}={{ capability.text }}
                           </v-chip>
                         </template>
@@ -272,7 +280,7 @@
                 :show-codex-responses-channel-presets="showCodexResponsesChannelPresets"
                 :supports-reasoning-mapping-options="supportsReasoningMappingOptions"
                 :reasoning-effort-options="reasoningEffortOptions"
-                @update:mapping-rows="modelMappingRows = ($event as any)"
+                @update:mapping-rows="modelMappingRows = $event as any"
                 @sync-upstream="syncUpstreamModels"
                 @apply-preset="applyPreset"
                 @menu-update="onMenuUpdate"
@@ -295,7 +303,12 @@
                           variant="outlined"
                           density="comfortable"
                           eager
-                          @focus="startMappingTargetEdit(); ensureTargetModelsLoaded()"
+                          @focus="
+                            () => {
+                              startMappingTargetEdit()
+                              ensureTargetModelsLoaded()
+                            }
+                          "
                           @blur="finishMappingTargetEdit"
                           @update:menu="onMenuUpdate"
                         />
@@ -360,7 +373,11 @@
             </section>
 
             <!-- 高级选项 -->
-            <section :ref="(el: any) => setSectionRef('advanced', el)" data-section-id="advanced" class="pa-6 scroll-mt-4">
+            <section
+              :ref="(el: any) => setSectionRef('advanced', el)"
+              data-section-id="advanced"
+              class="pa-6 scroll-mt-4"
+            >
               <AdvancedOptionsSection
                 :form="form"
                 :channel-type="props.channelType"
@@ -378,10 +395,7 @@
 
             <!-- 自定义参数（自定义请求头 + 流式超时） -->
             <section :ref="(el: any) => setSectionRef('custom', el)" data-section-id="custom" class="pa-6 scroll-mt-4">
-              <CustomHeadersSection
-                :headers="customHeadersArray"
-                @update:headers="updateCustomHeaders"
-              />
+              <CustomHeadersSection :headers="customHeadersArray" @update:headers="updateCustomHeaders" />
 
               <div class="mt-6">
                 <TransportConfigGroup :form="form" @update:field="(field, value) => updateForm({ [field]: value })" />
@@ -428,7 +442,8 @@
           :loading="submitting"
           @click="handleSubmit"
         >
-          {{ t('app.actions.save') }}<span class="shortcut-hint ml-2 text-xs opacity-50">{{ isMac ? '⌘Enter' : 'Ctrl+Enter' }}</span>
+          {{ t('app.actions.save')
+          }}<span class="shortcut-hint ml-2 text-xs opacity-50">{{ isMac ? '⌘Enter' : 'Ctrl+Enter' }}</span>
         </v-btn>
       </v-card-actions>
     </v-card>
@@ -454,10 +469,14 @@ import StreamTimeoutSection from './edit-channel/StreamTimeoutSection.vue'
 import AdvancedOptionsSection from './edit-channel/AdvancedOptionsSection.vue'
 import TransportConfigGroup from './edit-channel/TransportConfigGroup.vue'
 import RateLimitGroup from './edit-channel/RateLimitGroup.vue'
-import { useEditChannelModal, type EditChannelModalEmits, type EditChannelModalProps } from '../composables/useEditChannelModal'
+import {
+  useEditChannelModal,
+  type EditChannelModalEmits,
+  type EditChannelModalProps
+} from '../composables/useEditChannelModal'
 
 const props = withDefaults(defineProps<EditChannelModalProps>(), {
-  channelType: 'messages',
+  channelType: 'messages'
 })
 
 const emit = defineEmits<EditChannelModalEmits>()
@@ -555,11 +574,13 @@ const {
   handleDiagnoseCompat,
   scrollToSection,
   setSectionRef,
-  t,
+  t
 } = useEditChannelModal(props, emit)
 
 const bindingMode = ref<'bind' | 'copy'>('bind')
-const canBindSite = computed(() => isEditing.value && !!props.bindingChannel && !['images', 'vectors'].includes(props.channelType))
+const canBindSite = computed(
+  () => isEditing.value && !!props.bindingChannel && !['images', 'vectors'].includes(props.channelType)
+)
 const openSiteBinding = (mode: 'bind' | 'copy', apiKey: string) => {
   if (!canBindSite.value) return
   bindingMode.value = mode

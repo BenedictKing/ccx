@@ -58,22 +58,11 @@
       <v-divider />
 
       <v-card-actions class="pa-4">
-        <v-btn
-          variant="outlined"
-          :loading="getIsCheckingVersion()"
-          @click="handleCheck"
-        >
+        <v-btn variant="outlined" :loading="getIsCheckingVersion()" @click="handleCheck">
           {{ t('update.checkBtn') }}
         </v-btn>
         <v-spacer />
-        <v-btn
-          v-if="releaseUrl"
-          color="primary"
-          variant="elevated"
-          :href="releaseUrl"
-          target="_blank"
-          rel="noopener"
-        >
+        <v-btn v-if="releaseUrl" color="primary" variant="elevated" :href="releaseUrl" target="_blank" rel="noopener">
           {{ t('update.downloadBtn') }}
         </v-btn>
       </v-card-actions>

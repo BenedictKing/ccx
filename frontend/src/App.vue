@@ -47,7 +47,9 @@
 
           <v-alert type="info" variant="tonal" density="compact" class="mb-0" :icon="false">
             <div class="text-body-2">
-              <p class="mb-2"><strong>🔒 {{ t('app.auth.securityTitle') }}</strong></p>
+              <p class="mb-2">
+                <strong>🔒 {{ t('app.auth.securityTitle') }}</strong>
+              </p>
               <ul class="ml-4 mb-0">
                 <li>{{ t('app.auth.securityItem1') }}</li>
                 <li>{{ t('app.auth.securityItem2') }}</li>
@@ -98,11 +100,19 @@
 
         <!-- 桌面端：平铺链接 -->
         <div v-else class="text-h6 font-weight-bold d-flex align-center">
-          <router-link to="/channels/messages" class="api-type-text" :class="{ active: route.path === '/channels/messages' }">
+          <router-link
+            to="/channels/messages"
+            class="api-type-text"
+            :class="{ active: route.path === '/channels/messages' }"
+          >
             {{ t('app.tabs.messages') }}
           </router-link>
           <span class="api-type-text separator">/</span>
-          <router-link to="/channels/responses" class="api-type-text" :class="{ active: route.path === '/channels/responses' }">
+          <router-link
+            to="/channels/responses"
+            class="api-type-text"
+            :class="{ active: route.path === '/channels/responses' }"
+          >
             {{ t('app.tabs.responses') }}
           </router-link>
           <span class="api-type-text separator">/</span>
@@ -110,56 +120,63 @@
             {{ t('app.tabs.chat') }}
           </router-link>
           <span class="api-type-text separator">/</span>
-          <router-link to="/channels/images" class="api-type-text" :class="{ active: route.path === '/channels/images' }">
+          <router-link
+            to="/channels/images"
+            class="api-type-text"
+            :class="{ active: route.path === '/channels/images' }"
+          >
             {{ t('app.tabs.images') }}
           </router-link>
           <span class="api-type-text separator">/</span>
-          <router-link to="/channels/vectors" class="api-type-text" :class="{ active: route.path === '/channels/vectors' }">
+          <router-link
+            to="/channels/vectors"
+            class="api-type-text"
+            :class="{ active: route.path === '/channels/vectors' }"
+          >
             {{ t('app.tabs.vectors') }}
           </router-link>
           <span class="api-type-text separator">/</span>
-          <router-link to="/channels/gemini" class="api-type-text" :class="{ active: route.path === '/channels/gemini' }">
+          <router-link
+            to="/channels/gemini"
+            class="api-type-text"
+            :class="{ active: route.path === '/channels/gemini' }"
+          >
             {{ t('app.tabs.gemini') }}
           </router-link>
           <span class="api-type-text separator">/</span>
-          <router-link to="/site-onboarding" class="api-type-text" :class="{ active: route.path === '/site-onboarding' }">
+          <router-link
+            to="/site-onboarding"
+            class="api-type-text"
+            :class="{ active: route.path === '/site-onboarding' }"
+          >
             {{ t('app.tabs.siteOnboarding') }}
           </router-link>
           <span class="brand-text d-none d-md-inline">API Proxy - CCX</span>
         </div>
       </div>
 
-      <v-spacer/>
+      <v-spacer />
 
       <!-- 版本信息（< 500px 隐藏，避免在窄屏挤压右侧按钮） -->
       <div
         v-if="!isDesktopWebUI && $vuetify.display.width >= 500 && systemStore.versionInfo.currentVersion"
         class="version-badge"
         :class="{
-          'version-clickable': systemStore.versionInfo.status === 'update-available' || systemStore.versionInfo.status === 'latest',
+          'version-clickable':
+            systemStore.versionInfo.status === 'update-available' || systemStore.versionInfo.status === 'latest',
           'version-checking': systemStore.versionInfo.status === 'checking',
           'version-latest': systemStore.versionInfo.status === 'latest',
           'version-update': systemStore.versionInfo.status === 'update-available'
         }"
         @click="handleVersionClick"
       >
-        <v-icon
-          v-if="systemStore.versionInfo.status === 'checking'"
-          size="14"
-          class="mr-1"
-        >mdi-clock-outline</v-icon>
-        <v-icon
-          v-else-if="systemStore.versionInfo.status === 'latest'"
-          size="14"
-          class="mr-1"
-          color="success"
-        >mdi-check-circle</v-icon>
-        <v-icon
-          v-else-if="systemStore.versionInfo.status === 'update-available'"
-          size="14"
-          class="mr-1"
-          color="warning"
-        >mdi-alert</v-icon>
+        <v-icon v-if="systemStore.versionInfo.status === 'checking'" size="14" class="mr-1">mdi-clock-outline</v-icon>
+        <v-icon v-else-if="systemStore.versionInfo.status === 'latest'" size="14" class="mr-1" color="success"
+          >mdi-check-circle</v-icon
+        >
+        <v-icon v-else-if="systemStore.versionInfo.status === 'update-available'" size="14" class="mr-1" color="warning"
+          >mdi-alert</v-icon
+        >
         <span class="version-text">{{ systemStore.versionInfo.currentVersion }}</span>
         <template v-if="systemStore.versionInfo.status === 'update-available' && systemStore.versionInfo.latestVersion">
           <span class="version-arrow mx-1">→</span>
@@ -170,13 +187,7 @@
       <!-- 语言切换 -->
       <v-menu location="bottom end">
         <template #activator="{ props: menuProps }">
-          <v-btn
-            v-bind="menuProps"
-            icon
-            variant="text"
-            size="small"
-            class="header-btn language-switch-btn"
-          >
+          <v-btn v-bind="menuProps" icon variant="text" size="small" class="header-btn language-switch-btn">
             <span class="language-switch-label">{{ currentLanguageShortLabel }}</span>
           </v-btn>
         </template>
@@ -206,14 +217,7 @@
       </v-btn>
 
       <!-- 新用户指引 -->
-      <v-btn
-        icon
-        variant="text"
-        size="small"
-        class="header-btn"
-        :title="t('guide.helpButton')"
-        @click="openGuide"
-      >
+      <v-btn icon variant="text" size="small" class="header-btn" :title="t('guide.helpButton')" @click="openGuide">
         <v-icon size="20">mdi-help-circle</v-icon>
       </v-btn>
 
@@ -245,7 +249,7 @@
         <v-card v-if="isAuthenticated && isChannelRoute" class="mb-6 global-stats-panel">
           <div
             class="global-stats-header d-flex align-center justify-space-between px-4 py-2"
-            style="cursor: pointer;"
+            style="cursor: pointer"
             @click="preferencesStore.toggleGlobalStats()"
           >
             <div class="d-flex align-center">
@@ -262,7 +266,9 @@
               <GlobalStatsPanel
                 :key="channelStore.activeTab"
                 :api-type="channelStore.activeTab"
-                :history-selection="requestHistorySelection?.apiType === channelStore.activeTab ? requestHistorySelection : undefined"
+                :history-selection="
+                  requestHistorySelection?.apiType === channelStore.activeTab ? requestHistorySelection : undefined
+                "
                 @history-closed="requestHistorySelection = undefined"
               />
             </div>
@@ -292,7 +298,8 @@
               </div>
               <div class="stat-card-content">
                 <div class="stat-card-value">
-                  {{ channelStore.activeChannelCount }}<span class="stat-card-total">/{{ channelStore.failoverChannelCount }}</span>
+                  {{ channelStore.activeChannelCount
+                  }}<span class="stat-card-total">/{{ channelStore.failoverChannelCount }}</span>
                 </div>
                 <div class="stat-card-label">{{ t('app.stats.activeChannels') }}</div>
                 <div class="stat-card-desc">{{ t('app.stats.activeChannelsDesc') }}</div>
@@ -302,9 +309,14 @@
           </v-col>
 
           <v-col cols="6" sm="4">
-            <div class="stat-card" :class="systemStore.systemStatus === 'running' ? 'stat-card-emerald' : 'stat-card-error'">
+            <div
+              class="stat-card"
+              :class="systemStore.systemStatus === 'running' ? 'stat-card-emerald' : 'stat-card-error'"
+            >
               <div class="stat-card-icon" :class="{ 'pulse-animation': systemStore.systemStatus === 'running' }">
-                <v-icon size="28">{{ systemStore.systemStatus === 'running' ? 'mdi-heart-pulse' : 'mdi-alert-circle' }}</v-icon>
+                <v-icon size="28">{{
+                  systemStore.systemStatus === 'running' ? 'mdi-heart-pulse' : 'mdi-alert-circle'
+                }}</v-icon>
               </div>
               <div class="stat-card-content">
                 <div class="stat-card-value">{{ systemStatusText }}</div>
@@ -356,17 +368,31 @@
                   size="large"
                   :loading="systemStore.fuzzyModeLoading"
                   :disabled="systemStore.fuzzyModeLoadError"
-                  :color="systemStore.fuzzyModeLoadError ? 'error' : (preferencesStore.fuzzyModeEnabled ? 'warning' : 'default')"
+                  :color="
+                    systemStore.fuzzyModeLoadError ? 'error' : preferencesStore.fuzzyModeEnabled ? 'warning' : 'default'
+                  "
                   class="action-btn"
                   @click="toggleFuzzyMode"
                 >
                   <v-icon start size="20">
-                    {{ systemStore.fuzzyModeLoadError ? 'mdi-alert-circle-outline' : (preferencesStore.fuzzyModeEnabled ? 'mdi-shield-refresh' : 'mdi-shield-off-outline') }}
+                    {{
+                      systemStore.fuzzyModeLoadError
+                        ? 'mdi-alert-circle-outline'
+                        : preferencesStore.fuzzyModeEnabled
+                          ? 'mdi-shield-refresh'
+                          : 'mdi-shield-off-outline'
+                    }}
                   </v-icon>
                   Fuzzy
                 </v-btn>
               </template>
-              <span>{{ systemStore.fuzzyModeLoadError ? t('tooltip.loadFailedRefresh') : (preferencesStore.fuzzyModeEnabled ? t('tooltip.fuzzyEnabled') : t('tooltip.fuzzyDisabled')) }}</span>
+              <span>{{
+                systemStore.fuzzyModeLoadError
+                  ? t('tooltip.loadFailedRefresh')
+                  : preferencesStore.fuzzyModeEnabled
+                    ? t('tooltip.fuzzyEnabled')
+                    : t('tooltip.fuzzyDisabled')
+              }}</span>
             </v-tooltip>
 
             <!-- 熔断器配置按钮 -->
@@ -386,7 +412,6 @@
               </template>
               <span>{{ t('tooltip.circuitBreakerSettings') }}</span>
             </v-tooltip>
-
           </div>
         </div>
         <router-view
@@ -475,9 +500,7 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('windowSize', $event)"
               />
-              <div class="cb-slider-range">
-                <span>3</span><span>100</span>
-              </div>
+              <div class="cb-slider-range"><span>3</span><span>100</span></div>
             </div>
 
             <!-- 失败率阈值 -->
@@ -495,9 +518,7 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('failureThreshold', $event)"
               />
-              <div class="cb-slider-range">
-                <span>0.01</span><span>1.00</span>
-              </div>
+              <div class="cb-slider-range"><span>0.01</span><span>1.00</span></div>
             </div>
 
             <!-- 连续失败阈值 -->
@@ -515,9 +536,7 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('consecutiveFailuresThreshold', $event)"
               />
-              <div class="cb-slider-range">
-                <span>1</span><span>100</span>
-              </div>
+              <div class="cb-slider-range"><span>1</span><span>100</span></div>
             </div>
           </div>
 
@@ -526,7 +545,7 @@
             <div class="cb-control">
               <div class="cb-control-header">
                 <span class="cb-slider-label">{{ t('dialog.circuitBreaker.requestTimeout') }}</span>
-                <span class="cb-slider-value">{{ (cbForm.requestTimeoutMs / 1000) + 's' }}</span>
+                <span class="cb-slider-value">{{ cbForm.requestTimeoutMs / 1000 + 's' }}</span>
               </div>
               <input
                 type="range"
@@ -537,15 +556,13 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('requestTimeoutMs', $event)"
               />
-              <div class="cb-slider-range">
-                <span>1s</span><span>300s</span>
-              </div>
+              <div class="cb-slider-range"><span>1s</span><span>300s</span></div>
             </div>
 
             <div class="cb-control">
               <div class="cb-control-header">
                 <span class="cb-slider-label">{{ t('dialog.circuitBreaker.responseHeaderTimeout') }}</span>
-                <span class="cb-slider-value">{{ (cbForm.responseHeaderTimeoutMs / 1000) + 's' }}</span>
+                <span class="cb-slider-value">{{ cbForm.responseHeaderTimeoutMs / 1000 + 's' }}</span>
               </div>
               <input
                 type="range"
@@ -556,9 +573,7 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('responseHeaderTimeoutMs', $event)"
               />
-              <div class="cb-slider-range">
-                <span>1s</span><span>300s</span>
-              </div>
+              <div class="cb-slider-range"><span>1s</span><span>300s</span></div>
             </div>
           </div>
 
@@ -568,7 +583,7 @@
             <div class="cb-control">
               <div class="cb-control-header">
                 <span class="cb-slider-label">{{ t('dialog.circuitBreaker.streamFirstContentTimeout') }}</span>
-                <span class="cb-slider-value">{{ (cbForm.streamFirstContentTimeoutMs / 1000) + 's' }}</span>
+                <span class="cb-slider-value">{{ cbForm.streamFirstContentTimeoutMs / 1000 + 's' }}</span>
               </div>
               <input
                 type="range"
@@ -579,16 +594,14 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('streamFirstContentTimeoutMs', $event)"
               />
-              <div class="cb-slider-range">
-                <span>5s</span><span>300s</span>
-              </div>
+              <div class="cb-slider-range"><span>5s</span><span>300s</span></div>
             </div>
 
             <!-- 首字后断流超时 -->
             <div class="cb-control">
               <div class="cb-control-header">
                 <span class="cb-slider-label">{{ t('dialog.circuitBreaker.streamInactivityTimeout') }}</span>
-                <span class="cb-slider-value">{{ (cbForm.streamInactivityTimeoutMs / 1000) + 's' }}</span>
+                <span class="cb-slider-value">{{ cbForm.streamInactivityTimeoutMs / 1000 + 's' }}</span>
               </div>
               <input
                 type="range"
@@ -599,16 +612,14 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('streamInactivityTimeoutMs', $event)"
               />
-              <div class="cb-slider-range">
-                <span>1s</span><span>180s</span>
-              </div>
+              <div class="cb-slider-range"><span>1s</span><span>180s</span></div>
             </div>
 
             <!-- 工具调用空闲超时 -->
             <div class="cb-control">
               <div class="cb-control-header">
                 <span class="cb-slider-label">{{ t('dialog.circuitBreaker.streamToolCallIdleTimeout') }}</span>
-                <span class="cb-slider-value">{{ (cbForm.streamToolCallIdleTimeoutMs / 1000) + 's' }}</span>
+                <span class="cb-slider-value">{{ cbForm.streamToolCallIdleTimeoutMs / 1000 + 's' }}</span>
               </div>
               <input
                 type="range"
@@ -619,9 +630,7 @@
                 class="cb-slider w-100"
                 @input="onSliderChange('streamToolCallIdleTimeoutMs', $event)"
               />
-              <div class="cb-slider-range">
-                <span>30s</span><span>300s</span>
-              </div>
+              <div class="cb-slider-range"><span>30s</span><span>300s</span></div>
             </div>
           </div>
 
@@ -640,7 +649,6 @@
               {{ t(preset.labelKey) }}
             </v-btn>
           </div>
-
         </v-card-text>
         <v-divider />
         <v-card-actions class="cb-dialog-actions">
@@ -649,7 +657,13 @@
             {{ t('app.actions.cancel') }}
             <span class="shortcut-hint ml-2 text-xs opacity-50">Esc</span>
           </v-btn>
-          <v-btn color="primary" variant="elevated" class="cb-dialog-btn cb-dialog-btn-primary" :loading="cbSaving" @click="saveCircuitBreaker">
+          <v-btn
+            color="primary"
+            variant="elevated"
+            class="cb-dialog-btn cb-dialog-btn-primary"
+            :loading="cbSaving"
+            @click="saveCircuitBreaker"
+          >
             {{ t('app.actions.confirm') }}
             <span class="shortcut-hint ml-2 text-xs opacity-50">{{ isMac ? '⌘Enter' : 'Ctrl+Enter' }}</span>
           </v-btn>
@@ -676,9 +690,13 @@
           />
         </v-card-text>
         <v-card-actions>
-          <v-spacer/>
-          <v-btn variant="outlined" @click="dialogStore.closeAddKeyModal()">{{ t('app.actions.cancel') }} <span class="shortcut-hint ml-2 text-xs opacity-50">Esc</span></v-btn>
-          <v-btn :disabled="!dialogStore.newApiKey.trim()" color="primary" variant="elevated" @click="addApiKey">{{ t('app.actions.add') }} <span class="shortcut-hint ml-2 text-xs opacity-50">Enter</span></v-btn>
+          <v-spacer />
+          <v-btn variant="outlined" @click="dialogStore.closeAddKeyModal()"
+            >{{ t('app.actions.cancel') }} <span class="shortcut-hint ml-2 text-xs opacity-50">Esc</span></v-btn
+          >
+          <v-btn :disabled="!dialogStore.newApiKey.trim()" color="primary" variant="elevated" @click="addApiKey"
+            >{{ t('app.actions.add') }} <span class="shortcut-hint ml-2 text-xs opacity-50">Enter</span></v-btn
+          >
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -693,7 +711,7 @@
         </v-card-title>
         <v-card-text class="text-body-1 pt-2">{{ dialogStore.confirmDialogMessage }}</v-card-text>
         <v-card-actions>
-          <v-spacer/>
+          <v-spacer />
           <v-btn variant="text" @click="dialogStore.resolveConfirm(false)">
             {{ dialogStore.confirmDialogCancelText || t('app.actions.cancel') }}
             <span class="shortcut-hint ml-2 text-xs opacity-50">Esc</span>
@@ -810,7 +828,7 @@ const {
   showAuthDialog,
   handleAuthSubmit,
   handleLogout,
-  handleVersionClick,
+  handleVersionClick
 } = useAppController()
 
 const isChannelRoute = computed(() => route.path.startsWith('/channels/'))

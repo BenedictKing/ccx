@@ -11,7 +11,13 @@
               <div class="text-caption text-medium-emphasis">{{ t('addChannel.skipTlsHint') }}</div>
             </div>
           </div>
-          <v-switch :model-value="form.insecureSkipVerify" inset color="warning" hide-details @update:model-value="updateField('insecureSkipVerify', $event)" />
+          <v-switch
+            :model-value="form.insecureSkipVerify"
+            inset
+            color="warning"
+            hide-details
+            @update:model-value="updateField('insecureSkipVerify', $event)"
+          />
         </div>
       </v-col>
 
@@ -25,7 +31,13 @@
               <div class="text-caption text-medium-emphasis">{{ t('addChannel.lowQualityHint') }}</div>
             </div>
           </div>
-          <v-switch :model-value="form.lowQuality" inset color="info" hide-details @update:model-value="updateField('lowQuality', $event)" />
+          <v-switch
+            :model-value="form.lowQuality"
+            inset
+            color="info"
+            hide-details
+            @update:model-value="updateField('lowQuality', $event)"
+          />
         </div>
       </v-col>
 
@@ -79,7 +91,6 @@
           @diagnose="$emit('diagnose')"
         />
       </v-col>
-
     </v-row>
   </div>
 </template>
@@ -133,7 +144,7 @@ defineProps<Props>()
 const emit = defineEmits<{
   'update:form': [Partial<FormData>]
   'menu-update': [boolean]
-  'diagnose': []
+  diagnose: []
 }>()
 
 const { t } = useI18n()
@@ -141,7 +152,7 @@ const { t } = useI18n()
 const authHeaderOptions = [
   { title: t('channelEditor.advanced.authHeader.auto'), value: 'auto' },
   { title: 'Authorization: Bearer', value: 'bearer' },
-  { title: 'x-api-key', value: 'x-api-key' },
+  { title: 'x-api-key', value: 'x-api-key' }
 ]
 
 const updateField = (field: keyof FormData, value: unknown) => {

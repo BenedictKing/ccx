@@ -17,6 +17,6 @@ export function useDialogMenuWorkaround() {
   return {
     isAnySelectMenuOpen,
     suppressDialogEscapeUntil,
-    onMenuUpdate,
+    onMenuUpdate
   }
 }

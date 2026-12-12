@@ -9,49 +9,117 @@ import { api, type ChannelLogEntry } from '../services/api'
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 const tickCallbacks = vi.hoisted(() => [] as Array<() => void>)
 vi.mock('../composables/useGlobalTick', () => ({
-  useGlobalTick: () => ({ onTick: (callback: () => void) => { tickCallbacks.push(callback) } }),
+  useGlobalTick: () => ({
+    onTick: (callback: () => void) => {
+      tickCallbacks.push(callback)
+    }
+  })
 }))
 vi.mock('../services/api', () => ({ api: { getChannelLogs: vi.fn() } }))
 
-const box = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) })
-const chip = defineComponent({ setup: (_, { slots }) => () => h('span', slots.default?.()) })
+const box = defineComponent({
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('div', slots.default?.())
+})
+const chip = defineComponent({
+  setup:
+    (_, { slots }) =>
+    () =>
+      h('span', slots.default?.())
+})
 const button = defineComponent({
   emits: ['click'],
-  setup: (_, { slots, emit }) => () => h('button', { onClick: (event: MouseEvent) => {
-    event.stopPropagation()
-    emit('click', event)
-  } }, slots.default?.()),
+  setup:
+    (_, { slots, emit }) =>
+    () =>
+      h(
+        'button',
+        {
+          onClick: (event: MouseEvent) => {
+            event.stopPropagation()
+            emit('click', event)
+          }
+        },
+        slots.default?.()
+      )
 })
 const tooltip = defineComponent({
   inheritAttrs: false,
-  setup: (_, { slots }) => () => slots.activator?.({ props: {} }),
+  setup:
+    (_, { slots }) =>
+    () =>
+      slots.activator?.({ props: {} })
 })
 
 const logs: ChannelLogEntry[] = [
   {
-    requestId: 'req-success', timestamp: '2026-11-19T10:00:02Z', startTime: '2026-11-19T10:00:00Z',
-    connectedAt: '2026-11-19T10:00:00.150Z', firstByteAt: '2026-11-19T10:00:01Z', completedAt: '2026-11-19T10:00:02Z',
-    model: 'claude-sonnet-4-5', interfaceType: 'messages', statusCode: 200, durationMs: 2000,
-    inputTokens: 1200, outputTokens: 300, contextTokens: 1800, cacheReadTokens: 500, cacheCreationTokens: 100,
-    tokensPerSecond: 42.5, isStream: true, costUSD: 0.031768, success: true, keyMask: 'sk-...masked', baseUrl: 'https://upstream.test',
-    errorInfo: '', isRetry: false, status: 'completed', selectionReason: 'priority', selectionTraceSummary: 'highest priority',
+    requestId: 'req-success',
+    timestamp: '2026-11-19T10:00:02Z',
+    startTime: '2026-11-19T10:00:00Z',
+    connectedAt: '2026-11-19T10:00:00.150Z',
+    firstByteAt: '2026-11-19T10:00:01Z',
+    completedAt: '2026-11-19T10:00:02Z',
+    model: 'claude-sonnet-4-5',
+    interfaceType: 'messages',
+    statusCode: 200,
+    durationMs: 2000,
+    inputTokens: 1200,
+    outputTokens: 300,
+    contextTokens: 1800,
+    cacheReadTokens: 500,
+    cacheCreationTokens: 100,
+    tokensPerSecond: 42.5,
+    isStream: true,
+    costUSD: 0.031768,
+    success: true,
+    keyMask: 'sk-...masked',
+    baseUrl: 'https://upstream.test',
+    errorInfo: '',
+    isRetry: false,
+    status: 'completed',
+    selectionReason: 'priority',
+    selectionTraceSummary: 'highest priority'
   },
   {
-    requestId: 'req-failed', timestamp: '2026-11-19T10:01:00Z', startTime: '2026-11-19T10:01:00Z',
-    model: 'claude-opus-4-1', interfaceType: 'messages', statusCode: 529, durationMs: 800,
-    success: false, keyMask: 'sk-...masked', baseUrl: 'https://upstream.test', errorInfo: 'upstream overloaded',
-    isRetry: true, status: 'failed', originalReasoningEffort: 'medium', actualReasoningEffort: 'high',
-  },
+    requestId: 'req-failed',
+    timestamp: '2026-11-19T10:01:00Z',
+    startTime: '2026-11-19T10:01:00Z',
+    model: 'claude-opus-4-1',
+    interfaceType: 'messages',
+    statusCode: 529,
+    durationMs: 800,
+    success: false,
+    keyMask: 'sk-...masked',
+    baseUrl: 'https://upstream.test',
+    errorInfo: 'upstream overloaded',
+    isRetry: true,
+    status: 'failed',
+    originalReasoningEffort: 'medium',
+    actualReasoningEffort: 'high'
+  }
 ]
 
 function renderDialog() {
   return mount(ChannelLogsDialog, {
     props: { modelValue: false, channelIndex: 1, channelName: 'test', channelType: 'messages' },
-    global: { stubs: {
-      VDialog: box, VCard: box, VCardTitle: box, VCardText: box, VDivider: box,
-      VSpacer: true, VChip: chip, VIcon: chip, VBtn: button,
-      VTooltip: tooltip, VExpandTransition: box, VProgressCircular: true,
-    } },
+    global: {
+      stubs: {
+        VDialog: box,
+        VCard: box,
+        VCardTitle: box,
+        VCardText: box,
+        VDivider: box,
+        VSpacer: true,
+        VChip: chip,
+        VIcon: chip,
+        VBtn: button,
+        VTooltip: tooltip,
+        VExpandTransition: box,
+        VProgressCircular: true
+      }
+    }
   })
 }
 
@@ -93,7 +161,8 @@ describe('渠道日志列表', () => {
   it('reasoning effort 超长时按码点截断，不切断 emoji', async () => {
     const effort = `${'a'.repeat(20)}😀${'b'.repeat(10)}`
     vi.mocked(api.getChannelLogs).mockResolvedValue({
-      channelIndex: 1, logs: [{ ...logs[0]!, originalReasoningEffort: effort, actualReasoningEffort: effort }],
+      channelIndex: 1,
+      logs: [{ ...logs[0]!, originalReasoningEffort: effort, actualReasoningEffort: effort }]
     })
     const wrapper = await openDialog()
     try {
@@ -150,7 +219,10 @@ describe('渠道日志列表', () => {
   })
 
   it('支持键盘展开与非流式标识', async () => {
-    vi.mocked(api.getChannelLogs).mockResolvedValue({ channelIndex: 1, logs: [{ ...logs[0]!, isStream: false, costUSD: 2.5 }] })
+    vi.mocked(api.getChannelLogs).mockResolvedValue({
+      channelIndex: 1,
+      logs: [{ ...logs[0]!, isStream: false, costUSD: 2.5 }]
+    })
     const wrapper = await openDialog()
     try {
       const row = wrapper.find('.log-item')
@@ -172,13 +244,23 @@ describe('渠道日志列表', () => {
     try {
       await wrapper.find('button[aria-label="channelLogs.copyEntry"]').trigger('click')
       expect(writeText).toHaveBeenCalledOnce()
-      expect(JSON.parse(writeText.mock.calls[0]![0]!)).toMatchObject({ requestId: 'req-success', selectionTraceSummary: 'highest priority' })
+      expect(JSON.parse(writeText.mock.calls[0]![0]!)).toMatchObject({
+        requestId: 'req-success',
+        selectionTraceSummary: 'highest priority'
+      })
       expect(wrapper.emitted('retestModel')).toBeUndefined()
 
       await wrapper.find('button[aria-label="channelLogs.retestModel"]').trigger('click')
-      expect(wrapper.emitted('retestModel')).toEqual([[{
-        channelId: 1, protocol: 'messages', model: 'claude-opus-4-1', reasoningEffort: 'high',
-      }]])
+      expect(wrapper.emitted('retestModel')).toEqual([
+        [
+          {
+            channelId: 1,
+            protocol: 'messages',
+            model: 'claude-opus-4-1',
+            reasoningEffort: 'high'
+          }
+        ]
+      ])
     } finally {
       wrapper.unmount()
     }
@@ -186,8 +268,11 @@ describe('渠道日志列表', () => {
 
   it('无 usage 的 400 错误在摘要、详情及复制日志中保留上下文估算', async () => {
     const failedLog: ChannelLogEntry = {
-      ...logs[1]!, interfaceType: 'Responses', statusCode: 400, estimatedContextTokens: 120000,
-      errorInfo: 'Your input exceeds the context window of this model.',
+      ...logs[1]!,
+      interfaceType: 'Responses',
+      statusCode: 400,
+      estimatedContextTokens: 120000,
+      errorInfo: 'Your input exceeds the context window of this model.'
     }
     vi.mocked(api.getChannelLogs).mockResolvedValue({ channelIndex: 1, logs: [failedLog] })
     const writeText = vi.fn().mockResolvedValue(undefined)
@@ -211,7 +296,10 @@ describe('渠道日志列表', () => {
   })
 
   it('有 usage 时显示上游计数，旧失败日志不会显示虚构的估算', async () => {
-    vi.mocked(api.getChannelLogs).mockResolvedValue({ channelIndex: 1, logs: [{ ...logs[0]!, estimatedContextTokens: 120000 }, logs[1]!] })
+    vi.mocked(api.getChannelLogs).mockResolvedValue({
+      channelIndex: 1,
+      logs: [{ ...logs[0]!, estimatedContextTokens: 120000 }, logs[1]!]
+    })
     const wrapper = await openDialog()
     try {
       expect(wrapper.text()).not.toContain('channelLogs.estimatedContextTokens')
@@ -224,14 +312,19 @@ describe('渠道日志列表', () => {
   })
 
   it('上游给出缓存 TTL 分档时在 W 提示与详情中显示，无分档时不显示', async () => {
-    vi.mocked(api.getChannelLogs).mockResolvedValue({ channelIndex: 1, logs: [
-      { ...logs[0]!, requestId: 'req-ttl', cacheCreationTokens: 256664, cacheCreation1hTokens: 256664 },
-      { ...logs[0]!, requestId: 'req-plain' },
-    ] })
+    vi.mocked(api.getChannelLogs).mockResolvedValue({
+      channelIndex: 1,
+      logs: [
+        { ...logs[0]!, requestId: 'req-ttl', cacheCreationTokens: 256664, cacheCreation1hTokens: 256664 },
+        { ...logs[0]!, requestId: 'req-plain' }
+      ]
+    })
     const wrapper = await openDialog()
     try {
       const [ttlLog, plainLog] = wrapper.findAll('.log-item')
-      expect(ttlLog!.find('.log-cache__item--write').attributes('title')).toBe('channelLogs.cacheWriteDetail（channelLogs.cacheWriteTtlSplit）')
+      expect(ttlLog!.find('.log-cache__item--write').attributes('title')).toBe(
+        'channelLogs.cacheWriteDetail（channelLogs.cacheWriteTtlSplit）'
+      )
       expect(plainLog!.find('.log-cache__item--write').attributes('title')).toBe('channelLogs.cacheWriteDetail')
 
       await ttlLog!.trigger('click')

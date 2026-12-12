@@ -406,8 +406,8 @@
   align-items: center;
   justify-content: center;
   background: transparent !important; /* 完全透明，完美悬浮 */
-  border: none !important;            /* 无框设计 */
-  box-shadow: none !important;         /* 无暗投影，完全通透 */
+  border: none !important; /* 无框设计 */
+  box-shadow: none !important; /* 无暗投影，完全通透 */
   margin-right: 8px;
 }
 

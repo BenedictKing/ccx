@@ -42,7 +42,12 @@
     {{ t('channels.load.refreshFailed') }}
   </v-alert>
 
-  <v-card v-if="!isSubagentTab && channelStore.currentLoadState === 'empty'" elevation="2" class="text-center pa-12" rounded="lg">
+  <v-card
+    v-if="!isSubagentTab && channelStore.currentLoadState === 'empty'"
+    elevation="2"
+    class="text-center pa-12"
+    rounded="lg"
+  >
     <v-avatar size="120" color="primary" class="mb-6">
       <v-icon size="60" color="white">mdi-rocket-launch</v-icon>
     </v-avatar>
@@ -84,8 +89,12 @@ const changeMode = (value: RoutingMode) => {
 const channelStore = useChannelStore()
 const dialogStore = useDialogStore()
 const { t } = useI18n()
-const showRefreshFailure = computed(() => !isSubagentTab.value &&
-  ['ready', 'empty'].includes(channelStore.currentLoadState) && !channelStore.lastRefreshSuccess)
+const showRefreshFailure = computed(
+  () =>
+    !isSubagentTab.value &&
+    ['ready', 'empty'].includes(channelStore.currentLoadState) &&
+    !channelStore.lastRefreshSuccess
+)
 const retryChannels = async () => {
   try {
     await channelStore.refreshChannels()

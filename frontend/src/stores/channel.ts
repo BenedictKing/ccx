@@ -4,11 +4,23 @@ import { ref, computed, unref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useAuthStore } from '@/stores/auth'
-import { api, channelKindFromRoute, type ChannelKind, type Channel, type ChannelsResponse, type ChannelDashboardResponse } from '@/services/api'
+import {
+  api,
+  channelKindFromRoute,
+  type ChannelKind,
+  type Channel,
+  type ChannelsResponse,
+  type ChannelDashboardResponse
+} from '@/services/api'
 import { normalizeLocale } from '@/i18n/core'
 import { translate } from '@/i18n'
 import { registerGlobalTick } from '@/composables/useGlobalTick'
-import { captureChannelPingTargets, mergeChannelsWithLocalData, resolveChannelPingTarget, uniqueChannelsByIdentity } from '../../../shared/channel-merge'
+import {
+  captureChannelPingTargets,
+  mergeChannelsWithLocalData,
+  resolveChannelPingTarget,
+  uniqueChannelsByIdentity
+} from '../../../shared/channel-merge'
 
 /**
  * 渠道数据管理 Store
@@ -36,10 +48,14 @@ export const useChannelStore = defineStore('channel', () => {
   const loadErrors = ref<Partial<Record<ChannelKind, string>>>({})
   const isPingingAll = ref(false)
 
-  watch(() => router.currentRoute.value.params.type, () => {
-    channelPageVersion.value++
-    isPingingAll.value = false
-  }, { flush: 'sync' })
+  watch(
+    () => router.currentRoute.value.params.type,
+    () => {
+      channelPageVersion.value++
+      isPingingAll.value = false
+    },
+    { flush: 'sync' }
+  )
 
   // 最后一次刷新状态（用于 systemStatus 更新）
   const lastRefreshSuccess = ref(true)
@@ -63,11 +79,13 @@ export const useChannelStore = defineStore('channel', () => {
     if (currentDashboard.value) return currentDashboard.value.channels.length ? 'ready' : 'empty'
     return pendingLoads.value[activeTab.value] ?? 'loading'
   })
-  const currentLoadError = computed(() => currentDashboard.value ? '' : loadErrors.value[activeTab.value] ?? '')
+  const currentLoadError = computed(() => (currentDashboard.value ? '' : (loadErrors.value[activeTab.value] ?? '')))
   const currentDashboardMetrics = computed(() => currentDashboard.value?.metrics ?? [])
   const currentDashboardStats = computed(() => currentDashboard.value?.stats)
   const currentDashboardRecentActivity = computed(() => currentDashboard.value?.recentActivity)
-  const currentDashboardSubagentRecentActivity = computed(() => currentDashboard.value?.subagentRecentActivity ?? undefined)
+  const currentDashboardSubagentRecentActivity = computed(
+    () => currentDashboard.value?.subagentRecentActivity ?? undefined
+  )
 
   // 活跃渠道数（仅 active 状态）
   const activeChannelCount = computed(() => {
@@ -168,7 +186,8 @@ export const useChannelStore = defineStore('channel', () => {
         const matches = enabled.filter(ch => ch.name === channel.name)
         if (matches.length === 1) {
           const [created] = matches
-          const others = enabled.filter(ch => ch.index !== created.index)
+          const others = enabled
+            .filter(ch => ch.index !== created.index)
             .sort((a, b) => (a.priority ?? a.index) - (b.priority ?? b.index))
             .map(ch => ch.index)
           const order = placeAtBottom ? [...others, created.index] : [created.index, ...others]
@@ -258,11 +277,14 @@ export const useChannelStore = defineStore('channel', () => {
     autoRefreshRunning = true
 
     // 退订旧订阅（如果 `stopAutoRefresh` 未被调用过）
-    if (autoRefreshUnsubscribe) { autoRefreshUnsubscribe(); autoRefreshUnsubscribe = null }
+    if (autoRefreshUnsubscribe) {
+      autoRefreshUnsubscribe()
+      autoRefreshUnsubscribe = null
+    }
 
     autoRefreshUnsubscribe = registerGlobalTick(AUTO_REFRESH_INTERVAL, () => {
       if (!autoRefreshRunning) return
-      void refreshChannels().catch((error) => {
+      void refreshChannels().catch(error => {
         console.warn(t('store.channel.autoRefreshFailed'), error)
       })
     })
@@ -324,6 +346,6 @@ export const useChannelStore = defineStore('channel', () => {
     pingAllChannels,
     startAutoRefresh,
     stopAutoRefresh,
-    clearChannels,
+    clearChannels
   }
 })

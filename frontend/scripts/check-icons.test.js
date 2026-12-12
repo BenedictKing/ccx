@@ -29,10 +29,25 @@ describe('SVG 图标静态检查', () => {
 const iconMap = {
   'account-multiple-outline': mdiAccountMultipleOutline,
 }`,
-      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>',
+      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>'
     )
 
     expect(checkIcons(root).issues).toEqual([])
+  })
+
+  it('接受无连字符键不带引号的映射', () => {
+    const root = createFixture(
+      `import { mdiOpenInNew, mdiWeb } from '@mdi/js'
+const iconMap = {
+  web: mdiWeb,
+  'open-in-new': mdiOpenInNew,
+}`,
+      '<template><v-icon>mdi-web</v-icon><v-icon>mdi-open-in-new</v-icon></template>'
+    )
+
+    const result = checkIcons(root)
+    expect(result.issues).toEqual([])
+    expect(result.mappingCount).toBe(2)
   })
 
   it('拒绝使用了图标但未注册 iconMap 映射的源码', () => {
@@ -41,14 +56,14 @@ const iconMap = {
 const iconMap = {
   'other-icon': mdiAccountMultipleOutline,
 }`,
-      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>',
+      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>'
     )
 
     const result = checkIcons(root)
     expect(result.issues).toHaveLength(1)
     expect(result.issues[0]).toMatchObject({
       file: 'src/components/Example.vue',
-      line: 1,
+      line: 1
     })
     expect(result.issues[0].message).toContain('iconMap 未注册 account-multiple-outline')
   })
@@ -58,7 +73,7 @@ const iconMap = {
       `const iconMap = {
   'account-multiple-outline': mdiAccountMultipleOutline,
 }`,
-      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>',
+      '<template><v-icon>mdi-account-multiple-outline</v-icon></template>'
     )
 
     const result = checkIcons(root)

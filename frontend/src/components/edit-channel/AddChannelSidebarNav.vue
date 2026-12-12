@@ -5,13 +5,10 @@
       v-for="item in sections"
       :key="item.id"
       type="button"
-      :class="[
-        'sidebar-nav-item',
-        activeSection === item.id && 'sidebar-nav-item--active',
-      ]"
+      :class="['sidebar-nav-item', activeSection === item.id && 'sidebar-nav-item--active']"
       @click="$emit('navigate', item.id)"
     >
-      <div v-if="activeSection === item.id" class="sidebar-nav-indicator" ></div>
+      <div v-if="activeSection === item.id" class="sidebar-nav-indicator"></div>
       <span class="sidebar-nav-label">{{ item.label }}</span>
     </button>
   </div>
@@ -31,7 +28,7 @@ interface Props {
 
 withDefaults(defineProps<Props>(), {
   title: '',
-  activeSection: '',
+  activeSection: ''
 })
 
 defineEmits<{

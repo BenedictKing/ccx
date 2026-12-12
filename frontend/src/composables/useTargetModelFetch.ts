@@ -80,9 +80,10 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
   }
 
   const resolveModelsApiType = () => {
-    const effectiveServiceType = options.channelType.value === 'images' || options.channelType.value === 'vectors'
-      ? 'openai'
-      : (options.form.serviceType || options.defaultServiceType())
+    const effectiveServiceType =
+      options.channelType.value === 'images' || options.channelType.value === 'vectors'
+        ? 'openai'
+        : options.form.serviceType || options.defaultServiceType()
     if (options.channelType.value === 'vectors') return 'vectors'
     if (options.channelType.value === 'images') return 'images'
     if (effectiveServiceType === 'gemini') return 'gemini'
@@ -92,9 +93,12 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
   }
 
   const fetchTargetModels = async () => {
-    const candidateKeys = options.form.apiKeys.length > 0
-      ? options.form.apiKeys
-      : (options.isEditing.value ? options.visibleDisabledKeys.value.map(dk => dk.key) : [])
+    const candidateKeys =
+      options.form.apiKeys.length > 0
+        ? options.form.apiKeys
+        : options.isEditing.value
+          ? options.visibleDisabledKeys.value.map(dk => dk.key)
+          : []
 
     if (!options.form.baseUrl || candidateKeys.length === 0) {
       fetchModelsError.value = options.t('addChannel.fillBaseUrlAndApiKey')
@@ -114,10 +118,10 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
       proxyUrl: options.form.proxyUrl || undefined,
       insecureSkipVerify: options.form.insecureSkipVerify || undefined,
       customHeaders: Object.keys(options.form.customHeaders).length > 0 ? { ...options.form.customHeaders } : undefined,
-      authHeader: options.form.authHeader && options.form.authHeader !== 'auto' ? options.form.authHeader : undefined,
+      authHeader: options.form.authHeader && options.form.authHeader !== 'auto' ? options.form.authHeader : undefined
     }
 
-    const keyPromises = uncheckedKeys.map(async (apiKey) => {
+    const keyPromises = uncheckedKeys.map(async apiKey => {
       keyModelsStatus.value.set(apiKey, { loading: true, success: false })
 
       try {
@@ -155,7 +159,7 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
           loading: false,
           success: true,
           statusCode: 200,
-          modelCount: response.data.length,
+          modelCount: response.data.length
         })
         return response.data
       } catch (error) {
@@ -172,7 +176,7 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
           loading: false,
           success: false,
           statusCode,
-          error: errorMsg,
+          error: errorMsg
         })
         return [] as { id: string }[]
       }
@@ -208,6 +212,6 @@ export function useTargetModelFetch(options: TargetModelFetchOptions) {
     fetchModelsError,
     keyModelsStatus,
     ensureTargetModelsLoaded,
-    fetchTargetModels,
+    fetchTargetModels
   }
 }

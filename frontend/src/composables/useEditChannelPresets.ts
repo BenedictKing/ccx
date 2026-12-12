@@ -37,18 +37,26 @@ type EditChannelPresetOptions = {
 
 export function useEditChannelPresets(options: EditChannelPresetOptions) {
   const showModelMappingPresets = computed(() => {
-    return options.channelType.value === 'messages'
-      && (options.form.serviceType === 'openai' || options.form.serviceType === 'responses')
+    return (
+      options.channelType.value === 'messages' &&
+      (options.form.serviceType === 'openai' || options.form.serviceType === 'responses')
+    )
   })
 
   const showMessagesOpenAIChannelPresets = computed(() => {
-    return options.channelType.value === 'messages'
-      && (options.form.serviceType === 'openai' || options.form.serviceType === 'responses')
+    return (
+      options.channelType.value === 'messages' &&
+      (options.form.serviceType === 'openai' || options.form.serviceType === 'responses')
+    )
   })
 
   const showClaudeChannelPresets = computed(() => {
-    return options.form.serviceType === 'claude'
-      && (options.channelType.value === 'messages' || options.channelType.value === 'chat' || options.channelType.value === 'responses')
+    return (
+      options.form.serviceType === 'claude' &&
+      (options.channelType.value === 'messages' ||
+        options.channelType.value === 'chat' ||
+        options.channelType.value === 'responses')
+    )
   })
 
   const claudeChannelPresets = claudeMessagesPresets
@@ -57,9 +65,8 @@ export function useEditChannelPresets(options: EditChannelPresetOptions) {
     const presetConfig = claudeChannelPresets[preset]
     if (!presetConfig) return
     // 映射源名称取决于客户端入口，上游协议只决定兼容选项。
-    const mappingConfig = options.channelType.value === 'responses'
-      ? codexResponsesPresets[preset] || presetConfig
-      : presetConfig
+    const mappingConfig =
+      options.channelType.value === 'responses' ? codexResponsesPresets[preset] || presetConfig : presetConfig
     options.form.passbackReasoningContent = presetConfig.passbackReasoningContent
     options.form.passbackThinkingBlocks = presetConfig.passbackThinkingBlocks
     options.form.stripEmptyTextBlocks = presetConfig.stripEmptyTextBlocks
@@ -84,9 +91,11 @@ export function useEditChannelPresets(options: EditChannelPresetOptions) {
   }
 
   const showCodexResponsesChannelPresets = computed(() => {
-    return options.channelType.value === 'responses'
-      && options.form.serviceType !== 'claude'
-      && options.supportsOpenAIAdvancedOptions.value
+    return (
+      options.channelType.value === 'responses' &&
+      options.form.serviceType !== 'claude' &&
+      options.supportsOpenAIAdvancedOptions.value
+    )
   })
 
   const applyCodexResponsesChannelPreset = (preset: string) => {
@@ -130,6 +139,6 @@ export function useEditChannelPresets(options: EditChannelPresetOptions) {
     applyClaudeChannelPreset,
     showCodexResponsesChannelPresets,
     applyCodexResponsesChannelPreset,
-    applyPreset,
+    applyPreset
   }
 }

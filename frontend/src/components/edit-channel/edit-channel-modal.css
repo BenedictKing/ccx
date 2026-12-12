@@ -292,7 +292,9 @@
 
 .arrow-icon {
   opacity: 0.5;
-  transition: transform 0.2s, opacity 0.2s;
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
 }
 
 .font-mono {
@@ -339,7 +341,9 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
   text-align: left;
 }
 

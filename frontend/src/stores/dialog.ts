@@ -116,7 +116,7 @@ export const useDialogStore = defineStore('dialog', () => {
     confirmDialogCancelText.value = options.cancelText || ''
     confirmDialogColor.value = options.color || 'error'
     showConfirmDialog.value = true
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       confirmResolver = resolve
     })
   }
@@ -157,6 +157,6 @@ export const useDialogStore = defineStore('dialog', () => {
     closeAddKeyModal,
     resetDialogState,
     confirm,
-    resolveConfirm,
+    resolveConfirm
   }
 })

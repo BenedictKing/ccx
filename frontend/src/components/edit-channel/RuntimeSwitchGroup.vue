@@ -14,18 +14,34 @@
           <div class="text-caption text-medium-emphasis">{{ t('channelEditor.runtime.autoBlacklist.hint') }}</div>
         </div>
       </div>
-      <v-switch :model-value="form.autoBlacklistBalance" inset color="warning" hide-details @update:model-value="updateField('autoBlacklistBalance', $event)" />
+      <v-switch
+        :model-value="form.autoBlacklistBalance"
+        inset
+        color="warning"
+        hide-details
+        @update:model-value="updateField('autoBlacklistBalance', $event)"
+      />
     </div>
 
     <div class="d-flex align-center justify-space-between mb-3">
       <div class="d-flex align-center ga-2">
         <v-icon color="warning">mdi-shield-off-outline</v-icon>
         <div>
-          <div class="section-title section-title--soft">{{ t('channelEditor.runtime.disableCircuitBreaker.label') }}</div>
-          <div class="text-caption text-medium-emphasis">{{ t('channelEditor.runtime.disableCircuitBreaker.hint') }}</div>
+          <div class="section-title section-title--soft">
+            {{ t('channelEditor.runtime.disableCircuitBreaker.label') }}
+          </div>
+          <div class="text-caption text-medium-emphasis">
+            {{ t('channelEditor.runtime.disableCircuitBreaker.hint') }}
+          </div>
         </div>
       </div>
-      <v-switch :model-value="form.circuitBreakerDisabled" inset color="warning" hide-details @update:model-value="updateField('circuitBreakerDisabled', $event)" />
+      <v-switch
+        :model-value="form.circuitBreakerDisabled"
+        inset
+        color="warning"
+        hide-details
+        @update:model-value="updateField('circuitBreakerDisabled', $event)"
+      />
     </div>
 
     <!-- 自动学习429限速 -->
@@ -33,11 +49,19 @@
       <div class="d-flex align-center ga-2">
         <v-icon color="secondary">mdi-robot</v-icon>
         <div>
-          <div class="section-title section-title--soft">{{ t('channelEditor.runtime.autoLearnRateLimits.label') }}</div>
+          <div class="section-title section-title--soft">
+            {{ t('channelEditor.runtime.autoLearnRateLimits.label') }}
+          </div>
           <div class="text-caption text-medium-emphasis">{{ t('channelEditor.runtime.autoLearnRateLimits.hint') }}</div>
         </div>
       </div>
-      <v-switch :model-value="form.rateLimitAutoFromHeaders" inset color="secondary" hide-details @update:model-value="updateField('rateLimitAutoFromHeaders', $event)" />
+      <v-switch
+        :model-value="form.rateLimitAutoFromHeaders"
+        inset
+        color="secondary"
+        hide-details
+        @update:model-value="updateField('rateLimitAutoFromHeaders', $event)"
+      />
     </div>
   </v-card>
 </template>

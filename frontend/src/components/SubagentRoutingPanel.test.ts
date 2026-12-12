@@ -45,7 +45,8 @@ const view: SubagentRoutingView = {
   ]
 }
 
-const makeChannel = (name: string) => ({ channelUid: 'a', index: 0, name, serviceType: 'responses', status: 'active' }) as unknown as Channel
+const makeChannel = (name: string) =>
+  ({ channelUid: 'a', index: 0, name, serviceType: 'responses', status: 'active' }) as unknown as Channel
 
 const wrappers: ReturnType<typeof mount>[] = []
 function mountPanel(availableChannels: Channel[] = [], dashboardRecentActivity: ChannelRecentActivity[] = []) {
@@ -118,7 +119,12 @@ describe('SubagentRoutingPanel', () => {
   it('切换参与开关立即按 UID 自动保存，并采用服务端返回的 revision', async () => {
     const wrapper = mountPanel()
     await flushPromises()
-    const firstPolicy = { channels: [{ channelUid: 'a', enabled: false }, { channelUid: 'b', enabled: true }] }
+    const firstPolicy = {
+      channels: [
+        { channelUid: 'a', enabled: false },
+        { channelUid: 'b', enabled: true }
+      ]
+    }
     vi.mocked(api.updateSubagentRouting).mockResolvedValueOnce({ ...cloneView(), revision: 'r2', policy: firstPolicy })
     await wrapper.findAll('.policy-switch')[0].setValue(false)
     await flushPromises()
@@ -131,7 +137,12 @@ describe('SubagentRoutingPanel', () => {
   })
 
   it('拖拽结束立即按新顺序自动保存', async () => {
-    const reversed = { channels: [{ channelUid: 'b', enabled: true }, { channelUid: 'a', enabled: true }] }
+    const reversed = {
+      channels: [
+        { channelUid: 'b', enabled: true },
+        { channelUid: 'a', enabled: true }
+      ]
+    }
     const saved = cloneView()
     saved.policy = reversed
     saved.channels.reverse()
@@ -153,7 +164,9 @@ describe('SubagentRoutingPanel', () => {
   })
 
   it('保存冲突时读回最新配置并提示重新调整', async () => {
-    vi.mocked(api.updateSubagentRouting).mockRejectedValue(new ApiError('conflict', 409, { code: 'SUBAGENT_ROUTING_CONFLICT' }))
+    vi.mocked(api.updateSubagentRouting).mockRejectedValue(
+      new ApiError('conflict', 409, { code: 'SUBAGENT_ROUTING_CONFLICT' })
+    )
     const latest = cloneView()
     latest.revision = 'r2'
     latest.channels[0].channelName = 'A latest'
@@ -184,7 +197,12 @@ describe('SubagentRoutingPanel', () => {
 
   it('保存期间锁定编辑，失败后回滚到服务端配置并提示错误', async () => {
     let rejectSave!: (_error: Error) => void
-    vi.mocked(api.updateSubagentRouting).mockImplementation(() => new Promise((_, reject) => { rejectSave = reject }))
+    vi.mocked(api.updateSubagentRouting).mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectSave = reject
+        })
+    )
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.findAll('.policy-switch')[0].setValue(false)
@@ -237,7 +255,12 @@ describe('SubagentRoutingPanel', () => {
 
   it('协议切换后忽略前一协议的延迟保存响应', async () => {
     let resolveSave!: (_view: SubagentRoutingView) => void
-    vi.mocked(api.updateSubagentRouting).mockImplementation(() => new Promise(resolve => { resolveSave = resolve }))
+    vi.mocked(api.updateSubagentRouting).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveSave = resolve
+        })
+    )
     const wrapper = mountPanel()
     await flushPromises()
     await wrapper.findAll('.policy-switch')[0].setValue(false)
@@ -264,7 +287,12 @@ describe('SubagentRoutingPanel', () => {
     expect(wrapper.text()).toContain('A updated')
 
     let resolveLoad!: (_view: SubagentRoutingView) => void
-    vi.mocked(api.getSubagentRouting).mockImplementation(() => new Promise(resolve => { resolveLoad = resolve }))
+    vi.mocked(api.getSubagentRouting).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolveLoad = resolve
+        })
+    )
     await wrapper.setProps({ availableChannels: [makeChannel('A renamed')] })
     const saved = cloneView()
     saved.channels[0].channelName = 'A saved'
@@ -297,12 +325,12 @@ describe('SubagentRoutingPanel', () => {
           successCount: requestCount - failureCount,
           failureCount,
           inputTokens: 0,
-          outputTokens: 0,
-        },
+          outputTokens: 0
+        }
       },
       totalSegs: 150,
       rpm: requestCount,
-      tpm: 0,
+      tpm: 0
     })
     const wrapper = mountPanel([], [makeActivity(0, 4), makeActivity(1, 2, 2)])
     await flushPromises()
@@ -318,5 +346,4 @@ describe('SubagentRoutingPanel', () => {
     expect(rows[0].get('.activity-bar').attributes('fill')).toBe('url(#ccx-act-g3)')
     expect(rows[1].findAll('.activity-bar')).toHaveLength(0)
   })
-
 })

@@ -11,7 +11,14 @@
     <!-- Duration selector -->
     <div class="chart-header d-flex align-center justify-space-between mb-3">
       <div class="d-flex align-center ga-2">
-        <v-btn-toggle v-model="selectedDuration" mandatory density="compact" variant="outlined" divided :disabled="isLoading">
+        <v-btn-toggle
+          v-model="selectedDuration"
+          mandatory
+          density="compact"
+          variant="outlined"
+          divided
+          :disabled="isLoading"
+        >
           <v-btn value="1h" size="x-small">{{ t('chart.1h') }}</v-btn>
           <v-btn value="6h" size="x-small">{{ t('chart.6h') }}</v-btn>
           <v-btn value="24h" size="x-small">{{ t('chart.24h') }}</v-btn>
@@ -37,7 +44,11 @@
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!hasData" class="d-flex flex-column justify-center align-center text-medium-emphasis" style="height: 150px">
+    <div
+      v-else-if="!hasData"
+      class="d-flex flex-column justify-center align-center text-medium-emphasis"
+      style="height: 150px"
+    >
       <v-icon size="32" color="grey-lighten-1">mdi-chart-line-variant</v-icon>
       <div class="text-caption mt-1">{{ t('chart.noRequestsInRange') }}</div>
     </div>
@@ -48,23 +59,13 @@
         <!-- Request count chart -->
         <div class="chart-item">
           <div class="text-caption text-medium-emphasis mb-1">{{ t('chart.totalRequests') }}</div>
-          <apexchart
-            type="area"
-            height="120"
-            :options="requestCountOptions"
-            :series="requestCountSeries"
-          />
+          <apexchart type="area" height="120" :options="requestCountOptions" :series="requestCountSeries" />
         </div>
 
         <!-- Availability chart -->
         <div class="chart-item">
           <div class="text-caption text-medium-emphasis mb-1">{{ t('chart.successRate') }}</div>
-          <apexchart
-            type="line"
-            height="120"
-            :options="successRateOptions"
-            :series="successRateSeries"
-          />
+          <apexchart type="line" height="120" :options="successRateOptions" :series="successRateSeries" />
         </div>
       </div>
     </div>
@@ -84,8 +85,8 @@ const apexchart = VueApexCharts
 
 const props = defineProps<{
   channelType: 'messages' | 'responses'
-  channelIndex: number  // Single-channel mode: specified channel index
-  channelName: string   // Channel name (used for the legend)
+  channelIndex: number // Single-channel mode: specified channel index
+  channelName: string // Channel name (used for the legend)
 }>()
 
 const _emit = defineEmits<{
@@ -105,9 +106,11 @@ const errorMessage = ref('')
 // Computed: check if has data
 const hasData = computed(() => {
   if (!historyData.value) return false
-  return historyData.value.dataPoints &&
+  return (
+    historyData.value.dataPoints &&
     historyData.value.dataPoints.length > 0 &&
     historyData.value.dataPoints.some(dp => dp.requestCount > 0)
+  )
 })
 
 // Computed: is dark mode
@@ -138,7 +141,9 @@ const baseChartOptions = computed<ApexOptions>(() => ({
     type: 'datetime',
     labels: {
       datetimeUTC: false,
-      format: ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value) ? 'MM-dd HH:mm' : 'HH:mm',
+      format: ['7d', '30d', '90d', '180d', '365d', 'thisyear'].includes(selectedDuration.value)
+        ? 'MM-dd HH:mm'
+        : 'HH:mm',
       style: { fontSize: '10px' }
     },
     axisBorder: { show: false },
@@ -214,27 +219,31 @@ const successRateOptions = computed<ApexOptions>(() => ({
 // Request count series data
 const requestCountSeries = computed(() => {
   if (!historyData.value || !historyData.value.dataPoints) return []
-  return [{
-    name: t('status.metrics.requests'),
-    data: historyData.value.dataPoints.map(dp => ({
-      x: new Date(dp.timestamp).getTime(),
-      y: dp.requestCount
-    }))
-  }]
+  return [
+    {
+      name: t('status.metrics.requests'),
+      data: historyData.value.dataPoints.map(dp => ({
+        x: new Date(dp.timestamp).getTime(),
+        y: dp.requestCount
+      }))
+    }
+  ]
 })
 
 // Availability series data
 const successRateSeries = computed(() => {
   if (!historyData.value || !historyData.value.dataPoints) return []
-  return [{
-    name: t('chart.successRate'),
-    data: historyData.value.dataPoints
-      .filter(dp => dp.requestCount > 0)
-      .map(dp => ({
-        x: new Date(dp.timestamp).getTime(),
-        y: dp.successRate
-      }))
-  }]
+  return [
+    {
+      name: t('chart.successRate'),
+      data: historyData.value.dataPoints
+        .filter(dp => dp.requestCount > 0)
+        .map(dp => ({
+          x: new Date(dp.timestamp).getTime(),
+          y: dp.successRate
+        }))
+    }
+  ]
 })
 
 // Fetch data for single channel
@@ -266,14 +275,20 @@ watch(selectedDuration, () => {
 })
 
 // Watch channel change
-watch(() => props.channelIndex, () => {
-  refreshData()
-})
+watch(
+  () => props.channelIndex,
+  () => {
+    refreshData()
+  }
+)
 
 // Watch channelType change
-watch(() => props.channelType, () => {
-  refreshData()
-})
+watch(
+  () => props.channelType,
+  () => {
+    refreshData()
+  }
+)
 
 // Initial load
 onMounted(() => {

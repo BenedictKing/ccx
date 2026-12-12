@@ -51,10 +51,7 @@
           <div v-show="matchesSearch(element)" class="channel-item-wrapper">
             <div
               class="channel-row"
-              :class="[
-                getChannelRowClass(element),
-                { 'has-open-menu': isChannelMenuOpen('active', element.index) },
-              ]"
+              :class="[getChannelRowClass(element), { 'has-open-menu': isChannelMenuOpen('active', element.index) }]"
               @click="toggleChannelChart(element.index)"
             >
               <ChannelActivityBars :bars="getActivityBars(element.index)" />
@@ -66,368 +63,399 @@
                   <v-icon size="small" color="grey">mdi-drag-vertical</v-icon>
                 </div>
 
-            <!-- Priority index -->
-            <div class="priority-number" @click.stop>
-              <span class="text-caption font-weight-bold">{{ index + 1 }}</span>
-            </div>
+                <!-- Priority index -->
+                <div class="priority-number" @click.stop>
+                  <span class="text-caption font-weight-bold">{{ index + 1 }}</span>
+                </div>
 
-            <!-- Status indicator -->
-            <div class="status-badge-wrapper" @click.stop>
-              <ChannelStatusBadge :status="element.status || 'active'" :metrics="getChannelMetrics(element.index)" />
-            </div>
+                <!-- Status indicator -->
+                <div class="status-badge-wrapper" @click.stop>
+                  <ChannelStatusBadge
+                    :status="element.status || 'active'"
+                    :metrics="getChannelMetrics(element.index)"
+                  />
+                </div>
 
-            <!-- Channel name and description -->
-            <div class="channel-name">
-              <span
-                class="font-weight-medium channel-name-link"
-                tabindex="0"
-                role="button"
-                @click.stop="$emit('edit', element)"
-                @keydown.enter.stop="$emit('edit', element)"
-                @keydown.space.stop="$emit('edit', element)"
-              >{{ element.name }}</span>
-              <ChannelGroupMultiplierChip :channel="element" />
-              <!-- Promotion period badge -->
-              <v-chip
-                v-if="isInPromotion(element)"
-                size="x-small"
-                color="info"
-                variant="flat"
-                class="ml-2"
-              >
-                <v-icon start size="12">mdi-rocket-launch</v-icon>
-                {{ formatPromotionRemaining(element.promotionUntil) }}
-              </v-chip>
-              <!-- Official website link button -->
-              <v-btn
-                :href="getWebsiteUrl(element)"
-                target="_blank"
-                rel="noopener"
-                icon
-                size="x-small"
-                variant="text"
-                color="primary"
-                class="ml-1"
-                :title="t('orchestration.openWebsite')"
-                @click.stop
-              >
-                <v-icon size="14">mdi-open-in-new</v-icon>
-              </v-btn>
-              <span class="text-caption text-medium-emphasis ml-2">{{ element.serviceType }}</span>
-              <v-icon v-if="element.noVision" size="14" color="warning" class="ml-1">mdi-eye-off</v-icon>
-              <span v-if="element.description" class="text-caption text-disabled ml-3 channel-description">{{ element.description }}</span>
-              <!-- Expand icon -->
-              <v-icon
-                size="x-small"
-                class="ml-auto expand-icon"
-                :color="expandedChannelIndex === element.index ? 'primary' : 'grey-lighten-1'"
-              >{{ expandedChannelIndex === element.index ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
-            </div>
+                <!-- Channel name and description -->
+                <div class="channel-name">
+                  <span
+                    class="font-weight-medium channel-name-link"
+                    tabindex="0"
+                    role="button"
+                    @click.stop="$emit('edit', element)"
+                    @keydown.enter.stop="$emit('edit', element)"
+                    @keydown.space.stop="$emit('edit', element)"
+                    >{{ element.name }}</span
+                  >
+                  <ChannelGroupMultiplierChip :channel="element" />
+                  <!-- Promotion period badge -->
+                  <v-chip v-if="isInPromotion(element)" size="x-small" color="info" variant="flat" class="ml-2">
+                    <v-icon start size="12">mdi-rocket-launch</v-icon>
+                    {{ formatPromotionRemaining(element.promotionUntil) }}
+                  </v-chip>
+                  <!-- Official website link button -->
+                  <v-btn
+                    :href="getWebsiteUrl(element)"
+                    target="_blank"
+                    rel="noopener"
+                    icon
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    class="ml-1"
+                    :title="t('orchestration.openWebsite')"
+                    @click.stop
+                  >
+                    <v-icon size="14">mdi-open-in-new</v-icon>
+                  </v-btn>
+                  <span class="text-caption text-medium-emphasis ml-2">{{ element.serviceType }}</span>
+                  <v-icon v-if="element.noVision" size="14" color="warning" class="ml-1">mdi-eye-off</v-icon>
+                  <span v-if="element.description" class="text-caption text-disabled ml-3 channel-description">{{
+                    element.description
+                  }}</span>
+                  <!-- Expand icon -->
+                  <v-icon
+                    size="x-small"
+                    class="ml-auto expand-icon"
+                    :color="expandedChannelIndex === element.index ? 'primary' : 'grey-lighten-1'"
+                    >{{ expandedChannelIndex === element.index ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon
+                  >
+                </div>
 
-            <!-- Metrics display -->
-            <!--
+                <!-- Metrics display -->
+                <!--
               tooltip 懒挂载：仅 hover/focus 当前渠道时才渲染 <v-tooltip>，避免 100+ 渠道常驻 overlay
             -->
-            <div class="channel-metrics" @click.stop>
-              <template v-if="getChannelMetrics(element.index)">
-                <div
-                  class="d-flex align-center metrics-display"
-                  tabindex="0"
-                  @mouseenter="hoveredMetricsChannel = element.index"
-                  @mouseleave="hoveredMetricsChannel === element.index && (hoveredMetricsChannel = null)"
-                  @focusin="hoveredMetricsChannel = element.index"
-                  @focusout="hoveredMetricsChannel === element.index && (hoveredMetricsChannel = null)"
-                >
-                  <!-- Show success rate when there are requests in the last 15 minutes; otherwise show -- -->
-                  <template v-if="get15mStats(element.index)?.requestCount">
-                    <v-chip
-                      size="x-small"
-                      :color="getSuccessRateColor(get15mStats(element.index)?.successRate)"
-                      variant="tonal"
-                      class="metrics-chip success-chip"
+                <div class="channel-metrics" @click.stop>
+                  <template v-if="getChannelMetrics(element.index)">
+                    <div
+                      class="d-flex align-center metrics-display"
+                      tabindex="0"
+                      @mouseenter="hoveredMetricsChannel = element.index"
+                      @mouseleave="hoveredMetricsChannel === element.index && (hoveredMetricsChannel = null)"
+                      @focusin="hoveredMetricsChannel = element.index"
+                      @focusout="hoveredMetricsChannel === element.index && (hoveredMetricsChannel = null)"
                     >
-                      {{ get15mStats(element.index)?.successRate?.toFixed(0) }}%
-                    </v-chip>
-                    <span class="request-summary ml-2 mr-1">
-                      {{ get15mStats(element.index)?.requestCount }} {{ t('orchestration.requests') }}
-                    </span>
-                    <v-chip
-                      v-if="shouldShowCacheHitRate(get15mStats(element.index))"
-                      size="x-small"
-                      :color="getCacheHitRateColor(get15mStats(element.index)?.cacheHitRate)"
-                      variant="tonal"
-                      class="ml-1 metrics-chip cache-chip"
-                    >
-                      {{ t('orchestration.cache') }} {{ get15mStats(element.index)?.cacheHitRate?.toFixed(0) }}%
-                    </v-chip>
-                    <v-chip
-                      v-if="shouldShowCacheWriteWarning(get15mStats(element.index))"
-                      size="x-small"
-                      color="warning"
-                      variant="tonal"
-                      class="ml-1 metrics-chip cache-chip"
-                    >
-                      {{ t('orchestration.cacheWriteHigh') }}
-                    </v-chip>
+                      <!-- Show success rate when there are requests in the last 15 minutes; otherwise show -- -->
+                      <template v-if="get15mStats(element.index)?.requestCount">
+                        <v-chip
+                          size="x-small"
+                          :color="getSuccessRateColor(get15mStats(element.index)?.successRate)"
+                          variant="tonal"
+                          class="metrics-chip success-chip"
+                        >
+                          {{ get15mStats(element.index)?.successRate?.toFixed(0) }}%
+                        </v-chip>
+                        <span class="request-summary ml-2 mr-1">
+                          {{ get15mStats(element.index)?.requestCount }} {{ t('orchestration.requests') }}
+                        </span>
+                        <v-chip
+                          v-if="shouldShowCacheHitRate(get15mStats(element.index))"
+                          size="x-small"
+                          :color="getCacheHitRateColor(get15mStats(element.index)?.cacheHitRate)"
+                          variant="tonal"
+                          class="ml-1 metrics-chip cache-chip"
+                        >
+                          {{ t('orchestration.cache') }} {{ get15mStats(element.index)?.cacheHitRate?.toFixed(0) }}%
+                        </v-chip>
+                        <v-chip
+                          v-if="shouldShowCacheWriteWarning(get15mStats(element.index))"
+                          size="x-small"
+                          color="warning"
+                          variant="tonal"
+                          class="ml-1 metrics-chip cache-chip"
+                        >
+                          {{ t('orchestration.cacheWriteHigh') }}
+                        </v-chip>
+                      </template>
+                      <span v-else class="text-caption text-medium-emphasis">--</span>
+                      <v-tooltip
+                        v-if="hoveredMetricsChannel === element.index"
+                        :model-value="true"
+                        activator="parent"
+                        location="top"
+                        :open-delay="150"
+                        content-class="ccx-tooltip"
+                      >
+                        <div class="metrics-tooltip">
+                          <div class="text-caption font-weight-bold mb-1">{{ t('orchestration.requestStats') }}</div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.minutes15') }}:</span>
+                            <span>{{ formatStats(get15mStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.minutes15') }}:</span>
+                            <span>{{ formatRequestLatency(get15mStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span
+                              >{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.minutes15') }}:</span
+                            >
+                            <span>{{ formatRequestLatency(get15mStats(element.index), 'firstContent') }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hour1') }}:</span>
+                            <span>{{ formatStats(get1hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hour1') }}:</span>
+                            <span>{{ formatRequestLatency(get1hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hour1') }}:</span>
+                            <span>{{ formatRequestLatency(get1hStats(element.index), 'firstContent') }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hours6') }}:</span>
+                            <span>{{ formatStats(get6hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hours6') }}:</span>
+                            <span>{{ formatRequestLatency(get6hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hours6') }}:</span>
+                            <span>{{ formatRequestLatency(get6hStats(element.index), 'firstContent') }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hours24') }}:</span>
+                            <span>{{ formatStats(get24hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hours24') }}:</span>
+                            <span>{{ formatRequestLatency(get24hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span
+                              >{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hours24') }}:</span
+                            >
+                            <span>{{ formatRequestLatency(get24hStats(element.index), 'firstContent') }}</span>
+                          </div>
+
+                          <div class="text-caption font-weight-bold mt-2 mb-1">{{ t('orchestration.cacheStats') }}</div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.minutes15') }}:</span>
+                            <span>{{ formatCacheStats(get15mStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hour1') }}:</span>
+                            <span>{{ formatCacheStats(get1hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hours6') }}:</span>
+                            <span>{{ formatCacheStats(get6hStats(element.index)) }}</span>
+                          </div>
+                          <div class="metrics-tooltip-row">
+                            <span>{{ t('orchestration.hours24') }}:</span>
+                            <span>{{ formatCacheStats(get24hStats(element.index)) }}</span>
+                          </div>
+                        </div>
+                      </v-tooltip>
+                    </div>
                   </template>
                   <span v-else class="text-caption text-medium-emphasis">--</span>
-                  <v-tooltip
-                    v-if="hoveredMetricsChannel === element.index"
-                    :model-value="true"
-                    activator="parent"
-                    location="top"
-                    :open-delay="150"
-                    content-class="ccx-tooltip"
-                  >
-                    <div class="metrics-tooltip">
-                      <div class="text-caption font-weight-bold mb-1">{{ t('orchestration.requestStats') }}</div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.minutes15') }}:</span>
-                        <span>{{ formatStats(get15mStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.minutes15') }}:</span>
-                        <span>{{ formatRequestLatency(get15mStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.minutes15') }}:</span>
-                        <span>{{ formatRequestLatency(get15mStats(element.index), 'firstContent') }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hour1') }}:</span>
-                        <span>{{ formatStats(get1hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hour1') }}:</span>
-                        <span>{{ formatRequestLatency(get1hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hour1') }}:</span>
-                        <span>{{ formatRequestLatency(get1hStats(element.index), 'firstContent') }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hours6') }}:</span>
-                        <span>{{ formatStats(get6hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hours6') }}:</span>
-                        <span>{{ formatRequestLatency(get6hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hours6') }}:</span>
-                        <span>{{ formatRequestLatency(get6hStats(element.index), 'firstContent') }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hours24') }}:</span>
-                        <span>{{ formatStats(get24hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstByteLatency') }} · {{ t('orchestration.hours24') }}:</span>
-                        <span>{{ formatRequestLatency(get24hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.firstContentLatency') }} · {{ t('orchestration.hours24') }}:</span>
-                        <span>{{ formatRequestLatency(get24hStats(element.index), 'firstContent') }}</span>
-                      </div>
-
-                      <div class="text-caption font-weight-bold mt-2 mb-1">{{ t('orchestration.cacheStats') }}</div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.minutes15') }}:</span>
-                        <span>{{ formatCacheStats(get15mStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hour1') }}:</span>
-                        <span>{{ formatCacheStats(get1hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hours6') }}:</span>
-                        <span>{{ formatCacheStats(get6hStats(element.index)) }}</span>
-                      </div>
-                      <div class="metrics-tooltip-row">
-                        <span>{{ t('orchestration.hours24') }}:</span>
-                        <span>{{ formatCacheStats(get24hStats(element.index)) }}</span>
-                      </div>
-                    </div>
-                  </v-tooltip>
                 </div>
-              </template>
-              <span v-else class="text-caption text-medium-emphasis">--</span>
-            </div>
 
-            <!-- RPM/TPM display -->
-            <div class="channel-rpm-tpm" @click.stop>
-              <div class="rpm-tpm-values">
-                <span class="rpm-value" :class="{ 'has-data': hasActivityData(element.index) }">{{ formatRPM(element.index) }}</span>
-                <span class="rpm-tpm-separator">/</span>
-                <span class="tpm-value" :class="{ 'has-data': hasActivityData(element.index) }">{{ formatTPM(element.index) }}</span>
-              </div>
-              <div class="rpm-tpm-labels">
-                <span>RPM</span>
-                <span>/</span>
-                <span>TPM</span>
-              </div>
-            </div>
+                <!-- RPM/TPM display -->
+                <div class="channel-rpm-tpm" @click.stop>
+                  <div class="rpm-tpm-values">
+                    <span class="rpm-value" :class="{ 'has-data': hasActivityData(element.index) }">{{
+                      formatRPM(element.index)
+                    }}</span>
+                    <span class="rpm-tpm-separator">/</span>
+                    <span class="tpm-value" :class="{ 'has-data': hasActivityData(element.index) }">{{
+                      formatTPM(element.index)
+                    }}</span>
+                  </div>
+                  <div class="rpm-tpm-labels">
+                    <span>RPM</span>
+                    <span>/</span>
+                    <span>TPM</span>
+                  </div>
+                </div>
 
-            <!-- Probe latency display（真实首字节/首内容 P95 已在指标 tooltip 中按时间窗展示） -->
-            <div class="channel-latency" @click.stop>
-              <ChannelProbeLatency :channel="element" :now="currentTime" />
-            </div>
+                <!-- Probe latency display（真实首字节/首内容 P95 已在指标 tooltip 中按时间窗展示） -->
+                <div class="channel-latency" @click.stop>
+                  <ChannelProbeLatency :channel="element" :now="currentTime" />
+                </div>
 
-            <!-- API key status：可调度/暂停/受限/拉黑 -->
-            <ChannelKeyStatus :channel="element" :metrics="getChannelMetrics(element.index)" :now="currentTime" @edit="$emit('edit', element)" />
+                <!-- API key status：可调度/暂停/受限/拉黑 -->
+                <ChannelKeyStatus
+                  :channel="element"
+                  :metrics="getChannelMetrics(element.index)"
+                  :now="currentTime"
+                  @edit="$emit('edit', element)"
+                />
 
-            <!-- Action buttons -->
-            <div class="channel-actions" @click.stop>
-              <v-btn
-                v-if="isBreakerManagedChannel(element)"
-                icon
-                size="x-small"
-                variant="text"
-                color="warning"
-                :title="t('orchestration.resume')"
-                @click="resumeChannel(element.index)"
-              >
-                <v-icon size="small">mdi-refresh</v-icon>
-              </v-btn>
+                <!-- Action buttons -->
+                <div class="channel-actions" @click.stop>
+                  <v-btn
+                    v-if="isBreakerManagedChannel(element)"
+                    icon
+                    size="x-small"
+                    variant="text"
+                    color="warning"
+                    :title="t('orchestration.resume')"
+                    @click="resumeChannel(element.index)"
+                  >
+                    <v-icon size="small">mdi-refresh</v-icon>
+                  </v-btn>
 
-              <v-btn
-                v-else
-                icon
-                size="x-small"
-                variant="text"
-                color="warning"
-                :title="t('orchestration.pause')"
-                @click="setChannelStatus(element.index, 'suspended')"
-              >
-                <v-icon size="small">mdi-pause-circle</v-icon>
-              </v-btn>
+                  <v-btn
+                    v-else
+                    icon
+                    size="x-small"
+                    variant="text"
+                    color="warning"
+                    :title="t('orchestration.pause')"
+                    @click="setChannelStatus(element.index, 'suspended')"
+                  >
+                    <v-icon size="small">mdi-pause-circle</v-icon>
+                  </v-btn>
 
-              <v-btn
-                icon
-                size="x-small"
-                variant="text"
-                :title="t('orchestration.logs')"
-                @click="openLogsDialog(element)"
-              >
-                <v-icon size="small">mdi-history</v-icon>
-              </v-btn>
-
-              <v-menu
-                :model-value="isChannelMenuOpen('active', element.index)"
-                location="bottom end"
-                origin="top end"
-                location-strategy="connected"
-                scroll-strategy="reposition"
-                :offset="6"
-                @update:model-value="open => handleChannelMenuUpdate('active', element.index, open)"
-              >
-                <template #activator="{ props: menuProps }">
                   <v-btn
                     icon
                     size="x-small"
-                    :variant="copiedChannelIndex === element.index ? 'flat' : 'text'"
-                    :color="copiedChannelIndex === element.index ? 'success' : ''"
-                    v-bind="menuProps"
+                    variant="text"
+                    :title="t('orchestration.logs')"
+                    @click="openLogsDialog(element)"
                   >
-                    <v-icon size="small">
-                      {{ copiedChannelIndex === element.index ? 'mdi-check-bold' : 'mdi-dots-vertical' }}
-                    </v-icon>
+                    <v-icon size="small">mdi-history</v-icon>
                   </v-btn>
-                </template>
-                <v-list density="compact">
-                  <v-list-item @click="$emit('edit', element)">
-                    <template #prepend>
-                      <v-icon size="small">mdi-pencil</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.edit') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item @click="$emit('ping', element.index)">
-                    <template #prepend>
-                      <v-icon size="small">mdi-speedometer</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('app.actions.ping') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', element.index, element)">
-                    <template #prepend>
-                      <v-icon size="small" color="success">mdi-test-tube</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('addChannel.testCapability') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item v-if="element.channelUid" @click="openKeyOperations(element)">
-                    <template #prepend><v-icon size="small">mdi-key</v-icon></template>
-                    <v-list-item-title>{{ t('keyOps.title') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item @click="copyChannelInfo(element)">
-                    <template #prepend>
-                      <v-icon size="small">mdi-content-copy</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.copyConfig') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item v-if="!isInPromotion(element)" @click="setPromotion(element)">
-                    <template #prepend>
-                      <v-icon size="small" color="info">mdi-rocket-launch</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.promotion') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item v-if="!isFirstActiveChannel(element)" :disabled="isSavingOrder" @click="moveChannelToTop(element.index)">
-                    <template #prepend>
-                      <v-icon size="small" color="primary">mdi-arrow-collapse-up</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.moveTop') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item v-if="!isLastActiveChannel(element)" :disabled="isSavingOrder" @click="moveChannelToBottom(element.index)">
-                    <template #prepend>
-                      <v-icon size="small" color="primary">mdi-arrow-collapse-down</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.moveBottom') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-divider />
-                  <v-list-item v-if="isBreakerManagedChannel(element)" @click="resumeChannel(element.index)">
-                    <template #prepend>
-                      <v-icon size="small" color="success">mdi-play-circle</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.resumeReset') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-list-item @click="setChannelStatus(element.index, 'disabled')">
-                    <template #prepend>
-                      <v-icon size="small" color="error">mdi-stop-circle</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.moveToPool') }}</v-list-item-title>
-                  </v-list-item>
-                  <v-divider />
-                  <v-list-item disabled density="compact">
-                    <template #prepend>
-                      <v-icon size="small">mdi-key</v-icon>
-                    </template>
-                    <v-list-item-title class="text-caption text-medium-emphasis">
-                      {{ availableChannelApiKeyCount(element) }} {{ t('channelCard.configuredKeys') }}
-                      <span v-if="pausedChannelApiKeyCount(element)"> · {{ pausedChannelApiKeyCount(element) }} {{ t('status.paused') }}</span>
-                      <span v-if="disabledChannelApiKeyCount(element)"> · {{ disabledChannelApiKeyCount(element) }} {{ t('channelCard.disabledKeys') }}</span>
-                    </v-list-item-title>
-                  </v-list-item>
-                  <v-list-item @click="handleDeleteChannel(element)">
-                    <template #prepend>
-                      <v-icon size="small" color="error">mdi-delete</v-icon>
-                    </template>
-                    <v-list-item-title>{{ t('orchestration.delete') }}</v-list-item-title>
-                  </v-list-item>
-                </v-list>
-              </v-menu>
-            </div>
-              </div><!-- .channel-row-content -->
-          </div><!-- .channel-row -->
 
-          <!-- Expanded chart area -->
-          <v-expand-transition>
-            <div v-if="expandedChannelIndex === element.index" class="channel-chart-wrapper">
-              <KeyTrendChart
-                :key="`chart-${channelType}-${element.index}`"
-                :channel-id="element.index"
-                :channel-type="channelType"
-                @close="expandedChannelIndex = null"
-              />
+                  <v-menu
+                    :model-value="isChannelMenuOpen('active', element.index)"
+                    location="bottom end"
+                    origin="top end"
+                    location-strategy="connected"
+                    scroll-strategy="reposition"
+                    :offset="6"
+                    @update:model-value="open => handleChannelMenuUpdate('active', element.index, open)"
+                  >
+                    <template #activator="{ props: menuProps }">
+                      <v-btn
+                        icon
+                        size="x-small"
+                        :variant="copiedChannelIndex === element.index ? 'flat' : 'text'"
+                        :color="copiedChannelIndex === element.index ? 'success' : ''"
+                        v-bind="menuProps"
+                      >
+                        <v-icon size="small">
+                          {{ copiedChannelIndex === element.index ? 'mdi-check-bold' : 'mdi-dots-vertical' }}
+                        </v-icon>
+                      </v-btn>
+                    </template>
+                    <v-list density="compact">
+                      <v-list-item @click="$emit('edit', element)">
+                        <template #prepend>
+                          <v-icon size="small">mdi-pencil</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.edit') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item @click="$emit('ping', element.index)">
+                        <template #prepend>
+                          <v-icon size="small">mdi-speedometer</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('app.actions.ping') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item
+                        v-if="channelType !== 'images' && channelType !== 'vectors'"
+                        @click="$emit('testCapability', element.index, element)"
+                      >
+                        <template #prepend>
+                          <v-icon size="small" color="success">mdi-test-tube</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('addChannel.testCapability') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item v-if="element.channelUid" @click="openKeyOperations(element)">
+                        <template #prepend><v-icon size="small">mdi-key</v-icon></template>
+                        <v-list-item-title>{{ t('keyOps.title') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item @click="copyChannelInfo(element)">
+                        <template #prepend>
+                          <v-icon size="small">mdi-content-copy</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.copyConfig') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item v-if="!isInPromotion(element)" @click="setPromotion(element)">
+                        <template #prepend>
+                          <v-icon size="small" color="info">mdi-rocket-launch</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.promotion') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item
+                        v-if="!isFirstActiveChannel(element)"
+                        :disabled="isSavingOrder"
+                        @click="moveChannelToTop(element.index)"
+                      >
+                        <template #prepend>
+                          <v-icon size="small" color="primary">mdi-arrow-collapse-up</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.moveTop') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item
+                        v-if="!isLastActiveChannel(element)"
+                        :disabled="isSavingOrder"
+                        @click="moveChannelToBottom(element.index)"
+                      >
+                        <template #prepend>
+                          <v-icon size="small" color="primary">mdi-arrow-collapse-down</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.moveBottom') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-divider />
+                      <v-list-item v-if="isBreakerManagedChannel(element)" @click="resumeChannel(element.index)">
+                        <template #prepend>
+                          <v-icon size="small" color="success">mdi-play-circle</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.resumeReset') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-list-item @click="setChannelStatus(element.index, 'disabled')">
+                        <template #prepend>
+                          <v-icon size="small" color="error">mdi-stop-circle</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.moveToPool') }}</v-list-item-title>
+                      </v-list-item>
+                      <v-divider />
+                      <v-list-item disabled density="compact">
+                        <template #prepend>
+                          <v-icon size="small">mdi-key</v-icon>
+                        </template>
+                        <v-list-item-title class="text-caption text-medium-emphasis">
+                          {{ availableChannelApiKeyCount(element) }} {{ t('channelCard.configuredKeys') }}
+                          <span v-if="pausedChannelApiKeyCount(element)">
+                            · {{ pausedChannelApiKeyCount(element) }} {{ t('status.paused') }}</span
+                          >
+                          <span v-if="disabledChannelApiKeyCount(element)">
+                            · {{ disabledChannelApiKeyCount(element) }} {{ t('channelCard.disabledKeys') }}</span
+                          >
+                        </v-list-item-title>
+                      </v-list-item>
+                      <v-list-item @click="handleDeleteChannel(element)">
+                        <template #prepend>
+                          <v-icon size="small" color="error">mdi-delete</v-icon>
+                        </template>
+                        <v-list-item-title>{{ t('orchestration.delete') }}</v-list-item-title>
+                      </v-list-item>
+                    </v-list>
+                  </v-menu>
+                </div>
+              </div>
+              <!-- .channel-row-content -->
             </div>
-          </v-expand-transition>
+            <!-- .channel-row -->
+
+            <!-- Expanded chart area -->
+            <v-expand-transition>
+              <div v-if="expandedChannelIndex === element.index" class="channel-chart-wrapper">
+                <KeyTrendChart
+                  :key="`chart-${channelType}-${element.index}`"
+                  :channel-id="element.index"
+                  :channel-type="channelType"
+                  @close="expandedChannelIndex = null"
+                />
+              </div>
+            </v-expand-transition>
           </div>
         </template>
       </draggable>
@@ -470,7 +498,8 @@
                 @click="$emit('edit', channel)"
                 @keydown.enter="$emit('edit', channel)"
                 @keydown.space.prevent="$emit('edit', channel)"
-              >{{ channel.name }}</span>
+                >{{ channel.name }}</span
+              >
               <ChannelGroupMultiplierChip :channel="channel" />
               <span class="text-caption text-disabled ml-2">{{ channel.serviceType }}</span>
               <v-icon v-if="channel.noVision" size="14" color="warning" class="ml-1">mdi-eye-off</v-icon>
@@ -483,7 +512,13 @@
           <ChannelProbeLatency :channel="channel" :now="currentTime" />
 
           <!-- API key status：可调度/暂停/受限/拉黑 -->
-          <ChannelKeyStatus :channel="channel" :metrics="getChannelMetrics(channel.index)" :now="currentTime" muted @edit="$emit('edit', channel)" />
+          <ChannelKeyStatus
+            :channel="channel"
+            :metrics="getChannelMetrics(channel.index)"
+            :now="currentTime"
+            muted
+            @edit="$emit('edit', channel)"
+          />
 
           <!-- Action buttons -->
           <div class="channel-actions">
@@ -525,7 +560,10 @@
                   </template>
                   <v-list-item-title>{{ t('orchestration.edit') }}</v-list-item-title>
                 </v-list-item>
-                <v-list-item v-if="channelType !== 'images' && channelType !== 'vectors'" @click="$emit('testCapability', channel.index, channel)">
+                <v-list-item
+                  v-if="channelType !== 'images' && channelType !== 'vectors'"
+                  @click="$emit('testCapability', channel.index, channel)"
+                >
                   <template #prepend>
                     <v-icon size="small" color="success">mdi-test-tube</v-icon>
                   </template>
@@ -556,7 +594,12 @@
         </div>
       </div>
 
-      <div v-else-if="isSearchActive && inactiveChannels.length > 0" class="text-center py-4 text-medium-emphasis text-caption">{{ t('orchestration.noMatchingStandby') }}</div>
+      <div
+        v-else-if="isSearchActive && inactiveChannels.length > 0"
+        class="text-center py-4 text-medium-emphasis text-caption"
+      >
+        {{ t('orchestration.noMatchingStandby') }}
+      </div>
       <div v-else class="text-center py-4 text-medium-emphasis text-caption">{{ t('orchestration.allActive') }}</div>
     </div>
     <!-- Channel logs dialog -->
@@ -580,7 +623,18 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, defineAsyncComponent, nextTick } from 'vue'
 import draggable from 'vuedraggable'
-import { api, isChannelIdentityConflict, type Channel, type ChannelKind, type ChannelMetrics, type ChannelStatus, type TimeWindowStats, type ChannelRecentActivity, type ChannelLogRetestRequest, type SchedulerStatsResponse } from '../services/api'
+import {
+  api,
+  isChannelIdentityConflict,
+  type Channel,
+  type ChannelKind,
+  type ChannelMetrics,
+  type ChannelStatus,
+  type TimeWindowStats,
+  type ChannelRecentActivity,
+  type ChannelLogRetestRequest,
+  type SchedulerStatsResponse
+} from '../services/api'
 import type { RoutingHistorySelection } from '../services/routing-types'
 import { useI18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
@@ -595,7 +649,11 @@ import ChannelStatusBadge from './ChannelStatusBadge.vue'
 const KeyTrendChart = defineAsyncComponent(() => import('./KeyTrendChart.vue'))
 import ChannelLogsDialog from './ChannelLogsDialog.vue'
 const KeyOperationsDialog = defineAsyncComponent(() => import('./KeyOperationsDialog.vue'))
-import { availableChannelApiKeyCount, disabledChannelApiKeyCount, pausedChannelApiKeyCount } from '../utils/channelApiKeys'
+import {
+  availableChannelApiKeyCount,
+  disabledChannelApiKeyCount,
+  pausedChannelApiKeyCount
+} from '../utils/channelApiKeys'
 import ChannelKeyStatus from './channel-orchestration/ChannelKeyStatus.vue'
 
 const props = defineProps<{
@@ -692,8 +750,7 @@ type ChannelMenuKey = `${ChannelMenuScope}:${number}`
 const openChannelMenuKey = ref<ChannelMenuKey | null>(null)
 let channelMenuRepositionTimer: ReturnType<typeof setTimeout> | null = null
 
-const getChannelMenuKey = (scope: ChannelMenuScope, channelIndex: number): ChannelMenuKey =>
-  `${scope}:${channelIndex}`
+const getChannelMenuKey = (scope: ChannelMenuScope, channelIndex: number): ChannelMenuKey => `${scope}:${channelIndex}`
 
 const isChannelMenuOpen = (scope: ChannelMenuScope, channelIndex: number): boolean =>
   openChannelMenuKey.value === getChannelMenuKey(scope, channelIndex)
@@ -717,11 +774,7 @@ const scheduleChannelMenuReposition = () => {
   })
 }
 
-const handleChannelMenuUpdate = (
-  scope: ChannelMenuScope,
-  channelIndex: number,
-  open: boolean,
-) => {
+const handleChannelMenuUpdate = (scope: ChannelMenuScope, channelIndex: number, open: boolean) => {
   const key = getChannelMenuKey(scope, channelIndex)
 
   if (open) {
@@ -758,9 +811,7 @@ const copyChannelInfo = async (channel: Channel) => {
   }
 
   // Build the copied content: BaseURLs and API keys separated by lines, filtering empty values and trimming
-  const lines = [...baseUrls, ...(channel.apiKeys ?? [])]
-    .map(s => s?.trim())
-    .filter(Boolean)
+  const lines = [...baseUrls, ...(channel.apiKeys ?? [])].map(s => s?.trim()).filter(Boolean)
 
   const content = lines.join('\n')
 
@@ -808,18 +859,14 @@ const lastKnownActiveOrder = ref<number[]>([])
 const lastKnownInactiveOrder = ref<number[]>([])
 
 // 按用户排序/后端 priority 稳定排序；有无 key 只作为缺省顺序的兜底，不覆盖用户排序
-const buildChannelOrder = (
-  source: Channel[],
-  fallbackOrder: number[]
-): Channel[] => {
+const buildChannelOrder = (source: Channel[], fallbackOrder: number[]): Channel[] => {
   const fallbackRank = new Map<number, number>()
   fallbackOrder.forEach((idx, rank) => fallbackRank.set(idx, rank))
 
   const originalRank = new Map<number, number>()
   initialBuiltInOrder.value.forEach((idx, rank) => originalRank.set(idx, rank))
 
-  const hasKey = (ch: Channel) =>
-    Array.isArray(ch.apiKeys) && ch.apiKeys.length > 0
+  const hasKey = (ch: Channel) => Array.isArray(ch.apiKeys) && ch.apiKeys.length > 0
 
   const getRank = (ch: Channel): number =>
     ch.priority ?? fallbackRank.get(ch.index) ?? originalRank.get(ch.index) ?? ch.index
@@ -836,9 +883,8 @@ const buildChannelOrder = (
   })
 }
 
-const isSameIndexOrder = (current: number[], next: number[]) => (
+const isSameIndexOrder = (current: number[], next: number[]) =>
   current.length === next.length && current.every((index, position) => index === next[position])
-)
 
 // Computed: inactive channels - disabled status only
 const inactiveChannels = computed(() => {
@@ -851,12 +897,16 @@ const filteredInactiveChannels = computed(() => {
   return inactiveChannels.value.filter(matchesSearch)
 })
 
-watch(inactiveChannels, (channels) => {
-  const nextOrder = channels.map(ch => ch.index)
-  if (!isSameIndexOrder(lastKnownInactiveOrder.value, nextOrder)) {
-    lastKnownInactiveOrder.value = nextOrder
-  }
-}, { immediate: true })
+watch(
+  inactiveChannels,
+  channels => {
+    const nextOrder = channels.map(ch => ch.index)
+    if (!isSameIndexOrder(lastKnownInactiveOrder.value, nextOrder)) {
+      lastKnownInactiveOrder.value = nextOrder
+    }
+  },
+  { immediate: true }
+)
 
 // 初始化渠道编排列表 - 活跃与挂起渠道共同参与 failover 序列
 // 排序数组由组件持有，行数据始终来自当前 dashboard。
@@ -870,38 +920,57 @@ const initActiveChannels = () => {
 // 去掉 deep: true，避免深度遍历 apiKeys/modelMapping 等嵌套结构的性能开销
 watch(() => props.channels, initActiveChannels, { immediate: true })
 
-watch(() => props.dashboardMetrics, data => {
-  if (data) metrics.value = data
-}, { immediate: true })
+watch(
+  () => props.dashboardMetrics,
+  data => {
+    if (data) metrics.value = data
+  },
+  { immediate: true }
+)
 
-watch(() => props.dashboardStats, data => {
-  if (data) schedulerStats.value = data
-}, { immediate: true })
+watch(
+  () => props.dashboardStats,
+  data => {
+    if (data) schedulerStats.value = data
+  },
+  { immediate: true }
+)
 
 // Watch recentActivity prop changes
-watch(() => props.dashboardRecentActivity, (newActivity) => {
-  recentActivity.value = newActivity ?? []
-}, { immediate: true })
+watch(
+  () => props.dashboardRecentActivity,
+  newActivity => {
+    recentActivity.value = newActivity ?? []
+  },
+  { immediate: true }
+)
 
 // Watch channelType changes - refresh metrics and collapse charts on switch
-watch(() => props.channelType, type => {
-  channelPage = { type, session: auth.sessionVersion }
-  ++metricsRequest
-  metrics.value = props.dashboardMetrics ?? []
-  schedulerStats.value = props.dashboardStats ?? null
-  isLoadingMetrics.value = false
-  isSavingOrder.value = false
-  searchQuery.value = '' // Clear the search when switching tabs
-  expandedChannelIndex.value = null // Collapse the expanded chart
-  void refreshMetrics()
-})
+watch(
+  () => props.channelType,
+  type => {
+    channelPage = { type, session: auth.sessionVersion }
+    ++metricsRequest
+    metrics.value = props.dashboardMetrics ?? []
+    schedulerStats.value = props.dashboardStats ?? null
+    isLoadingMetrics.value = false
+    isSavingOrder.value = false
+    searchQuery.value = '' // Clear the search when switching tabs
+    expandedChannelIndex.value = null // Collapse the expanded chart
+    void refreshMetrics()
+  }
+)
 
-watch(() => auth.sessionVersion, session => {
-  channelPage = { type: props.channelType, session }
-  ++metricsRequest
-  isLoadingMetrics.value = false
-  isSavingOrder.value = false
-}, { flush: 'sync' })
+watch(
+  () => auth.sessionVersion,
+  session => {
+    channelPage = { type: props.channelType, session }
+    ++metricsRequest
+    isLoadingMetrics.value = false
+    isSavingOrder.value = false
+  },
+  { flush: 'sync' }
+)
 
 // Fetch channel metrics
 const getChannelMetrics = (channelIndex: number): ChannelMetrics | undefined => {
@@ -945,7 +1014,7 @@ const shouldShowCacheHitRate = (stats?: TimeWindowStats): boolean => {
   if (!stats || !stats.requestCount) return false
   const inputTokens = stats.inputTokens ?? 0
   const cacheReadTokens = stats.cacheReadTokens ?? 0
-  return (inputTokens + cacheReadTokens) > 0
+  return inputTokens + cacheReadTokens > 0
 }
 
 const CACHE_WRITE_WARNING_MIN_REQUESTS = 5
@@ -959,7 +1028,7 @@ const shouldShowCacheWriteWarning = (stats?: TimeWindowStats): boolean => {
   const cacheCreationTokens = stats.cacheCreationTokens ?? 0
   const denom = inputTokens + cacheReadTokens
   if (denom <= 0 || cacheCreationTokens < CACHE_WRITE_WARNING_MIN_TOKENS) return false
-  return (cacheCreationTokens / denom) >= CACHE_WRITE_WARNING_RATIO
+  return cacheCreationTokens / denom >= CACHE_WRITE_WARNING_RATIO
 }
 
 // Check whether the channel is in a promotion period
@@ -1020,7 +1089,7 @@ const formatCacheStats = (stats?: TimeWindowStats): string => {
 
   if (denom <= 0) return '--'
 
-  const hitRate = stats.cacheHitRate ?? (cacheReadTokens / denom * 100)
+  const hitRate = stats.cacheHitRate ?? (cacheReadTokens / denom) * 100
   return `${t('orchestration.hitRate')} ${hitRate.toFixed(0)}% · ${t('orchestration.read')} ${formatTokens(cacheReadTokens)} · ${t('orchestration.write')} ${formatTokens(cacheCreationTokens)}`
 }
 
@@ -1048,7 +1117,7 @@ const {
   _getActivityGradient,
   formatRPM,
   formatTPM,
-  hasActivityData,
+  hasActivityData
 } = useChannelActivity(recentActivity, activityUpdateTick)
 
 // Refresh metrics
@@ -1058,10 +1127,7 @@ const refreshMetrics = async () => {
   const type = props.channelType
   isLoadingMetrics.value = true
   try {
-    const [metricsData, statsData] = await Promise.all([
-      api.getChannelMetrics(type),
-      api.getSchedulerStats(type)
-    ])
+    const [metricsData, statsData] = await Promise.all([api.getChannelMetrics(type), api.getSchedulerStats(type)])
     if (request !== metricsRequest) return
     metrics.value = props.dashboardMetrics ?? metricsData
     schedulerStats.value = props.dashboardStats ?? statsData
@@ -1090,7 +1156,11 @@ const saveOrder = async () => {
   isSavingOrder.value = true
   try {
     const order = activeChannels.value.map(ch => ch.index)
-    await api.reorderChannels(page.type, order, activeChannels.value.map(ch => ch.channelUid))
+    await api.reorderChannels(
+      page.type,
+      order,
+      activeChannels.value.map(ch => ch.channelUid)
+    )
     // Do not call emit('refresh') to avoid list flicker caused by parent refresh
   } catch (error) {
     if (page !== channelPage) return
@@ -1104,8 +1174,7 @@ const saveOrder = async () => {
 
 // Whether the channel is the first/last in the full active sequence.
 // 基于完整活跃列表的 index 值判断，避免搜索过滤（v-show）后位置变量 index 失真。
-const isFirstActiveChannel = (channel: Channel): boolean =>
-  activeChannels.value[0]?.index === channel.index
+const isFirstActiveChannel = (channel: Channel): boolean => activeChannels.value[0]?.index === channel.index
 const isLastActiveChannel = (channel: Channel): boolean =>
   activeChannels.value[activeChannels.value.length - 1]?.index === channel.index
 
@@ -1199,9 +1268,12 @@ const resumeChannel = async (channelId: number) => {
     if (page !== channelPage) return
     const restoredKeys = result?.restoredKeys ?? 0
     emit('refresh')
-    emit('success', restoredKeys > 0
-      ? t('orchestration.resumeSuccessWithKeys', { count: restoredKeys })
-      : t('orchestration.resumeSuccess'))
+    emit(
+      'success',
+      restoredKeys > 0
+        ? t('orchestration.resumeSuccessWithKeys', { count: restoredKeys })
+        : t('orchestration.resumeSuccess')
+    )
   } catch (error) {
     if (page !== channelPage) return
     reportWriteError(error)
@@ -1251,8 +1323,12 @@ const activityTick = useGlobalTick(2000, 'ChannelOrch-activity')
 
 onMounted(() => {
   refreshMetrics()
-  latencyTick.onTick(() => { currentTime.value = Date.now() })
-  activityTick.onTick(() => { activityUpdateTick.value++ })
+  latencyTick.onTick(() => {
+    currentTime.value = Date.now()
+  })
+  activityTick.onTick(() => {
+    activityUpdateTick.value++
+  })
 })
 
 onUnmounted(() => {

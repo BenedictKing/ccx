@@ -10,13 +10,25 @@ import ChannelsView from './ChannelsView.vue'
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 
 const channel = (name: string): Channel => ({
-  index: 0, name, channelUid: name, status: 'active', serviceType: 'openai', baseUrl: '', apiKeys: [],
+  index: 0,
+  name,
+  channelUid: name,
+  status: 'active',
+  serviceType: 'openai',
+  baseUrl: '',
+  apiKeys: []
 })
 const dashboard = (channels: Channel[]) => ({
   channels,
   metrics: [],
-  stats: { activeChannelCount: channels.length, multiChannelMode: false, traceAffinityCount: 0,
-    traceAffinityTTL: '30m', failureThreshold: 50, windowSize: 10 },
+  stats: {
+    activeChannelCount: channels.length,
+    multiChannelMode: false,
+    traceAffinityCount: 0,
+    traceAffinityTTL: '30m',
+    failureThreshold: 50,
+    windowSize: 10
+  }
 })
 
 enableAutoUnmount(afterEach)
@@ -29,14 +41,20 @@ afterEach(() => vi.restoreAllMocks())
 async function mountView() {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/channels/:type', component: ChannelsView }] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/channels/:type', component: ChannelsView }]
+  })
   await router.push('/channels/images')
   const wrapper = mount(ChannelsView, {
     props: { type: 'images' },
     global: {
       plugins: [pinia, router],
       stubs: {
-        ChannelOrchestration: { props: ['channels'], template: '<div class="channel-list">{{ channels.map(channel => channel.name).join(",") }}</div>' },
+        ChannelOrchestration: {
+          props: ['channels'],
+          template: '<div class="channel-list">{{ channels.map(channel => channel.name).join(",") }}</div>'
+        },
         SubagentRoutingPanel: true,
         RoutingModeToggle: true,
         VSkeletonLoader: { template: '<div class="loading-stub" />' },
@@ -44,9 +62,9 @@ async function mountView() {
         VCard: { template: '<div><slot /></div>' },
         VIcon: true,
         VAvatar: true,
-        VBtn: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' },
-      },
-    },
+        VBtn: { emits: ['click'], template: '<button @click="$emit(\'click\')"><slot /></button>' }
+      }
+    }
   })
   return { wrapper, store: useChannelStore(pinia) }
 }
@@ -66,7 +84,10 @@ describe('ChannelsView 渠道加载状态', () => {
     expect(wrapper.text()).not.toContain('channels.empty.title')
 
     read.mockResolvedValueOnce(dashboard([channel('A')]))
-    await wrapper.findAll('button').find(button => button.text() === 'channels.load.retry')!.trigger('click')
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'channels.load.retry')!
+      .trigger('click')
     await flushPromises()
     expect(read).toHaveBeenCalledTimes(2)
     expect(store.currentLoadState).toBe('ready')

@@ -40,12 +40,7 @@
                   <code class="text-caption">{{ maskApiKey(key) }}</code>
                   <div class="d-flex align-center ga-1">
                     <!-- Models 状态标签 -->
-                    <v-chip
-                      v-if="keyModelsStatus.get(key)?.loading"
-                      size="x-small"
-                      color="info"
-                      variant="tonal"
-                    >
+                    <v-chip v-if="keyModelsStatus.get(key)?.loading" size="x-small" color="info" variant="tonal">
                       <v-icon start size="12">mdi-loading</v-icon>
                       {{ t('addChannel.checking') }}
                     </v-chip>
@@ -55,7 +50,12 @@
                       color="success"
                       variant="tonal"
                     >
-                      {{ t('addChannel.modelsCount', { statusCode: keyModelsStatus.get(key)?.statusCode ?? 'OK', count: keyModelsStatus.get(key)?.modelCount ?? 0 }) }}
+                      {{
+                        t('addChannel.modelsCount', {
+                          statusCode: keyModelsStatus.get(key)?.statusCode ?? 'OK',
+                          count: keyModelsStatus.get(key)?.modelCount ?? 0
+                        })
+                      }}
                     </v-chip>
                     <v-tooltip
                       v-else-if="keyModelsStatus.get(key)?.error"
@@ -65,12 +65,7 @@
                       content-class="key-tooltip"
                     >
                       <template #activator="{ props: tooltipProps }">
-                        <v-chip
-                          v-bind="tooltipProps"
-                          size="x-small"
-                          color="error"
-                          variant="tonal"
-                        >
+                        <v-chip v-bind="tooltipProps" size="x-small" color="error" variant="tonal">
                           models {{ keyModelsStatus.get(key)?.statusCode || 'ERR' }}
                         </v-chip>
                       </template>
@@ -190,13 +185,16 @@
                         variant="text"
                         @click="copyKey(key, index)"
                       >
-                        <v-icon size="small">{{
-                          copiedKeyIndex === index ? 'mdi-check' : 'mdi-content-copy'
-                        }}</v-icon>
+                        <v-icon size="small">{{ copiedKeyIndex === index ? 'mdi-check' : 'mdi-content-copy' }}</v-icon>
                       </v-btn>
                     </template>
                   </v-tooltip>
-                  <v-tooltip :text="t('addChannel.deleteKey')" location="top" :open-delay="150" content-class="key-tooltip">
+                  <v-tooltip
+                    :text="t('addChannel.deleteKey')"
+                    location="top"
+                    :open-delay="150"
+                    content-class="key-tooltip"
+                  >
                     <template #activator="{ props: tooltipProps }">
                       <v-btn
                         v-bind="tooltipProps"
@@ -245,13 +243,7 @@
           </v-btn>
         </div>
 
-        <v-alert
-          v-if="serviceType === 'copilot'"
-          class="mt-3"
-          color="info"
-          variant="tonal"
-          density="comfortable"
-        >
+        <v-alert v-if="serviceType === 'copilot'" class="mt-3" color="info" variant="tonal" density="comfortable">
           <div class="d-flex flex-column ga-2">
             <div class="text-body-2">{{ t('copilotOAuth.description') }}</div>
             <v-text-field
@@ -288,12 +280,7 @@
               {{ copilotOAuthError }}
             </v-alert>
             <div class="d-flex align-center ga-2">
-              <v-btn
-                color="primary"
-                variant="tonal"
-                :loading="copilotOAuthLoading"
-                @click="startCopilotOAuth"
-              >
+              <v-btn color="primary" variant="tonal" :loading="copilotOAuthLoading" @click="startCopilotOAuth">
                 <v-icon start>mdi-code-braces</v-icon>
                 {{ t('copilotOAuth.button') }}
               </v-btn>
@@ -311,17 +298,14 @@
               >
                 {{ t('copilotOAuth.cancel') }}
               </v-btn>
-              <v-btn
-                v-if="copilotOAuthError"
-                size="small"
-                color="primary"
-                variant="text"
-                @click="retryCopilotOAuth"
-              >
+              <v-btn v-if="copilotOAuthError" size="small" color="primary" variant="text" @click="retryCopilotOAuth">
                 {{ t('copilotOAuth.retry') }}
               </v-btn>
             </div>
-            <div v-if="serviceType === 'copilot' && isEditing && channelId !== undefined" class="mt-3 d-flex flex-column ga-2">
+            <div
+              v-if="serviceType === 'copilot' && isEditing && channelId !== undefined"
+              class="mt-3 d-flex flex-column ga-2"
+            >
               <div class="d-flex align-center ga-2">
                 <v-btn
                   color="secondary"
@@ -341,21 +325,39 @@
               <v-alert v-if="copilotDiagnoseResult" color="info" variant="tonal" density="compact" class="text-caption">
                 <div class="d-flex flex-column ga-2">
                   <div class="d-flex align-center ga-2">
-                    <v-chip :color="copilotDiagnoseResult.githubUser ? 'success' : 'warning'" size="small" variant="tonal">
+                    <v-chip
+                      :color="copilotDiagnoseResult.githubUser ? 'success' : 'warning'"
+                      size="small"
+                      variant="tonal"
+                    >
                       GitHub
                     </v-chip>
                     <span v-if="copilotDiagnoseResult.githubUser">{{ copilotDiagnoseResult.githubUser.login }}</span>
                     <span v-else>{{ copilotDiagnoseResult.githubUserError }}</span>
                   </div>
                   <div class="d-flex align-center ga-2">
-                    <v-chip :color="copilotDiagnoseResult.tokenError ? 'error' : 'success'" size="small" variant="tonal">
+                    <v-chip
+                      :color="copilotDiagnoseResult.tokenError ? 'error' : 'success'"
+                      size="small"
+                      variant="tonal"
+                    >
                       Token
                     </v-chip>
                     <span v-if="copilotDiagnoseResult.tokenError">{{ copilotDiagnoseResult.tokenError }}</span>
                     <span v-else>{{ copilotDiagnoseResult.copilotBaseUrl }}</span>
                   </div>
                   <div class="d-flex align-center ga-2">
-                    <v-chip :color="copilotDiagnoseResult.modelsError ? 'error' : (copilotDiagnoseResult.modelsStatus && copilotDiagnoseResult.modelsStatus < 400 ? 'success' : 'warning')" size="small" variant="tonal">
+                    <v-chip
+                      :color="
+                        copilotDiagnoseResult.modelsError
+                          ? 'error'
+                          : copilotDiagnoseResult.modelsStatus && copilotDiagnoseResult.modelsStatus < 400
+                            ? 'success'
+                            : 'warning'
+                      "
+                      size="small"
+                      variant="tonal"
+                    >
                       Models
                     </v-chip>
                     <span v-if="copilotDiagnoseResult.modelsError">{{ copilotDiagnoseResult.modelsError }}</span>
@@ -374,12 +376,12 @@
             <span class="text-body-2 font-weight-medium text-error">{{ t('channelCard.disabledKeys') }}</span>
             <v-chip size="x-small" color="error" variant="tonal">{{ visibleDisabledKeys.length }}</v-chip>
           </div>
-          <v-list density="compact" class="rounded-lg" style="max-height: 150px; overflow-y: auto;">
+          <v-list density="compact" class="rounded-lg" style="max-height: 150px; overflow-y: auto">
             <v-list-item
               v-for="(dk, dkIdx) in visibleDisabledKeys"
               :key="'disabled-' + dkIdx"
               class="px-3"
-              style="background: rgba(var(--v-theme-error), 0.04);"
+              style="background: rgba(var(--v-theme-error), 0.04)"
             >
               <template #prepend>
                 <v-icon size="small" color="error" class="mr-2">mdi-key-alert</v-icon>
@@ -388,7 +390,11 @@
                 {{ dk.key.length > 20 ? dk.key.slice(0, 8) + '***' + dk.key.slice(-5) : dk.key }}
               </v-list-item-title>
               <v-list-item-subtitle class="d-flex align-center ga-1">
-                <v-chip size="x-small" :color="isAutoRecoverableDisabledReason(dk.reason) ? 'warning' : 'error'" variant="tonal">
+                <v-chip
+                  size="x-small"
+                  :color="isAutoRecoverableDisabledReason(dk.reason) ? 'warning' : 'error'"
+                  variant="tonal"
+                >
                   {{ t(getDisabledKeyLabel(dk.reason)) }}
                 </v-chip>
                 <span class="text-caption">{{ new Date(dk.disabledAt).toLocaleDateString() }}</span>
@@ -431,12 +437,12 @@
             <span class="text-body-2 font-weight-medium text-warning">{{ t('channelCard.disabledKeyModels') }}</span>
             <v-chip size="x-small" color="warning" variant="tonal">{{ visibleDisabledKeyModels.length }}</v-chip>
           </div>
-          <v-list density="compact" class="rounded-lg" style="max-height: 150px; overflow-y: auto;">
+          <v-list density="compact" class="rounded-lg" style="max-height: 150px; overflow-y: auto">
             <v-list-item
               v-for="(dm, dmIdx) in visibleDisabledKeyModels"
               :key="'disabled-model-' + dmIdx"
               class="px-3"
-              style="background: rgba(var(--v-theme-warning), 0.04);"
+              style="background: rgba(var(--v-theme-warning), 0.04)"
             >
               <template #prepend>
                 <v-icon size="small" color="warning" class="mr-2">mdi-key-alert</v-icon>
@@ -447,7 +453,9 @@
               </v-list-item-title>
               <v-list-item-subtitle class="d-flex align-center ga-1">
                 <v-chip size="x-small" color="warning" variant="tonal">{{ t('channelCard.modelNotFound') }}</v-chip>
-                <span class="text-caption">{{ t('channelCard.recoverAt') }}: {{ new Date(dm.recoverAt).toLocaleString() }}</span>
+                <span class="text-caption"
+                  >{{ t('channelCard.recoverAt') }}: {{ new Date(dm.recoverAt).toLocaleString() }}</span
+                >
               </v-list-item-subtitle>
               <template #append>
                 <v-btn
@@ -455,7 +463,7 @@
                   color="success"
                   variant="tonal"
                   rounded="lg"
-                  :loading="restoringKeyModel === (dm.key + '|' + dm.model)"
+                  :loading="restoringKeyModel === dm.key + '|' + dm.model"
                   @click="$emit('restore-key-model', dm.key, dm.model)"
                 >
                   <v-icon start size="small">mdi-restore</v-icon>
@@ -676,9 +684,12 @@ const pollCopilotAccessToken = async (intervalSeconds: number) => {
     return
   }
 
-  copilotPollTimer = window.setTimeout(() => {
-    void pollCopilotAccessToken(intervalSeconds)
-  }, Math.max(intervalSeconds, 5) * 1000)
+  copilotPollTimer = window.setTimeout(
+    () => {
+      void pollCopilotAccessToken(intervalSeconds)
+    },
+    Math.max(intervalSeconds, 5) * 1000
+  )
 }
 
 const startCopilotOAuth = async () => {
@@ -719,7 +730,10 @@ const diagnoseCopilotChannel = async () => {
   copilotDiagnoseResult.value = null
   try {
     const latestKey = props.apiKeys[0]
-    copilotDiagnoseResult.value = await apiService.diagnoseCopilotChannel(props.channelId, latestKey) as unknown as CopilotDiagnoseResponse
+    copilotDiagnoseResult.value = (await apiService.diagnoseCopilotChannel(
+      props.channelId,
+      latestKey
+    )) as unknown as CopilotDiagnoseResponse
   } catch (err) {
     copilotDiagnoseError.value = err instanceof Error ? err.message : String(err)
   } finally {
@@ -749,7 +763,8 @@ const getDisabledKeyLabel = (reason: string) => disabledKeyReasonLabelKey(reason
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -760,5 +775,4 @@ const getDisabledKeyLabel = (reason: string) => disabledKeyReasonLabelKey(reason
 .font-weight-mono {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Courier New', monospace;
 }
-
 </style>

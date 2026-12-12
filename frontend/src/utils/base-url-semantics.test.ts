@@ -22,8 +22,9 @@ describe('base URL 路径语义', () => {
   })
 
   it('带 # 的完整路径 URL 不应与域名根 URL 去重合并', () => {
-    expect(
-      deduplicateEquivalentBaseUrls(['https://example.com#', 'https://example.com/token/v1#'], 'openai')
-    ).toEqual(['https://example.com#', 'https://example.com/token/v1#'])
+    expect(deduplicateEquivalentBaseUrls(['https://example.com#', 'https://example.com/token/v1#'], 'openai')).toEqual([
+      'https://example.com#',
+      'https://example.com/token/v1#'
+    ])
   })
 })
