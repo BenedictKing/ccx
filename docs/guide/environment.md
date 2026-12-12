@@ -250,7 +250,7 @@ Embedding 向量空间需要额外谨慎：不同模型、不同输出维度或�
 }
 ```
 
-Vectors 仍不支持 capability-test；不要通过能力测试推断 Embedding 空间兼容性。
+Vectors 仍不支持 capability-test；不要通过模型连通性测试推断 Embedding 空间兼容性。
 
 运行时配置文件中的 `circuitBreaker` 还支持流式健康检测字段：
 

@@ -37,7 +37,7 @@
 | Responses WebSocket | `ws:/responses`（需模型明确声明） |
 | Models | `GET /models` |
 
-每个模型支持的端点不同，以 `/models` 的 `supported_endpoints` 为准；不能因为模型名称是 Claude、GPT 或 Gemini 就推断协议。发现结果保留 `modelDetails`，文本能力测试与实际请求共用同一个模型路由解析器。
+每个模型支持的端点不同，以 `/models` 的 `supported_endpoints` 为准；不能因为模型名称是 Claude、GPT 或 Gemini 就推断协议。发现结果保留 `modelDetails`，文本渠道的模型连通性测试与实际请求共用同一个模型路由解析器。
 
 ## 跨协议转换
 

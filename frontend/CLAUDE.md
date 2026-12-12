@@ -4,7 +4,7 @@
 
 ## 模块职责
 
-Vue 3 + Vuetify 3 Web 管理界面：渠道配置、能力测试、模型列表查询、拖拽排序、监控面板、主题切换。
+Vue 3 + Vuetify 3 Web 管理界面：渠道配置、模型连通性测试、模型列表查询、拖拽排序、监控面板、主题切换。
 
 ## 启动命令
 
@@ -18,10 +18,11 @@ bun run preview   # 预览构建
 
 | 组件 | 职责 |
 |------|------|
-| `App.vue` | 根组件，认证、布局、主题、能力测试入口 |
+| `App.vue` | 根组件，认证、布局、主题、模型连通性测试入口 |
 | `ChannelOrchestration.vue` | 渠道编排主界面 |
-| `AddChannelModal.vue` | 添加/编辑渠道对话框（模型映射、高级选项、模型过滤等） |
-| `CapabilityTestDialog.vue` | 渠道能力测试结果对话框 |
+| `AddChannelModal.vue` | 快速添加渠道对话框 |
+| `EditChannelModal.vue` | 渠道编辑对话框（模型映射、高级选项、模型过滤等，分区组件在 `edit-channel/`） |
+| `CapabilityTestDialog.vue` | 渠道模型连通性测试结果对话框（代码标识沿用 capability） |
 
 ## API 服务
 
@@ -29,7 +30,7 @@ bun run preview   # 预览构建
 
 - 渠道 CRUD、排序、状态切换
 - 单渠道模型列表查询
-- 渠道能力测试
+- 渠道模型连通性测试
 - Dashboard / 指标 / 历史数据查询
 - 认证相关请求头管理
 

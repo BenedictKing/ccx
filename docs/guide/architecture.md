@@ -77,7 +77,7 @@ Client
 
 ### `internal/handlers/`
 - 承载 Messages、Chat、Responses、Gemini、Images、Vectors 代理与管理接口
-- 处理模型查询、能力测试、日志查询、状态切换等管理请求
+- 处理模型查询、模型连通性测试、日志查询、状态切换等管理请求
 
 ### `internal/providers/`
 - 封装上游 API 的请求构造与响应处理

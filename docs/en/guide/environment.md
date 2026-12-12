@@ -236,7 +236,7 @@ Example:
 }
 ```
 
-Vectors still do not support capability tests; do not infer Embedding space compatibility from capability-test results.
+Vectors still do not support model connectivity tests; do not infer Embedding space compatibility from model connectivity test results.
 
 The runtime config file also supports stream health fields under `circuitBreaker`:
 

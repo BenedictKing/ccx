@@ -46,8 +46,8 @@ make deps
 - `/api/images/channels/*`
 - `/api/vectors/channels/*`
 
-### 能力测试
-能力测试接口仅适用于 `messages`、`chat`、`responses`、`gemini`。
+### 模型连通性测试
+模型连通性测试接口仅适用于 `messages`、`chat`、`responses`、`gemini`。
 Images 与 Vectors 当前没有 capability-test / snapshot 路由。
 
 ## 关键实现点

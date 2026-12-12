@@ -52,7 +52,7 @@
   - `/v1/embeddings`
   - `/v1beta/models/*`
 - 管理入口统一位于 `/api/{type}/channels/*`。
-- 能力测试当前只适用于 `messages`、`chat`、`responses`、`gemini`；不要假设 `images` 或 `vectors` 具备 capability-test。
+- 模型连通性测试当前只适用于 `messages`、`chat`、`responses`、`gemini`；不要假设 `images` 或 `vectors` 具备 capability-test。
 
 ## 测试规范
 - 新增/修改后端逻辑尽量补 `_test.go`，优先表驱动 + `httptest`。

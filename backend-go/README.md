@@ -159,14 +159,14 @@ ccx --config ~/.config/ccx/config.json --statedir ~/.local/state/ccx --logdir ~/
 | `/api/{type}/channels/:id/keys/:apiKey/bottom` | POST | 将 API Key 置底 |
 | `/api/{type}/channels/:id/keys/restore` | POST | 恢复被拉黑的 Key |
 
-### 能力测试接口
+### 模型连通性测试接口
 
-能力测试目前仅适用于 `messages`、`responses`、`chat`、`gemini` 四类文本协议渠道：
+模型连通性测试目前仅适用于 `messages`、`responses`、`chat`、`gemini` 四类文本协议渠道：
 
 | 模式 | 方法 | 说明 |
 | --- | --- | --- |
-| `/api/{type}/channels/:id/capability-snapshot` | GET | 查询最近能力测试快照 |
-| `/api/{type}/channels/:id/capability-test` | POST | 启动能力测试 |
+| `/api/{type}/channels/:id/capability-snapshot` | GET | 查询最近模型连通性测试快照 |
+| `/api/{type}/channels/:id/capability-test` | POST | 启动模型连通性测试 |
 | `/api/{type}/channels/:id/capability-test/:jobId` | GET / DELETE | 查询或取消测试任务 |
 | `/api/{type}/channels/:id/capability-test/:jobId/retry` | POST | 重试单模型测试 |
 
@@ -224,7 +224,7 @@ Images 与 Vectors 当前没有对应的 capability-test / snapshot 路由。
 常见字段包括：
 - `status`：请求生命周期状态，如 `pending`、`connecting`、`streaming`、`completed`、`failed`、`cancelled`
 - `statusCode`：上游响应状态码
-- `requestSource`：请求来源，如正式代理流量或能力测试流量
+- `requestSource`：请求来源，如正式代理流量或模型连通性测试流量
 - `interfaceType`：当前请求所属接口类型
 - `baseUrl`、`keyMask`：命中的上游与脱敏 key 信息
 
