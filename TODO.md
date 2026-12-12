@@ -156,19 +156,23 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 
 来源：[rust-v0.175.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[#65091](https://github.com/openai/codex/pull/65091)、[#65168](https://github.com/openai/codex/pull/65168)、[#65193](https://github.com/openai/codex/pull/65193)。
 
-## [ ] Claude Code v2.1.346 上游协议/工具变更评估
+## [x] Claude Code v2.1.346 上游协议/工具变更评估
 
 Claude Code 通过 LLM 网关发送模型请求时，会在 `metadata.user_id` 中加入 `cc_entrypoint`。设置 `CLAUDE_CODE_ATTRIBUTION_HEADER=0` 时省略该字段。用 2.1.346 核对带和不带该字段的 Messages 请求，确认原生路径保留归因、开启 `normalizeMetadataUserId` 时仍兼容严格校验的上游，以及两种请求在各自会话内保持渠道亲和性。对 Messages 转 Chat/Responses，核对映射后的用户标识是否影响上游接受请求。
 
 来源：[v2.1.346 发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.346)。
 
-## [ ] Codex rust-v0.177.3 上游协议/工具变更评估
+评估完成（2026-12-12，隔离 CCX `v2.11.0-rc1` / `c69dfb65`）：Claude Code 2.1.346 实际请求显示 `cc_entrypoint: "sdk-cli"`，设置 `CLAUDE_CODE_ATTRIBUTION_HEADER=0` 后省略。启用 `normalizeMetadataUserId` 的 Messages 上游接受扁平化标识；同一标识经 Messages→Chat 和 Messages→Responses 转换后分别作为 `user_id` 与 `user` 被本地严格校验的上游接受。相同设备/会话在开关切换后继续选中 `trace_affinity` 渠道。使用本地 HTTP/SSE 上游桩验证，未请求真实第三方模型服务。
+
+## [x] Codex rust-v0.177.3 上游协议/工具变更评估
 
 Codex 内置目录的默认模型改为 `gpt-6.3-astra`。CCX 已登记模型能力和定价（`4824e6f0`）。用未固定 `model` 且采用内置目录的 Codex 会话验证 Responses 请求的模型 ID、渠道白名单、模型映射及原生 SSE/WebSocket，确认实际发往支持该模型的上游。内置目录支持音频输入，Bedrock 与 Vertex AI 的目录仅支持文本和图片，验收以实际提供方能力为准。
 
 同轮检查 0.176.0 在 Search MCP 不可用时回退为原生搜索工具，以及 0.177.1 对 `response.metadata` 事件中 `metadata.type: "safety_buffering_released"` 的处理。核对原生工具和事件的透传，确认跨协议路径按其上游工具能力处理。
 
 来源：[rust-v0.177.3 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.177.3)、[默认模型与提供方能力](https://github.com/openai/codex/pull/67276)、[搜索回退](https://github.com/openai/codex/pull/66498)、[流内缓冲元数据](https://github.com/openai/codex/pull/66951)。
+
+评估完成（2026-12-12，隔离 CCX `v2.11.0-rc1` / `c69dfb65`）：Codex CLI 0.177.3 不指定模型时发出 GPT-6.3 Astra 请求；该请求跳过仅支持 `gpt-5*` 的相邻渠道，命中仅允许 Astra 的 Responses 渠道并按映射发送模型。在 `supports_websockets` 开关两种配置下，HTTP/SSE 与原生 WebSocket 均收到映射模型且成功返回。客户端请求的 `web_search` 工具及 `response.metadata` 的 `safety_buffering_released` 事件在 HTTP/SSE、WebSocket 路径均被保留。由本地协议桩验收，未调用真实 OpenAI、Bedrock 或 Vertex AI 模型服务；Bedrock/Vertex 能力仍以实际模型提供方限制为准。
 
 ---
 
