@@ -40,6 +40,7 @@ export default [
         URL: 'readonly',
         URLSearchParams: 'readonly',
         AbortController: 'readonly',
+        DOMException: 'readonly',
         AbortSignal: 'readonly',
         RequestInit: 'readonly',
         Response: 'readonly',

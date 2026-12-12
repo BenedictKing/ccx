@@ -33,7 +33,7 @@ type githubRelease struct {
 }
 
 // prereleasePattern 匹配 -alpha, -beta, -rc, -dev, -pre, -canary, -nightly 后缀。
-var prereleasePattern = regexp.MustCompile(`-(?i)(alpha|beta|rc|dev|pre|canary|nightly)`)
+var prereleasePattern = regexp.MustCompile(`(?i)^[^+]*-(alpha|beta|rc|dev|pre|canary|nightly)`)
 
 // DesktopService 扩展：release 检查的缓存字段
 
@@ -148,6 +148,14 @@ func compareVersions(a, b string) int {
 		if aVal > bVal {
 			return 1
 		}
+	}
+	// 数字段相同时，正式版高于预发布版。更新检查不在预发布版之间排序。
+	aPre, bPre := prereleasePattern.MatchString(a), prereleasePattern.MatchString(b)
+	if aPre != bPre {
+		if aPre {
+			return -1
+		}
+		return 1
 	}
 	return 0
 }

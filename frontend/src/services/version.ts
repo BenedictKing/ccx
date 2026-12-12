@@ -27,7 +27,7 @@ export interface VersionInfo {
 }
 
 // 预发布版本标识正则（如 -rc1, -beta, -alpha 等）
-const PRERELEASE_PATTERN = /-(alpha|beta|rc|dev|pre|canary|nightly)/i
+const PRERELEASE_PATTERN = /^[^+]*-(alpha|beta|rc|dev|pre|canary|nightly)/i
 
 class VersionService {
   private currentVersion: string = ''
@@ -113,9 +113,10 @@ class VersionService {
    * @returns -1: current < latest (有更新), 0: 相等, 1: current > latest
    */
   private compareVersions(current: string, latest: string): number {
-    // 移除 'v' 前缀，按 '.' 分割成数组
-    const currentParts = current.replace(/^v/, '').split('.').map(Number)
-    const latestParts = latest.replace(/^v/, '').split('.').map(Number)
+    const numericParts = (version: string) =>
+      version.replace(/^v/, '').split(/[-+]/, 1)[0].split('.').map(Number)
+    const currentParts = numericParts(current)
+    const latestParts = numericParts(latest)
 
     // 遍历每一位版本号
     for (let i = 0; i < Math.max(currentParts.length, latestParts.length); i++) {
@@ -129,7 +130,8 @@ class VersionService {
         return 1 // 当前版本更高
       }
     }
-    return 0 // 版本相同
+    // 更新目标只会是正式版；同号 RC 仍需要提示升级。
+    return this.isPrerelease(current) ? -1 : 0
   }
 
   /**

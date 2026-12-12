@@ -66,6 +66,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - 渠道和站点操作使用管理密钥；打开 Web UI 或创建预设渠道需要服务时，先按 Desktop 管理器启动并报告真实错误。
 - 环境页编辑的是 Desktop 数据目录下实际生效的 `.env`，不是源码 `backend-go/.env`；保存后提示重启。
 - 关闭主窗口按当前托盘行为保活，退出/Shutdown 才执行管理器停止；自启动、语言和更新入口按分发版本显示。
+- Web 和非 Store Desktop 只提示 GitHub 正式版。先比较主、次、补丁版本号，数字相同时正式版高于预发布版（例如 `v2.11.0-rc2` 可升级到 `v2.11.0`），忽略 `+` 后的构建信息。较高版本的 RC 不提示回退。
 - 更新方式按分发渠道区分：macOS 的 GitHub 安装包使用应用内更新，下载 `.zip` 资产并按 `checksums-*.txt` 校验 SHA256 后替换；Windows、Linux 的 GitHub 安装包检测到新版本时只打开 GitHub 发布页，由用户手动下载安装，不在应用内下载或执行安装器；Store/MSIX 由 Store 更新。Windows 安装器与 Linux AppImage 的应用内更新是后续功能，未立项前不得声称支持。
 
 ## 3. Desktop 服务与 Agent 配置
@@ -137,7 +138,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 | Agent preview/apply/restore | diff 脱敏且包含 auth_mode/provider 变化，状态读回准确，原配置可恢复；Codex 还原恢复原 auth_mode，旧版状态不误改。 |
 | Codex 一致性与迁移          | config/auth 冲突可见，文件和 SQLite 结果分别报告，不隐式迁移。                      |
 | 客户端端到端                | Claude/Codex/OpenCode 分别到达 Messages/Responses/Chat，密钥、模型和 BaseURL 正确。 |
-| 更新与分发                  | GitHub/Store 入口不混用，哈希校验失败停止，签名安装包另行验收。                     |
+| 更新与分发                  | GitHub/Store 入口不混用；RC 能发现同号正式版，预发布版不作为更新目标；哈希校验失败停止，签名安装包另行验收。 |
 | 可访问性                    | 长名称、空态、窄屏、200% 缩放和键盘可完成核心流程。                                 |
 
 组件测试之外，至少在隔离数据目录完成一次真实管理闭环和本地假客户端请求；涉及用户 Agent 文件的验收只使用临时 HOME/配置副本。
@@ -162,6 +163,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Desktop 测速：`ChannelManager.vue`、`ChannelCard.vue`、`useConsoleChannels.ts`、`utils/channel-type-api.ts`、`shared/channel-ping.ts`。六协议传输和延迟响应回归见 `desktop/frontend/src/composables/useConsoleChannels.test.ts`。浏览器 600 px 隔离预览验证了单卡成功与探测失败状态，原生 Wails 验收另计。
 - Desktop 控制台的加载状态、冲突重定位与刷新失败回归见 `ConsoleTab.test.ts`、`useConsoleChannels.test.ts` 和 `useChannelEditDialog.test.ts`；能力测试与子代理 409 各有对应的组件或单元回归。原生 Wails 窗口尚未验收。
 - Desktop 服务桥：`desktop/app.go`、`internal/backend/` 的 Manager 实现。
+- 更新检查：`frontend/src/services/version.ts`、`desktop/release_check.go`，回归见 `version.test.ts`、`release_check_test.go`。
 - Agent 配置：`configservice/service.go`、`preview.go`、`claude.go`、`codex.go`、`opencode.go`及测试。备份时间和还原按钮状态见 `backup_state_test.go`、`AgentCard.test.ts`，类型同步至 Wails 生成绑定。
 - Provider 预设：`desktop/internal/channelpreset/`和 `desktop/app.go` 的创建流程。
 - 客户端接入详细步骤：[`guide/clients/`](../guide/clients/)与 [`guide/desktop/`](../guide/desktop/)，行为冲突以本规格和代码为准。
