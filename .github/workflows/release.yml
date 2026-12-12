@@ -7,7 +7,7 @@ permissions:
 on:
   push:
     tags:
-      - "v*"
+      - 'v*'
 
 concurrency:
   group: release-${{ github.ref }}
@@ -95,7 +95,7 @@ jobs:
 
       - name: Sign Backend binaries
         env:
-          MACOS_CODESIGN_IDENTITY: "Developer ID Application: Wang Zhiwei (PZV79TYXCR)"
+          MACOS_CODESIGN_IDENTITY: 'Developer ID Application: Wang Zhiwei (PZV79TYXCR)'
         run: |
           codesign --force --timestamp --options runtime --sign "$MACOS_CODESIGN_IDENTITY" backend-go/ccx-darwin-arm64
           codesign --force --timestamp --options runtime --sign "$MACOS_CODESIGN_IDENTITY" backend-go/ccx-darwin-amd64
@@ -209,7 +209,7 @@ jobs:
         env:
           BUILD_VERSION: ${{ github.ref_name }}
           GIT_COMMIT: ${{ github.sha }}
-          MACOS_CODESIGN_IDENTITY: "Developer ID Application: Wang Zhiwei (PZV79TYXCR)"
+          MACOS_CODESIGN_IDENTITY: 'Developer ID Application: Wang Zhiwei (PZV79TYXCR)'
         run: |
           mkdir -p bin
           rm -f bin/ccx-go

@@ -6,7 +6,7 @@ const SITE_URL = 'https://benedictking.github.io/ccx'
 
 const localeMap = [
   { lang: 'zh-CN', prefix: '/' },
-  { lang: 'en', prefix: '/en/' },
+  { lang: 'en', prefix: '/en/' }
 ]
 
 export default defineConfig({
@@ -18,7 +18,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/ccx/logo.svg' }],
     ['meta', { name: 'author', content: 'BenedictKing' }],
     ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:site_name', content: 'CCX Docs' }],
+    ['meta', { property: 'og:site_name', content: 'CCX Docs' }]
   ],
   locales: {
     root: {
@@ -26,48 +26,51 @@ export default defineConfig({
       lang: 'zh-CN',
       description: '多上游 AI API 代理与协议转换网关',
       head: [
-        ['meta', { name: 'keywords', content: 'CCX, AI API 代理, Claude, OpenAI, Gemini, 协议转换网关, API 调度, 渠道编排' }],
-        ['meta', { property: 'og:locale', content: 'zh_CN' }],
+        [
+          'meta',
+          { name: 'keywords', content: 'CCX, AI API 代理, Claude, OpenAI, Gemini, 协议转换网关, API 调度, 渠道编排' }
+        ],
+        ['meta', { property: 'og:locale', content: 'zh_CN' }]
       ],
-      ...zhConfig,
+      ...zhConfig
     },
     en: {
       label: 'English',
       lang: 'en',
       description: 'Multi-upstream AI API Proxy & Protocol Translation Gateway',
       head: [
-        ['meta', { name: 'keywords', content: 'CCX, AI API proxy, Claude, OpenAI, Gemini, protocol translation, API gateway, channel orchestration' }],
-        ['meta', { property: 'og:locale', content: 'en_US' }],
+        [
+          'meta',
+          {
+            name: 'keywords',
+            content:
+              'CCX, AI API proxy, Claude, OpenAI, Gemini, protocol translation, API gateway, channel orchestration'
+          }
+        ],
+        ['meta', { property: 'og:locale', content: 'en_US' }]
       ],
-      ...enConfig,
-    },
+      ...enConfig
+    }
   },
   themeConfig: {
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com/BenedictKing/ccx' },
-    ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/BenedictKing/ccx' }],
     search: {
-      provider: 'local',
-    },
+      provider: 'local'
+    }
   },
   markdown: {
     languageAlias: {
       env: 'ini',
-      dotenv: 'ini',
-    },
+      dotenv: 'ini'
+    }
   },
 
   // Canonical URL per page
   transformPageData(pageData) {
-    const canonicalUrl = `${SITE_URL}/${pageData.relativePath}`
-      .replace(/index\.md$/, '')
-      .replace(/\.md$/, '.html')
+    const canonicalUrl = `${SITE_URL}/${pageData.relativePath}`.replace(/index\.md$/, '').replace(/\.md$/, '.html')
 
     pageData.frontmatter.head ??= []
-    pageData.frontmatter.head.push([
-      'link',
-      { rel: 'canonical', href: canonicalUrl },
-    ])
+    pageData.frontmatter.head.push(['link', { rel: 'canonical', href: canonicalUrl }])
   },
 
   // hreflang tags (build-time only)
@@ -85,27 +88,22 @@ export default defineConfig({
         break
       }
     }
-    contentPath = contentPath
-      .replace(/index\.md$/, '')
-      .replace(/\.md$/, '')
+    contentPath = contentPath.replace(/index\.md$/, '').replace(/\.md$/, '')
 
     for (const loc of localeMap) {
       const href = `${SITE_URL}${loc.prefix}${contentPath}`
-      head.push([
-        'link',
-        { rel: 'alternate', hreflang: loc.lang, href },
-      ])
+      head.push(['link', { rel: 'alternate', hreflang: loc.lang, href }])
     }
     // x-default -> Chinese (root locale)
-    head.push([
-      'link',
-      { rel: 'alternate', hreflang: 'x-default', href: `${SITE_URL}/${contentPath}` },
-    ])
+    head.push(['link', { rel: 'alternate', hreflang: 'x-default', href: `${SITE_URL}/${contentPath}` }])
 
     // Open Graph locale alternates
     head.push(
       ['meta', { property: 'og:locale', content: pageData.relativePath.startsWith('en/') ? 'en_US' : 'zh_CN' }],
-      ['meta', { property: 'og:locale:alternate', content: pageData.relativePath.startsWith('en/') ? 'zh_CN' : 'en_US' }],
+      [
+        'meta',
+        { property: 'og:locale:alternate', content: pageData.relativePath.startsWith('en/') ? 'zh_CN' : 'en_US' }
+      ]
     )
 
     return head
@@ -116,18 +114,18 @@ export default defineConfig({
     // VitePress sitemap keeps path prefixes only when hostname ends with the base slash.
     hostname: `${SITE_URL}/`,
     transformItems(items) {
-      return items.map((item) => {
+      return items.map(item => {
         // item.url: en/guide/architecture.html or guide/architecture.html
         let contentPath = item.url
         if (contentPath.startsWith('en/')) {
           contentPath = contentPath.slice('en/'.length)
         }
 
-        const links = localeMap.map((loc) => {
+        const links = localeMap.map(loc => {
           const prefix = loc.prefix === '/' ? '' : loc.prefix.slice(1)
           return {
             lang: loc.lang,
-            url: `${SITE_URL}/${prefix}${contentPath}`,
+            url: `${SITE_URL}/${prefix}${contentPath}`
           }
         })
         // x-default always points to the zh-CN (root) version
@@ -135,6 +133,6 @@ export default defineConfig({
 
         return { ...item, links }
       })
-    },
-  },
+    }
+  }
 })

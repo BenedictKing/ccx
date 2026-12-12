@@ -12,11 +12,13 @@ export default {
     setup() {
       const { lang } = useData()
 
-      return () => h(DefaultTheme.Layout, null, {
-        'home-features-before': () => h(RecommendedDownload, {
-          locale: lang.value.startsWith('en') ? 'en' : 'zh',
-        }),
-      })
-    },
-  }),
+      return () =>
+        h(DefaultTheme.Layout, null, {
+          'home-features-before': () =>
+            h(RecommendedDownload, {
+              locale: lang.value.startsWith('en') ? 'en' : 'zh'
+            })
+        })
+    }
+  })
 } satisfies Theme

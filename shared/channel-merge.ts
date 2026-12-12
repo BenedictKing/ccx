@@ -70,7 +70,7 @@ export function resolveChannelPingTarget<T extends MergeableChannel>(
   current: ReadonlyMap<string, T | null>,
   target: ChannelPingTarget,
   requestedIndex: number,
-  result: PingResult | ChannelPingRow,
+  result: PingResult | ChannelPingRow
 ): T | undefined {
   const channel = current.get(target.identity)
   if (!channel) return
@@ -101,12 +101,13 @@ export function mergeChannelsWithLocalData<T extends MergeableChannel>(
     const existingCh = incoming.get(id) ? existing.get(id) : undefined
     if (!existingCh?.latencyTestTime || existingCh.latencyTestTime <= validSince) return freezeImmutableFields(newCh)
     const measuredUid = existingCh[measuredChannelUid]
-    if (newCh.index !== existingCh.index && (!measuredUid || measuredUid !== newCh.channelUid)) return freezeImmutableFields(newCh)
+    if (newCh.index !== existingCh.index && (!measuredUid || measuredUid !== newCh.channelUid))
+      return freezeImmutableFields(newCh)
     return freezeImmutableFields({
       ...newCh,
       latency: existingCh.latency,
       latencyTestTime: existingCh.latencyTestTime,
-      [measuredChannelUid]: measuredUid,
+      [measuredChannelUid]: measuredUid
     })
   })
 }

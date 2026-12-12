@@ -18,8 +18,14 @@ export function isLongChartDuration(duration: ChartDuration): boolean {
   return LONG_DURATIONS.has(duration)
 }
 
-export function effectiveChartIntervalMs(defaultIntervalSeconds?: number, adaptiveInterval?: string): number | undefined {
-  return parseIntervalMs(adaptiveInterval) ?? (defaultIntervalSeconds && defaultIntervalSeconds > 0 ? defaultIntervalSeconds * 1000 : undefined)
+export function effectiveChartIntervalMs(
+  defaultIntervalSeconds?: number,
+  adaptiveInterval?: string
+): number | undefined {
+  return (
+    parseIntervalMs(adaptiveInterval) ??
+    (defaultIntervalSeconds && defaultIntervalSeconds > 0 ? defaultIntervalSeconds * 1000 : undefined)
+  )
 }
 
 export function selectDenseSamplingInterval<T extends TimestampedPoint>(
@@ -34,9 +40,8 @@ export function selectDenseSamplingInterval<T extends TimestampedPoint>(
   if (firstTimestamp === undefined) return undefined
 
   const dataSpanMs = Date.now() - firstTimestamp
-  const currentIntervalMs = currentIntervalSeconds && currentIntervalSeconds > 0
-    ? currentIntervalSeconds * 1000
-    : undefined
+  const currentIntervalMs =
+    currentIntervalSeconds && currentIntervalSeconds > 0 ? currentIntervalSeconds * 1000 : undefined
 
   const match = DENSE_SAMPLING_INTERVALS.find(item => dataSpanMs <= item.maxSpanMs)
   if (!match) return undefined
@@ -66,7 +71,5 @@ function parseIntervalMs(interval?: string): number | undefined {
   if (!match) return undefined
   const amount = Number(match[1])
   if (!Number.isFinite(amount) || amount <= 0) return undefined
-  return match[2] === 'm'
-    ? amount * 60 * 1000
-    : amount * 60 * 60 * 1000
+  return match[2] === 'm' ? amount * 60 * 1000 : amount * 60 * 60 * 1000
 }

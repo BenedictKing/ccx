@@ -7,7 +7,7 @@ function canonicalContents(output) {
 
   const formatted = spawnSync('gofmt', [], {
     input: output.contents,
-    encoding: 'utf8',
+    encoding: 'utf8'
   })
   if (formatted.error) {
     throw new Error(`Failed to run gofmt for ${output.path}: ${formatted.error.message}`, { cause: formatted.error })
@@ -21,7 +21,7 @@ function canonicalContents(output) {
 export function syncGeneratedFiles(root, outputs) {
   const canonicalOutputs = outputs.map(output => ({
     ...output,
-    contents: canonicalContents(output),
+    contents: canonicalContents(output)
   }))
 
   if (!process.argv.includes('--check')) {

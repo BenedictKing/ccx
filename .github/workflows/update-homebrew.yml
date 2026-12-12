@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish to Homebrew, for example v2.8.17"
+        description: 'Release tag to publish to Homebrew, for example v2.8.17'
         required: true
         type: string
 

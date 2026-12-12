@@ -15,14 +15,20 @@ export interface ChannelPingRow extends ChannelPing {
   name: string
 }
 
-export type ChannelPingBatch = ChannelPingRow[] | {
-  channels?: { index: number; name: string; channelUid?: string; latency: number; success: boolean }[] | null
-}
+export type ChannelPingBatch =
+  | ChannelPingRow[]
+  | {
+      channels?: { index: number; name: string; channelUid?: string; latency: number; success: boolean }[] | null
+    }
 
 export function normalizeChannelPings(response: ChannelPingBatch): ChannelPingRow[] {
   if (Array.isArray(response)) return response
   return (response.channels ?? []).map(({ index, name, channelUid, latency, success }) => ({
-    id: index, name, channelUid, latency, status: success ? 'healthy' : 'error',
+    id: index,
+    name,
+    channelUid,
+    latency,
+    status: success ? 'healthy' : 'error'
   }))
 }
 
@@ -34,11 +40,7 @@ export interface LocalChannelLatency {
   [measuredChannelUid]?: string
 }
 
-export function applyPingResult(
-  channel: LocalChannelLatency,
-  result: ChannelPing,
-  now: number,
-) {
+export function applyPingResult(channel: LocalChannelLatency, result: ChannelPing, now: number) {
   const passed = result.success !== false && (result.status === 'healthy' || result.status === 'ok')
   channel.latency = passed ? result.latency : null
   channel.latencyTestTime = now

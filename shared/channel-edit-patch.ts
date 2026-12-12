@@ -2,9 +2,11 @@ export function stableStringify(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>
-    return `{${Object.keys(record).sort()
+    return `{${Object.keys(record)
+      .sort()
       .filter(key => record[key] !== undefined)
-      .map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`
+      .map(key => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+      .join(',')}}`
   }
   return JSON.stringify(value) ?? 'null'
 }
@@ -17,7 +19,10 @@ type Draft = {
   apiKeyConfigs?: readonly { key: string }[]
 }
 
-export function channelEditPatch<T extends Draft>(draft: T, opened: T): Partial<T> & { baseApiKeyConfigs?: Draft['apiKeyConfigs'] } {
+export function channelEditPatch<T extends Draft>(
+  draft: T,
+  opened: T
+): Partial<T> & { baseApiKeyConfigs?: Draft['apiKeyConfigs'] } {
   const patch: Partial<T> & { baseApiKeyConfigs?: Draft['apiKeyConfigs'] } = {}
   for (const key of Object.keys(draft) as (keyof T)[]) {
     if (draft[key] !== undefined && stableStringify(draft[key]) !== stableStringify(opened[key])) {

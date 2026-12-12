@@ -8,7 +8,7 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
       { text: '指南', link: '/guide/getting-started' },
       { text: '客户端接入', link: '/guide/clients/' },
       { text: '配置教程', link: '/providers/' },
-      { text: '特性规格', link: '/specs/' },
+      { text: '特性规格', link: '/specs/' }
     ],
     sidebar: {
       '/specs/': [
@@ -23,9 +23,9 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: '站点账号、分组与 Key 生命周期', link: '/specs/accounts-and-keys' },
             { text: '可观测性、请求历史与用量报表', link: '/specs/observability-and-reporting' },
             { text: 'Web、Desktop 与客户端接入', link: '/specs/management-and-clients' },
-            { text: '部署、配置、数据与安全', link: '/specs/deployment-and-data' },
-          ],
-        },
+            { text: '部署、配置、数据与安全', link: '/specs/deployment-and-data' }
+          ]
+        }
       ],
       '/guide/clients/': [
         {
@@ -35,9 +35,9 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'Claude Code', link: '/guide/clients/claude-code' },
             { text: 'Codex CLI / Codex App', link: '/guide/clients/codex' },
             { text: 'OpenCode', link: '/guide/clients/opencode' },
-            { text: 'CCX Desktop', link: '/guide/desktop/' },
-          ],
-        },
+            { text: 'CCX Desktop', link: '/guide/desktop/' }
+          ]
+        }
       ],
       '/guide/': [
         {
@@ -47,8 +47,8 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'CCX Desktop', link: '/guide/desktop/' },
             { text: 'Desktop 排障', link: '/guide/desktop/troubleshooting' },
             { text: '部署', link: '/guide/deployment' },
-            { text: '环境变量', link: '/guide/environment' },
-          ],
+            { text: '环境变量', link: '/guide/environment' }
+          ]
         },
         {
           text: '深入',
@@ -57,9 +57,9 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: '开发指南', link: '/guide/development' },
             { text: '发布流程', link: '/guide/release' },
             { text: '贡献指南', link: '/guide/contributing' },
-            { text: '隐私政策', link: '/guide/privacy' },
-          ],
-        },
+            { text: '隐私政策', link: '/guide/privacy' }
+          ]
+        }
       ],
       '/providers/': [
         {
@@ -73,13 +73,13 @@ export const zhConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'OpenAI GPT', link: '/providers/openai' },
             { text: '小米 MiMo', link: '/providers/mimo' },
             { text: 'Claude', link: '/providers/claude' },
-            { text: 'Gemini', link: '/providers/gemini' },
-          ],
-        },
-      ],
+            { text: 'Gemini', link: '/providers/gemini' }
+          ]
+        }
+      ]
     },
     outline: { label: '页面导航' },
     lastUpdated: { text: '最后更新于' },
-    docFooter: { prev: '上一页', next: '下一页' },
-  },
+    docFooter: { prev: '上一页', next: '下一页' }
+  }
 }

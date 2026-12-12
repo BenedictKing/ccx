@@ -26,11 +26,11 @@ inputs:
   artifact-configuration-slug:
     description: Optional SignPath artifact configuration slug. Empty uses the project default.
     required: false
-    default: ""
+    default: ''
   wait-for-completion-timeout-in-seconds:
     description: Maximum time to wait for the SignPath signing request.
     required: false
-    default: "1800"
+    default: '1800'
 
 outputs:
   signing-request-id:

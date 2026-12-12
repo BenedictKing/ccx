@@ -91,15 +91,17 @@ const copy = {
     names: {
       darwin: 'macOS',
       windows: 'Windows',
-      linux: 'Linux',
-    },
+      linux: 'Linux'
+    }
   },
   en: {
     eyebrow: 'Desktop app download',
     title: 'Recommended CCX Desktop download',
     fallbackTitle: 'Download the latest CCX Desktop',
-    description: 'Detects your system and recommends the installer for this device. The project uses the SignPath Foundation for code signing.',
-    fallbackDescription: 'Open the latest release and choose the installer for your system. The project uses the SignPath Foundation for code signing.',
+    description:
+      'Detects your system and recommends the installer for this device. The project uses the SignPath Foundation for code signing.',
+    fallbackDescription:
+      'Open the latest release and choose the installer for your system. The project uses the SignPath Foundation for code signing.',
     allDownloads: 'All downloads',
     privacy: 'Privacy Policy',
     download: 'Download',
@@ -111,9 +113,9 @@ const copy = {
     names: {
       darwin: 'macOS',
       windows: 'Windows',
-      linux: 'Linux',
-    },
-  },
+      linux: 'Linux'
+    }
+  }
 } as const
 
 const text = computed(() => copy[locale.value])
@@ -132,9 +134,9 @@ const platformLabel = computed(() => {
   const arch = platform.value.arch ? ` ${platform.value.arch}` : ''
   return `${text.value.platform}: ${matchedPlatformName.value}${arch}`
 })
-const versionLabel = computed(() => latestTag.value ? `${text.value.version}: ${latestTag.value}` : '')
+const versionLabel = computed(() => (latestTag.value ? `${text.value.version}: ${latestTag.value}` : ''))
 const downloadUrl = computed(() => assetUrl.value || releasesUrl)
-const mirrorUrl = computed(() => assetUrl.value ? `https://v6.gh-proxy.org/${assetUrl.value}` : '')
+const mirrorUrl = computed(() => (assetUrl.value ? `https://v6.gh-proxy.org/${assetUrl.value}` : ''))
 const privacyUrl = computed(() => withBase(locale.value === 'en' ? '/en/guide/privacy' : '/guide/privacy'))
 const primaryText = computed(() => {
   if (!matchedPlatformName.value) {
@@ -143,8 +145,10 @@ const primaryText = computed(() => {
 
   return `${text.value.download} ${matchedPlatformName.value}`
 })
-const title = computed(() => matchedPlatformName.value ? text.value.title : text.value.fallbackTitle)
-const description = computed(() => matchedPlatformName.value ? text.value.description : text.value.fallbackDescription)
+const title = computed(() => (matchedPlatformName.value ? text.value.title : text.value.fallbackTitle))
+const description = computed(() =>
+  matchedPlatformName.value ? text.value.description : text.value.fallbackDescription
+)
 
 onMounted(async () => {
   platform.value = await detectPlatform()
@@ -177,7 +181,11 @@ function detectOs(value: string): Os | undefined {
   return undefined
 }
 
-async function detectArch(uaData: NavigatorUAData | undefined, platformText: string, os: Os | undefined): Promise<Arch | undefined> {
+async function detectArch(
+  uaData: NavigatorUAData | undefined,
+  platformText: string,
+  os: Os | undefined
+): Promise<Arch | undefined> {
   const highEntropyArch = await readHighEntropyArch(uaData)
   const normalized = `${highEntropyArch ?? ''} ${platformText}`.toLowerCase()
 
@@ -220,9 +228,9 @@ async function loadLatestAsset() {
       return
     }
 
-    const release = await response.json() as LatestRelease
+    const release = (await response.json()) as LatestRelease
     latestTag.value = release.tag_name ?? ''
-    const asset = release.assets?.find((item) => matchesAsset(item.name, platform.value))
+    const asset = release.assets?.find(item => matchesAsset(item.name, platform.value))
     assetUrl.value = asset?.browser_download_url ?? ''
   } catch {
     assetUrl.value = ''
@@ -239,7 +247,7 @@ function matchesAsset(name: string, info: PlatformInfo): boolean {
   const patterns: Record<Os, RegExp> = {
     darwin: new RegExp(`^CCX-Desktop-.*-darwin-${escapedArch}\\.dmg$`),
     windows: new RegExp(`^CCX-Desktop-.*-windows-${escapedArch}-setup\\.exe$`),
-    linux: new RegExp(`^CCX-Desktop-.*-linux-${escapedArch}\\.AppImage$`),
+    linux: new RegExp(`^CCX-Desktop-.*-linux-${escapedArch}\\.AppImage$`)
   }
 
   return patterns[info.os].test(name)
@@ -316,7 +324,10 @@ h2 {
   border-radius: 999px;
   font-weight: 700;
   text-decoration: none;
-  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .primary-action {

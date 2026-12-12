@@ -136,7 +136,7 @@ const modelPriorityPatterns: RegExp[] = [
   /m2\.5/i,
 
   // DeepSeek 兜底
-  /deepseek-/i,
+  /deepseek-/i
 ]
 
 const modelNameCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })

@@ -3,23 +3,11 @@
   "claude_code": {
     "remote_tag": "v2.1.346",
     "local_version": "2.1.341",
-    "seen_tags": [
-      "v2.1.198",
-      "v2.1.330",
-      "v2.1.331",
-      "v2.1.341",
-      "v2.1.346"
-    ]
+    "seen_tags": ["v2.1.198", "v2.1.330", "v2.1.331", "v2.1.341", "v2.1.346"]
   },
   "codex": {
     "remote_tag": "rust-v0.177.3",
     "local_version": "0.175.0",
-    "seen_tags": [
-      "rust-v0.142.5",
-      "rust-v0.171.0",
-      "rust-v0.172.0",
-      "rust-v0.175.0",
-      "rust-v0.177.3"
-    ]
+    "seen_tags": ["rust-v0.142.5", "rust-v0.171.0", "rust-v0.172.0", "rust-v0.175.0", "rust-v0.177.3"]
   }
 }

@@ -45,12 +45,7 @@ export type KeyRuntimeInput = ChannelKeyState & {
 }
 
 export type KeyIssueKind =
-  | 'remote'
-  | 'circuit-open'
-  | 'cooldown'
-  | 'channel-cooldown'
-  | 'half-open'
-  | 'model-restricted'
+  'remote' | 'circuit-open' | 'cooldown' | 'channel-cooldown' | 'half-open' | 'model-restricted'
 
 export type KeyIssue = { kind: KeyIssueKind; until?: string; detail?: string }
 export type KeyStatusItem = { key: string; issues: KeyIssue[] }
@@ -76,16 +71,18 @@ function isFuture(value: string | null | undefined, now: number) {
 
 export function availableChannelApiKeyCount(channel: ChannelKeyState): number {
   const disabled = new Set((channel.disabledApiKeys || []).map(item => item.key))
-  return new Set(channel.apiKeys || []).size - [...new Set(channel.apiKeys || [])]
-    .filter(key => disabled.has(key) || keyConfig(channel, key)?.enabled === false)
-    .length
+  return (
+    new Set(channel.apiKeys || []).size -
+    [...new Set(channel.apiKeys || [])].filter(key => disabled.has(key) || keyConfig(channel, key)?.enabled === false)
+      .length
+  )
 }
 
 export function pausedChannelApiKeyCount(channel: ChannelKeyState): number {
   const disabled = new Set((channel.disabledApiKeys || []).map(item => item.key))
-  return [...new Set(channel.apiKeys || [])]
-    .filter(key => !disabled.has(key) && keyConfig(channel, key)?.enabled === false)
-    .length
+  return [...new Set(channel.apiKeys || [])].filter(
+    key => !disabled.has(key) && keyConfig(channel, key)?.enabled === false
+  ).length
 }
 
 export function disabledChannelApiKeyCount(channel: ChannelKeyState): number {
@@ -103,7 +100,9 @@ function modelRestrictions(channel: KeyRuntimeInput, key: string, quotaGroup: st
     .filter(item => item.key === key && (!item.recoverAt || isFuture(item.recoverAt, now)))
     .map(item => ({ kind: 'model-restricted' as const, detail: item.model, until: item.recoverAt || undefined }))
   const groupModels = (channel.disabledGroupModels || [])
-    .filter(item => (quotaGroup ? item.quotaGroup?.trim() === quotaGroup : !item.quotaGroup?.trim() && item.key === key))
+    .filter(item =>
+      quotaGroup ? item.quotaGroup?.trim() === quotaGroup : !item.quotaGroup?.trim() && item.key === key
+    )
     .map(item => ({ kind: 'model-restricted' as const, detail: item.model }))
   return [...keyModels, ...groupModels]
 }
@@ -152,7 +151,7 @@ const disabledKeyReasonLabels: Record<string, string> = {
   unauthorized: 'channelCard.blacklistReason.authentication_error',
   authentication_error: 'channelCard.blacklistReason.authentication_error',
   permission_error: 'channelCard.blacklistReason.permission_error',
-  remote_token_deleted: 'channelCard.blacklistReason.remote_token_deleted',
+  remote_token_deleted: 'channelCard.blacklistReason.remote_token_deleted'
 }
 
 /** 拉黑原因对应的 i18n key；未知原因回退 unknown。 */
@@ -162,7 +161,9 @@ export function disabledKeyReasonLabelKey(reason?: string | null): string {
 
 /** 与后端 IsAutoRecoverableDisabledReason 一致：这些原因由定时任务或 recoverAt 自动恢复。 */
 export function isAutoRecoverableDisabledReason(reason?: string | null): boolean {
-  return ['insufficient_balance', 'insufficient_quota', 'billing_error', 'quota', 'usage_limit'].includes((reason || '').trim().toLowerCase())
+  return ['insufficient_balance', 'insufficient_quota', 'billing_error', 'quota', 'usage_limit'].includes(
+    (reason || '').trim().toLowerCase()
+  )
 }
 
 /** 状态提示里的时间：当天只显示 HH:mm，跨天加 MM-DD。 */

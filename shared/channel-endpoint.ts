@@ -1,10 +1,7 @@
 export type ChannelKind = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 export type ChannelServiceType = 'openai' | 'gemini' | 'claude' | 'responses' | 'copilot' | ''
 
-export function expectedChannelEndpoint(
-  channelType: ChannelKind,
-  serviceType: ChannelServiceType,
-): string | undefined {
+export function expectedChannelEndpoint(channelType: ChannelKind, serviceType: ChannelServiceType): string | undefined {
   if (!serviceType) return undefined
   if (channelType === 'vectors') return '/embeddings'
   if (channelType === 'images') return '/images/generations'

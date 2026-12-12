@@ -7,7 +7,7 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
     nav: [
       { text: 'Guide', link: '/en/guide/getting-started' },
       { text: 'Client Setup', link: '/en/guide/clients/' },
-      { text: 'Provider Setup', link: '/en/providers/' },
+      { text: 'Provider Setup', link: '/en/providers/' }
     ],
     sidebar: {
       '/en/guide/clients/': [
@@ -18,9 +18,9 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'Claude Code', link: '/en/guide/clients/claude-code' },
             { text: 'Codex CLI / Codex App', link: '/en/guide/clients/codex' },
             { text: 'OpenCode', link: '/en/guide/clients/opencode' },
-            { text: 'CCX Desktop', link: '/en/guide/desktop/' },
-          ],
-        },
+            { text: 'CCX Desktop', link: '/en/guide/desktop/' }
+          ]
+        }
       ],
       '/en/guide/': [
         {
@@ -30,8 +30,8 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'CCX Desktop', link: '/en/guide/desktop/' },
             { text: 'Desktop Troubleshooting', link: '/en/guide/desktop/troubleshooting' },
             { text: 'Deployment', link: '/en/guide/deployment' },
-            { text: 'Environment Variables', link: '/en/guide/environment' },
-          ],
+            { text: 'Environment Variables', link: '/en/guide/environment' }
+          ]
         },
         {
           text: 'Advanced',
@@ -40,9 +40,9 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'Development', link: '/en/guide/development' },
             { text: 'Release', link: '/en/guide/release' },
             { text: 'Contributing', link: '/en/guide/contributing' },
-            { text: 'Privacy Policy', link: '/en/guide/privacy' },
-          ],
-        },
+            { text: 'Privacy Policy', link: '/en/guide/privacy' }
+          ]
+        }
       ],
       '/en/providers/': [
         {
@@ -56,10 +56,10 @@ export const enConfig: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'OpenAI GPT', link: '/en/providers/openai' },
             { text: 'Xiaomi MiMo', link: '/en/providers/mimo' },
             { text: 'Claude', link: '/en/providers/claude' },
-            { text: 'Gemini', link: '/en/providers/gemini' },
-          ],
-        },
-      ],
-    },
-  },
+            { text: 'Gemini', link: '/en/providers/gemini' }
+          ]
+        }
+      ]
+    }
+  }
 }

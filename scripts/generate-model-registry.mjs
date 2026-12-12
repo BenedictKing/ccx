@@ -24,7 +24,7 @@ function compactCapability(entry) {
     'reasoningEfforts',
     'capabilities',
     'pricing',
-    'sources',
+    'sources'
   ]) {
     if (entry[key] !== undefined) {
       capability[key] = entry[key]
@@ -34,7 +34,7 @@ function compactCapability(entry) {
     capability.pricing = {
       unit: capability.pricing.unit || pricingUnit,
       currency: capability.pricing.currency || 'USD',
-      ...capability.pricing,
+      ...capability.pricing
     }
   }
   return capability
@@ -84,11 +84,15 @@ function formatGoPricing(pricing) {
   const fields = []
   if (pricing.unit) fields.push(`Unit: ${quoteGoString(pricing.unit)}`)
   if (pricing.currency) fields.push(`Currency: ${quoteGoString(pricing.currency)}`)
-  if (pricing.inputCacheHitPrice !== undefined) fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(pricing.inputCacheHitPrice)}`)
-  if (pricing.inputCacheMissPrice !== undefined) fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(pricing.inputCacheMissPrice)}`)
+  if (pricing.inputCacheHitPrice !== undefined)
+    fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(pricing.inputCacheHitPrice)}`)
+  if (pricing.inputCacheMissPrice !== undefined)
+    fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(pricing.inputCacheMissPrice)}`)
   if (pricing.outputPrice !== undefined) fields.push(`OutputPrice: ${formatGoFloatPointer(pricing.outputPrice)}`)
-  if (pricing.cacheCreation5mPrice !== undefined) fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(pricing.cacheCreation5mPrice)}`)
-  if (pricing.cacheCreation1hPrice !== undefined) fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(pricing.cacheCreation1hPrice)}`)
+  if (pricing.cacheCreation5mPrice !== undefined)
+    fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(pricing.cacheCreation5mPrice)}`)
+  if (pricing.cacheCreation1hPrice !== undefined)
+    fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(pricing.cacheCreation1hPrice)}`)
   if (pricing.tiers?.length) fields.push(`Tiers: ${formatGoPricingTiers(pricing.tiers)}`)
   return `&ModelPricing{${fields.join(', ')}}`
 }
@@ -102,11 +106,15 @@ function formatGoPricingTier(tier) {
   if (tier.label) fields.push(`Label: ${quoteGoString(tier.label)}`)
   if (tier.inputTokensAbove) fields.push(`InputTokensAbove: ${Number(tier.inputTokensAbove)}`)
   if (tier.inputTokensUpTo) fields.push(`InputTokensUpTo: ${Number(tier.inputTokensUpTo)}`)
-  if (tier.inputCacheHitPrice !== undefined) fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(tier.inputCacheHitPrice)}`)
-  if (tier.inputCacheMissPrice !== undefined) fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(tier.inputCacheMissPrice)}`)
+  if (tier.inputCacheHitPrice !== undefined)
+    fields.push(`InputCacheHitPrice: ${formatGoFloatPointer(tier.inputCacheHitPrice)}`)
+  if (tier.inputCacheMissPrice !== undefined)
+    fields.push(`InputCacheMissPrice: ${formatGoFloatPointer(tier.inputCacheMissPrice)}`)
   if (tier.outputPrice !== undefined) fields.push(`OutputPrice: ${formatGoFloatPointer(tier.outputPrice)}`)
-  if (tier.cacheCreation5mPrice !== undefined) fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(tier.cacheCreation5mPrice)}`)
-  if (tier.cacheCreation1hPrice !== undefined) fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(tier.cacheCreation1hPrice)}`)
+  if (tier.cacheCreation5mPrice !== undefined)
+    fields.push(`CacheCreation5mPrice: ${formatGoFloatPointer(tier.cacheCreation5mPrice)}`)
+  if (tier.cacheCreation1hPrice !== undefined)
+    fields.push(`CacheCreation1hPrice: ${formatGoFloatPointer(tier.cacheCreation1hPrice)}`)
   return `ModelPricingTier{${fields.join(', ')}}`
 }
 
@@ -120,7 +128,8 @@ function formatGoCapability(capability) {
   if (capability.DefaultOutputTokens) fields.push(`DefaultOutputTokens: ${capability.DefaultOutputTokens}`)
   if (capability.RecommendedOutputTokens) fields.push(`RecommendedOutputTokens: ${capability.RecommendedOutputTokens}`)
   if (capability.ThinkingMode) fields.push(`ThinkingMode: ${quoteGoString(capability.ThinkingMode)}`)
-  if (capability.ReasoningEfforts?.length) fields.push(`ReasoningEfforts: ${formatGoStringSlice(capability.ReasoningEfforts)}`)
+  if (capability.ReasoningEfforts?.length)
+    fields.push(`ReasoningEfforts: ${formatGoStringSlice(capability.ReasoningEfforts)}`)
   const capabilities = formatGoCapabilities(capability.Capabilities)
   if (capabilities) fields.push(`Capabilities: ${capabilities}`)
   const pricing = formatGoPricing(capability.Pricing)
@@ -142,7 +151,7 @@ function toGoCapability(capability) {
     ReasoningEfforts: capability.reasoningEfforts,
     Capabilities: capability.capabilities,
     Pricing: capability.pricing,
-    Sources: capability.sources,
+    Sources: capability.sources
   }
 }
 
@@ -159,7 +168,7 @@ function generateGo(patternMap) {
     '}',
     '',
     'func generatedBuiltinUpstreamModelCapabilities() map[string]UpstreamModelCapability {',
-    '\treturn map[string]UpstreamModelCapability{',
+    '\treturn map[string]UpstreamModelCapability{'
   ]
   for (const pattern of Object.keys(patternMap)) {
     lines.push(`\t\t${quoteGoString(pattern)}: ${formatGoCapability(toGoCapability(patternMap[pattern]))},`)
@@ -183,14 +192,14 @@ const patternMap = expandedPatternMap()
 syncGeneratedFiles(root, [
   {
     path: 'backend-go/internal/config/generated_model_registry.go',
-    contents: generateGo(patternMap),
+    contents: generateGo(patternMap)
   },
   {
     path: 'frontend/src/generated/modelRegistry.ts',
-    contents: generateTs(patternMap),
+    contents: generateTs(patternMap)
   },
   {
     path: 'desktop/frontend/src/generated/model-registry.ts',
-    contents: generateDesktopTs(patternMap),
-  },
+    contents: generateDesktopTs(patternMap)
+  }
 ])
