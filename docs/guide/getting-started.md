@@ -39,14 +39,14 @@ export PROXY_ACCESS_KEY=your-proxy-key
 
 ### 六类代理入口
 
-| 入口 | 路径 | 说明 |
-|------|------|------|
-| Claude Messages | `/v1/messages` | Claude 原生协议 |
-| OpenAI Chat | `/v1/chat/completions` | OpenAI Chat 协议 |
-| Codex Responses | `/v1/responses` | OpenAI Responses 协议 |
-| Gemini | `/v1beta/models/*` | Gemini 原生协议 |
-| Images | `/v1/images/*` | OpenAI Images 协议 |
-| Vectors | `/v1/embeddings` | OpenAI Embeddings 协议 |
+| 入口            | 路径                   | 说明                   |
+| --------------- | ---------------------- | ---------------------- |
+| Claude Messages | `/v1/messages`         | Claude 原生协议        |
+| OpenAI Chat     | `/v1/chat/completions` | OpenAI Chat 协议       |
+| Codex Responses | `/v1/responses`        | OpenAI Responses 协议  |
+| Gemini          | `/v1beta/models/*`     | Gemini 原生协议        |
+| Images          | `/v1/images/*`         | OpenAI Images 协议     |
+| Vectors         | `/v1/embeddings`       | OpenAI Embeddings 协议 |
 
 ## 访问管理界面
 
@@ -55,6 +55,7 @@ export PROXY_ACCESS_KEY=your-proxy-key
 ![渠道管理界面](/images/guide/channel-list.png)
 
 在管理界面中，你可以：
+
 - 添加和管理渠道
 - 查看请求日志和流量统计
 - 测试渠道连通性

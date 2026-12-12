@@ -11,42 +11,42 @@
 
 ### Option 1: Chat Endpoint (OpenAI Compatible)
 
-| Field | Value |
-|-------|-------|
-| Name | `GLM` |
-| Service Type | `openai` |
-| Base URL | `https://open.bigmodel.cn/api/paas/v4` |
-| API Keys | Your Zhipu API Key |
+| Field        | Value                                  |
+| ------------ | -------------------------------------- |
+| Name         | `GLM`                                  |
+| Service Type | `openai`                               |
+| Base URL     | `https://open.bigmodel.cn/api/paas/v4` |
+| API Keys     | Your Zhipu API Key                     |
 
 ### Option 2: Messages Endpoint (Anthropic Compatible)
 
 For Claude Code CLI and other tools using Claude Messages protocol.
 
-| Field | Value |
-|-------|-------|
-| Name | `GLM Claude` |
-| Service Type | `claude` |
-| Base URL | `https://open.bigmodel.cn/api/anthropic` |
-| API Keys | Your Zhipu API Key |
+| Field        | Value                                    |
+| ------------ | ---------------------------------------- |
+| Name         | `GLM Claude`                             |
+| Service Type | `claude`                                 |
+| Base URL     | `https://open.bigmodel.cn/api/anthropic` |
+| API Keys     | Your Zhipu API Key                       |
 
 #### Model Mapping (Recommended for Messages)
 
-| Request Model | Redirects To |
-|---------------|--------------|
-| `opus` | `glm-5.1` |
-| `sonnet` | `glm-5` |
-| `haiku` | `glm-5-turbo` |
+| Request Model | Redirects To  |
+| ------------- | ------------- |
+| `opus`        | `glm-5.1`     |
+| `sonnet`      | `glm-5`       |
+| `haiku`       | `glm-5-turbo` |
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `glm-5.1` | Latest flagship, Agentic engineering, 744B params |
-| `glm-5` | Previous flagship |
-| `glm-5-turbo` | Fast version |
-| `glm-4.7` | MoE architecture |
-| `glm-4.6` | Multimodal (vision support) |
-| `glm-4.5` | MoE, 106B total / 12B active |
+| Model         | Description                                       |
+| ------------- | ------------------------------------------------- |
+| `glm-5.1`     | Latest flagship, Agentic engineering, 744B params |
+| `glm-5`       | Previous flagship                                 |
+| `glm-5-turbo` | Fast version                                      |
+| `glm-4.7`     | MoE architecture                                  |
+| `glm-4.6`     | Multimodal (vision support)                       |
+| `glm-4.5`     | MoE, 106B total / 12B active                      |
 
 ## Notes
 

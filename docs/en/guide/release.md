@@ -36,6 +36,7 @@
    - 更新或发布 GitHub Release / Draft Release
 
 推荐顺序：
+
 1. 先使用 `version-bump` 完成版本号、changelog、commit/tag/push
 2. 再使用 `github-release` 生成并发布 Release 公告
 
@@ -149,10 +150,10 @@ Existing `.sha256` sidecar files are preserved; desktop/backend updater behavior
 
 The Windows SignPath integration requires these GitHub settings:
 
-| Type | Name | Notes |
-|------|------|-------|
-| Secret | `SIGNPATH_API_TOKEN` | SignPath API token with submitter permissions for the target project/policy |
-| Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | Optional; empty uses the project's default artifact configuration |
+| Type     | Name                                   | Notes                                                                       |
+| -------- | -------------------------------------- | --------------------------------------------------------------------------- |
+| Secret   | `SIGNPATH_API_TOKEN`                   | SignPath API token with submitter permissions for the target project/policy |
+| Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | Optional; empty uses the project's default artifact configuration           |
 
 The workflow currently uses SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`, project `ccx`, and signing policy `test-signing`.
 

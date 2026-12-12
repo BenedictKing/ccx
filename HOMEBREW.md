@@ -63,8 +63,8 @@ Cask 模板文件维护在主仓库 `packaging/homebrew/` 目录下，供参考�
 
 在主仓库 `BenedictKing/ccx` 的 GitHub Secrets 中添加：
 
-| Secret | 说明 |
-|---|---|
+| Secret               | 说明                                                  |
+| -------------------- | ----------------------------------------------------- |
 | `HOMEBREW_TAP_TOKEN` | 用于触发 Tap 仓库 `repository_dispatch` 的 GitHub PAT |
 
 Token 权限要求：

@@ -25,9 +25,9 @@ This project follows **Semantic Versioning 2.0.0**. The version format is `MAJOR
 This section is for project maintainers. Contributors typically do not need to follow these steps directly.
 
 1. **Prepare**:
-    * Ensure local `main` branch is up to date.
-    * Confirm all planned features and fixes have been merged.
-    * Run tests and build: `cd backend-go && make test && cd .. && make build`
+   - Ensure local `main` branch is up to date.
+   - Confirm all planned features and fixes have been merged.
+   - Run tests and build: `cd backend-go && make test && cd .. && make build`
 2. **Changelog**: Update `CHANGELOG.md` with a new version heading and categorized changes.
 3. **Version**: Update the root `VERSION` file.
 4. **Commit**: Commit `CHANGELOG.md` and `VERSION` changes with the message `chore(release): prepare for vX.Y.Z`.
@@ -48,12 +48,14 @@ The project strictly follows these software engineering principles:
 ### Code Quality
 
 **Go Backend (`backend-go/`)**:
+
 - Format with `go fmt`
 - Lint with `golangci-lint`
 - Use `[Component-Action]` log format; no emoji in logs
 - Implement proper error handling and logging
 
 **Vue Frontend (`frontend/`)**:
+
 - Use strict TypeScript; avoid `any` types
 - All functions must have explicit type declarations
 - Follow Prettier config (2-space indent, single quotes, no semicolons, 120-char width, LF EOL)
@@ -61,12 +63,14 @@ The project strictly follows these software engineering principles:
 ### File Naming
 
 **Go Backend**:
+
 - **Files**: `snake_case` (e.g., `channel_scheduler.go`)
 - **Types/Interfaces**: `PascalCase` (e.g., `Provider`)
 - **Functions**: `PascalCase` (exported) / `camelCase` (private)
 - **Constants**: `PascalCase` or `SCREAMING_SNAKE_CASE`
 
 **Vue Frontend**:
+
 - **Files**: `kebab-case` (e.g., `api-service.ts`)
 - **Vue Components**: `PascalCase` (e.g., `ChannelCard.vue`)
 - **Types/Interfaces**: `PascalCase`
@@ -80,27 +84,30 @@ The project strictly follows these software engineering principles:
 Before submitting code, ensure:
 
 **Go Backend**:
+
 - Run tests: `cd backend-go && make test`
 - Run linter: `cd backend-go && make lint`
 - Format code: `cd backend-go && make fmt`
 
 **Vue Frontend**:
+
 - Run build verification: `cd frontend && bun run build`
 
 **Integration**:
+
 - Smoke test via health check endpoint (`GET http://localhost:3000/health`)
 - For UI changes, include a brief test plan and screenshots/GIF in the Pull Request
 
 ### Commit & Pull Request Guidelines
 
 - **Conventional Commits**: Use `conventional-commits` format, e.g., `feat:`, `fix:`, `refactor:`, `chore:`.
-    - Examples: `feat(frontend): add ESC to close modal`, `fix(backend): redact Authorization header`.
+  - Examples: `feat(frontend): add ESC to close modal`, `fix(backend): redact Authorization header`.
 - **PR Content**: Pull Requests must include:
-    - Purpose description
-    - Related Issue (if any)
-    - Detailed test steps
-    - Configuration / environment variable changes
-    - Screenshots/GIF for UI changes
+  - Purpose description
+  - Related Issue (if any)
+  - Detailed test steps
+  - Configuration / environment variable changes
+  - Screenshots/GIF for UI changes
 
 ## Security
 

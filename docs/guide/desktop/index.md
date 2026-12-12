@@ -21,13 +21,13 @@ brew install --cask ccx-desktop
 
 开发者或无法使用 Store / Homebrew 的环境，可从 [GitHub Releases](https://github.com/BenedictKing/ccx/releases) 下载：
 
-| 平台 | 文件名格式 |
-|------|-----------|
-| macOS (Apple Silicon) | `CCX-Desktop-{version}-darwin-arm64.dmg` |
-| macOS (Intel) | `CCX-Desktop-{version}-darwin-amd64.dmg` |
-| Windows (GitHub) | `CCX-Desktop-{version}-windows-{arch}-setup.exe` |
-| Windows (Store/MSIX) | `CCX-Desktop-{version}-windows-{arch}-store.msix` |
-| Linux | `CCX-Desktop-{version}-linux-amd64.AppImage` |
+| 平台                  | 文件名格式                                        |
+| --------------------- | ------------------------------------------------- |
+| macOS (Apple Silicon) | `CCX-Desktop-{version}-darwin-arm64.dmg`          |
+| macOS (Intel)         | `CCX-Desktop-{version}-darwin-amd64.dmg`          |
+| Windows (GitHub)      | `CCX-Desktop-{version}-windows-{arch}-setup.exe`  |
+| Windows (Store/MSIX)  | `CCX-Desktop-{version}-windows-{arch}-store.msix` |
+| Linux                 | `CCX-Desktop-{version}-linux-amd64.AppImage`      |
 
 `*-store.msix` 主要用于 Microsoft Store 提交与验证，公开安装优先使用 Store；直接 sideload `.msix` 仍可能需要受信任签名环境。
 
@@ -74,11 +74,11 @@ AppImage 支持应用内自动更新。若通过 deb/rpm 安装，需通过系�
 
 ### 常见理解
 
-| 密钥类型 | 说明 |
-|---------|------|
-| `PROXY_ACCESS_KEY` | 客户端访问 CCX 的代理密钥 |
-| `ADMIN_ACCESS_KEY` | 管理密钥，用于 Web UI 登录与管理接口 |
-| 上游 API Key | 上游服务商密钥，仅填写在 CCX 的渠道配置中 |
+| 密钥类型           | 说明                                      |
+| ------------------ | ----------------------------------------- |
+| `PROXY_ACCESS_KEY` | 客户端访问 CCX 的代理密钥                 |
+| `ADMIN_ACCESS_KEY` | 管理密钥，用于 Web UI 登录与管理接口      |
+| 上游 API Key       | 上游服务商密钥，仅填写在 CCX 的渠道配置中 |
 
 可在托盘菜单或 **Gateway Monitor** 中复制当前 `PROXY_ACCESS_KEY`，再粘贴到客户端配置或环境变量中。
 
@@ -189,13 +189,13 @@ curl http://localhost:3688/v1/models \
 
 安装包运行时，`.env` 位于 CCX Desktop 数据目录，不是源码目录的 `backend-go/.env`。可在 **Gateway Monitor** 的 **Data dir** 查看并打开该目录；如需给 Claude Desktop 启用本地 HTTPS，请参考 [环境配置 - 本地 HTTPS](../environment#本地-https)，并在 `TLS_CERT_FILE` / `TLS_KEY_FILE` 中使用实际绝对路径。
 
-| 变量 | 默认值 | 说明 |
-|------|--------|------|
-| `PORT` | 3688 | 网关端口 |
-| `BIND_HOST` | 未设置 | 监听主机；不设置时监听所有网卡，填 `127.0.0.1` 仅允许本机访问 |
-| `PROXY_ACCESS_KEY` | - | 客户端访问 CCX 的代理密钥 |
-| `ADMIN_ACCESS_KEY` | - | 管理密钥 |
-| `LOG_LEVEL` | info | 日志级别 |
+| 变量               | 默认值 | 说明                                                          |
+| ------------------ | ------ | ------------------------------------------------------------- |
+| `PORT`             | 3688   | 网关端口                                                      |
+| `BIND_HOST`        | 未设置 | 监听主机；不设置时监听所有网卡，填 `127.0.0.1` 仅允许本机访问 |
+| `PROXY_ACCESS_KEY` | -      | 客户端访问 CCX 的代理密钥                                     |
+| `ADMIN_ACCESS_KEY` | -      | 管理密钥                                                      |
+| `LOG_LEVEL`        | info   | 日志级别                                                      |
 
 修改 `.env` 后需重启服务生效。
 

@@ -16,11 +16,11 @@ Codex CLI / App  ->  CCX /v1/responses  ->  Responses channel  ->  upstream Resp
 2. Click "Add Channel"
 3. Choose the service type based on upstream capability
 
-| Upstream capability | Service type | Notes |
-|---------------------|--------------|-------|
-| Native OpenAI Responses | `Responses` | Direct Responses forwarding |
-| OpenAI Chat-compatible | `OpenAI Chat` | CCX converts Responses to Chat Completions |
-| Claude | `Claude` | CCX converts Responses to Claude Messages |
+| Upstream capability     | Service type  | Notes                                      |
+| ----------------------- | ------------- | ------------------------------------------ |
+| Native OpenAI Responses | `Responses`   | Direct Responses forwarding                |
+| OpenAI Chat-compatible  | `OpenAI Chat` | CCX converts Responses to Chat Completions |
+| Claude                  | `Claude`      | CCX converts Responses to Claude Messages  |
 
 If the upstream is Chat-compatible and does not support non-standard Chat roles such as `developer`, edit the channel and enable **Normalize Non-standard Chat Roles**.
 
@@ -28,11 +28,11 @@ If the upstream is Chat-compatible and does not support non-standard Chat roles 
 
 Codex CLI and Codex App both use these values:
 
-| Setting | Value |
-|---------|-------|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | requested model name, for example `gpt-5` |
+| Setting  | Value                                     |
+| -------- | ----------------------------------------- |
+| API Key  | `your-ccx-proxy-key`                      |
+| Base URL | `http://localhost:3000/v1`                |
+| Model    | requested model name, for example `gpt-5` |
 
 ::: tip
 The API key here is CCX `PROXY_ACCESS_KEY`, not the upstream provider API key. Upstream keys are configured only in CCX channels.
@@ -65,22 +65,22 @@ Model: gpt-5
 
 In the Codex App model or provider settings, choose an OpenAI-compatible / custom API provider and fill in:
 
-| Setting | Value |
-|---------|-------|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | `gpt-5` or your mapped model name |
+| Setting  | Value                             |
+| -------- | --------------------------------- |
+| API Key  | `your-ccx-proxy-key`              |
+| Base URL | `http://localhost:3000/v1`        |
+| Model    | `gpt-5` or your mapped model name |
 
 ## 5. Recommended model mapping
 
 Codex may request GPT-style model names. If your upstream uses different model names, configure model mapping on the Responses channel:
 
-| Request model match | Example upstream model |
-|---------------------|------------------------|
-| `astra` | upstream flagship model |
-| `sol` | upstream primary model |
-| `terra` | upstream mid-tier model |
-| `luna` | upstream lightweight model |
+| Request model match | Example upstream model                |
+| ------------------- | ------------------------------------- |
+| `astra`             | upstream flagship model               |
+| `sol`               | upstream primary model                |
+| `terra`             | upstream mid-tier model               |
+| `luna`              | upstream lightweight model            |
 | `codex-auto-review` | upstream flagship model (auto review) |
 
 ::: tip

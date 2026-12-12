@@ -10,6 +10,7 @@ context: fork
 # CCX 模型注册更新技能
 
 当用户输入包含以下关键词时触发：
+
 - "新模型"、"添加模型"、"model registry"、"模型注册"、"添加 claude"、"新 claude"、"model update"
 
 ## 执行流程
@@ -18,16 +19,16 @@ context: fork
 
 向用户确认以下信息（可从发布文档或 skill 上下文提取）：
 
-| 字段 | 示例 |
-|------|------|
-| 模型 ID | `claude-sonnet-5` |
-| 显示名 | Claude Sonnet 5 |
-| 上下文窗口 | 1000000 |
-| 最大输出 tokens | 128000 |
-| Thinking 模式 | `adaptive_only` / `adaptive_always_on` / `adaptive` / `extended` |
-| Reasoning efforts | `["low", "medium", "high", "xhigh", "max"]` |
-| Provider | `anthropic` |
-| 短别名（如 `astra`、`opus`、`sonnet`） | 默认指向同系列最新版本，随新版本一并迁移，无需确认 |
+| 字段                                   | 示例                                                             |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| 模型 ID                                | `claude-sonnet-5`                                                |
+| 显示名                                 | Claude Sonnet 5                                                  |
+| 上下文窗口                             | 1000000                                                          |
+| 最大输出 tokens                        | 128000                                                           |
+| Thinking 模式                          | `adaptive_only` / `adaptive_always_on` / `adaptive` / `extended` |
+| Reasoning efforts                      | `["low", "medium", "high", "xhigh", "max"]`                      |
+| Provider                               | `anthropic`                                                      |
+| 短别名（如 `astra`、`opus`、`sonnet`） | 默认指向同系列最新版本，随新版本一并迁移，无需确认               |
 
 ### 1. 更新上游能力源（single source of truth）
 
@@ -103,11 +104,13 @@ node scripts/generate-model-registry.mjs
 ### 5. 验证
 
 1. 确认生成文件包含新模型 ID：
+
    ```bash
    grep -r "claude-<MODEL_ID>" backend-go/internal/config/generated_model_registry.go frontend/src/generated/modelRegistry.ts desktop/frontend/src/generated/model-registry.ts
    ```
 
 2. 编译检查（可选）：
+
    ```bash
    cd backend-go && go build ./...
    ```

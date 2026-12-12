@@ -2245,6 +2245,7 @@
 ## [v2.7.13] - 2026-05-23
 
 ### 新增
+
 - **Linux ARM64 桌面端支持**：CI 新增 `ubuntu-24.04-arm` runner 构建 arm64 AppImage，updater 移除 arm64 限制。
 - **前端测试框架**：引入 vitest + jsdom，新增 `env-file.ts` 20 个单元测试。
 - **Bindings 同步 CI 守护**：新增 `check-bindings.yml` workflow，PR 修改 Go 接口时自动验证 TypeScript bindings 同步。
@@ -2263,6 +2264,7 @@
 - **补齐桌面端测试覆盖**：新增 `configservice`（19 个纯函数 + 集成测试）和 `backend/manager`（16 个测试）测试文件。
 
 ### 修复
+
 - **MSIX 打包缺少 wails.json**：新建 `desktop/wails.json`，修复 `wails3 tool msix --config` 引用不存在的文件。
 - **parseEnvContent 兼容性**：Go 端 `.env` 解析支持 `export` 前缀和 `\r\n` 换行符。
 - **桌面端 Agent 配置服务初始化错误日志**：`configservice.New()` 失败时不再静默丢弃错误，改为输出 `[Desktop-Init]` 日志便于排查。

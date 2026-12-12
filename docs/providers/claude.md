@@ -13,11 +13,11 @@
 
 Claude 原生协议使用 Messages 入口：
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `Claude`（自定义） |
-| 服务类型 | `claude` |
-| Base URL | `https://api.anthropic.com` |
+| 字段     | 值                                     |
+| -------- | -------------------------------------- |
+| 名称     | `Claude`（自定义）                     |
+| 服务类型 | `claude`                               |
+| Base URL | `https://api.anthropic.com`            |
 | API Keys | 你的 Anthropic API Key（`sk-ant-...`） |
 
 ### 配置步骤
@@ -50,12 +50,12 @@ claude-3-5-sonnet-20241022
 
 ## 可用模型
 
-| 模型 | 说明 |
-|------|------|
-| `claude-opus-4-7` | Opus 4.7，最强能力 |
-| `claude-sonnet-4-6` | Sonnet 4.6，均衡性能 |
-| `claude-haiku-4-5-20251001` | Haiku 4.5，快速响应 |
-| `claude-3-5-sonnet-20241022` | Claude 3.5 Sonnet |
+| 模型                         | 说明                 |
+| ---------------------------- | -------------------- |
+| `claude-opus-4-7`            | Opus 4.7，最强能力   |
+| `claude-sonnet-4-6`          | Sonnet 4.6，均衡性能 |
+| `claude-haiku-4-5-20251001`  | Haiku 4.5，快速响应  |
+| `claude-3-5-sonnet-20241022` | Claude 3.5 Sonnet    |
 
 ## 注意事项
 

@@ -27,25 +27,31 @@ bun run format
 ## 配置特点
 
 ### 1. ESLint 9+ Flat Config 格式
+
 使用最新的 Flat Config 格式（`eslint.config.js`），不再使用旧的 `.eslintrc` 格式。
 
 ### 2. Vue 3 支持
+
 - 使用 `eslint-plugin-vue` 的推荐规则
 - 支持 Vue 3 Composition API
 - 自动检测 Vue 组件问题
 
 ### 3. TypeScript 支持
+
 - 完整的 TypeScript 类型检查
 - 自动检测未使用的变量（以 `_` 开头的变量会被忽略）
 - 警告使用 `any` 类型
 
 ### 4. Prettier 集成
+
 - 自动禁用与 Prettier 冲突的规则
 - 保持代码风格一致性
 - 可以通过 `bun run format` 格式化代码
 
 ### 5. 浏览器环境支持
+
 配置了常用的浏览器全局变量：
+
 - `window`, `document`, `navigator`
 - `localStorage`, `sessionStorage`
 - `setTimeout`, `setInterval`
@@ -55,16 +61,19 @@ bun run format
 ## 主要规则
 
 ### Vue 规则
+
 - ✅ 允许单词组件名（`vue/multi-word-component-names: off`）
 - ⚠️ 警告使用 `v-html`
 - ⚠️ 建议显式声明 `emits`
 - ❌ 强制自闭合标签规范
 
 ### TypeScript 规则
+
 - ⚠️ 警告使用 `any` 类型
 - ⚠️ 警告未使用的变量（以 `_` 开头除外）
 
 ### 通用规则
+
 - ⚠️ 生产环境警告 `console.log`
 - ❌ 生产环境禁止 `debugger`
 - ⚠️ 建议使用 `const` 而非 `let`
@@ -73,6 +82,7 @@ bun run format
 ## 忽略的文件
 
 以下文件/目录会被自动忽略：
+
 - `dist/**` - 构建产物
 - `node_modules/**` - 依赖包
 - `*.config.js` / `*.config.ts` - 配置文件
@@ -92,26 +102,26 @@ ESLint 负责代码质量检查（逻辑错误、最佳实践等），Prettier �
 ## IDE 集成
 
 ### VS Code
+
 安装 ESLint 扩展：
+
 ```
 ext install dbaeumer.vscode-eslint
 ```
 
 在 `.vscode/settings.json` 中添加：
+
 ```json
 {
   "editor.codeActionsOnSave": {
     "source.fixAll.eslint": true
   },
-  "eslint.validate": [
-    "javascript",
-    "typescript",
-    "vue"
-  ]
+  "eslint.validate": ["javascript", "typescript", "vue"]
 }
 ```
 
 ### WebStorm / IntelliJ IDEA
+
 ESLint 支持已内置，在设置中启用即可：
 `Settings → Languages & Frameworks → JavaScript → Code Quality Tools → ESLint`
 
@@ -140,10 +150,13 @@ ESLint 支持已内置，在设置中启用即可：
 ## 常见问题
 
 ### Q: 为什么有些规则显示警告而不是错误？
+
 A: 警告不会阻止代码运行，但会提醒您注意潜在问题。错误则必须修复。
 
 ### Q: 如何临时禁用某个规则？
+
 A: 使用 ESLint 注释：
+
 ```javascript
 // eslint-disable-next-line no-console
 console.log('debug info')
@@ -154,6 +167,7 @@ console.log('debug info')
 ```
 
 ### Q: ESLint 和 Prettier 冲突怎么办？
+
 A: 已通过 `eslint-config-prettier` 解决冲突，不应该出现此问题。如果遇到，请检查配置顺序。
 
 ## 参考资源

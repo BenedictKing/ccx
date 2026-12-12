@@ -11,12 +11,12 @@
 
 ### 方式一：Chat 入口（OpenAI 兼容协议）
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `MiniMax`（自定义） |
-| 服务类型 | `openai` |
+| 字段     | 值                          |
+| -------- | --------------------------- |
+| 名称     | `MiniMax`（自定义）         |
+| 服务类型 | `openai`                    |
 | Base URL | `https://api.minimax.io/v1` |
-| API Keys | 你的 MiniMax API Key |
+| API Keys | 你的 MiniMax API Key        |
 
 #### 配置步骤
 
@@ -33,20 +33,20 @@
 
 适用于 Claude Code CLI 等使用 Claude Messages 协议的工具。
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `MiniMax Claude`（自定义） |
-| 服务类型 | `claude` |
+| 字段     | 值                                 |
+| -------- | ---------------------------------- |
+| 名称     | `MiniMax Claude`（自定义）         |
+| 服务类型 | `claude`                           |
 | Base URL | `https://api.minimax.io/anthropic` |
-| API Keys | 你的 MiniMax API Key |
+| API Keys | 你的 MiniMax API Key               |
 
 #### 模型映射（Messages 入口推荐）
 
-| 请求模型 | 重定向到 |
-|----------|----------|
-| `opus` | `MiniMax-M2.7` |
-| `sonnet` | `MiniMax-M2.7` |
-| `haiku` | `MiniMax-M2.7-highspeed` |
+| 请求模型 | 重定向到                 |
+| -------- | ------------------------ |
+| `opus`   | `MiniMax-M2.7`           |
+| `sonnet` | `MiniMax-M2.7`           |
+| `haiku`  | `MiniMax-M2.7-highspeed` |
 
 ### 模型白名单（可选）
 
@@ -57,10 +57,10 @@ MiniMax-M2.7-highspeed
 
 ## 可用模型
 
-| 模型 | 说明 |
-|------|------|
-| `MiniMax-M2.7` | 最新旗舰，230B 总参数 MoE，自进化能力 |
-| `MiniMax-M2.7-highspeed` | 高速版本 |
+| 模型                     | 说明                                  |
+| ------------------------ | ------------------------------------- |
+| `MiniMax-M2.7`           | 最新旗舰，230B 总参数 MoE，自进化能力 |
+| `MiniMax-M2.7-highspeed` | 高速版本                              |
 
 ## 注意事项
 

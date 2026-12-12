@@ -9,12 +9,12 @@
 
 ## Add Channel in CCX
 
-| Field | Value |
-|-------|-------|
-| Name | `OpenAI` |
-| Service Type | `openai` |
-| Base URL | `https://api.openai.com/v1` |
-| API Keys | Your OpenAI API Key (`sk-...`) |
+| Field        | Value                          |
+| ------------ | ------------------------------ |
+| Name         | `OpenAI`                       |
+| Service Type | `openai`                       |
+| Base URL     | `https://api.openai.com/v1`    |
+| API Keys     | Your OpenAI API Key (`sk-...`) |
 
 ### Steps
 
@@ -27,14 +27,14 @@
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `gpt-4o` | GPT-4o multimodal flagship |
+| Model         | Description                        |
+| ------------- | ---------------------------------- |
+| `gpt-4o`      | GPT-4o multimodal flagship         |
 | `gpt-4o-mini` | Lightweight cost-effective version |
-| `o1` | Reasoning model |
-| `o3` | Latest reasoning model |
-| `o3-mini` | Lightweight reasoning model |
-| `o4-mini` | Latest lightweight reasoning model |
+| `o1`          | Reasoning model                    |
+| `o3`          | Latest reasoning model             |
+| `o3-mini`     | Lightweight reasoning model        |
+| `o4-mini`     | Latest lightweight reasoning model |
 
 ## Images Endpoint
 

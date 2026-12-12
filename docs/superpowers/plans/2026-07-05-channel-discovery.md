@@ -22,11 +22,13 @@
 ### Task 1: Backend Discovery DTO and Recommendation Core
 
 **Files:**
+
 - Create: `backend-go/internal/handlers/channel_discovery.go`
 - Create: `backend-go/internal/handlers/channel_discovery_test.go`
 - Modify: `backend-go/main.go`
 
 **Interfaces:**
+
 - Produces: `ChannelDiscovery(cfgManager *config.ConfigManager) gin.HandlerFunc`
 - Produces: `buildTransientDiscoveryChannel(req ChannelDiscoveryRequest) (*config.UpstreamConfig, error)`
 - Produces: `selectDiscoveryModels(models []string, global map[string]config.UpstreamModelCapability) DiscoverySelectedModels`
@@ -121,11 +123,13 @@ Expected: PASS.
 ### Task 2: Backend Models Discovery and Protocol Probing
 
 **Files:**
+
 - Modify: `backend-go/internal/handlers/channel_discovery.go`
 - Modify: `backend-go/internal/handlers/channel_discovery_test.go`
 - Modify: `backend-go/main.go`
 
 **Interfaces:**
+
 - Consumes: `buildTransientDiscoveryChannel`
 - Produces: `discoverTransientModels(ctx context.Context, channel *config.UpstreamConfig, channelKind string, apiKey string) DiscoveryModelsResult`
 - Produces: `runDiscoveryProtocolProbe(ctx context.Context, channel *config.UpstreamConfig, protocol string, models []string, timeout time.Duration, cfgManager *config.ConfigManager) DiscoveryProtocolResult`
@@ -172,10 +176,12 @@ Expected: PASS.
 ### Task 3: Frontend Service Types and API Method
 
 **Files:**
+
 - Modify: `frontend/src/services/api-types.ts`
 - Modify: `frontend/src/services/api.ts`
 
 **Interfaces:**
+
 - Produces: `ChannelDiscoveryRequest`
 - Produces: `ChannelDiscoveryResponse`
 - Produces: `api.discoverChannelConfig(request: ChannelDiscoveryRequest): Promise<ChannelDiscoveryResponse>`
@@ -204,6 +210,7 @@ This task is verified together with Task 4 using `cd "frontend" && bun run build
 ### Task 4: Frontend Modal Integration
 
 **Files:**
+
 - Modify: `frontend/src/composables/useEditChannelModal.ts`
 - Modify: `frontend/src/components/EditChannelModal.vue`
 - Modify: `frontend/src/locales/zh-CN.json`
@@ -211,6 +218,7 @@ This task is verified together with Task 4 using `cd "frontend" && bun run build
 - Modify: `frontend/src/locales/id.json`
 
 **Interfaces:**
+
 - Consumes: `apiService.discoverChannelConfig`
 - Produces: `discoveringChannelConfig`, `channelDiscoveryResult`, `handleDiscoverChannelConfig`, `applyChannelDiscoveryRecommendation`
 
@@ -243,6 +251,7 @@ Expected: PASS.
 ### Task 5: Final Verification and Commit
 
 **Files:**
+
 - All changed files from previous tasks.
 
 - [ ] **Step 1: Run backend focused tests**

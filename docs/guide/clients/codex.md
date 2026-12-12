@@ -14,11 +14,11 @@ Codex CLI / App  ->  CCX /v1/responses  ->  Responses 渠道  ->  上游 Respons
 2. 点击「添加渠道」
 3. 根据上游能力选择服务类型
 
-| 上游能力 | 服务类型 | 说明 |
-|----------|----------|------|
-| 原生 OpenAI Responses | `Responses` | 直接转发 Responses 协议 |
-| OpenAI Chat 兼容 | `OpenAI Chat` | CCX 将 Responses 转换为 Chat Completions |
-| Claude | `Claude` | CCX 将 Responses 转换为 Claude Messages |
+| 上游能力              | 服务类型      | 说明                                     |
+| --------------------- | ------------- | ---------------------------------------- |
+| 原生 OpenAI Responses | `Responses`   | 直接转发 Responses 协议                  |
+| OpenAI Chat 兼容      | `OpenAI Chat` | CCX 将 Responses 转换为 Chat Completions |
+| Claude                | `Claude`      | CCX 将 Responses 转换为 Claude Messages  |
 
 如果上游是 Chat 兼容端点，且不支持 `developer` 等非标准 Chat role，建议编辑渠道并启用 **规范化非标准 Chat role**。
 
@@ -26,11 +26,11 @@ Codex CLI / App  ->  CCX /v1/responses  ->  Responses 渠道  ->  上游 Respons
 
 Codex CLI 和 Codex App 都使用下面这组值：
 
-| 配置项 | 值 |
-|--------|----|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | 客户端请求模型名，例如 `gpt-5` |
+| 配置项   | 值                             |
+| -------- | ------------------------------ |
+| API Key  | `your-ccx-proxy-key`           |
+| Base URL | `http://localhost:3000/v1`     |
+| Model    | 客户端请求模型名，例如 `gpt-5` |
 
 ::: tip
 这里的 API Key 是 CCX 的 `PROXY_ACCESS_KEY`，不是上游提供商的 API Key。上游 API Key 只配置在 CCX 渠道里。
@@ -63,22 +63,22 @@ Model: gpt-5
 
 在 Codex App 的模型或 Provider 设置中，选择 OpenAI 兼容 / 自定义 API 配置，并填写：
 
-| 设置项 | 值 |
-|--------|----|
-| API Key | `your-ccx-proxy-key` |
+| 设置项   | 值                         |
+| -------- | -------------------------- |
+| API Key  | `your-ccx-proxy-key`       |
 | Base URL | `http://localhost:3000/v1` |
-| Model | `gpt-5` 或你的映射模型名 |
+| Model    | `gpt-5` 或你的映射模型名   |
 
 ## 五、模型映射建议
 
 Codex 默认可能请求 GPT 模型名。如果上游使用不同模型名，建议在 Responses 渠道里配置模型映射：
 
-| 请求模型匹配 | 映射到上游模型示例 |
-|--------------|--------------------|
-| `astra` | 上游旗舰模型 |
-| `sol` | 上游主力模型 |
-| `terra` | 上游中档模型 |
-| `luna` | 上游轻量模型 |
+| 请求模型匹配        | 映射到上游模型示例       |
+| ------------------- | ------------------------ |
+| `astra`             | 上游旗舰模型             |
+| `sol`               | 上游主力模型             |
+| `terra`             | 上游中档模型             |
+| `luna`              | 上游轻量模型             |
 | `codex-auto-review` | 上游旗舰模型（自动审批） |
 
 ::: tip

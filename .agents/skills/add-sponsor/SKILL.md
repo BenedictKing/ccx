@@ -16,6 +16,7 @@ tags: [sponsor, integration, documentation]
 ```
 
 或者交互式调用：
+
 ```
 /add-sponsor
 ```
@@ -27,6 +28,7 @@ tags: [sponsor, integration, documentation]
 ### 1. 收集赞助商信息
 
 通过交互式问答收集：
+
 - 赞助商名称（中英文）
 - 简短介绍（中英文）
 - 详细描述（中英文）
@@ -39,14 +41,17 @@ tags: [sponsor, integration, documentation]
 ### 2. 更新 README 文件
 
 在两个 README 文件中按照赞助商顺序添加：
+
 - `README.md` - 英文版本
 - `README.zh-CN.md` - 中文版本
 
 **位置**:
+
 - 查找现有赞助商列表
 - 根据指定的顺序位置插入新赞助商
 
 **格式**:
+
 ```markdown
 ### [赞助商名称](推广链接)
 
@@ -65,32 +70,38 @@ tags: [sponsor, integration, documentation]
 ### 4. 前端 Web UI 集成
 
 #### 4.1 快速识别配置
+
 **文件**: `frontend/src/utils/quickInputParser.ts`
 
 在 `knownOpenAIUrls` 或 `knownClaudeUrls` 中按顺序添加 Base URL：
+
 ```typescript
 const knownOpenAIUrls = new Set([
   // ... 现有 URL
   'https://previous-sponsor.com/v1',
-  'https://new-sponsor.com/v1',  // 新增
-  'https://next-sponsor.com/v1',
+  'https://new-sponsor.com/v1', // 新增
+  'https://next-sponsor.com/v1'
 ])
 ```
 
 ### 5. 桌面端 Agent 配置集成
 
 #### 5.1 前端类型定义
+
 **文件**: `desktop/frontend/src/types/index.ts`
 
 添加到 `AgentProvider` 类型：
+
 ```typescript
 export type AgentProvider = '...' | 'new-sponsor' | '...'
 ```
 
 #### 5.2 Provider 表单
+
 **文件**: `desktop/frontend/src/components/agent/ProviderForm.vue`
 
 在下拉选项中按顺序添加：
+
 ```vue
 <option value="previous-sponsor">{{ t('agent.provider.previousDirect') }}</option>
 <option value="new-sponsor">{{ t('agent.provider.newSponsorDirect') }}</option>
@@ -98,15 +109,17 @@ export type AgentProvider = '...' | 'new-sponsor' | '...'
 ```
 
 并添加图标导入：
+
 ```typescript
 import newSponsorIcon from '@/assets/new-sponsor.jpg'
 
 const providerIcons: Record<string, string> = {
-  'new-sponsor': newSponsorIcon,
+  'new-sponsor': newSponsorIcon
 }
 ```
 
 #### 5.3 Agent 配置逻辑
+
 **文件**: `desktop/frontend/src/composables/useAgentConfig.ts`
 
 在以下位置按顺序添加 `newSponsor`:
@@ -121,12 +134,13 @@ const providerIcons: Record<string, string> = {
 8. `openCodeTargetBaseUrl()` - 添加 case 语句
 
 **示例**:
+
 ```typescript
 const claudeProviderLabels: Record<AgentProvider | 'custom', string> = {
   // ...
   'previous-sponsor': 'Previous Sponsor',
   'new-sponsor': 'New Sponsor',
-  'next-sponsor': 'Next Sponsor',
+  'next-sponsor': 'Next Sponsor'
 }
 
 const claudeTargetBaseUrl = () => {
@@ -139,27 +153,32 @@ const claudeTargetBaseUrl = () => {
 ```
 
 #### 5.4 外部链接配置
+
 **文件**: `desktop/frontend/src/lib/external-link.ts`
 
 添加控制台和推广链接：
+
 ```typescript
 export const providerConsoleLinks: Record<string, string> = {
   // ...
-  'new-sponsor': 'https://new-sponsor.com/dashboard',
+  'new-sponsor': 'https://new-sponsor.com/dashboard'
 }
 
 export const providerPromotionLinks: Record<string, string> = {
   // ...
-  'new-sponsor': 'https://new-sponsor.com/register?aff=ccx',
+  'new-sponsor': 'https://new-sponsor.com/register?aff=ccx'
 }
 ```
 
 #### 5.5 国际化翻译
+
 **文件**:
+
 - `desktop/frontend/src/locales/zh-CN.json`
 - `desktop/frontend/src/locales/en.json`
 
 添加翻译键：
+
 ```json
 {
   "agent.provider.newSponsorDirect": "New Sponsor 直连"
@@ -169,15 +188,17 @@ export const providerPromotionLinks: Record<string, string> = {
 ### 6. 桌面端渠道中心集成
 
 #### 6.1 渠道顺序配置
+
 **文件**: `desktop/frontend/src/components/channel/ChannelTab.vue`
 
 在 `presetOrder` 数组中按顺序添加：
+
 ```typescript
 const presetOrder = [
   // ...
   'previous-sponsor',
   'new-sponsor',
-  'next-sponsor',
+  'next-sponsor'
   // ...
 ]
 ```
@@ -185,9 +206,11 @@ const presetOrder = [
 ### 7. 后端 Go 代码集成
 
 #### 7.1 配置服务
+
 **文件**: `desktop/internal/configservice/service.go`
 
 1. 添加 Provider 常量：
+
 ```go
 const (
     // ...
@@ -198,6 +221,7 @@ const (
 ```
 
 2. 添加 Base URL 常量：
+
 ```go
 const (
     // ...
@@ -208,9 +232,11 @@ const (
 3. 在所有 switch/case 和列表中按顺序添加处理逻辑
 
 #### 7.2 渠道预设
+
 **文件**: `desktop/internal/channelpreset/preset.go`
 
 1. 添加 Provider 常量：
+
 ```go
 const (
     // ...
@@ -219,6 +245,7 @@ const (
 ```
 
 2. 添加到 `providerConsoleURLs`：
+
 ```go
 var providerConsoleURLs = map[string]string{
     // ...
@@ -229,6 +256,7 @@ var providerConsoleURLs = map[string]string{
 3. **使用辅助函数添加 Preset 配置**（推荐方式）：
 
 对于标准的全协议支持赞助商：
+
 ```go
 newFullCapabilityPreset(
     ProviderNewSponsor,
@@ -240,6 +268,7 @@ newFullCapabilityPreset(
 ```
 
 或者使用分离的 URL：
+
 ```go
 newFullCapabilityPreset(
     ProviderNewSponsor,
@@ -251,6 +280,7 @@ newFullCapabilityPreset(
 ```
 
 对于复杂配置（多个 Plans），手动指定：
+
 ```go
 {
     ID:                  ProviderNewSponsor,
@@ -271,6 +301,7 @@ newFullCapabilityPreset(
 ```
 
 4. **如果支持原生 Responses 协议**，在 `applyTargetDefaults()` 中添加特殊处理：
+
 ```go
 case TargetResponses:
     payload.ServiceType = "openai"
@@ -284,6 +315,7 @@ case TargetResponses:
 ```
 
 5. **配置 Responses 目标**（如果需要过滤图像生成工具）：
+
 ```go
 TargetResponses: {
     ProviderNewSponsor: {
@@ -295,6 +327,7 @@ TargetResponses: {
 ```
 
 对于其他目标，如无特殊配置可留空：
+
 ```go
 TargetMessages: {
     ProviderNewSponsor: {},
@@ -305,13 +338,16 @@ TargetChat: {
 ```
 
 #### 7.3 国际化翻译
+
 **文件**:
+
 - `desktop/frontend/src/locales/zh-CN.json`
 - `desktop/frontend/src/locales/en.json`
 
 在 `channel.preset.*` 区域按顺序添加：
 
 **中文版本**：
+
 ```json
 {
   "channel.preset.new-sponsor.label": "New Sponsor",
@@ -324,6 +360,7 @@ TargetChat: {
 ```
 
 **英文版本**：
+
 ```json
 {
   "channel.preset.new-sponsor.label": "New Sponsor",
@@ -338,6 +375,7 @@ TargetChat: {
 ### 8. Git 提交流程
 
 创建功能分支并提交：
+
 ```bash
 git checkout -b feat/add-<sponsor-id>-sponsor
 git add <所有修改的文件>
@@ -346,6 +384,7 @@ git push -u origin feat/add-<sponsor-id>-sponsor
 ```
 
 提交信息格式：
+
 ```
 feat(sponsors): add <SponsorName> sponsor integration
 
@@ -362,15 +401,18 @@ feat(sponsors): add <SponsorName> sponsor integration
 执行完成后，确认以下所有项都已完成：
 
 ### 文档
+
 - [ ] README.md 已更新
 - [ ] README.zh-CN.md 已更新
 - [ ] 图标已保存到 docs/sponsors/
 - [ ] 图标已保存到 desktop/frontend/src/assets/
 
 ### 前端 Web UI
+
 - [ ] quickInputParser.ts 已添加 URL
 
 ### 桌面端前端
+
 - [ ] types/index.ts 已添加类型
 - [ ] ProviderForm.vue 已添加选项和图标
 - [ ] useAgentConfig.ts 已完整集成（8处）
@@ -380,6 +422,7 @@ feat(sponsors): add <SponsorName> sponsor integration
 - [ ] ChannelTab.vue 已添加排序
 
 ### 桌面端后端
+
 - [ ] configservice/service.go 已完整集成
 - [ ] channelpreset/preset.go 已添加 Provider 常量
 - [ ] channelpreset/preset.go 已添加到 providerConsoleURLs
@@ -388,12 +431,14 @@ feat(sponsors): add <SponsorName> sponsor integration
 - [ ] channelpreset/preset.go 已添加原生 Responses 支持（如适用）
 
 ### Git
+
 - [ ] 已创建功能分支
 - [ ] 已提交所有更改
 - [ ] 提交信息格式正确
 - [ ] 已推送到远程仓库
 
 ### 编译测试
+
 - [ ] Go 后端编译通过：`go build ./desktop/internal/channelpreset`
 - [ ] 前端类型检查通过：`cd desktop/frontend && bun run type-check`
 
@@ -431,6 +476,7 @@ A: 当赞助商支持完整的 Messages/Chat/Responses 三种协议时使用。�
 
 **Q: `dualProtocolPlans()` 和 `dualProtocolPlansSimple()` 的区别？**
 A:
+
 - `dualProtocolPlansSimple(baseURL)` - 两个协议使用相同的 BaseURL（如 RunAPI、Unity2）
 - `dualProtocolPlans(anthropicURL, openaiURL)` - 两个协议使用不同的 URL（如 DeepSeek）
 
@@ -445,6 +491,7 @@ A: 统一使用英文。前端通过 i18n 配置自动翻译成对应语言。
 
 **Q: 如何测试集成是否成功？**
 A:
+
 1. 编译测试：`go build ./desktop/internal/channelpreset`
 2. 类型检查：`cd desktop/frontend && bun run type-check`
 3. 启动桌面应用，检查渠道中心是否显示新卡片
@@ -457,6 +504,7 @@ A:
 ### Unity2.ai 集成实例（2026-06-22）
 
 **相关 Commits**:
+
 - `9f855f9c` - 添加 Unity2.ai 到 README
 - `1bdf7bef` - 添加 anthropic plan 支持 Messages target
 - `571cf71d` - 使用原生 Responses 协议
@@ -465,6 +513,7 @@ A:
 - `c2e572ab` - 添加完整 i18n 翻译
 
 **关键实现**:
+
 1. 使用 `newFullCapabilityPreset()` 简化配置
 2. 使用 `dualProtocolPlansSimple()` 生成双协议
 3. 在 `applyTargetDefaults()` 中添加原生 Responses 支持
@@ -472,6 +521,7 @@ A:
 5. 完整的中英文 i18n 翻译
 
 **修改文件列表**:
+
 ```
 README.md
 README.zh-CN.md

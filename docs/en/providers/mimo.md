@@ -28,19 +28,19 @@ Base URLs are grouped by cluster and protocol. The [Plan Management](https://pla
 
 #### OpenAI-compatible
 
-| Cluster | Base URL |
-|---------|----------|
-| China | `https://token-plan-cn.xiaomimimo.com/v1` |
+| Cluster   | Base URL                                   |
+| --------- | ------------------------------------------ |
+| China     | `https://token-plan-cn.xiaomimimo.com/v1`  |
 | Singapore | `https://token-plan-sgp.xiaomimimo.com/v1` |
-| Europe | `https://token-plan-ams.xiaomimimo.com/v1` |
+| Europe    | `https://token-plan-ams.xiaomimimo.com/v1` |
 
 #### Anthropic-compatible
 
-| Cluster | Base URL |
-|---------|----------|
-| China | `https://token-plan-cn.xiaomimimo.com/anthropic` |
+| Cluster   | Base URL                                          |
+| --------- | ------------------------------------------------- |
+| China     | `https://token-plan-cn.xiaomimimo.com/anthropic`  |
 | Singapore | `https://token-plan-sgp.xiaomimimo.com/anthropic` |
-| Europe | `https://token-plan-ams.xiaomimimo.com/anthropic` |
+| Europe    | `https://token-plan-ams.xiaomimimo.com/anthropic` |
 
 ::: tip
 For Claude Code CLI, use the Anthropic-compatible endpoint with service type `claude`.
@@ -48,11 +48,11 @@ For Claude Code CLI, use the Anthropic-compatible endpoint with service type `cl
 
 ### Pay-as-you-go Balance
 
-| Field | Value |
-|-------|-------|
-| Service Type | `openai` |
-| Base URL | `https://api.xiaomimimo.com/v1` |
-| API Keys | The key you created on the [API Keys](https://platform.xiaomimimo.com/console/api-keys) page |
+| Field        | Value                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| Service Type | `openai`                                                                                     |
+| Base URL     | `https://api.xiaomimimo.com/v1`                                                              |
+| API Keys     | The key you created on the [API Keys](https://platform.xiaomimimo.com/console/api-keys) page |
 
 ### Steps (Token Plan, OpenAI protocol, China cluster)
 
@@ -84,11 +84,11 @@ mimo-v2.6-pro-ultraspeed
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `mimo-v2.6-pro` | Flagship reasoning model, trillion parameters, omnimodal, 1M context / 128K output |
-| `mimo-v2.6-flash` | Efficient omnimodal reasoning model for high-frequency, large-scale workloads |
-| `mimo-v2.6-pro-ultraspeed` | High-speed edition of V2.6-Pro; custom service, contact Xiaomi to enable |
+| Model                      | Description                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `mimo-v2.6-pro`            | Flagship reasoning model, trillion parameters, omnimodal, 1M context / 128K output |
+| `mimo-v2.6-flash`          | Efficient omnimodal reasoning model for high-frequency, large-scale workloads      |
+| `mimo-v2.6-pro-ultraspeed` | High-speed edition of V2.6-Pro; custom service, contact Xiaomi to enable           |
 
 ::: warning
 `mimo-v2.5-pro` and `mimo-v2.5` were retired on 2026-10-21 10:00 (UTC+8) and their model names no longer work. Channels still using them must switch to the V2.6 series. See the [official model list](https://mimo.mi.com/docs/zh-CN/quick-start/summary/model).
@@ -111,6 +111,7 @@ MiMo requires the `reasoning_content` produced during thinking to be sent back t
 **Required:** enable "Passback Reasoning Content" (`PassbackReasoningContent`) when editing the channel.
 
 Once enabled, CCX handles:
+
 - **Request side:** injects placeholders into assistant messages that lack a `thinking` block, satisfying MiMo's passback requirement
 - **Response side:** converts upstream `reasoning_content` into Claude-native `thinking` content blocks so downstream clients parse it normally
 
@@ -122,9 +123,9 @@ Without this switch, reasoning requests that include conversation history will f
 
 The one-click template maps Claude model names across two tiers:
 
-| Request Model | Redirect To | Reasoning Effort |
-|---------------|-------------|------------------|
-| `fable` | `mimo-v2.6-pro` | `max` |
-| `opus` | `mimo-v2.6-pro` | `high` |
-| `sonnet` | `mimo-v2.6-flash` | `high` |
-| `haiku` | `mimo-v2.6-flash` | `medium` |
+| Request Model | Redirect To       | Reasoning Effort |
+| ------------- | ----------------- | ---------------- |
+| `fable`       | `mimo-v2.6-pro`   | `max`            |
+| `opus`        | `mimo-v2.6-pro`   | `high`           |
+| `sonnet`      | `mimo-v2.6-flash` | `high`           |
+| `haiku`       | `mimo-v2.6-flash` | `medium`         |

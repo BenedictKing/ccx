@@ -20,6 +20,7 @@
 
 ```markdown
 **关键提交：**
+
 - `commit_hash` commit message
 ```
 
@@ -68,6 +69,7 @@
 仍需真实验收：同一轮的原始 Responses 请求、转换后 Chat 请求、上游完整 usage、llama.cpp `n_tokens` 和 Codex App 显示值；目前 issue 没有这些脱敏样本，本地估算不保证等于上游 tokenizer 计数。
 
 **关键提交：**
+
 - `4cc04b13` 转换路径 usage 出口对齐官方 OpenAI 口径（#274）。
 - `68d7b282` 增加多轮高缓存出口回归并修正原生 Responses 缓存总量。
 
@@ -84,6 +86,7 @@
 来源：https://github.com/anthropics/claude-code/releases/tag/v2.1.330
 
 **关键提交：**
+
 - `eedc7f3c` 按模型限制下调输出 token。
 
 ## [x] Codex rust-v0.171.0 上游协议/工具变更评估
@@ -95,6 +98,7 @@
 来源：https://github.com/openai/codex/releases/tag/rust-v0.171.0 （PR #61535、#61860、#61426）。
 
 **关键提交：**
+
 - `b72d8dcf` 原生协议默认透明转发。
 
 ## [x] Claude Code v2.1.331 上游协议/工具变更评估
@@ -106,6 +110,7 @@
 来源：https://github.com/anthropics/claude-code/releases/tag/v2.1.331
 
 **关键提交：**
+
 - `68d7b282` 保留禁用压缩请求并修正 Responses 缓存总量。
 
 ## [x] Codex rust-v0.172.0 上游协议/工具变更评估
@@ -117,6 +122,7 @@
 来源：https://github.com/openai/codex/releases/tag/rust-v0.172.0 （PR #62388、#62392、#62421、#62474、#62356）。
 
 **关键提交：**
+
 - `b72d8dcf` 原生协议默认透明转发，保留现有流式错误边界。
 
 ## [ ] Messages 结构化输出：仅支持 json_object 的 Chat 上游返回 4xx
@@ -136,6 +142,7 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 Chat `message.refusal` / `delta.refusal` 和 Responses `refusal` 在流式与非流式下均转成文本并标记 `stop_reason: "refusal"`，明确拒答不触发空响应重试。本地 HTTP 回归见 `handlers/messages/refusal_test.go`。
 
 **关键提交：**
+
 - `c24ffffd` fix(messages): 保留 Chat 和 Responses 拒答并避免空响应重试
 
 ## [ ] 结构化输出：反方向转换未处理
@@ -179,4 +186,3 @@ Codex 内置目录的默认模型改为 `gpt-6.3-astra`。CCX 已登记模型能
 评估完成（2026-12-12，隔离 CCX `v2.11.0-rc1` / `c69dfb65`）：Codex CLI 0.177.3 不指定模型时发出 GPT-6.3 Astra 请求；该请求跳过仅支持 `gpt-5*` 的相邻渠道，命中仅允许 Astra 的 Responses 渠道并按映射发送模型。在 `supports_websockets` 开关两种配置下，HTTP/SSE 与原生 WebSocket 均收到映射模型且成功返回。客户端请求的 `web_search` 工具及 `response.metadata` 的 `safety_buffering_released` 事件在 HTTP/SSE、WebSocket 路径均被保留。由本地协议桩验收，未调用真实 OpenAI、Bedrock 或 Vertex AI 模型服务；Bedrock/Vertex 能力仍以实际模型提供方限制为准。
 
 ---
-

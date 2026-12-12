@@ -11,12 +11,12 @@
 
 ### Gemini 入口（原生协议）
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `Gemini`（自定义） |
-| 服务类型 | `gemini` |
+| 字段     | 值                                          |
+| -------- | ------------------------------------------- |
+| 名称     | `Gemini`（自定义）                          |
+| 服务类型 | `gemini`                                    |
 | Base URL | `https://generativelanguage.googleapis.com` |
-| API Keys | 你的 Google AI API Key |
+| API Keys | 你的 Google AI API Key                      |
 
 ### 配置步骤（Gemini 入口）
 
@@ -33,12 +33,12 @@
 
 Gemini 也可以通过 OpenAI 兼容接口访问：
 
-| 字段 | 值 |
-|------|-----|
-| 名称 | `Gemini (OpenAI)`（自定义） |
-| 服务类型 | `openai` |
+| 字段     | 值                                                        |
+| -------- | --------------------------------------------------------- |
+| 名称     | `Gemini (OpenAI)`（自定义）                               |
+| 服务类型 | `openai`                                                  |
 | Base URL | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| API Keys | 你的 Google AI API Key |
+| API Keys | 你的 Google AI API Key                                    |
 
 ### 模型白名单（可选）
 
@@ -51,12 +51,12 @@ gemini-1.5-pro
 
 ## 可用模型
 
-| 模型 | 说明 |
-|------|------|
-| `gemini-2.5-pro` | 最新旗舰模型，支持思考 |
-| `gemini-2.5-flash` | 快速版本，支持思考 |
-| `gemini-2.0-flash` | 高速多模态模型 |
-| `gemini-1.5-pro` | 超长上下文（2M tokens） |
+| 模型               | 说明                    |
+| ------------------ | ----------------------- |
+| `gemini-2.5-pro`   | 最新旗舰模型，支持思考  |
+| `gemini-2.5-flash` | 快速版本，支持思考      |
+| `gemini-2.0-flash` | 高速多模态模型          |
+| `gemini-1.5-pro`   | 超长上下文（2M tokens） |
 
 ## 高级配置
 

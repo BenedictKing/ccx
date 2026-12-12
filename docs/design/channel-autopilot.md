@@ -7,15 +7,15 @@
 
 ### 1.1 核心用户故事
 
-| # | 作为… | 我希望… | 这样我就能… |
-|---|-------|---------|------------|
-| U1 | 有 30-40 个中转站的用户 | 添加渠道时只填 URL + Key | 不用手动配 modelMapping / supportedModels / 兼容开关 |
-| U2 | 想用 Opus 监工 + 白嫖子代理的用户 | 主代理自动走高智商稳定渠道，子代理自动走便宜/快速渠道 | 不用手动给每个渠道调优先级 |
-| U3 | 渠道会死/会限流的用户 | 一眼看到哪些渠道死了、限流了、配置错了 | 快速清理或修复，不用逐个 ping |
-| U4 | 有临时薅羊毛渠道的用户 | 临时池优先消耗，用完自动切常规池 | 不浪费免费额度 |
-| U5 | 同时使用官方 API/token plan、中转站、公益站的用户 | 渠道中心按信任等级展示，但实时质量独立评估 | 知道渠道隐私/治理风险，同时允许低信任上游在状态好时被选中 |
-| U6 | 想临时试新模型/新公益站的用户 | 给模型或渠道设置短期试用意图 | 不改长期策略，也能让真实流量帮忙验证 |
-| U7 | 本地有 Ollama/LM Studio/llama-server 的用户 | 用本地模型承担低风险任务和路由辅助 | 减少重要付费模型调用，同时不让弱模型误判强模型边界 |
+| #   | 作为…                                             | 我希望…                                               | 这样我就能…                                               |
+| --- | ------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------- |
+| U1  | 有 30-40 个中转站的用户                           | 添加渠道时只填 URL + Key                              | 不用手动配 modelMapping / supportedModels / 兼容开关      |
+| U2  | 想用 Opus 监工 + 白嫖子代理的用户                 | 主代理自动走高智商稳定渠道，子代理自动走便宜/快速渠道 | 不用手动给每个渠道调优先级                                |
+| U3  | 渠道会死/会限流的用户                             | 一眼看到哪些渠道死了、限流了、配置错了                | 快速清理或修复，不用逐个 ping                             |
+| U4  | 有临时薅羊毛渠道的用户                            | 临时池优先消耗，用完自动切常规池                      | 不浪费免费额度                                            |
+| U5  | 同时使用官方 API/token plan、中转站、公益站的用户 | 渠道中心按信任等级展示，但实时质量独立评估            | 知道渠道隐私/治理风险，同时允许低信任上游在状态好时被选中 |
+| U6  | 想临时试新模型/新公益站的用户                     | 给模型或渠道设置短期试用意图                          | 不改长期策略，也能让真实流量帮忙验证                      |
+| U7  | 本地有 Ollama/LM Studio/llama-server 的用户       | 用本地模型承担低风险任务和路由辅助                    | 减少重要付费模型调用，同时不让弱模型误判强模型边界        |
 
 ### 1.2 设计原则
 
@@ -49,14 +49,14 @@ Active+Model过滤 → RoutePrefix过滤 → 上下文过滤 → CandidateFilter
 
 `backend-go/internal/metrics/` 提供：
 
-| 能力 | 接口 | 说明 |
-|------|------|------|
-| 健康判断 | `IsChannelHealthyMultiURL` | 多 URL 聚合 |
-| 失败率 | `CalculateChannelFailureRateMultiURL` | 滑动窗口 |
-| 聚合指标 | `GetChannelAggregatedMetrics` | 15m 成功率/请求数/缓存率 |
-| 熔断状态 | `GetChannelCircuitStateMultiURL` | Closed/Open/HalfOpen |
-| 失败分类 | `FailureClass` | retryable/overloaded/non_retryable/quota |
-| 请求日志 | `ChannelLog` | 含 AgentRole、模型、延迟、流健康 |
+| 能力     | 接口                                  | 说明                                     |
+| -------- | ------------------------------------- | ---------------------------------------- |
+| 健康判断 | `IsChannelHealthyMultiURL`            | 多 URL 聚合                              |
+| 失败率   | `CalculateChannelFailureRateMultiURL` | 滑动窗口                                 |
+| 聚合指标 | `GetChannelAggregatedMetrics`         | 15m 成功率/请求数/缓存率                 |
+| 熔断状态 | `GetChannelCircuitStateMultiURL`      | Closed/Open/HalfOpen                     |
+| 失败分类 | `FailureClass`                        | retryable/overloaded/non_retryable/quota |
+| 请求日志 | `ChannelLog`                          | 含 AgentRole、模型、延迟、流健康         |
 
 ### 2.3 能力测试与模型发现
 
@@ -70,6 +70,7 @@ Active+Model过滤 → RoutePrefix过滤 → 上下文过滤 → CandidateFilter
 `capability_test_runner.go` 提供完整的多模型轮询测试框架。
 
 Images / vectors 需要单独处理：
+
 - `/v1/images/*` 和 `/v1/embeddings` 进入 Autopilot 调度，但只做原生端点选择、健康画像、成本画像和限速保护。
 - 不复用 chat/messages 的复杂能力测试；MVP 只做最小探测：鉴权、协议路径、模型列表/默认模型、一次小尺寸生图或短文本 embedding（受探测预算限制）。
 - 不做 chat 画图协议转换，也不把“文本对话请求里让模型画图”的 prompt 自动改写为 images API 请求。
@@ -100,6 +101,7 @@ Images / vectors 需要单独处理：
 **⚠️ 关键设计决策：画像粒度是 `(baseURL, apiKey)` 对，不是 channel**
 
 原因：
+
 1. 同一 channel 的不同 baseURL 可能走不同 CDN，延迟/超时/截断行为不同
 2. 同一 channel 的不同 API Key 可能属于不同分组/租户，提供不同的模型列表、协议、价格倍率
 3. Key 可能随时换分组，之前探测的模型列表会失效，需要重新检测
@@ -127,6 +129,7 @@ type UpstreamConfig struct {
 ```
 
 规则：
+
 - `ChannelUID` 在新增渠道时生成；读取旧配置时由 ConfigManager 补齐并持久化一次。
 - `ChannelID` 继续表示当前数组 index，仅用于兼容旧 API 和 UI 展示，不参与新画像表主键。
 - `ChannelUID` 不从 name/baseURL/apiKey 推导，避免用户改名或换 key 后画像断裂。
@@ -141,6 +144,7 @@ lookupKeys      = metrics.GenerateMetricsLookupKeys(baseURL, apiKey, serviceType
 ```
 
 注意：
+
 - `serviceType` 影响 `identityBaseURL` 的默认版本前缀，必须写入画像记录。
 - `lookupKeys` 只用于兼容旧历史数据，ProfileStore 主键使用当前规范 `metricsKey`。
 - 画像表不保存明文 API Key，只保存 `keyMask` 和 `metricsKey`；如需按 key 展示名称，读取 `APIKeyConfig.Name`。
@@ -240,6 +244,7 @@ type CostProfile struct {
 ```
 
 成本规则：
+
 - 文本类请求使用 input/output token 价格。
 - vectors 使用 embedding token 价格；如果模型注册表缺少 embedding 价格，只做 shadow 展示，不参与强排序。
 - images 使用按张/尺寸/质量/operation 的 unit price；不要用 chat token 价格估算生图成本。
@@ -298,16 +303,17 @@ const (
 
 `OriginTier` 是渠道中心的一等维度，用来表达隐私信任、来源可控性、账单可解释性和长期可维护性：
 
-| 来源 | OriginType | OriginTier | 语义 |
-|------|------------|------------|------|
-| 官方 API | `official_api` | `first` | 直接使用模型厂商 API key，账单和限额最清楚 |
-| 官方 token plan | `official_token_plan` | `first` | 官方订阅/token 计划，虽然计费形态不同，但信任/隐私等级等同官方 API |
-| 中转站 | `relay` | `second` | 第三方商业代理或聚合站，价格/模型/限额可能有二次包装 |
-| 公益站 | `community` | `third` | 公益、共享、临时或白嫖站，波动和不可控性更高 |
-| 本地运行时 | `local_runtime` | `local` | 用户自托管 Ollama/LM Studio/llama-server，治理可控但质量由本地模型决定 |
-| 未知 | `unknown` | `unknown` | 未标注来源，只做观察，不自动假设等级 |
+| 来源            | OriginType            | OriginTier | 语义                                                                   |
+| --------------- | --------------------- | ---------- | ---------------------------------------------------------------------- |
+| 官方 API        | `official_api`        | `first`    | 直接使用模型厂商 API key，账单和限额最清楚                             |
+| 官方 token plan | `official_token_plan` | `first`    | 官方订阅/token 计划，虽然计费形态不同，但信任/隐私等级等同官方 API     |
+| 中转站          | `relay`               | `second`   | 第三方商业代理或聚合站，价格/模型/限额可能有二次包装                   |
+| 公益站          | `community`           | `third`    | 公益、共享、临时或白嫖站，波动和不可控性更高                           |
+| 本地运行时      | `local_runtime`       | `local`    | 用户自托管 Ollama/LM Studio/llama-server，治理可控但质量由本地模型决定 |
+| 未知            | `unknown`             | `unknown`  | 未标注来源，只做观察，不自动假设等级                                   |
 
 约束：
+
 - `OriginTier` **不得参与 QualityTier 推导**，也不得把 `first` 自动视为高质量、把 `third` 自动视为低质量。
 - `OriginTier` 可以影响渠道中心默认分组、风险提示、成本解释和同分调度 tie-breaker。
 - 当三等来源在短时间内拥有更高成功率、更低延迟或更稳定流式表现时，SmartRouter 必须允许它在满足硬约束后胜出。
@@ -327,6 +333,7 @@ SubscriptionProfile（官方 API / token plan / 中转套餐 / 公益来源）
 ```
 
 规则：
+
 - 官方 API key 和官方 token plan 都归入 `OriginTier=first`，但 `BillingMode` 不同，价格计算要走各自套餐逻辑。
 - 中转站归入 `OriginTier=second`，其 `GroupMultipliers`、`RechargeMultiplier` 优先从订阅套餐继承，再被 channel/key 覆盖。
 - 公益站归入 `OriginTier=third`，允许 `BillingMode=shared_free`，但仍要记录 RPM、稳定性和质量趋势。
@@ -487,6 +494,7 @@ const (
 ### 3.6 本地模型运行时 (LocalModelRuntimeProfile)
 
 本地模型既可以作为普通候选上游，也可以作为路由辅助模型。支持目标：
+
 - Ollama：本地模型服务，可通过 native API 或 OpenAI-compatible API 接入。
 - LM Studio：通常以 OpenAI-compatible `/v1` 暴露本地模型。
 - llama-server / llama.cpp server：通常以 OpenAI-compatible `/v1` 暴露本地模型。
@@ -529,6 +537,7 @@ type LocalModelRuntimeProfile struct {
 ```
 
 本地运行时规则：
+
 - 作为 `candidate_model` 时，它和普通 channel 一样进入 ChannelProfile/ModelProfile，但默认只承接 lightweight/worker 的低风险任务。
 - 作为 `routing_advisor` 时，它只输出结构化 `RoutingHint`，不直接决定最终路由。
 - 本地模型默认有效成本接近 0，但不能因此覆盖质量下界；它的真实成本可展示为本机资源成本或用户自定义电费/硬件摊销。
@@ -538,6 +547,7 @@ type LocalModelRuntimeProfile struct {
 ### 3.7 人工路由意图 (ManualRoutingIntent)
 
 用户需要适度干预系统选择，而不是长期关闭 Autopilot。典型场景：
+
 - 新模型试用：用户暂时想测试 `fable-5`，即使模型注册表和画像还不完整。
 - 新公益站试用：用户希望某个公益站先接一部分 worker/lightweight 流量，用真实请求快速收集画像。
 - 单会话排障：用户只想让当前会话固定走某个 channel/endpoint，验证兼容性。
@@ -580,6 +590,7 @@ type ManualRoutingIntent struct {
 ```
 
 规则：
+
 - `ManualRoutingIntent` 是**临时意图**，默认 TTL 不超过 24 小时；超过需要用户重新确认。
 - `model_trial` 允许未知模型进入指定 channel/endpoint 的探测流量，但结果只写入 trial 画像，不自动写 `modelMapping`。
 - `channel_trial` / `endpoint_trial` 只改变候选优先级，不把公益站永久提升为高优先级。
@@ -589,18 +600,18 @@ type ManualRoutingIntent struct {
 
 ### 3.8 存储方案
 
-| 数据 | 存储 | TTL |
-|------|------|-----|
-| KeyEndpointProfile | SQLite `key_endpoint_profiles` 表 + 内存缓存 | 持久化，运行时 5min 刷新 |
-| ChannelProfile | 不持久化，运行时从 KeyEndpoint 聚合 | 内存计算 |
-| ModelProfile | SQLite `model_profiles` 表 + 内存缓存 | 持久化，运行时 10min 刷新 |
-| RequestProfile | 内存 | 请求级，不持久化 |
-| LocalModelRuntimeProfile | SQLite `local_model_runtimes` 表 + 内存缓存 | 持久化，运行时 5min 刷新 |
-| ManualRoutingIntent | SQLite `manual_routing_intents` 表 + 内存缓存 | 到期后保留结果 7 天 |
-| TimeBucketMetrics | SQLite `time_bucket_metrics` 表 + 内存聚合桶 | 7 天滚动清理 |
-| 健康证据 | SQLite `health_evidence` 表 | 7 天滚动清理 |
-| 模型列表快照 | SQLite `model_list_snapshots` 表 | 30 天滚动清理，用于检测分组变更 |
-| 画像变更日志 | SQLite `profile_changelog` 表 | 30 天滚动清理 |
+| 数据                     | 存储                                          | TTL                             |
+| ------------------------ | --------------------------------------------- | ------------------------------- |
+| KeyEndpointProfile       | SQLite `key_endpoint_profiles` 表 + 内存缓存  | 持久化，运行时 5min 刷新        |
+| ChannelProfile           | 不持久化，运行时从 KeyEndpoint 聚合           | 内存计算                        |
+| ModelProfile             | SQLite `model_profiles` 表 + 内存缓存         | 持久化，运行时 10min 刷新       |
+| RequestProfile           | 内存                                          | 请求级，不持久化                |
+| LocalModelRuntimeProfile | SQLite `local_model_runtimes` 表 + 内存缓存   | 持久化，运行时 5min 刷新        |
+| ManualRoutingIntent      | SQLite `manual_routing_intents` 表 + 内存缓存 | 到期后保留结果 7 天             |
+| TimeBucketMetrics        | SQLite `time_bucket_metrics` 表 + 内存聚合桶  | 7 天滚动清理                    |
+| 健康证据                 | SQLite `health_evidence` 表                   | 7 天滚动清理                    |
+| 模型列表快照             | SQLite `model_list_snapshots` 表              | 30 天滚动清理，用于检测分组变更 |
+| 画像变更日志             | SQLite `profile_changelog` 表                 | 30 天滚动清理                   |
 
 ```sql
 -- 画像最小单元：baseURL + apiKey 对
@@ -686,6 +697,7 @@ CREATE INDEX idx_health_evidence_endpoint ON health_evidence(channel_uid, channe
 ```
 
 配置同步规则：
+
 - 服务启动和配置热重载时，按 `channel_uid + channel_kind` 对齐当前 index，刷新画像中的 `channel_id` 展示快照。
 - 配置中不存在的 `channel_uid` 标记为 `orphaned`，延迟清理；立即删除可能影响正在展示的历史诊断。
 - API 返回时同时带 `channelUid` 和 `channelId`；所有写操作使用 `channelUid`，只读兼容接口可继续接收当前 index。
@@ -1010,6 +1022,7 @@ HealthState 判定 = L1 被动指标 + 趋势信号 + L2/L3 探测（如需要�
 同一 channel 的不同 key 可能属于不同分组，返回不同模型列表。必须逐 endpoint 探测。
 
 **触发时机**：
+
 1. 渠道首次添加（`autoManaged: true` 时）
 2. 手动触发「重新发现」
 3. 定时刷新（每天一次，但逐 endpoint 轮转，不并发）
@@ -1064,6 +1077,7 @@ HealthState 判定 = L1 被动指标 + 趋势信号 + L2/L3 探测（如需要�
 **与现有 Channel Discovery 的关系**：
 
 现有 `POST /channel-discovery` 是一个"预览"接口，返回推荐但不自动应用。Autopilot 复用其核心逻辑，但：
+
 - **逐 endpoint 探测**，而非整个 channel 一次
 - 自动写入每个 endpoint 的 `modelMapping`、`supportedModels`、兼容开关
 - 自动生成 `KeyEndpointProfile` + `ModelProfile` 记录
@@ -1167,6 +1181,7 @@ key-B: groupMultiplier=1.0, rechargeMultiplier=2.0 → effective=0.5x
 ```
 
 约束：
+
 - 成本优化只能在 `CapabilityFloor`、`QualityTier`、上下文窗口、vision/tool/reasoning 需求全部满足之后执行。
 - 不允许为了省钱把 supervisor / premium 请求降级到不满足 `MinQualityTier` 的模型或 endpoint。
 - 对低置信度成本画像，只能作为 tie-breaker，不能覆盖显式质量策略。
@@ -1256,13 +1271,14 @@ probe 成功但内容不可解析      → 不更新画像，保持现有状态
 
 30-40 渠道 × 多模型的主动探测有 quota 成本，且白嫖渠道本身就抖。诊断信号分三层，成本递增：
 
-| 层级 | 信号来源 | 成本 | 频率 | 适用场景 |
-|------|---------|------|------|---------|
-| L1 被动信号 | 真实请求的 MetricsManager | 零 | 实时/每次请求 | **默认层**，所有健康判定的主要依据 |
-| L2 轻量探测 | 单模型 ping（最小 prompt） | 极低 | cooldown 复测 | L1 无数据（新渠道/长时间无请求） |
-| L3 深度探测 | capability-test（多模型多协议） | 中 | 手动/每天 | 新渠道首次画像、用户主动触发、misconfigured 修复后 |
+| 层级        | 信号来源                        | 成本 | 频率          | 适用场景                                           |
+| ----------- | ------------------------------- | ---- | ------------- | -------------------------------------------------- |
+| L1 被动信号 | 真实请求的 MetricsManager       | 零   | 实时/每次请求 | **默认层**，所有健康判定的主要依据                 |
+| L2 轻量探测 | 单模型 ping（最小 prompt）      | 极低 | cooldown 复测 | L1 无数据（新渠道/长时间无请求）                   |
+| L3 深度探测 | capability-test（多模型多协议） | 中   | 手动/每天     | 新渠道首次画像、用户主动触发、misconfigured 修复后 |
 
 **分析周期**：
+
 - L1 被动：每次请求后增量更新（复用 MetricsManager 已有的 RecordSuccess/RecordFailure）
 - L1 聚合：每 5 分钟做一次滑动窗口聚合，更新 ChannelProfile
 - L2 探测：仅在以下条件触发：
@@ -1295,6 +1311,7 @@ Key 健康       → DisabledAPIKeys 数量 vs 总 Key 数量
 **职责**：在用户未显式配置 `rateLimitRpm` / key 级 `rateLimitRpm` 等限额时，为 endpoint 推导保守的运行态 RPM/TPM/RPD/并发限额，减少 429 和上游账号池冷却。
 
 核心原则：
+
 - **显式配置永远优先**：只要 channel 或 `APIKeyConfig` 设置了 `RateLimitRPM`，自动发现只做展示，不覆盖 limiter。
 - **被动优先**：优先从真实响应头学习，不主动压测上游。
 - **保守收敛**：无明确 header 时使用 AIMD（additive increase, multiplicative decrease）估算，只下调快、上调慢。
@@ -1341,6 +1358,7 @@ type RateLimitProfile struct {
 ```
 
 存储：
+
 - 可放入 `KeyEndpointProfile.profile_json`；如果后续需要历史趋势，再独立建 `rate_limit_profiles` 表。
 - 不写明文 key，只通过 `metricsKey` 和 limiter scope 关联。
 
@@ -1370,6 +1388,7 @@ header 明确给 limit:
 ```
 
 默认边界：
+
 - `minRPM=1`，防止估算为 0 后永久不可用。
 - `maxAutoRPM` 默认不超过 120，除非 header 明确给出更高 limit；避免自动学习把免费站打爆。
 - `maxAutoTPM`、`maxAutoRPD`、`maxAutoConcurrent` 也是硬上限；没有明确 header 时不能超过配置上限。
@@ -1449,6 +1468,7 @@ type EndpointAttemptPolicy struct {
 ```
 
 执行契约：
+
 - `CandidateFilter` 只负责 channel 级顺序，不直接选择 key/baseURL。
 - `EndpointAttemptPolicy` 通过新的 `common.TryUpstreamOption` 注入 `TryUpstreamWithAllKeys`。
 - `TryUpstreamWithAllKeys` 在进入 baseURL/key 双层循环前，先按 policy 过滤和重排 `urlResults`。
@@ -1549,12 +1569,14 @@ SmartRouter 不能破坏用户显式控制：
 ```
 
 场景规则：
+
 - **测试 `fable-5`**：创建 `model_trial`，指定 `model=fable-5`，可选指定 `channelUid/metricsKey`；模型未知时只允许 request-scoped 透传或 mappedModel 试用，不自动写入全局 `modelMapping`。
 - **先用某个公益站**：创建 `channel_trial` 或 `endpoint_trial`，限制 `taskClasses=[worker, lightweight]`、`trafficPercent`、`expiresAt` 和 `MaxRequests`；成功后用户可手动推广为常规策略。
 - **会话级排障**：创建 `session_pin`，只影响 `sessionId`，用于确认某个渠道是否兼容当前客户端。
 - **主代理保护**：默认不允许 third-tier 公益站 trial 覆盖 supervisor，除非用户在 UI 明确选择主代理试用并设置短 TTL。
 
 观测要求：
+
 - 路由 trace 必须标注 `intentUid`、命中原因、预算剩余、是否 fallback。
 - trial 产生的画像单独标注 `manual_trial`，驾驶舱显示试用结果摘要。
 - 试用结束后不自动改变长期策略；只给出「保存为 modelMapping」「提升渠道权重」「加入常规池」等显式操作。
@@ -1579,15 +1601,18 @@ active/model/context 过滤
 **职责**：使用一等官方 API/token plan 或本地模型为 SmartRouter 提供隐私边界内的路由 hint。它不是最终裁判。
 
 允许的 advisor 执行面：
+
 - `OriginTier=first`：官方 API / 官方 token plan，可用于隐私敏感的路由判定。
 - `OriginTier=local`：用户自托管本地运行时，可用于隐私敏感的路由判定。
 
 禁止的 advisor 执行面：
+
 - `OriginTier=second`：中转站可以执行用户明确发起的模型请求，但不能接收额外上下文做路由判定。
 - `OriginTier=third`：公益站可以作为低风险候选执行上游，但不能作为 routing advisor。
 - `OriginTier=unknown`：未知来源只允许观察，不参与 AI 判定。
 
 支持的本地运行时：
+
 - `ollama`：优先走 OpenAI-compatible 接口；不支持时用 native adapter。
 - `lmstudio`：按 OpenAI-compatible `/v1` adapter 接入。
 - `llama_server`：按 OpenAI-compatible `/v1` adapter 接入。
@@ -1598,6 +1623,7 @@ active/model/context 过滤
 用户贴出的讨论里，核心争议是：用较弱模型判断“哪些子任务只有 Fable 做得到”本身接近强模型能力，弱模型容易不知道自己不知道什么；而 Fable 的优势常来自全局 context 和长链推理，这类任务通常不适合自动切分再合并。
 
 因此本方案不做“弱模型动态拆任务省 Fable”的通用机制。务实策略是：
+
 - 人凭经验预先定义任务类别和路由规则，工具负责执行路由。
 - advisor 只判断**已定义分类**，例如“日志分类/标题/格式化/简单摘要/低风险 worker”。
 - advisor 只能在高置信、低风险、可回退场景做 demotion 建议；不让它判定强模型“不需要”。
@@ -1620,6 +1646,7 @@ type TrustedRoutingHint struct {
 ```
 
 执行规则：
+
 - `NeverDemote=true` 时，SmartRouter 不能因为成本或 advisor 建议降低质量下界。
 - `AllowLocalCandidate=true` 只表示本地模型可进入候选集，仍需满足 context/tool/vision/reasoning 硬约束。
 - `Confidence < threshold` 或 advisor 超时，忽略 hint，回到默认 SmartRouter。
@@ -1690,15 +1717,15 @@ type TrustedRoutingHint struct {
 
 #### 4.8.3 亲和失效条件
 
-| 条件 | 行为 |
-|------|------|
-| key 被显式禁用 | 立即清除亲和，failover 到同 channel 其他 key |
-| endpoint 进入 cooldown（429） | 忽略亲和，不清除；cooldown 结束后恢复优先 |
-| 熔断器 open | 忽略亲和，不清除；半开后恢复优先 |
-| 连续失败 ≥ 3 次（L1 被动） | 清除亲和，重新选 endpoint |
-| channel 亲和漂移（failover 换 channel） | 清除旧 channel 的 endpoint 亲和 |
-| 亲和 TTL 超时（默认 30min） | 自动清除，下次重新建立 |
-| `session_pin` ManualRoutingIntent | 覆盖自动亲和，直到 intent 到期 |
+| 条件                                    | 行为                                         |
+| --------------------------------------- | -------------------------------------------- |
+| key 被显式禁用                          | 立即清除亲和，failover 到同 channel 其他 key |
+| endpoint 进入 cooldown（429）           | 忽略亲和，不清除；cooldown 结束后恢复优先    |
+| 熔断器 open                             | 忽略亲和，不清除；半开后恢复优先             |
+| 连续失败 ≥ 3 次（L1 被动）              | 清除亲和，重新选 endpoint                    |
+| channel 亲和漂移（failover 换 channel） | 清除旧 channel 的 endpoint 亲和              |
+| 亲和 TTL 超时（默认 30min）             | 自动清除，下次重新建立                       |
+| `session_pin` ManualRoutingIntent       | 覆盖自动亲和，直到 intent 到期               |
 
 ## 5. 智能调度策略
 
@@ -1752,6 +1779,7 @@ func ClassifyRequest(profile *RequestProfile) TaskClass {
 ```
 
 `isLightweightRequest` 必须是确定性规则，不能让 advisor 自己发明分类：
+
 - `Operation=count_tokens`、标题/分类/格式转换等已知模板。
 - 上下文 < 10K、无图片、无工具调用、无 reasoning 需求。
 - 模型名包含 `haiku` / `mini` / `flash` 只能作为弱信号，不能单独决定 lightweight。
@@ -2023,12 +2051,12 @@ func CalcFamilyPreferenceScore(family ModelFamily, prefs []ModelFamily) float64 
 
 **示例**：偏好顺序 `["claude", "openai", "deepseek"]`（n=3）
 
-| 派系 | familyPreferenceScore | × w_family=0.2 | 对总分影响 |
-|------|----------------------|----------------|-----------|
-| claude | 3 | +0.6 | 同等条件下最优先 |
-| openai | 2 | +0.4 | 次优先 |
-| deepseek | 1 | +0.2 | 再次 |
-| qwen / kimi / glm / doubao / mimo / er 等其余 13 个派系 | 0 | +0.0 | 无偏好加成 |
+| 派系                                                    | familyPreferenceScore | × w_family=0.2 | 对总分影响       |
+| ------------------------------------------------------- | --------------------- | -------------- | ---------------- |
+| claude                                                  | 3                     | +0.6           | 同等条件下最优先 |
+| openai                                                  | 2                     | +0.4           | 次优先           |
+| deepseek                                                | 1                     | +0.2           | 再次             |
+| qwen / kimi / glm / doubao / mimo / er 等其余 13 个派系 | 0                     | +0.0           | 无偏好加成       |
 
 当两个 stable 的 premium 渠道并列，claude 比 openai 多 +0.2，决定顺序；但 stable openai 比 unstable claude 多 2.0 - 0.6 = +1.4，稳定性压倒派系偏好。
 
@@ -2051,6 +2079,7 @@ func CalcFamilyPreferenceScore(family ModelFamily, prefs []ModelFamily) float64 
 ```
 
 规则：
+
 - `perTaskClass` 中存在的 TaskClass 使用其专属顺序；否则回退 `globalOrder`。
 - `enabled=false` 时 `familyPreferenceScore` 恒为 0，评分退化为原有公式。
 - `weight` 覆盖全局 `w_family`；可在管理面板调整（建议范围 0.1 ~ 0.5）。
@@ -2077,12 +2106,12 @@ func CalcFamilyPreferenceScore(family ModelFamily, prefs []ModelFamily) float64 
 }
 ```
 
-| 模式 | savingsMultiplier | providerQualityMultiplier | 语义 |
-|------|-------------------|---------------------------|------|
-| `quality_first` | 0.3 | 1.5 | 质量优先：官方 opus 胜过便宜的 kiro，即使贵 3 倍 |
-| `balanced` | 1.0 | 1.0 | 默认：按各 TaskClass 原始权重 |
-| `cost_first` | 2.0 | 0.5 | 省钱优先：kiro 的 opus 在满足硬约束后优先胜出 |
-| `custom` | 用户自定义 | 用户自定义 | 高级用户微调，范围 0.0 ~ 3.0 |
+| 模式            | savingsMultiplier | providerQualityMultiplier | 语义                                             |
+| --------------- | ----------------- | ------------------------- | ------------------------------------------------ |
+| `quality_first` | 0.3               | 1.5                       | 质量优先：官方 opus 胜过便宜的 kiro，即使贵 3 倍 |
+| `balanced`      | 1.0               | 1.0                       | 默认：按各 TaskClass 原始权重                    |
+| `cost_first`    | 2.0               | 0.5                       | 省钱优先：kiro 的 opus 在满足硬约束后优先胜出    |
+| `custom`        | 用户自定义        | 用户自定义                | 高级用户微调，范围 0.0 ~ 3.0                     |
 
 生效方式是权重乘数，不改公式结构：
 
@@ -2133,6 +2162,7 @@ estimatedRequestCost =
 ```
 
 当输出 token 不可预估时：
+
 - supervisor/long_context 使用模型推荐输出上限的保守比例；
 - worker/lightweight 使用最近同类请求的 p50 输出 token；
 - 如果仍无数据，只使用输入成本做 tie-breaker，不做强排序。
@@ -2150,6 +2180,7 @@ embedding:
 ```
 
 如果上游没有公开 image/vector 价格：
+
 - 用户手动配置的 `GroupMultipliers` / `RechargeMultiplier` 仍生效。
 - 成本置信度低于阈值时只做展示，不参与强排序。
 - vectors 可用最近同模型/同维度请求均价作为 shadow 估算；images 不用 chat token 价格替代生图价格。
@@ -2243,13 +2274,13 @@ func filterByCapabilityFloor(profiles []ModelProfile, floor CapabilityFloor) []M
 
 **映射示例**：
 
-| 请求模型 | 能力下界 | 渠道实际模型 | 映射依据 | 是否通过 |
-|----------|---------|-------------|---------|---------|
-| `claude-opus-4-8` | context:1M, reasoning, quality:premium | `claude-opus-4-7` | 同 opus 族，满足全部下界 | ✓ |
-| `claude-opus-4-8` | context:1M, reasoning, quality:premium | `claude-haiku-4-5` | haiku 不满足 quality:premium | ✗ 跳过渠道 |
-| `gpt-5.5` | quality:premium, reasoning | `gpt-5.4` | 同 premium 档，满足下界 | ✓ |
-| `claude-sonnet-5` | quality:high | `claude-sonnet-4-6` | 同 sonnet 族，满足下界 | ✓ |
-| 请求含图片 | vision:true | 某渠道无 vision 模型 | 不满足 vision 下界 | ✗ 跳过渠道 |
+| 请求模型          | 能力下界                               | 渠道实际模型         | 映射依据                     | 是否通过   |
+| ----------------- | -------------------------------------- | -------------------- | ---------------------------- | ---------- |
+| `claude-opus-4-8` | context:1M, reasoning, quality:premium | `claude-opus-4-7`    | 同 opus 族，满足全部下界     | ✓          |
+| `claude-opus-4-8` | context:1M, reasoning, quality:premium | `claude-haiku-4-5`   | haiku 不满足 quality:premium | ✗ 跳过渠道 |
+| `gpt-5.5`         | quality:premium, reasoning             | `gpt-5.4`            | 同 premium 档，满足下界      | ✓          |
+| `claude-sonnet-5` | quality:high                           | `claude-sonnet-4-6`  | 同 sonnet 族，满足下界       | ✓          |
+| 请求含图片        | vision:true                            | 某渠道无 vision 模型 | 不满足 vision 下界           | ✗ 跳过渠道 |
 
 #### 5.4.1 与现有模型过滤链路的关系
 
@@ -2300,6 +2331,7 @@ type ModelSupportResolution struct {
 ```
 
 **安全边界**：
+
 - 仅 `autoManaged: true` 的渠道触发自动映射
 - 显式 `modelMapping` 始终优先，不经过下界检查（信任用户配置）
 - 请求路径中的自动映射默认是 request-scoped，不直接写回 `modelMapping`
@@ -2433,12 +2465,14 @@ unknown          │ 低风险请求小流量试探         │ 灰色
 ```
 
 **自动恢复机制**：
+
 - `limited` 渠道：cooldown 到期后触发 L2 轻量探测（单模型、最小 prompt），成功则回到 `healthy`
 - `dead` 软死渠道：每 30 分钟检查一次 L1 被动信号，如果有真实请求成功则回到 `healthy`；无真实请求时每 2 小时触发 L2 探测，连续 3 次成功则恢复
 - `dead` 硬死渠道：每 6 小时触发 L2 探测，连续 3 次成功则回到 `unknown`（不是直接 `healthy`，需真实请求验证）
 - `misconfigured` 渠道：用户修复配置后手动触发 L3 深度探测
 
 **L2 探测成本控制**：
+
 - 每次 L2 探测只用 1 个模型、1 个 prompt、max_tokens=50
 - 所有渠道的 L2 探测串行执行，间隔 >= 5 秒
 - 每天 L2 探测总次数上限：`渠道数 × 12`（每 2 小时最多一次）
@@ -2489,6 +2523,7 @@ func (s *FastDecayScore) EffectiveScore() float64 {
 **触发条件**：`costTier=free|cheap` 或 `poolTag=temp` 的渠道自动启用 FastDecay。
 
 **调度效果**：
+
 - 一个白嫖渠道连续断流 3 次，EffectiveScore 从 1.0 降到 0.61，自动让位给下一个渠道
 - 连续失败 10 次，降到 0.20，几乎不会被选中
 - 成功一次立即回升 15%，避免"一朝被蛇咬"的永久惩罚
@@ -2564,16 +2599,16 @@ GET  /api/smart-routing/intents/{uid}/result → 查看试用结果摘要
 
 ### 7.2 与现有 API 的关系
 
-| 现有端点 | 变更 |
-|---------|------|
-| `POST /channel-discovery` | 不变，autopilot 内部复用其逻辑 |
-| `POST /{kind}/channels` | 新增 `autoManaged` 字段，为 true 时自动触发 Discovery |
-| `POST /{kind}/channels/{id}/capability-test` | 不变，autopilot 结果写入 ModelProfile |
-| `POST /{kind}/channels/scheduler/diagnose` | 增加智能路由 trace 输出 |
-| `GET /{kind}/channels/dashboard` | 增加 `healthState`、`qualityTier`、`originTier`、`subscriptionUid` 字段 |
-| `X-Channel` / manual override / promotion | 保留；新增 `ManualRoutingIntent` 在产品层表达短期试用，不替代底层显式控制 |
-| 本地 OpenAI-compatible runtime | 可作为普通 channel，也可注册为 `LocalModelRuntimeProfile`；如角色包含 `routing_advisor`，可被 `TrustedRoutingAdvisor` 选择 |
-| `/v1/images/*` / `/v1/embeddings` | 纳入原生 endpoint 调度；MVP 不做 chat 画图转换，只做健康/成本/RPM/endpoint 排序 |
+| 现有端点                                     | 变更                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `POST /channel-discovery`                    | 不变，autopilot 内部复用其逻辑                                                                                             |
+| `POST /{kind}/channels`                      | 新增 `autoManaged` 字段，为 true 时自动触发 Discovery                                                                      |
+| `POST /{kind}/channels/{id}/capability-test` | 不变，autopilot 结果写入 ModelProfile                                                                                      |
+| `POST /{kind}/channels/scheduler/diagnose`   | 增加智能路由 trace 输出                                                                                                    |
+| `GET /{kind}/channels/dashboard`             | 增加 `healthState`、`qualityTier`、`originTier`、`subscriptionUid` 字段                                                    |
+| `X-Channel` / manual override / promotion    | 保留；新增 `ManualRoutingIntent` 在产品层表达短期试用，不替代底层显式控制                                                  |
+| 本地 OpenAI-compatible runtime               | 可作为普通 channel，也可注册为 `LocalModelRuntimeProfile`；如角色包含 `routing_advisor`，可被 `TrustedRoutingAdvisor` 选择 |
+| `/v1/images/*` / `/v1/embeddings`            | 纳入原生 endpoint 调度；MVP 不做 chat 画图转换，只做健康/成本/RPM/endpoint 排序                                            |
 
 ### 7.3 WebSocket 推送
 
@@ -2614,12 +2649,12 @@ GET  /api/smart-routing/intents/{uid}/result → 查看试用结果摘要
 
 Autopilot 会影响四个一线界面，必须按职责拆清楚，避免所有信息都堆到渠道列表：
 
-| 页面 | 职责 | 主要数据 | 不负责 |
-|------|------|----------|--------|
-| 渠道中心 | 管上游 endpoint 的可用性、能力、信任等级和调度状态 | ChannelProfile、KeyEndpointProfile、HealthState、OriginTier、SubscriptionUID | 不维护套餐余额，不计算全局花费预算 |
-| 订阅中心 | 管官方 API/token plan、中转套餐、公益来源、余额与倍率 | SubscriptionProfile、余额、续费周期、GroupMultipliers、RechargeMultiplier | 不展示每个 endpoint 的实时健康细节 |
-| 管理面板 | 管全局策略、权限、安全开关、本地模型和 Autopilot 模式 | smartRouting 配置、探测预算、自动 RPM、可信 advisor、成本优化开关 | 不承载日常运营决策 |
-| 驾驶舱 | 给出当前系统是否健康、是否省钱、是否需要人工处理 | 跨渠道聚合指标、成本趋势、异常队列、调度 dry-run 摘要、ManualRoutingIntent 摘要 | 不编辑复杂渠道配置 |
+| 页面     | 职责                                                  | 主要数据                                                                        | 不负责                             |
+| -------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
+| 渠道中心 | 管上游 endpoint 的可用性、能力、信任等级和调度状态    | ChannelProfile、KeyEndpointProfile、HealthState、OriginTier、SubscriptionUID    | 不维护套餐余额，不计算全局花费预算 |
+| 订阅中心 | 管官方 API/token plan、中转套餐、公益来源、余额与倍率 | SubscriptionProfile、余额、续费周期、GroupMultipliers、RechargeMultiplier       | 不展示每个 endpoint 的实时健康细节 |
+| 管理面板 | 管全局策略、权限、安全开关、本地模型和 Autopilot 模式 | smartRouting 配置、探测预算、自动 RPM、可信 advisor、成本优化开关               | 不承载日常运营决策                 |
+| 驾驶舱   | 给出当前系统是否健康、是否省钱、是否需要人工处理      | 跨渠道聚合指标、成本趋势、异常队列、调度 dry-run 摘要、ManualRoutingIntent 摘要 | 不编辑复杂渠道配置                 |
 
 核心数据流：
 
@@ -2634,6 +2669,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 ```
 
 界面原则：
+
 - 信任等级始终单独展示为 `官方 / 官方 token plan / 中转 / 公益 / 本地 / 未知`，不和质量 badge 合并。
 - 服务质量始终来自运行画像：成功率、流式完整性、p95 延迟、HealthState、QualityTrend。
 - 当低信任等级渠道短时间服务更好时，驾驶舱和渠道中心都应显示「低信任来源当前表现更优」，但仍禁止它承担隐私敏感的 AI 判定。
@@ -2684,23 +2720,23 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 
 每个渠道显示标签 chip：
 
-| 标签 | 颜色 | 条件 |
-|------|------|------|
-| 官方 API | 蓝 | originType=official_api |
-| 官方 Token Plan | 蓝 | originType=official_token_plan |
-| 中转站 | 靛 | originType=relay |
-| 公益站 | 绿 | originType=community |
-| 来源未知 | 灰 | originType=unknown |
-| 高智商稳定 | 蓝 | qualityTier=high\|premium + stabilityTier=stable |
-| 白嫖池 | 绿 | costTier=free |
-| 临时池 | 橙 | 画像来源=auto_probe 且 confidence < 0.7 |
-| 当前表现优于等级 | 青 | originTier=second\|third 且 successRate15m/p95/streamHealth 优于一等来源中位数 |
-| 仅子代理 | 灰 | qualityTier=low + costTier=free\|cheap |
-| 可识图 | 紫 | supportsVision=true |
-| 长上下文 | 青 | supportsLongCtx=true |
-| 全部 Key 失效 | 红 | evidence 含 "all keys failed" |
-| 限流中 | 黄 | healthState=limited |
-| 疑似配置错 | 紫 | healthState=misconfigured |
+| 标签             | 颜色 | 条件                                                                           |
+| ---------------- | ---- | ------------------------------------------------------------------------------ |
+| 官方 API         | 蓝   | originType=official_api                                                        |
+| 官方 Token Plan  | 蓝   | originType=official_token_plan                                                 |
+| 中转站           | 靛   | originType=relay                                                               |
+| 公益站           | 绿   | originType=community                                                           |
+| 来源未知         | 灰   | originType=unknown                                                             |
+| 高智商稳定       | 蓝   | qualityTier=high\|premium + stabilityTier=stable                               |
+| 白嫖池           | 绿   | costTier=free                                                                  |
+| 临时池           | 橙   | 画像来源=auto_probe 且 confidence < 0.7                                        |
+| 当前表现优于等级 | 青   | originTier=second\|third 且 successRate15m/p95/streamHealth 优于一等来源中位数 |
+| 仅子代理         | 灰   | qualityTier=low + costTier=free\|cheap                                         |
+| 可识图           | 紫   | supportsVision=true                                                            |
+| 长上下文         | 青   | supportsLongCtx=true                                                           |
+| 全部 Key 失效    | 红   | evidence 含 "all keys failed"                                                  |
+| 限流中           | 黄   | healthState=limited                                                            |
+| 疑似配置错       | 紫   | healthState=misconfigured                                                      |
 
 ### 8.2 渠道卡片增强
 
@@ -2733,12 +2769,14 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 ```
 
 入口：
+
 - 渠道中心：在渠道/endpoint 行上创建 `channel_trial` 或 `endpoint_trial`，适合“公益站先用起来”。
 - 模型画像：在未知或新发现模型上创建 `model_trial`，适合测试 `fable-5`。
 - 驾驶舱：显示活跃试用、预算消耗、成功率、fallback 次数和一键结束。
 - 会话详情：创建 `session_pin`，只影响当前会话排障。
 
 默认值：
+
 - `model_trial` 默认 2 小时或 100 请求，`FallbackOnFailure=true`。
 - `channel_trial` 默认只作用于 worker/lightweight，不覆盖 supervisor。
 - third-tier 公益站试用默认 `trafficPercent<=25`，除非用户显式提高。
@@ -2774,6 +2812,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 ```
 
 点击「添加并探测」后：
+
 1. 创建渠道（status=unknown）
 2. 自动触发 Discovery + 能力测试
 3. 显示进度条和实时探测日志
@@ -2808,6 +2847,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 ```
 
 订阅中心规则：
+
 - `official_api` 和 `official_token_plan` 默认是 `OriginTier=first`，但 UI 必须显示具体计费模式。
 - 中转站套餐必须支持 key 级分组倍率和充值倍率批量编辑，写入 `SubscriptionProfile` 后由 key 继承。
 - 公益站允许没有余额和价格，仍可维护来源、备注、RPM 建议和风险说明。
@@ -2818,19 +2858,20 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 
 管理面板新增 Autopilot 策略页，承载全局开关，不进入日常渠道运营路径：
 
-| 区块 | 控件 | 默认 |
-|------|------|------|
-| 自动托管 | `defaultAutoManaged`、`autoDiscoveryOnAdd` | 开启 |
-| 可信 advisor | 一等官方 API、本地 Ollama/LM Studio/llama-server、shadow 准确率门槛 | 只 shadow |
-| 信任策略 | 未知来源处理、信任等级 tie-breaker 权重、来源混杂提醒 | 未知只观察 |
-| 质量保护 | `capabilityFloorEnabled`、`protectVisionChannels`、`protectLongContextChannels` | 开启 |
-| 成本优化 | `costOptimization.enabled`、最低置信度、省钱权重 | 开启但在质量下界后生效 |
-| RPM 发现 | header 优先、AIMD、maxAutoRPM、手动配置优先 | 开启 shadow，Phase 2 生效 |
-| 探测预算 | L2 每日预算、公益站降频、并发限制 | 保守 |
+| 区块         | 控件                                                                            | 默认                      |
+| ------------ | ------------------------------------------------------------------------------- | ------------------------- |
+| 自动托管     | `defaultAutoManaged`、`autoDiscoveryOnAdd`                                      | 开启                      |
+| 可信 advisor | 一等官方 API、本地 Ollama/LM Studio/llama-server、shadow 准确率门槛             | 只 shadow                 |
+| 信任策略     | 未知来源处理、信任等级 tie-breaker 权重、来源混杂提醒                           | 未知只观察                |
+| 质量保护     | `capabilityFloorEnabled`、`protectVisionChannels`、`protectLongContextChannels` | 开启                      |
+| 成本优化     | `costOptimization.enabled`、最低置信度、省钱权重                                | 开启但在质量下界后生效    |
+| RPM 发现     | header 优先、AIMD、maxAutoRPM、手动配置优先                                     | 开启 shadow，Phase 2 生效 |
+| 探测预算     | L2 每日预算、公益站降频、并发限制                                               | 保守                      |
 
 管理面板只保存全局策略。单个渠道来源、订阅、key 倍率仍从渠道中心或订阅中心编辑，避免入口重复。
 
 本地模型设置：
+
 - 支持快速添加 Ollama、LM Studio、llama-server、OpenAI-compatible runtime。
 - 每个 runtime 可选择角色：`候选模型`、`路由辅助`、`两者都启用`。
 - advisor 选择器只列出 `OriginTier=first` 的官方上游和 `OriginTier=local` 的本地运行时。
@@ -2851,6 +2892,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 ```
 
 驾驶舱卡片：
+
 - **来源分布**：一等/二等/三等/本地/未知来源数量、流量占比、成功率对比。
 - **实时最佳上游**：按任务类型展示当前胜出的 endpoint，说明胜出原因：质量、稳定、低成本、低延迟。
 - **低信任高表现提醒**：公益/中转在最近 15m 表现优于官方来源时展示，但标注这是短期运行质量，不改变信任等级。
@@ -2860,6 +2902,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
 - **人工待办**：余额低、倍率缺失、来源未知、endpoint 能力不一致、自动 RPM 置信度低。
 
 驾驶舱所有「修复」动作跳转到对应页面：
+
 - 余额/倍率 → 订阅中心
 - endpoint 健康/能力 → 渠道中心
 - 全局策略 → 管理面板
@@ -2896,7 +2939,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
       "l2ProbeIntervalMinutes": 120,
       "l2ProbeMaxPerDay": 12,
       "deadProbeIntervalHours": 6,
-      "deadConfidenceThreshold": 0.80,
+      "deadConfidenceThreshold": 0.8,
       "autoExcludeDead": true
     },
 
@@ -2906,7 +2949,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
       "applyToPoolTags": ["temp"],
       "recoveryRate": 0.15,
       "decayBase": 0.85,
-      "streamBreakDecayBase": 0.70
+      "streamBreakDecayBase": 0.7
     },
 
     "rateLimitDiscovery": {
@@ -2959,13 +3002,13 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
       "weight": 0.2,
       "globalOrder": ["claude", "openai", "deepseek", "gemini", "qwen", "kimi", "glm"],
       "perTaskClass": {
-        "supervisor":      ["claude", "openai"],
-        "worker":          ["openai", "deepseek", "claude", "qwen", "kimi", "glm"],
-        "lightweight":     ["openai", "deepseek", "qwen", "gemini", "claude"],
-        "vision":          ["claude", "openai", "gemini"],
-        "long_context":    ["claude", "openai", "deepseek", "qwen"],
+        "supervisor": ["claude", "openai"],
+        "worker": ["openai", "deepseek", "claude", "qwen", "kimi", "glm"],
+        "lightweight": ["openai", "deepseek", "qwen", "gemini", "claude"],
+        "vision": ["claude", "openai", "gemini"],
+        "long_context": ["claude", "openai", "deepseek", "qwen"],
         "image_generation": ["openai", "agnes", "volcengine"],
-        "embedding":       ["openai", "qwen"]
+        "embedding": ["openai", "qwen"]
       }
     },
 
@@ -3003,7 +3046,7 @@ SmartRouter：按任务类型、硬约束、实时质量和有效成本排序
       "maxAdvisorPromptTokens": 1200,
       "minAdvisorConfidence": 0.85,
       "minShadowSamples": 500,
-      "minShadowAccuracy": 0.90,
+      "minShadowAccuracy": 0.9,
       "maxCriticalMisrouteRate": 0.01,
       "maxFalseDemotionRate": 0.03,
       "promotionMode": "manual",
@@ -3085,6 +3128,7 @@ type UpstreamConfig struct {
 ```
 
 **用户覆盖规则**：
+
 - 用户手动设置的字段（QualityHint/CostHint/PoolTag）优先级高于自动推导
 - 但自动推导的运行时指标（健康状态/熔断）始终生效，不受 override 影响
 - 用户可通过 `autoManaged: false` 退出自动托管，回到手动模式
@@ -3141,6 +3185,7 @@ type APIKeyConfig struct {
 ```
 
 解释：
+
 - `sk-key-a` 的 Opus 成本是官价 `1.2x`。
 - `sk-key-b` 的 Opus 成本是官价 `1.0 / 2.0 = 0.5x`。
 - 如果两者质量、健康、上下文和能力都满足，worker/lightweight 请求优先 `sk-key-b`。
@@ -3198,6 +3243,7 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 **目标**：用户能看到渠道健康状态（精确到 endpoint 级），系统自动推导画像，但不改变真实调度结果。Phase 1 是 shadow/read-only 阶段。
 
 **范围**：
+
 - [ ] `ChannelUID` 稳定身份补齐 + 配置热重载同步
 - [ ] KeyEndpointProfile / ChannelProfile(聚合) / ModelProfile 数据模型 + SQLite 存储
 - [ ] SubscriptionProfile 数据模型 + 渠道 `SubscriptionUID` 关联（仅手动维护，不做余额自动抓取）
@@ -3219,6 +3265,7 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 - [ ] 标签系统（官方/中转/公益、白嫖池/临时池/高智商稳定等）
 
 **不做的事**：
+
 - 不修改调度器核心链路
 - 不让 FastDecay / HealthState 影响真实调度
 - 不让 CostProfile 影响真实调度
@@ -3234,6 +3281,7 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 **目标**：添加渠道时自动发现，调度时能按 channel + endpoint 画像选择，但仍不做动态模型自动映射。
 
 **范围**：
+
 - [ ] `autoManaged` 字段 + 快速添加流程
 - [ ] Discovery 自动触发（复用现有 channel_discovery 逻辑）
 - [ ] 自动写入一致的 channel 级 modelMapping / supportedModels / 兼容开关；不一致结果保留在 ProfileStore
@@ -3259,6 +3307,7 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 **目标**：画像实时更新，渠道自动恢复。
 
 **范围**：
+
 - [ ] 运行时指标驱动画像实时更新
 - [ ] 模型自动映射（ModelResolver + ModelSupportResolver + request-scoped mappedModel）
 - [ ] active model filter / context filter 支持自动映射前置判定
@@ -3272,6 +3321,7 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 ### Phase 4：高级特性
 
 **范围**：
+
 - [ ] 多维度标签系统扩展（用户自定义标签）
 - [ ] A/B 测试：同一请求走不同渠道对比
 - [ ] 成本报表：按用户/模型/渠道/key 统计真实有效成本
@@ -3286,25 +3336,25 @@ Autopilot 需要一个后台 worker，但必须是保守、可停止、可观测
 
 ### 11.1 需要扩展的文件
 
-| 文件 | 行号 | 扩展内容 |
-|------|------|---------|
-| `config/config.go` | `UpstreamConfig` / `APIKeyConfig` | 新增 ChannelUID/SubscriptionUID/OriginType/OriginTier/BillingMode/AutoManaged/CostHint/QualityHint/PoolTag，以及 key 级 GroupMultipliers/RechargeMultiplier |
-| `config/config_loader.go` | 配置加载/保存 | 为旧配置补齐 ChannelUID，并保证重排不改变 UID |
-| `scheduler/select.go` | `SelectChannelWithOptions` | 调整人工意图/显式控制与 CandidateFilter 顺序；支持 ModelSupportResolver 前置判断 |
-| `scheduler/recovery.go` | `SelectionOptions` | 必要时携带 protected channels / routing hints |
-| `handlers/common/multi_channel_failover.go` | `HandleMultiChannelFailover*` | 构建 RequestProfile，传入 SmartRouter plan |
-| `handlers/common/upstream_failover.go` | `TryUpstreamWithAllKeys` | 新增 WithEndpointAttemptPolicy，按 endpoint 画像排序 baseURL/key |
-| `keypool/keyconfig.go` | `CandidatesForModel` | 支持 endpoint policy 过滤/排序后的 key 候选 |
-| `ratelimit/hints.go` | `ApplyUpstreamHints` | 复用现有限流响应头解析；补充 limit/window 信号输出给 RateLimitDiscoverer |
-| `ratelimit/limiter.go` | `ChannelLimiter` | 支持从 discovered runtime config 更新 RPM，但不覆盖手动配置 |
-| `metrics/channel_metrics.go` | `MetricsManager` | 新增画像相关查询方法 |
-| `metrics/cost.go` | 成本估算 | 支持 CostProfile 的 effective multiplier、embedding token price 和 image unit price，不只使用模型官价 |
-| `providers/` | 本地 provider adapter | 增加 Ollama native、LM Studio、llama-server/OpenAI-compatible adapter |
-| `handlers/channel_discovery.go` | 全文 | Profiler 复用其探测逻辑 |
-| `handlers/capability_test_runner.go` | `runCapabilityTestJob` | 测试结果写入 ModelProfile |
-| `handlers/images_*` / `handlers/vectors_*` | 原生 images/vectors handlers | 构建 RequestProfile，保留 handler 硬约束，接入 SmartRouter endpoint 排序 |
-| `services/api.ts` / `api-types.ts` | 前端 API 类型 | 增加 SubscriptionProfile、origin 字段、dashboard 聚合字段 |
-| `router/index.ts` / `App.vue` | 前端导航 | 增加订阅中心、管理面板、驾驶舱入口 |
+| 文件                                        | 行号                              | 扩展内容                                                                                                                                                    |
+| ------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/config.go`                          | `UpstreamConfig` / `APIKeyConfig` | 新增 ChannelUID/SubscriptionUID/OriginType/OriginTier/BillingMode/AutoManaged/CostHint/QualityHint/PoolTag，以及 key 级 GroupMultipliers/RechargeMultiplier |
+| `config/config_loader.go`                   | 配置加载/保存                     | 为旧配置补齐 ChannelUID，并保证重排不改变 UID                                                                                                               |
+| `scheduler/select.go`                       | `SelectChannelWithOptions`        | 调整人工意图/显式控制与 CandidateFilter 顺序；支持 ModelSupportResolver 前置判断                                                                            |
+| `scheduler/recovery.go`                     | `SelectionOptions`                | 必要时携带 protected channels / routing hints                                                                                                               |
+| `handlers/common/multi_channel_failover.go` | `HandleMultiChannelFailover*`     | 构建 RequestProfile，传入 SmartRouter plan                                                                                                                  |
+| `handlers/common/upstream_failover.go`      | `TryUpstreamWithAllKeys`          | 新增 WithEndpointAttemptPolicy，按 endpoint 画像排序 baseURL/key                                                                                            |
+| `keypool/keyconfig.go`                      | `CandidatesForModel`              | 支持 endpoint policy 过滤/排序后的 key 候选                                                                                                                 |
+| `ratelimit/hints.go`                        | `ApplyUpstreamHints`              | 复用现有限流响应头解析；补充 limit/window 信号输出给 RateLimitDiscoverer                                                                                    |
+| `ratelimit/limiter.go`                      | `ChannelLimiter`                  | 支持从 discovered runtime config 更新 RPM，但不覆盖手动配置                                                                                                 |
+| `metrics/channel_metrics.go`                | `MetricsManager`                  | 新增画像相关查询方法                                                                                                                                        |
+| `metrics/cost.go`                           | 成本估算                          | 支持 CostProfile 的 effective multiplier、embedding token price 和 image unit price，不只使用模型官价                                                       |
+| `providers/`                                | 本地 provider adapter             | 增加 Ollama native、LM Studio、llama-server/OpenAI-compatible adapter                                                                                       |
+| `handlers/channel_discovery.go`             | 全文                              | Profiler 复用其探测逻辑                                                                                                                                     |
+| `handlers/capability_test_runner.go`        | `runCapabilityTestJob`            | 测试结果写入 ModelProfile                                                                                                                                   |
+| `handlers/images_*` / `handlers/vectors_*`  | 原生 images/vectors handlers      | 构建 RequestProfile，保留 handler 硬约束，接入 SmartRouter endpoint 排序                                                                                    |
+| `services/api.ts` / `api-types.ts`          | 前端 API 类型                     | 增加 SubscriptionProfile、origin 字段、dashboard 聚合字段                                                                                                   |
+| `router/index.ts` / `App.vue`               | 前端导航                          | 增加订阅中心、管理面板、驾驶舱入口                                                                                                                          |
 
 ### 11.2 需要新增的文件
 
@@ -3377,25 +3427,25 @@ frontend/src/components/
 
 ### 11.3 与现有代码的接口契约
 
-| 接口 | 方向 | 说明 |
-|------|------|------|
-| `CandidateFilterFunc` | autopilot → scheduler | SmartRouter 用于 channel 级粗筛/重排 |
-| `EndpointAttemptPolicy` | autopilot → common failover | SmartRouter 用于 endpoint 级 baseURL/key 细选 |
-| `ModelSupportResolver` | autopilot → scheduler | 在 active model filter 阶段判断 autoManaged 渠道是否可 request-scoped 映射 |
-| `RateLimitDiscoverer` | autopilot → ratelimit | 未显式配置 RPM 时提供 endpoint/key/quota scope 的 runtime limiter 建议 |
-| `CostResolver` | autopilot → scheduler/common failover | 在满足质量和能力下界后，为 endpoint 排序提供 `estimatedRequestCost` |
-| `NativeEndpointPolicy` | autopilot → images/vectors handlers | 对原生生图和 embedding 请求只做 endpoint 排序，不改写请求协议或业务参数 |
-| `OriginPolicy` | autopilot → scheduler/frontend | 信任等级只用于隐私/治理展示和同分 tie-breaker，不参与 QualityTier |
-| `SubscriptionStore` | autopilot/frontend → config | 订阅中心维护套餐、余额、倍率和渠道绑定 |
-| `TrustedRoutingAdvisor` | autopilot → scheduler | 一等官方 API 或本地模型只产出 bounded RoutingHint，不直接决定最终路由 |
-| `LocalModelRuntimeStore` | autopilot/frontend → providers | 管理本地 runtime、模型能力、延迟和 advisor shadow 结果 |
-| `ManualRoutingIntentStore` | autopilot/frontend → scheduler | 存储短期人工意图、TTL、预算、试用结果 |
-| `MetricsManager.GetChannelAggregatedMetrics` | autopilot ← metrics | 画像推导读取运行时指标（入参是 baseURL + activeKeys + serviceType） |
-| `MetricsManager.GetTimeWindowStatsForKey` | autopilot ← metrics | **endpoint 级**指标查询 |
-| `config.ResolveUpstreamCapability` | autopilot ← config | 画像推导读取模型能力 |
-| `config.ResolveAgentModelProfile` | autopilot ← config | RequestProfile 推导质量需求 |
-| `channelDiscovery.*` | autopilot ← handlers | 复用探测逻辑（需抽取为可复用函数，支持单 endpoint 调用） |
-| `PersistenceStore` | autopilot → metrics | 新表复用同一 SQLite 连接 |
+| 接口                                         | 方向                                  | 说明                                                                       |
+| -------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| `CandidateFilterFunc`                        | autopilot → scheduler                 | SmartRouter 用于 channel 级粗筛/重排                                       |
+| `EndpointAttemptPolicy`                      | autopilot → common failover           | SmartRouter 用于 endpoint 级 baseURL/key 细选                              |
+| `ModelSupportResolver`                       | autopilot → scheduler                 | 在 active model filter 阶段判断 autoManaged 渠道是否可 request-scoped 映射 |
+| `RateLimitDiscoverer`                        | autopilot → ratelimit                 | 未显式配置 RPM 时提供 endpoint/key/quota scope 的 runtime limiter 建议     |
+| `CostResolver`                               | autopilot → scheduler/common failover | 在满足质量和能力下界后，为 endpoint 排序提供 `estimatedRequestCost`        |
+| `NativeEndpointPolicy`                       | autopilot → images/vectors handlers   | 对原生生图和 embedding 请求只做 endpoint 排序，不改写请求协议或业务参数    |
+| `OriginPolicy`                               | autopilot → scheduler/frontend        | 信任等级只用于隐私/治理展示和同分 tie-breaker，不参与 QualityTier          |
+| `SubscriptionStore`                          | autopilot/frontend → config           | 订阅中心维护套餐、余额、倍率和渠道绑定                                     |
+| `TrustedRoutingAdvisor`                      | autopilot → scheduler                 | 一等官方 API 或本地模型只产出 bounded RoutingHint，不直接决定最终路由      |
+| `LocalModelRuntimeStore`                     | autopilot/frontend → providers        | 管理本地 runtime、模型能力、延迟和 advisor shadow 结果                     |
+| `ManualRoutingIntentStore`                   | autopilot/frontend → scheduler        | 存储短期人工意图、TTL、预算、试用结果                                      |
+| `MetricsManager.GetChannelAggregatedMetrics` | autopilot ← metrics                   | 画像推导读取运行时指标（入参是 baseURL + activeKeys + serviceType）        |
+| `MetricsManager.GetTimeWindowStatsForKey`    | autopilot ← metrics                   | **endpoint 级**指标查询                                                    |
+| `config.ResolveUpstreamCapability`           | autopilot ← config                    | 画像推导读取模型能力                                                       |
+| `config.ResolveAgentModelProfile`            | autopilot ← config                    | RequestProfile 推导质量需求                                                |
+| `channelDiscovery.*`                         | autopilot ← handlers                  | 复用探测逻辑（需抽取为可复用函数，支持单 endpoint 调用）                   |
+| `PersistenceStore`                           | autopilot → metrics                   | 新表复用同一 SQLite 连接                                                   |
 
 ---
 
@@ -3418,6 +3468,7 @@ disabled
 ```
 
 准入门槛：
+
 - `minShadowSamples >= 500`。
 - `minShadowAccuracy >= 0.90`。
 - `maxCriticalMisrouteRate <= 0.01`。
@@ -3426,6 +3477,7 @@ disabled
 - 只允许 `OriginTier=first|local`；配置错误时直接降为 `disabled`。
 
 退出条件：
+
 - 任意 15 分钟窗口内 critical misroute 超阈值。
 - active 后成功率、fallback 率、p95 latency 或用户 override 率相对 shadow baseline 明显恶化。
 - advisor 连续超时、返回无效 JSON 或违反 `NeverDemote`。
@@ -3457,6 +3509,7 @@ type AdvisorDecisionRecord struct {
 ```
 
 记录保留：
+
 - `AdvisorDecisionRecord` 默认保留 7 天。
 - 只保存 hash、bucket、结构化特征和结果，不保存 prompt 明文、文件内容、Authorization 或 API Key。
 - 用户导出诊断时仍要二次脱敏。
@@ -3484,6 +3537,7 @@ type AdvisorInput struct {
 ```
 
 隐私规则：
+
 - `RedactedTaskSummary` 只能由本地模型、一等官方 advisor 或确定性本地摘要器生成。
 - 禁止发送完整历史、文件全文、API Key、Authorization、自定义敏感 header、multipart 内容。
 - `second|third|unknown` 上游永远不能接收 `AdvisorInput`。
@@ -3494,6 +3548,7 @@ type AdvisorInput struct {
 `TaskClassifier` 必须先用确定性规则生成 task class。advisor 只能在既定枚举内提供 hint，不能发明新分类。
 
 硬规则：
+
 - `images` → `image_generation`。
 - `vectors` → `embedding`。
 - `HasImage && VisionNeed` → `vision`。
@@ -3507,22 +3562,23 @@ type AdvisorInput struct {
 
 真实请求必须按以下顺序裁决：
 
-| 顺序 | 层级 | 规则 |
-|------|------|------|
-| 0 | 全局开关 | `killSwitch=true` 时只走现有调度，不读取 advisor hint |
-| 1 | 安全硬约束 | 鉴权、协议、上下文、vision/tool/reasoning、image/vector 原生能力、embedding 维度 |
-| 2 | 用户显式意图 | `ManualRoutingIntent`、`X-Channel`、session pin、manual override；仍不能绕过硬约束 |
-| 3 | 显式模型配置 | 用户 `modelMapping` / `supportedModels` 优先，自动结果不得覆盖 |
-| 4 | 运行可用性 | 熔断、cooldown、手动限流、runtime RPM/TPM/RPD/concurrency limiter |
-| 5 | advisor hint | 只对允许 task class 生效；不能覆盖 `NeverDemote` 或用户显式意图 |
-| 6 | 质量与能力排序 | `CapabilityFloor`、`MinQualityTier`、HealthState、QualityTrend |
-| 7 | 成本排序 | 只在质量/能力下界之后使用 `estimatedRequestCost` |
-| 8 | 信任等级 tie-breaker | 只在同质量/同健康/同成本档使用，不代表服务质量 |
-| 9 | endpoint failover | `TryUpstreamWithAllKeys` 按 EndpointAttemptPolicy 细选 baseURL/key |
+| 顺序 | 层级                 | 规则                                                                               |
+| ---- | -------------------- | ---------------------------------------------------------------------------------- |
+| 0    | 全局开关             | `killSwitch=true` 时只走现有调度，不读取 advisor hint                              |
+| 1    | 安全硬约束           | 鉴权、协议、上下文、vision/tool/reasoning、image/vector 原生能力、embedding 维度   |
+| 2    | 用户显式意图         | `ManualRoutingIntent`、`X-Channel`、session pin、manual override；仍不能绕过硬约束 |
+| 3    | 显式模型配置         | 用户 `modelMapping` / `supportedModels` 优先，自动结果不得覆盖                     |
+| 4    | 运行可用性           | 熔断、cooldown、手动限流、runtime RPM/TPM/RPD/concurrency limiter                  |
+| 5    | advisor hint         | 只对允许 task class 生效；不能覆盖 `NeverDemote` 或用户显式意图                    |
+| 6    | 质量与能力排序       | `CapabilityFloor`、`MinQualityTier`、HealthState、QualityTrend                     |
+| 7    | 成本排序             | 只在质量/能力下界之后使用 `estimatedRequestCost`                                   |
+| 8    | 信任等级 tie-breaker | 只在同质量/同健康/同成本档使用，不代表服务质量                                     |
+| 9    | endpoint failover    | `TryUpstreamWithAllKeys` 按 EndpointAttemptPolicy 细选 baseURL/key                 |
 
 #### P0.5 验收不变量
 
 实现必须覆盖以下测试：
+
 - 低信任上游不会收到 `AdvisorInput`、prompt 摘要或隐私 metadata。
 - `killSwitch=true` 时 Autopilot 不影响真实调度。
 - 手动 `RateLimitRPM` / key 级限流不会被自动发现覆盖。
@@ -3538,6 +3594,7 @@ type AdvisorInput struct {
 #### P1.1 成本模型覆盖面
 
 CostResolver 必须区分：
+
 - 文本 input/output token。
 - prompt cache read/write 价格。
 - embedding token 价格。
@@ -3546,6 +3603,7 @@ CostResolver 必须区分：
 - 币种换算：MVP 使用手动汇率；自动汇率更新属于 Phase 4。
 
 缺价格时：
+
 - `Confidence < requireCostConfidence`。
 - 只展示 shadow 估算，不参与强排序。
 - 不用 chat token 价格替代 image unit price 或 embedding price。
@@ -3553,6 +3611,7 @@ CostResolver 必须区分：
 #### P1.2 限流模型覆盖面
 
 RateLimitDiscoverer 必须同时表达：
+
 - RPM：requests per minute。
 - TPM：tokens per minute。
 - RPD：requests per day。
@@ -3560,6 +3619,7 @@ RateLimitDiscoverer 必须同时表达：
 - Retry-After / reset window / cooldown。
 
 应用规则：
+
 - 手动值永远优先。
 - header 明确值优先于 AIMD。
 - 无 header 时只保守收敛，不能主动压测。
@@ -3568,6 +3628,7 @@ RateLimitDiscoverer 必须同时表达：
 #### P1.3 本地 runtime 资源与安全边界
 
 本地运行时必须有资源保护：
+
 - 默认只允许 loopback/private network；远程 local runtime 需要显式开启和鉴权。
 - 禁止通过代理绕过 loopback/private 检查；需要防 DNS rebinding。
 - `maxLocalConcurrent`、`maxLocalPromptTokens`、`maxLocalCandidateLatencyMs` 必须生效。
@@ -3608,6 +3669,7 @@ trace 只记录解释性字段，不记录明文 prompt、密钥、敏感 header
 #### P1.5 迁移与回滚
 
 落地必须包含：
+
 - SQLite schema version 和幂等 migration。
 - 旧配置 backfill：补 `ChannelUID`、`OriginType`、`OriginTier` 时不改变原调度。
 - profile 损坏或 migration 失败时 fail-open：禁用 Autopilot，保留现有调度。
@@ -3617,6 +3679,7 @@ trace 只记录解释性字段，不记录明文 prompt、密钥、敏感 header
 ### 12.3 P2：体验与运营增强
 
 P2 不阻塞核心落地，但应进入后续 backlog：
+
 - images/vectors 在渠道中心独立显示 operation、尺寸/质量、embedding 维度、原生端点健康。
 - 前端异常态：advisor 被隐私策略禁用、本地 runtime 慢/不可用、成本置信度低、来源混杂、RPM/TPM 未发现。
 - 导入/导出时保留订阅、倍率、信任等级和本地 runtime 绑定，但不导出密钥明文。
@@ -3627,42 +3690,42 @@ P2 不阻塞核心落地，但应进入后续 backlog：
 
 ## 13. 风险与缓解
 
-| 风险 | 影响 | 缓解 |
-|------|------|------|
-| ~~自动模型映射语义降级~~ | ~~用户以为用 opus 实际用 haiku~~ | **已缓解**：CapabilityFloor 硬约束 + 不满足则跳过渠道而非降级映射 + response header 回显真实模型 |
-| ~~健康诊断烧 quota~~ | ~~30-40 渠道主动探测成本高~~ | **已缓解**：L1 被动优先（零成本），L2 仅在数据不足时触发，每天总次数上限 `渠道数×12` |
-| ~~白嫖池状态抖动~~ | ~~渠道反复断流导致调度震荡~~ | **已缓解**：FastDecay 请求级即时衰减 + 成功快速回升 + 断流比普通失败衰减更快 |
-| ~~能力虚标误判~~ | ~~系统误关 vision/tool 标签~~ | **已缓解**：只做硬失败检测（HTTP 错误/解析失败），软质量问题留给人工 override |
-| channel index 漂移 | 重排/删除后画像串到其他渠道 | 新增 `ChannelUID` 作为画像主键；`channelId` 仅作当前 index 展示快照 |
-| endpoint 决策无法落到真实请求 | SmartRouter 只重排 channel，无法选择具体 key/baseURL | 新增 `EndpointAttemptPolicy` 注入 `TryUpstreamWithAllKeys`，在 failover 层过滤/排序 endpoint |
-| 自动映射被 supportedModels 前置过滤挡掉 | ModelResolver 没机会运行，autoManaged 渠道被提前剔除 | 新增 `ModelSupportResolver` 接管 active model filter 的支持判断 |
-| 信任等级被误当成服务质量 | 官方渠道被无条件优先，公益/中转短时高质量时无法被利用 | `OriginTier` 独立于 `QualityTier`；调度中只做同分 tie-breaker；UI 同时展示信任等级和实时质量 |
-| 订阅中心与渠道中心重复维护价格 | 同一倍率在多处编辑导致成本计算不一致 | `SubscriptionProfile` 是套餐/余额/倍率事实源；继承链固定为 subscription → channel → key |
-| 界面职责混乱 | 渠道中心、订阅中心、管理面板、驾驶舱都塞满配置项 | 明确四页职责：渠道中心管 endpoint，订阅中心管套餐，管理面板管策略，驾驶舱管运营总览 |
-| 人工试用变成永久偏置 | 用户临时测试的 fable-5 或公益站长期压过 Autopilot | `ManualRoutingIntent` 必须有 TTL、请求/成本预算、fallback；到期只生成建议，不自动写长期策略 |
-| 未知模型污染全局映射 | 测试新模型时把错误映射写入所有请求 | `model_trial` 只做 request-scoped 透传/映射；结果标记 `manual_trial`，用户显式保存后才进入 `modelMapping` |
-| 隐私内容被发给低信任上游做判定 | 中转站/公益站接触额外 prompt、系统提示或 metadata | routing advisor 只允许 `OriginTier=first|local`；second/third/unknown 只可作为候选执行上游，不可做隐私敏感 classifier/evaluator |
-| advisor 误判后持续影响真实调度 | 低风险任务被系统性降级，用户质量下降 | shadow 样本/准确率/critical misroute 门槛；active 后 SLO regression 自动 rollback；全局 kill switch |
-| trace 或 advisor 记录泄露隐私 | prompt、文件内容或密钥进入 SQLite/API 响应 | `AdvisorInput` 白名单、prompt hash、短 TTL、导出二次脱敏；禁止记录 Authorization/API Key/multipart |
-| 成本倍率配置错误 | 用户看到的具体费用不准，调度可能选错 key | 倍率必须显式展示来源和公式；低置信度成本只做 tie-breaker；UI 提供按 key 的有效价格预览 |
-| 生图成本被误按 chat token 估算 | images 调度选错上游或显示错误节省 | image_generation 使用 image unit price；缺价格时只 shadow 展示，不用 chat token 价格替代 |
-| chat 画图被误转成 images 请求 | 用户原本想走对话模型，系统改写协议导致行为变化 | MVP 禁止 chat/messages/responses → images 自动转换；只有显式 `/v1/images/*` 请求进入 image_generation 调度 |
-| embedding 维度/格式被自动改写 | 向量库写入不兼容或召回质量异常 | vectors handler 的维度/格式是硬约束；Autopilot 只排序满足约束的 endpoint，不跨模型猜测维度 |
-| 为省钱牺牲质量 | supervisor/vision/long-context 被路由到低质量或能力不足 endpoint | 成本排序只在 `CapabilityFloor`、`MinQualityTier`、上下文和能力硬约束通过后执行 |
-| 自动 RPM 发现过于激进 | 误把免费/低配额上游打到 429 或封禁 | 只在未显式设置时启用；优先 header；无 header 用保守 AIMD；不主动压测；`maxAutoRPM` 封顶 |
-| 自动 RPM 覆盖用户意图 | 用户手动设置被 runtime 学习值覆盖 | 手动 channel/key `RateLimitRPM` 永远优先；自动值只展示或用于未设置场景的 runtime limiter |
-| TPM/RPD/并发限制缺失 | 只按 RPM 控制仍可能触发 token 限额或长连接拥塞 | RateLimitProfile 同时记录 RPM/TPM/RPD/MaxConcurrent；流式先降并发再降 RPM/TPM |
-| endpoint 级探测成本倍增 | 5 key × 3 baseURL = 15 endpoint，探测量是 channel 级的 15 倍 | endpoint 级探测轮转执行，不并发；L2 探测每日总量仍有上限；channel 级聚合结果缓存避免重复计算 |
-| Key 换分组后模型列表突变 | 调度时才发现模型不可用 | GroupChangeDetector 在 L2 探测和 model_not_found 时自动检测；分组变更立即标记 stale 并重探测 |
-| endpoint 间能力不一致导致配置污染 | 同一 channel 有的 endpoint 支持 vision 有的不支持，自动写 channel 级配置会误导调度 | 只有所有 endpoint 一致时才写 channel 级配置；不一致结果保留 ProfileStore 并通过 EndpointAttemptPolicy request-scoped 生效 |
-| SmartRouter 增加调度延迟 | 请求耗时增加 | 画像缓存在内存，CandidateFilter 只做内存操作（< 1ms）；聚合视图预计算，非实时聚合 |
-| 与现有 X-Channel/manual override/promotion 冲突 | 用户显式选择被自动调度过滤 | 调整调度阶段或传入 ProtectedChannels；显式控制优先，SmartRouter 不过滤受保护渠道 |
-| Phase 1 无智能调度时画像价值不明显 | 用户感知弱 | 明确 Phase 1 为 shadow/read-only；健康中心 + dry-run 诊断提前展示启用后效果 |
-| 自动 modelMapping 覆盖用户手动配置 | 用户设置被意外覆盖 | 显式 modelMapping 始终优先；请求路径自动映射默认 request-scoped，不直接写配置 |
-| 被动信号在低流量渠道不足 | 新渠道/冷渠道无法诊断 | 低流量时自动降级为 L2 探测，探测频率随请求量动态调整 |
-| 上游忙闲时段质量差异大 | 闲时探测通过但忙时不可用 | TimeBucketMetrics 15 分钟桶 + QualityTrend 时段模式识别；忙时自动降档而非标记 dead；SmartRouter 在忙时倾向非低谷 endpoint |
-| 趋势检测误判（短期波动 vs 真实恶化） | 频繁触发重评估浪费资源 | degrading 需要同时满足 24h 和 7d 双基准下降才触发重评估；volatile 状态只调 FastDecay 系数，不触发重评估 |
-| 多实例重复探测 | 多进程同时 L2/L3 探测导致 quota 消耗翻倍 | Phase 1 不自动探测；Phase 2 引入 `autopilot_jobs(locked_until, owner)` 后再启用自动 worker |
-| 管理 API 误操作 | 批量删除/暂停影响生产渠道 | 新端点要求管理权限；批量默认仅支持 refresh/probe/pause，删除走现有确认流程 |
-| 本地 runtime 被当成远端代理入口 | SSRF、内网探测或远程未鉴权 runtime 泄露请求 | 默认只允许 loopback/private network；远程 local runtime 必须显式开启和鉴权；防代理绕过和 DNS rebinding |
-| migration 失败影响生产流量 | schema/backfill 错误导致调度不可用 | migration 幂等；失败时 fail-open 禁用 Autopilot；保留现有调度和 kill switch |
+| 风险                                            | 影响                                                                               | 缓解                                                                                                                      |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| ~~自动模型映射语义降级~~                        | ~~用户以为用 opus 实际用 haiku~~                                                   | **已缓解**：CapabilityFloor 硬约束 + 不满足则跳过渠道而非降级映射 + response header 回显真实模型                          |
+| ~~健康诊断烧 quota~~                            | ~~30-40 渠道主动探测成本高~~                                                       | **已缓解**：L1 被动优先（零成本），L2 仅在数据不足时触发，每天总次数上限 `渠道数×12`                                      |
+| ~~白嫖池状态抖动~~                              | ~~渠道反复断流导致调度震荡~~                                                       | **已缓解**：FastDecay 请求级即时衰减 + 成功快速回升 + 断流比普通失败衰减更快                                              |
+| ~~能力虚标误判~~                                | ~~系统误关 vision/tool 标签~~                                                      | **已缓解**：只做硬失败检测（HTTP 错误/解析失败），软质量问题留给人工 override                                             |
+| channel index 漂移                              | 重排/删除后画像串到其他渠道                                                        | 新增 `ChannelUID` 作为画像主键；`channelId` 仅作当前 index 展示快照                                                       |
+| endpoint 决策无法落到真实请求                   | SmartRouter 只重排 channel，无法选择具体 key/baseURL                               | 新增 `EndpointAttemptPolicy` 注入 `TryUpstreamWithAllKeys`，在 failover 层过滤/排序 endpoint                              |
+| 自动映射被 supportedModels 前置过滤挡掉         | ModelResolver 没机会运行，autoManaged 渠道被提前剔除                               | 新增 `ModelSupportResolver` 接管 active model filter 的支持判断                                                           |
+| 信任等级被误当成服务质量                        | 官方渠道被无条件优先，公益/中转短时高质量时无法被利用                              | `OriginTier` 独立于 `QualityTier`；调度中只做同分 tie-breaker；UI 同时展示信任等级和实时质量                              |
+| 订阅中心与渠道中心重复维护价格                  | 同一倍率在多处编辑导致成本计算不一致                                               | `SubscriptionProfile` 是套餐/余额/倍率事实源；继承链固定为 subscription → channel → key                                   |
+| 界面职责混乱                                    | 渠道中心、订阅中心、管理面板、驾驶舱都塞满配置项                                   | 明确四页职责：渠道中心管 endpoint，订阅中心管套餐，管理面板管策略，驾驶舱管运营总览                                       |
+| 人工试用变成永久偏置                            | 用户临时测试的 fable-5 或公益站长期压过 Autopilot                                  | `ManualRoutingIntent` 必须有 TTL、请求/成本预算、fallback；到期只生成建议，不自动写长期策略                               |
+| 未知模型污染全局映射                            | 测试新模型时把错误映射写入所有请求                                                 | `model_trial` 只做 request-scoped 透传/映射；结果标记 `manual_trial`，用户显式保存后才进入 `modelMapping`                 |
+| 隐私内容被发给低信任上游做判定                  | 中转站/公益站接触额外 prompt、系统提示或 metadata                                  | routing advisor 只允许 `OriginTier=first                                                                                  | local`；second/third/unknown 只可作为候选执行上游，不可做隐私敏感 classifier/evaluator |
+| advisor 误判后持续影响真实调度                  | 低风险任务被系统性降级，用户质量下降                                               | shadow 样本/准确率/critical misroute 门槛；active 后 SLO regression 自动 rollback；全局 kill switch                       |
+| trace 或 advisor 记录泄露隐私                   | prompt、文件内容或密钥进入 SQLite/API 响应                                         | `AdvisorInput` 白名单、prompt hash、短 TTL、导出二次脱敏；禁止记录 Authorization/API Key/multipart                        |
+| 成本倍率配置错误                                | 用户看到的具体费用不准，调度可能选错 key                                           | 倍率必须显式展示来源和公式；低置信度成本只做 tie-breaker；UI 提供按 key 的有效价格预览                                    |
+| 生图成本被误按 chat token 估算                  | images 调度选错上游或显示错误节省                                                  | image_generation 使用 image unit price；缺价格时只 shadow 展示，不用 chat token 价格替代                                  |
+| chat 画图被误转成 images 请求                   | 用户原本想走对话模型，系统改写协议导致行为变化                                     | MVP 禁止 chat/messages/responses → images 自动转换；只有显式 `/v1/images/*` 请求进入 image_generation 调度                |
+| embedding 维度/格式被自动改写                   | 向量库写入不兼容或召回质量异常                                                     | vectors handler 的维度/格式是硬约束；Autopilot 只排序满足约束的 endpoint，不跨模型猜测维度                                |
+| 为省钱牺牲质量                                  | supervisor/vision/long-context 被路由到低质量或能力不足 endpoint                   | 成本排序只在 `CapabilityFloor`、`MinQualityTier`、上下文和能力硬约束通过后执行                                            |
+| 自动 RPM 发现过于激进                           | 误把免费/低配额上游打到 429 或封禁                                                 | 只在未显式设置时启用；优先 header；无 header 用保守 AIMD；不主动压测；`maxAutoRPM` 封顶                                   |
+| 自动 RPM 覆盖用户意图                           | 用户手动设置被 runtime 学习值覆盖                                                  | 手动 channel/key `RateLimitRPM` 永远优先；自动值只展示或用于未设置场景的 runtime limiter                                  |
+| TPM/RPD/并发限制缺失                            | 只按 RPM 控制仍可能触发 token 限额或长连接拥塞                                     | RateLimitProfile 同时记录 RPM/TPM/RPD/MaxConcurrent；流式先降并发再降 RPM/TPM                                             |
+| endpoint 级探测成本倍增                         | 5 key × 3 baseURL = 15 endpoint，探测量是 channel 级的 15 倍                       | endpoint 级探测轮转执行，不并发；L2 探测每日总量仍有上限；channel 级聚合结果缓存避免重复计算                              |
+| Key 换分组后模型列表突变                        | 调度时才发现模型不可用                                                             | GroupChangeDetector 在 L2 探测和 model_not_found 时自动检测；分组变更立即标记 stale 并重探测                              |
+| endpoint 间能力不一致导致配置污染               | 同一 channel 有的 endpoint 支持 vision 有的不支持，自动写 channel 级配置会误导调度 | 只有所有 endpoint 一致时才写 channel 级配置；不一致结果保留 ProfileStore 并通过 EndpointAttemptPolicy request-scoped 生效 |
+| SmartRouter 增加调度延迟                        | 请求耗时增加                                                                       | 画像缓存在内存，CandidateFilter 只做内存操作（< 1ms）；聚合视图预计算，非实时聚合                                         |
+| 与现有 X-Channel/manual override/promotion 冲突 | 用户显式选择被自动调度过滤                                                         | 调整调度阶段或传入 ProtectedChannels；显式控制优先，SmartRouter 不过滤受保护渠道                                          |
+| Phase 1 无智能调度时画像价值不明显              | 用户感知弱                                                                         | 明确 Phase 1 为 shadow/read-only；健康中心 + dry-run 诊断提前展示启用后效果                                               |
+| 自动 modelMapping 覆盖用户手动配置              | 用户设置被意外覆盖                                                                 | 显式 modelMapping 始终优先；请求路径自动映射默认 request-scoped，不直接写配置                                             |
+| 被动信号在低流量渠道不足                        | 新渠道/冷渠道无法诊断                                                              | 低流量时自动降级为 L2 探测，探测频率随请求量动态调整                                                                      |
+| 上游忙闲时段质量差异大                          | 闲时探测通过但忙时不可用                                                           | TimeBucketMetrics 15 分钟桶 + QualityTrend 时段模式识别；忙时自动降档而非标记 dead；SmartRouter 在忙时倾向非低谷 endpoint |
+| 趋势检测误判（短期波动 vs 真实恶化）            | 频繁触发重评估浪费资源                                                             | degrading 需要同时满足 24h 和 7d 双基准下降才触发重评估；volatile 状态只调 FastDecay 系数，不触发重评估                   |
+| 多实例重复探测                                  | 多进程同时 L2/L3 探测导致 quota 消耗翻倍                                           | Phase 1 不自动探测；Phase 2 引入 `autopilot_jobs(locked_until, owner)` 后再启用自动 worker                                |
+| 管理 API 误操作                                 | 批量删除/暂停影响生产渠道                                                          | 新端点要求管理权限；批量默认仅支持 refresh/probe/pause，删除走现有确认流程                                                |
+| 本地 runtime 被当成远端代理入口                 | SSRF、内网探测或远程未鉴权 runtime 泄露请求                                        | 默认只允许 loopback/private network；远程 local runtime 必须显式开启和鉴权；防代理绕过和 DNS rebinding                    |
+| migration 失败影响生产流量                      | schema/backfill 错误导致调度不可用                                                 | migration 幂等；失败时 fail-open 禁用 Autopilot；保留现有调度和 kill switch                                               |

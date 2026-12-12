@@ -4,26 +4,26 @@
 
 ## 一、评审口径
 
-| 项 | 值 |
-| --- | --- |
-| 源 | `main` = `20d04de2`（v3.0.0，2026-11-04），主工作树 `/Users/petaflops/works/api-gateways/llm-routing/ccx` |
-| 范围 | `v2.9.37..main`，共 **1268** 个提交（2026-07-07 ~ 2026-11-04） |
-| 目标 | 当前 worktree 分支 `codex/v3-lean-from-2.9.37`（v2.9.37 + 53 个独有提交） |
-| 判定依据 | `docs/superpowers/plans/2026-11-05-v3-port-inventory.md`、`2026-11-05-lean-v3-rebuild.md`、`AGENTS.md` |
-| 判定类别 | 建议移植 / 条件移植 / 已覆盖 / 不移植 |
+| 项       | 值                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| 源       | `main` = `20d04de2`（v3.0.0，2026-11-04），主工作树 `/Users/petaflops/works/api-gateways/llm-routing/ccx`          |
+| 范围     | `v2.9.37..main`，共 **1268** 个提交（2026-07-07 ~ 2026-11-04）                                                     |
+| 目标     | 当前 worktree 分支 `codex/v3-lean-from-2.9.37`（v2.9.37 + 53 个独有提交）                                          |
+| 判定依据 | `docs/superpowers/plans/2026-11-05-v3-port-inventory.md`、`2026-11-05-lean-v3-rebuild.md`、`AGENTS.md`             |
+| 判定类别 | 建议移植 / 条件移植 / 已覆盖 / 不移植                                                                              |
 | 覆盖方式 | 374 条进入候选域，逐个 `git show --stat` + 重点 diff + lean 现状 Grep 核验；894 条按主题规则批量判定，每条记录理由 |
-| 优先级 | P0 协议/数据正确性 > P1 稳定性/failover/配置兼容 > P2 配置与表单契约 > P3 UI/工具链 |
+| 优先级   | P0 协议/数据正确性 > P1 稳定性/failover/配置兼容 > P2 配置与表单契约 > P3 UI/工具链                                |
 
 **完整逐条清单见同目录 `2026-11-11-main-commit-port-audit.tsv`**（1268 行，含每条的理由、改动域、评审来源）。
 
 ## 二、结论
 
-| 判定 | 条数 | 占比 | 说明 |
-| --- | --- | --- | --- |
-| 不移植 | 1162 | 91.6% | 3.0 大一统体系、评测/调度、纯文档与生成产物 |
-| 条件移植 | 42 | 3.3% | 行为有价值，但需抽函数/重写接入点，不能整笔搬 |
-| 已覆盖 | 40 | 3.2% | 9 条 subject 精确对应的移植 + 31 条 lean 已行为等价实现 |
-| 建议移植 | 24 | 1.9% | 独立、无 3.0 架构依赖、lean 确认仍是修复前状态 |
+| 判定     | 条数 | 占比  | 说明                                                    |
+| -------- | ---- | ----- | ------------------------------------------------------- |
+| 不移植   | 1162 | 91.6% | 3.0 大一统体系、评测/调度、纯文档与生成产物             |
+| 条件移植 | 42   | 3.3%  | 行为有价值，但需抽函数/重写接入点，不能整笔搬           |
+| 已覆盖   | 40   | 3.2%  | 9 条 subject 精确对应的移植 + 31 条 lean 已行为等价实现 |
+| 建议移植 | 24   | 1.9%  | 独立、无 3.0 架构依赖、lean 确认仍是修复前状态          |
 
 三条核心结论：
 
@@ -35,24 +35,24 @@
 
 ### P0：协议与数据正确性（9 条）
 
-| 组 | 提交 | 修复内容 | 落地方式 |
-| --- | --- | --- | --- |
-| 流式语义检测 | `d23fbf92` `14d36ae7` `a3090203` | `stream_processor.go` 补 `content_part.*`、`refusal`、`delta.audio` 语义检测，避免正常流被判空响应触发误 failover | 手工套 diff，与 reasoning 归一化组的 knownTypes 改动合并去重 |
-| SSE 尾行 / reader 生命周期 | `6d4324b5` `d4064035` `e2de1217` `bd449ddb` | 重复写 remainder、EOF 重发尾行正文、SSE 尾帧丢失、预检早退泄漏 goroutine | **严格按此顺序**；`bd449ddb` 给 `StartBodyChunkReader` 加第 4 参，须同步 chat/gemini/images 全部调用点；忽略 `6d4324b5` 的文件 mode 变更 |
-| 配置升级 | `15189bc0` | 旧配置中 priority=0 的渠道在升级后插到显式排序之前 | 只抽 `normalizeChannelPriorities()`，挂在 lean `loadConfig` 六协议数组定型之后（去掉 3.0 的托管账户合并前置依赖），补旧配置加载→保存→重启回归 |
-| 模型输出 | `e0c41e75` | `/v1/models` 不输出 `max_output_tokens` | 只取 `models.go` 3 处回填 + 等价测试；内置清单的 `ModelIDs` 是 main 时代口径，若取需按 lean 已注册模型重写并保留 `DisableProbe=false` |
+| 组                         | 提交                                        | 修复内容                                                                                                          | 落地方式                                                                                                                                      |
+| -------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 流式语义检测               | `d23fbf92` `14d36ae7` `a3090203`            | `stream_processor.go` 补 `content_part.*`、`refusal`、`delta.audio` 语义检测，避免正常流被判空响应触发误 failover | 手工套 diff，与 reasoning 归一化组的 knownTypes 改动合并去重                                                                                  |
+| SSE 尾行 / reader 生命周期 | `6d4324b5` `d4064035` `e2de1217` `bd449ddb` | 重复写 remainder、EOF 重发尾行正文、SSE 尾帧丢失、预检早退泄漏 goroutine                                          | **严格按此顺序**；`bd449ddb` 给 `StartBodyChunkReader` 加第 4 参，须同步 chat/gemini/images 全部调用点；忽略 `6d4324b5` 的文件 mode 变更      |
+| 配置升级                   | `15189bc0`                                  | 旧配置中 priority=0 的渠道在升级后插到显式排序之前                                                                | 只抽 `normalizeChannelPriorities()`，挂在 lean `loadConfig` 六协议数组定型之后（去掉 3.0 的托管账户合并前置依赖），补旧配置加载→保存→重启回归 |
+| 模型输出                   | `e0c41e75`                                  | `/v1/models` 不输出 `max_output_tokens`                                                                           | 只取 `models.go` 3 处回填 + 等价测试；内置清单的 `ModelIDs` 是 main 时代口径，若取需按 lean 已注册模型重写并保留 `DisableProbe=false`         |
 
 配套回归：`d22b17b2`（flushRemainder 不重复写）、`dc64fc91`（reasoning 归一化/preflight 行为锁定）列在条件移植，建议随组带上。
 
 ### P1：稳定性与网关正确性（7 条）
 
-| 提交 | 内容 | 备注 |
-| --- | --- | --- |
-| `7f5bcaf4` | 删除 `isRetryableResponsesError` 白名单，非黑名单上游错误统一触发预检 failover | lean `fold.go:392`、`stream.go:215` 仍是旧白名单；与 `00396a44` 请求侧终态化不冲突 |
-| `4b292c56` | config watcher 跳过自身保存触发的重载（sha256 摘要比对） | 与 lean 的 2.9 迁移链直接相关，避免迁移写盘后热重载二次改写运行时状态 |
-| `7b8f39aa` | 非流式响应写回不再透传上游 `Content-Type` | 抽 `ForwardContentType` + skip 项，并走查 lean 全部 `ForwardResponseHeaders` 调用点，对纯字节透传路径补回 |
-| `6cda4596` + `d300b2bb` | 带 `#` 的完整 Base URL 路径不被误清理/不被域名根去重 | lean `02e0222c` 已用 `#` 标记精确路径，两处语义直接冲突，**应优先修**；`d300b2bb` 为配套测试 |
-| `0a26f665` `10aba5ca` `181e1b6f` | 渠道名称预览卡暗色白底、能力测试 tooltip 暗色覆盖、渠道卡 hover 抖动（删 `transform`） | 纯 CSS；`181e1b6f` 只取 CSS 部分，`providerDisplay.ts` 的 tokenrhythm 品牌名不适用 |
+| 提交                             | 内容                                                                                   | 备注                                                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `7f5bcaf4`                       | 删除 `isRetryableResponsesError` 白名单，非黑名单上游错误统一触发预检 failover         | lean `fold.go:392`、`stream.go:215` 仍是旧白名单；与 `00396a44` 请求侧终态化不冲突                        |
+| `4b292c56`                       | config watcher 跳过自身保存触发的重载（sha256 摘要比对）                               | 与 lean 的 2.9 迁移链直接相关，避免迁移写盘后热重载二次改写运行时状态                                     |
+| `7b8f39aa`                       | 非流式响应写回不再透传上游 `Content-Type`                                              | 抽 `ForwardContentType` + skip 项，并走查 lean 全部 `ForwardResponseHeaders` 调用点，对纯字节透传路径补回 |
+| `6cda4596` + `d300b2bb`          | 带 `#` 的完整 Base URL 路径不被误清理/不被域名根去重                                   | lean `02e0222c` 已用 `#` 标记精确路径，两处语义直接冲突，**应优先修**；`d300b2bb` 为配套测试              |
+| `0a26f665` `10aba5ca` `181e1b6f` | 渠道名称预览卡暗色白底、能力测试 tooltip 暗色覆盖、渠道卡 hover 抖动（删 `transform`） | 纯 CSS；`181e1b6f` 只取 CSS 部分，`providerDisplay.ts` 的 tokenrhythm 品牌名不适用                        |
 
 ### P2 / P3：前端契约与通用缺陷（8 条）
 
@@ -63,28 +63,28 @@
 
 ## 四、第二梯队：条件移植（42 条，按主题）
 
-| 主题 | 提交 | 要抽什么 | 主要风险 |
-| --- | --- | --- | --- |
-| OpenRouter reasoning 归一化（P0） | `b0e89a4d` `b480629e` `e49746c4`（+`dc64fc91` 测试） | 新增纯函数文件，把非标准 `reasoning_text` 归一为 OpenAI `reasoning_summary_*` | lean `fold.go`/`stream.go` 已分叉，接入点须重写；顺序不可颠倒 |
-| Codex additional_tools（P0） | `a003d616` `38f2aafc` `80880bac` | `codex_tools.go` 纯函数增强 + 转换路径/流式 remap | 首笔近 500 行改 9 文件，与 3.0 handler 强耦合；按「建能力→补转换→补流式」分组重写 |
-| token 估算（P0） | `5c2e468a` `d1156294` | Responses 估算精度、音频按媒体类型而非 base64 字符数 | 剥离 autopilot `RequestProfile` 依赖；图片部分 lean 已覆盖需跳过 |
-| 响应透传与统计（P0） | `9d894c47` `a6ad832f` | `ClaudeResponse.ExtraFields` 通用透传；旁路请求记录带 model，消除图表 unknown 归桶 | `a6ad832f` 改公共 `Record*` 签名、波及 14 文件，且 lean `delegates.go`/`channel_metrics_recording.go` 已改过，建议单独批次 |
-| providers 兼容性（P1/P2） | `88a6132e` `ee506886` `1c63bbb2` `c71158d8` `c55f9b4e` `170a0325` `905a4192` | CC 注入 system 头/tokens-left 块过滤、cache_control 块边界、缺失 ID 合成 `toolu_`、预算提醒剔除、Compshare 角色归一 | 只抽谓词与调用点，不建 `system_filter.go`/`system_probe.go` 等 3.0 文件；CC 版本口径不同（lean 2.1.209 / main 评估 2.1.251），先复现再合入 |
-| 限流与密文参数（P1） | `2a1c065e` `ec6ef1bd` | 多族 reset 头鲁棒解析 + 1 小时上限截断；`encrypted_function_args` 透传、空 arguments 补 `{}`、token 计数 | lean 现有 `cooldownUntil` 无上限，异常 `Retry-After: 86400` 会冻结渠道一整天 |
-| 配置/表单契约（P1/P2） | `8f7a7884` `51640b12` `5fd95338` `bd84ef1e` `c2653e61` `c8d834e1` `4a7bd1df` `505e5a36` | key 级 baseUrl、第三方域名剔除 CCH billing header、旧 grok 映射清理、多级路径/端口渠道名、桌面端 baseUrl 前缀、Key payload 不丢未知字段 | lean `APIKeyConfig` 无 `baseUrl`/`keyUid` 等字段；`505e5a36` 与 `606c641b` 是同日互逆的一对，不可只取其一；先确认 lean 是否有 grok 遗留映射，否则收益为零 |
-| 状态一致性与诊断（P1/P2） | `10a155c0` `81ec221a` `eb7772a8` `f8a23220` | 恢复渠道时清除 Key 暂停、熔断无日志时给成因、发现候选保序并过滤非 chat 模型、流式无限重复检测 | 后端强耦合 3.0 metrics/SQLite/`model_circuit`；`f8a23220` 只抽检测算法，熔断改接 lean 渠道级开关 |
-| 去重与工具链（P2/P3） | `3a08db97` 及 10 条 P3 | 重复 system 块去重、性能优化、图标注册、能力测试 schema 单一真相源、备注 tooltip、协议预期地址 | 多为可选增强；`b47fc0f3` 需按 lean 模型清单重建 schema，`5d4016ba` 需确认 lean 用 `description` 而非 `remark` |
+| 主题                              | 提交                                                                                    | 要抽什么                                                                                                                                | 主要风险                                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenRouter reasoning 归一化（P0） | `b0e89a4d` `b480629e` `e49746c4`（+`dc64fc91` 测试）                                    | 新增纯函数文件，把非标准 `reasoning_text` 归一为 OpenAI `reasoning_summary_*`                                                           | lean `fold.go`/`stream.go` 已分叉，接入点须重写；顺序不可颠倒                                                                                             |
+| Codex additional_tools（P0）      | `a003d616` `38f2aafc` `80880bac`                                                        | `codex_tools.go` 纯函数增强 + 转换路径/流式 remap                                                                                       | 首笔近 500 行改 9 文件，与 3.0 handler 强耦合；按「建能力→补转换→补流式」分组重写                                                                         |
+| token 估算（P0）                  | `5c2e468a` `d1156294`                                                                   | Responses 估算精度、音频按媒体类型而非 base64 字符数                                                                                    | 剥离 autopilot `RequestProfile` 依赖；图片部分 lean 已覆盖需跳过                                                                                          |
+| 响应透传与统计（P0）              | `9d894c47` `a6ad832f`                                                                   | `ClaudeResponse.ExtraFields` 通用透传；旁路请求记录带 model，消除图表 unknown 归桶                                                      | `a6ad832f` 改公共 `Record*` 签名、波及 14 文件，且 lean `delegates.go`/`channel_metrics_recording.go` 已改过，建议单独批次                                |
+| providers 兼容性（P1/P2）         | `88a6132e` `ee506886` `1c63bbb2` `c71158d8` `c55f9b4e` `170a0325` `905a4192`            | CC 注入 system 头/tokens-left 块过滤、cache_control 块边界、缺失 ID 合成 `toolu_`、预算提醒剔除、Compshare 角色归一                     | 只抽谓词与调用点，不建 `system_filter.go`/`system_probe.go` 等 3.0 文件；CC 版本口径不同（lean 2.1.209 / main 评估 2.1.251），先复现再合入                |
+| 限流与密文参数（P1）              | `2a1c065e` `ec6ef1bd`                                                                   | 多族 reset 头鲁棒解析 + 1 小时上限截断；`encrypted_function_args` 透传、空 arguments 补 `{}`、token 计数                                | lean 现有 `cooldownUntil` 无上限，异常 `Retry-After: 86400` 会冻结渠道一整天                                                                              |
+| 配置/表单契约（P1/P2）            | `8f7a7884` `51640b12` `5fd95338` `bd84ef1e` `c2653e61` `c8d834e1` `4a7bd1df` `505e5a36` | key 级 baseUrl、第三方域名剔除 CCH billing header、旧 grok 映射清理、多级路径/端口渠道名、桌面端 baseUrl 前缀、Key payload 不丢未知字段 | lean `APIKeyConfig` 无 `baseUrl`/`keyUid` 等字段；`505e5a36` 与 `606c641b` 是同日互逆的一对，不可只取其一；先确认 lean 是否有 grok 遗留映射，否则收益为零 |
+| 状态一致性与诊断（P1/P2）         | `10a155c0` `81ec221a` `eb7772a8` `f8a23220`                                             | 恢复渠道时清除 Key 暂停、熔断无日志时给成因、发现候选保序并过滤非 chat 模型、流式无限重复检测                                           | 后端强耦合 3.0 metrics/SQLite/`model_circuit`；`f8a23220` 只抽检测算法，熔断改接 lean 渠道级开关                                                          |
+| 去重与工具链（P2/P3）             | `3a08db97` 及 10 条 P3                                                                  | 重复 system 块去重、性能优化、图标注册、能力测试 schema 单一真相源、备注 tooltip、协议预期地址                                          | 多为可选增强；`b47fc0f3` 需按 lean 模型清单重建 schema，`5d4016ba` 需确认 lean 用 `description` 而非 `remark`                                             |
 
 ## 五、模型注册表专项（最大单点缺口）
 
 两边真相源同为 `shared/model-registry/ccx_model_registry.json`；lean 的生成产物与源 json 完全一致，**差异来自数据本身，不是产物过期**。
 
-| 项 | main | lean |
-| --- | --- | --- |
-| `upstreamCapabilities` 条目 | 112 | 62 |
-| 展开 pattern | 140 | 78 |
-| `/v1/models` `max_output_tokens` | 有 | 缺 |
-| 内置清单回退 | 有 | 缺 |
+| 项                               | main | lean |
+| -------------------------------- | ---- | ---- |
+| `upstreamCapabilities` 条目      | 112  | 62   |
+| 展开 pattern                     | 140  | 78   |
+| `/v1/models` `max_output_tokens` | 有   | 缺   |
+| 内置清单回退                     | 有   | 缺   |
 
 - **完全缺失的模型族**：Gemini 3 全系（7）、Grok 4.x（4）、图像/视频生成 11 个、GPT-5.x 官方变体与日期后缀、Claude `*-5.5` 点版本、`gpt-6.1-terra` / `gpt-6` / `astra` 条目、Kimi `k3`/`k3[1m]`/`k3.1-pro-highspeed`、豆包 seed 2.x、glm-5.3 变体、MiMo V2.6、muse-spark 等。注意 lean 的 `astra/sol/terra/luna` 只是 `a81cba7f` 的 codex 重定向源别名，**不等于注册表模型条目**。
 - **隐性漏匹配比缺条目更危险**：lean 用 `claude-opus-5-\d{1,2}`，main 用 `claude-*-5[.-]5`；用户传 `claude-opus-5.5`、`claude-haiku-5.5` 时 lean 漏匹配，回落到 200000 默认窗口。
@@ -93,13 +93,13 @@
 
 ## 六、建议执行顺序
 
-| 批次 | 内容 | 验收 |
-| --- | --- | --- |
-| 1（P0，先做） | 流式语义检测 3 条 + SSE 尾行组 4 条（按序）+ `7f5bcaf4` + 配套回归用例 | 三协议流式、工具调用、空流/EOF/拒答/音频流、预检错误；SSE 尾帧不重复不截断 |
-| 2（P0/P1） | `15189bc0` → `4b292c56` → `7b8f39aa` → `2a1c065e` → `6cda4596`/`d300b2bb` | 2.9 旧配置加载→保存→重启；`go test ./internal/config/... ./internal/utils/... ./internal/ratelimit/...`；Web `bun run type-check` |
-| 3（数据） | 模型注册表按条目合并 + `e0c41e75` 的 `max_output_tokens` | 重生成产物一致、点版本/别名匹配回归、`/v1/models` 输出校验 |
-| 4（P0 条件组，按组独立） | reasoning 归一化 → additional_tools → token 估算 → `a6ad832f` | 每组先写失败用例，再抽最小行为；OpenRouter/Codex 工具调用实测 |
-| 5（P1/P2/P3） | providers 兼容组、配置契约组、通用 UI 小修 | 按 lean 现状重写接入点；Web/Desktop 双端构建 |
+| 批次                     | 内容                                                                      | 验收                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1（P0，先做）            | 流式语义检测 3 条 + SSE 尾行组 4 条（按序）+ `7f5bcaf4` + 配套回归用例    | 三协议流式、工具调用、空流/EOF/拒答/音频流、预检错误；SSE 尾帧不重复不截断                                                        |
+| 2（P0/P1）               | `15189bc0` → `4b292c56` → `7b8f39aa` → `2a1c065e` → `6cda4596`/`d300b2bb` | 2.9 旧配置加载→保存→重启；`go test ./internal/config/... ./internal/utils/... ./internal/ratelimit/...`；Web `bun run type-check` |
+| 3（数据）                | 模型注册表按条目合并 + `e0c41e75` 的 `max_output_tokens`                  | 重生成产物一致、点版本/别名匹配回归、`/v1/models` 输出校验                                                                        |
+| 4（P0 条件组，按组独立） | reasoning 归一化 → additional_tools → token 估算 → `a6ad832f`             | 每组先写失败用例，再抽最小行为；OpenRouter/Codex 工具调用实测                                                                     |
+| 5（P1/P2/P3）            | providers 兼容组、配置契约组、通用 UI 小修                                | 按 lean 现状重写接入点；Web/Desktop 双端构建                                                                                      |
 
 **纪律**：不整笔 cherry-pick（`v3-port-inventory.md` 执行纪律第 59 行），按行为抽取 + 补回归；每个批次跑 `cd backend-go && make test`、`cd frontend && bun run build`、Desktop 类型检查；实施在独立 worktree 与隔离配置目录，不要影响 3688 端口运行实例。
 

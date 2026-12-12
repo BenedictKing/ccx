@@ -11,12 +11,12 @@
 
 ### Messages Endpoint (Recommended)
 
-| Field | Value |
-|-------|-------|
-| Name | `Claude` |
-| Service Type | `claude` |
-| Base URL | `https://api.anthropic.com` |
-| API Keys | Your Anthropic API Key (`sk-ant-...`) |
+| Field        | Value                                 |
+| ------------ | ------------------------------------- |
+| Name         | `Claude`                              |
+| Service Type | `claude`                              |
+| Base URL     | `https://api.anthropic.com`           |
+| API Keys     | Your Anthropic API Key (`sk-ant-...`) |
 
 ### Steps
 
@@ -37,12 +37,12 @@ If your client uses OpenAI Chat protocol, you can add a Claude channel under the
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `claude-opus-4-7` | Opus 4.7, most capable |
-| `claude-sonnet-4-6` | Sonnet 4.6, balanced |
-| `claude-haiku-4-5-20251001` | Haiku 4.5, fast |
-| `claude-3-5-sonnet-20241022` | Claude 3.5 Sonnet |
+| Model                        | Description            |
+| ---------------------------- | ---------------------- |
+| `claude-opus-4-7`            | Opus 4.7, most capable |
+| `claude-sonnet-4-6`          | Sonnet 4.6, balanced   |
+| `claude-haiku-4-5-20251001`  | Haiku 4.5, fast        |
+| `claude-3-5-sonnet-20241022` | Claude 3.5 Sonnet      |
 
 ## Notes
 

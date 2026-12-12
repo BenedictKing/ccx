@@ -18,12 +18,12 @@ Claude Code  ->  CCX /v1/messages  ->  Messages channel  ->  upstream Anthropic-
 
 Common examples:
 
-| Upstream | Service type | Base URL example |
-|----------|--------------|------------------|
-| Anthropic Claude | `Claude` | `https://api.anthropic.com` |
-| DeepSeek Anthropic-compatible | `Claude` | `https://api.deepseek.com/anthropic` |
-| Kimi coding endpoint | `Claude` | `https://api.kimi.com/coding/` |
-| GLM Anthropic-compatible | `Claude` | `https://open.bigmodel.cn/api/anthropic` |
+| Upstream                      | Service type | Base URL example                         |
+| ----------------------------- | ------------ | ---------------------------------------- |
+| Anthropic Claude              | `Claude`     | `https://api.anthropic.com`              |
+| DeepSeek Anthropic-compatible | `Claude`     | `https://api.deepseek.com/anthropic`     |
+| Kimi coding endpoint          | `Claude`     | `https://api.kimi.com/coding/`           |
+| GLM Anthropic-compatible      | `Claude`     | `https://open.bigmodel.cn/api/anthropic` |
 
 ::: tip
 For upstream API keys, model names, and special options, see the matching [provider setup guide](/en/providers/).
@@ -58,11 +58,11 @@ Claude Code may send Claude model names such as:
 
 If the upstream is not Anthropic Claude, configure model mapping on the Messages channel:
 
-| Request model match | Example upstream model |
-|---------------------|------------------------|
-| `opus` | upstream high-capability model |
-| `sonnet` | upstream primary model |
-| `haiku` | upstream lightweight model |
+| Request model match | Example upstream model         |
+| ------------------- | ------------------------------ |
+| `opus`              | upstream high-capability model |
+| `sonnet`            | upstream primary model         |
+| `haiku`             | upstream lightweight model     |
 
 CCX prefers longer matching keys first. Use the actual upstream model names from your provider.
 

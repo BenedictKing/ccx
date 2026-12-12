@@ -16,12 +16,12 @@ Claude Code  ->  CCX /v1/messages  ->  Messages 渠道  ->  上游 Anthropic 兼
 
 常见配置：
 
-| 上游 | 服务类型 | Base URL 示例 |
-|------|----------|---------------|
-| Claude 官方 | `Claude` | `https://api.anthropic.com` |
-| DeepSeek Anthropic 兼容 | `Claude` | `https://api.deepseek.com/anthropic` |
-| Kimi 编码端点 | `Claude` | `https://api.kimi.com/coding/` |
-| GLM Anthropic 兼容 | `Claude` | `https://open.bigmodel.cn/api/anthropic` |
+| 上游                    | 服务类型 | Base URL 示例                            |
+| ----------------------- | -------- | ---------------------------------------- |
+| Claude 官方             | `Claude` | `https://api.anthropic.com`              |
+| DeepSeek Anthropic 兼容 | `Claude` | `https://api.deepseek.com/anthropic`     |
+| Kimi 编码端点           | `Claude` | `https://api.kimi.com/coding/`           |
+| GLM Anthropic 兼容      | `Claude` | `https://open.bigmodel.cn/api/anthropic` |
 
 ::: tip
 具体上游的 API Key、模型名和特殊开关，请参考对应的[提供商配置教程](/providers/)。
@@ -57,10 +57,10 @@ Claude Code 可能会使用 Claude 模型名发起请求，例如：
 如果上游不是 Claude 官方，建议在 Messages 渠道中配置模型映射：
 
 | 请求模型匹配 | 映射到上游模型示例 |
-|--------------|--------------------|
-| `opus` | 上游高能力模型 |
-| `sonnet` | 上游主力模型 |
-| `haiku` | 上游轻量模型 |
+| ------------ | ------------------ |
+| `opus`       | 上游高能力模型     |
+| `sonnet`     | 上游主力模型       |
+| `haiku`      | 上游轻量模型       |
 
 CCX 会按更长的匹配键优先匹配。模型名和映射值以你实际配置的上游为准。
 

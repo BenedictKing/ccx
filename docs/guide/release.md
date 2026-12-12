@@ -36,6 +36,7 @@
    - 更新或发布 GitHub Release / Draft Release
 
 推荐顺序：
+
 1. 先使用 `version-bump` 完成版本号、changelog、commit/tag/push
 2. 再使用 `github-release` 生成并发布 Release 公告
 
@@ -149,10 +150,10 @@ git push origin vX.Y.Z
 
 Windows SignPath 集成依赖以下 GitHub 配置：
 
-| 类型 | 名称 | 说明 |
-|------|------|------|
-| Secret | `SIGNPATH_API_TOKEN` | SignPath API token，需具备对应项目/策略的 submitter 权限 |
-| Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | 可选；为空时使用项目默认 artifact configuration |
+| 类型     | 名称                                   | 说明                                                     |
+| -------- | -------------------------------------- | -------------------------------------------------------- |
+| Secret   | `SIGNPATH_API_TOKEN`                   | SignPath API token，需具备对应项目/策略的 submitter 权限 |
+| Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | 可选；为空时使用项目默认 artifact configuration          |
 
 当前 workflow 固定使用 SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`、project `ccx`、signing policy `test-signing`。
 
@@ -169,13 +170,13 @@ Windows release job 同时生成 Store/MSIX 验证产物：
 
 MSIX 包使用 `DISTRIBUTION=store` 构建，桌面端不会初始化 GitHub Releases 自动更新器，更新由 Microsoft Store 负责。正式提交 Store 前，需要在 GitHub repository variables 中配置 Partner Center 的包身份：
 
-| 变量 | 来源 |
-|------|------|
-| `MSIX_PACKAGE_NAME` | Partner Center 的 Package/Identity Name |
-| `MSIX_PUBLISHER` | Partner Center 的 Publisher，例如 `CN=...` |
-| `MSIX_PUBLISHER_DISPLAY_NAME` | 发布者显示名 |
-| `MSIX_DISPLAY_NAME` | Store/App 显示名 |
-| `MSIX_DESCRIPTION` | 包描述 |
+| 变量                          | 来源                                       |
+| ----------------------------- | ------------------------------------------ |
+| `MSIX_PACKAGE_NAME`           | Partner Center 的 Package/Identity Name    |
+| `MSIX_PUBLISHER`              | Partner Center 的 Publisher，例如 `CN=...` |
+| `MSIX_PUBLISHER_DISPLAY_NAME` | 发布者显示名                               |
+| `MSIX_DISPLAY_NAME`           | Store/App 显示名                           |
+| `MSIX_DESCRIPTION`            | 包描述                                     |
 
 当前流程只生成 MSIX 包并上传到 Draft Release，不自动提交 Partner Center。Store 提交仍需在 Partner Center 手工上传、填写商店信息并等待认证。
 

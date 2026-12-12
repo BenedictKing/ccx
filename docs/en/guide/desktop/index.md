@@ -21,13 +21,13 @@ brew install --cask ccx-desktop
 
 If you are a developer or cannot use the Store / Homebrew, download the platform package from [GitHub Releases](https://github.com/BenedictKing/ccx/releases):
 
-| Platform | File name pattern |
-|----------|------------------|
-| macOS (Apple Silicon) | `CCX-Desktop-{version}-darwin-arm64.dmg` |
-| macOS (Intel) | `CCX-Desktop-{version}-darwin-amd64.dmg` |
-| Windows (GitHub) | `CCX-Desktop-{version}-windows-{arch}-setup.exe` |
-| Windows (Store/MSIX) | `CCX-Desktop-{version}-windows-{arch}-store.msix` |
-| Linux | `CCX-Desktop-{version}-linux-amd64.AppImage` |
+| Platform              | File name pattern                                 |
+| --------------------- | ------------------------------------------------- |
+| macOS (Apple Silicon) | `CCX-Desktop-{version}-darwin-arm64.dmg`          |
+| macOS (Intel)         | `CCX-Desktop-{version}-darwin-amd64.dmg`          |
+| Windows (GitHub)      | `CCX-Desktop-{version}-windows-{arch}-setup.exe`  |
+| Windows (Store/MSIX)  | `CCX-Desktop-{version}-windows-{arch}-store.msix` |
+| Linux                 | `CCX-Desktop-{version}-linux-amd64.AppImage`      |
 
 The `*-store.msix` package is mainly for Microsoft Store submission and verification. Public installs should prefer the Store. Direct sideloading of `.msix` may still require a trusted signing environment.
 
@@ -74,11 +74,11 @@ When you open CCX Desktop, the first-run wizard generates and writes `PROXY_ACCE
 
 ### Key types to understand
 
-| Key | Purpose |
-|-----|---------|
-| `PROXY_ACCESS_KEY` | Client proxy key for accessing CCX |
+| Key                | Purpose                                          |
+| ------------------ | ------------------------------------------------ |
+| `PROXY_ACCESS_KEY` | Client proxy key for accessing CCX               |
 | `ADMIN_ACCESS_KEY` | Admin key used by the web UI and admin endpoints |
-| Upstream API key | Provider key configured only inside CCX channels |
+| Upstream API key   | Provider key configured only inside CCX channels |
 
 You can copy the current `PROXY_ACCESS_KEY` from the tray menu or **Gateway Monitor**, then paste it into the client configuration or shell environment.
 
@@ -189,13 +189,13 @@ Open **Environment Params** to edit the `.env` file. Common settings:
 
 When installed as CCX Desktop, `.env` is stored in the CCX Desktop data directory, not in the source-tree `backend-go/.env`. You can find and open that directory from **Data dir** in **Gateway Monitor**. To enable local HTTPS for Claude Desktop, see [Environment - Local HTTPS](../environment#local-https) and use expanded absolute paths for `TLS_CERT_FILE` / `TLS_KEY_FILE`.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | 3688 | Gateway port |
-| `BIND_HOST` | unset | Bind host; unset listens on all interfaces, `127.0.0.1` allows local-only access |
-| `PROXY_ACCESS_KEY` | - | Client proxy key for accessing CCX |
-| `ADMIN_ACCESS_KEY` | - | Admin key |
-| `LOG_LEVEL` | info | Log level |
+| Variable           | Default | Description                                                                      |
+| ------------------ | ------- | -------------------------------------------------------------------------------- |
+| `PORT`             | 3688    | Gateway port                                                                     |
+| `BIND_HOST`        | unset   | Bind host; unset listens on all interfaces, `127.0.0.1` allows local-only access |
+| `PROXY_ACCESS_KEY` | -       | Client proxy key for accessing CCX                                               |
+| `ADMIN_ACCESS_KEY` | -       | Admin key                                                                        |
+| `LOG_LEVEL`        | info    | Log level                                                                        |
 
 After changing `.env`, restart the service to apply changes.
 

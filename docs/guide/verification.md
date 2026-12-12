@@ -48,11 +48,11 @@ choco install cosign
 
 如果只需要验证单个平台，也可使用 `checksums-{platform}.txt` 和 `checksums-{platform}.txt.sigstore.json`：
 
-| 平台 | 清单文件 | 签名 bundle |
-|------|---------|-------------|
-| macOS | `checksums-macos.txt` | `checksums-macos.txt.sigstore.json` |
+| 平台    | 清单文件                | 签名 bundle                           |
+| ------- | ----------------------- | ------------------------------------- |
+| macOS   | `checksums-macos.txt`   | `checksums-macos.txt.sigstore.json`   |
 | Windows | `checksums-windows.txt` | `checksums-windows.txt.sigstore.json` |
-| Linux | `checksums-linux.txt` | `checksums-linux.txt.sigstore.json` |
+| Linux   | `checksums-linux.txt`   | `checksums-linux.txt.sigstore.json`   |
 
 ### 2. 验证 checksums 清单签名
 
@@ -110,25 +110,25 @@ $signature.SignerCertificate.Subject
 
 ## 验证失败的常见原因
 
-| 现象 | 原因 |
-|------|------|
-| `error: verifying bundle: mismatched identities` | 签名不是由本项目 CI 产生，或使用了错误的版本号 |
-| `error: matching certificate identity failed` | `--certificate-identity` 与实际签名身份不匹配，检查版本号是否正确 |
-| `error: tlog entry is not trusted` | Rekor 透明度日志验证失败，可能是 bundle 文件损坏 |
-| `error: no matching signatures` | `checksums.txt` 文件内容与签名时不一致，可能下载过程中损坏 |
-| 签名验证通过但 SHA256 不匹配 | 下载的二进制文件本身损坏，重新下载即可 |
+| 现象                                             | 原因                                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| `error: verifying bundle: mismatched identities` | 签名不是由本项目 CI 产生，或使用了错误的版本号                    |
+| `error: matching certificate identity failed`    | `--certificate-identity` 与实际签名身份不匹配，检查版本号是否正确 |
+| `error: tlog entry is not trusted`               | Rekor 透明度日志验证失败，可能是 bundle 文件损坏                  |
+| `error: no matching signatures`                  | `checksums.txt` 文件内容与签名时不一致，可能下载过程中损坏        |
+| 签名验证通过但 SHA256 不匹配                     | 下载的二进制文件本身损坏，重新下载即可                            |
 
 ## 产物说明
 
-| 文件 | 内容 |
-|------|------|
-| `checksums.txt` | 全平台所有产物的 SHA256 哈希列表（`sha256sum` 格式） |
-| `checksums.txt.sigstore.json` | Sigstore bundle：包含签名、OIDC 证书、Rekor 透明度日志条目 |
-| `checksums-{platform}.txt` | 单平台 SHA256 清单 |
-| `checksums-{platform}.txt.sigstore.json` | 单平台 Sigstore bundle |
-| `{artifact}.sha256` | 单个产物的 SHA256（仅含 hex hash，供 updater 自动校验） |
-| `CCX-Desktop-*-windows-*-setup.exe` | SignPath Authenticode 签名的 Windows GitHub 安装包 |
-| `CCX-Desktop-*-windows-*-store.msix` | Windows Store/MSIX 提交与验证包，公开安装优先使用 Microsoft Store |
+| 文件                                     | 内容                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| `checksums.txt`                          | 全平台所有产物的 SHA256 哈希列表（`sha256sum` 格式）              |
+| `checksums.txt.sigstore.json`            | Sigstore bundle：包含签名、OIDC 证书、Rekor 透明度日志条目        |
+| `checksums-{platform}.txt`               | 单平台 SHA256 清单                                                |
+| `checksums-{platform}.txt.sigstore.json` | 单平台 Sigstore bundle                                            |
+| `{artifact}.sha256`                      | 单个产物的 SHA256（仅含 hex hash，供 updater 自动校验）           |
+| `CCX-Desktop-*-windows-*-setup.exe`      | SignPath Authenticode 签名的 Windows GitHub 安装包                |
+| `CCX-Desktop-*-windows-*-store.msix`     | Windows Store/MSIX 提交与验证包，公开安装优先使用 Microsoft Store |
 
 ## 了解更多
 

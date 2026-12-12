@@ -3,6 +3,7 @@
 本文档说明 CCX 的本地开发方式、常用命令和验证流程。
 
 > 相关文档：
+>
 > - 架构设计：[architecture.md](architecture.md)
 > - 环境变量：[environment.md](environment.md)
 > - 发布流程：[release.md](release.md)
@@ -11,13 +12,13 @@
 
 ### 前置依赖
 
-| 工具 | 项目版本 | 安装方式 (macOS) | 安装方式 (Linux) | 说明 |
-| --- | --- | --- | --- | --- |
-| **Go** | 后端 1.25.11；Desktop 1.27.3 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | 版本分别由 `backend-go/go.mod` 与 `desktop/go.mod` 声明 |
-| **Node.js** | 24 | `brew install node@24` | [nodejs.org](https://nodejs.org/) | 前端 CI 使用的 Node 运行时 |
-| **Bun** | `.bun-version` | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 前端依赖管理与构建 |
-| **Git** | - | Xcode CLT 自带 | `apt install git` / `yum install git` | 版本管理 |
-| **Make** | - | Xcode CLT 自带 | 通常已预装 | 构建脚本 |
+| 工具        | 项目版本                     | 安装方式 (macOS)               | 安装方式 (Linux)                            | 说明                                                    |
+| ----------- | ---------------------------- | ------------------------------ | ------------------------------------------- | ------------------------------------------------------- |
+| **Go**      | 后端 1.25.11；Desktop 1.27.3 | `brew install go`              | [go.dev/dl](https://go.dev/dl/)             | 版本分别由 `backend-go/go.mod` 与 `desktop/go.mod` 声明 |
+| **Node.js** | 24                           | `brew install node@24`         | [nodejs.org](https://nodejs.org/)           | 前端 CI 使用的 Node 运行时                              |
+| **Bun**     | `.bun-version`               | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | 前端依赖管理与构建                                      |
+| **Git**     | -                            | Xcode CLT 自带                 | `apt install git` / `yum install git`       | 版本管理                                                |
+| **Make**    | -                            | Xcode CLT 自带                 | 通常已预装                                  | 构建脚本                                                |
 
 macOS 用户如果还没有 Xcode Command Line Tools，先执行：
 
@@ -43,12 +44,12 @@ make help      # 确认可用命令
 
 ## 推荐开发方式
 
-| 方式 | 适用场景 | 说明 |
-| --- | --- | --- |
-| 根目录 Make | 日常联调 | 同时启动前端开发服务器和后端热重载 |
-| backend-go Make | 后端专项开发 | 只运行 Go 后端命令 |
-| frontend Bun | 前端专项开发 | 只运行 Vue/Vite 前端命令 |
-| Docker | 接近生产环境验证 | 不适合作为主要热重载开发方式 |
+| 方式            | 适用场景         | 说明                               |
+| --------------- | ---------------- | ---------------------------------- |
+| 根目录 Make     | 日常联调         | 同时启动前端开发服务器和后端热重载 |
+| backend-go Make | 后端专项开发     | 只运行 Go 后端命令                 |
+| frontend Bun    | 前端专项开发     | 只运行 Vue/Vite 前端命令           |
+| Docker          | 接近生产环境验证 | 不适合作为主要热重载开发方式       |
 
 ## 方式一：根目录开发（推荐）
 
@@ -64,6 +65,7 @@ make clean
 ```
 
 说明：
+
 - `make dev`：启动前端开发服务器，并在 `backend-go/` 下以热重载模式运行 Go 后端
 - `make run`：构建前端并运行后端
 - `make build`：构建前端并编译 Go 后端
@@ -89,6 +91,7 @@ make deps
 ```
 
 说明：
+
 - `make dev`：使用 Air 热重载
 - `make run`：复制前端构建产物后直接运行
 - 后端 `build` 和 `build-local` 优先复制仓库根目录已有的 `frontend/dist`。该目录缺失时，要求已有可用的嵌入产物。后端 `make build` 的二进制位于仓库根目录的 `dist/`。
@@ -127,6 +130,7 @@ bun run dev
 ```
 
 推荐安装：
+
 - Go
 - Bun
 - Make

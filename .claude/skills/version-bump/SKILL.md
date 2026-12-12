@@ -97,15 +97,15 @@ echo "有效提交: ${TOTAL} 条, 已记录: ${RECORDED} 条"
 
 **按 type 分组规则：**
 
-| type | CHANGELOG 分类 |
-|------|---------------|
-| `feat` | 新增 |
-| `fix` | 修复 |
-| `perf` | 优化 |
-| `refactor` | 重构 |
-| `docs` | 文档 |
-| `chore`, `ci`, `build` | 其他 |
-| `revert` | 回滚 |
+| type                   | CHANGELOG 分类 |
+| ---------------------- | -------------- |
+| `feat`                 | 新增           |
+| `fix`                  | 修复           |
+| `perf`                 | 优化           |
+| `refactor`             | 重构           |
+| `docs`                 | 文档           |
+| `chore`, `ci`, `build` | 其他           |
+| `revert`               | 回滚           |
 
 **替换为新版本号：**
 
@@ -161,12 +161,14 @@ git commit -m "chore: bump version to v{新版本号}"
 **执行步骤：**
 
 1. **运行后端测试：**
+
    ```bash
    cd backend-go && make test
    ```
    - 测试失败 → ❌ 中止流程，提示用户修复测试后重试
 
 2. **执行完整构建（前端 + 后端）：**
+
    ```bash
    make build
    ```
@@ -182,6 +184,7 @@ git commit -m "chore: bump version to v{新版本号}"
 **中止时的处理：**
 
 如果编译验证失败：
+
 - 不创建 tag
 - 不推送
 - 已提交的 commit 保留在本地
@@ -301,12 +304,12 @@ git push origin v{新版本号}
 
 当推送 `v*` 格式的 tag 时，会自动触发 `release.yml` workflow（job 清单以该文件为准）：
 
-| Job | 产物 |
-| --- | --- |
-| `build-macos-backend` / `build-macos-desktop` / `notarize-macos-desktop` / `finalize-macos` | macOS CLI 与签名公证后的 DMG |
-| `build-windows` | Windows CLI、NSIS 安装包、Store MSIX |
-| `build-linux` / `build-linux-arm64-desktop` | Linux CLI 与 AppImage |
-| `finalize` | 收尾汇总 |
+| Job                                                                                         | 产物                                 |
+| ------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `build-macos-backend` / `build-macos-desktop` / `notarize-macos-desktop` / `finalize-macos` | macOS CLI 与签名公证后的 DMG         |
+| `build-windows`                                                                             | Windows CLI、NSIS 安装包、Store MSIX |
+| `build-linux` / `build-linux-arm64-desktop`                                                 | Linux CLI 与 AppImage                |
+| `finalize`                                                                                  | 收尾汇总                             |
 
 Docker 镜像由独立的 `docker-build.yml` 负责。
 

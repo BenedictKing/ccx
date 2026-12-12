@@ -11,38 +11,38 @@
 
 ### Option 1: Chat Endpoint (OpenAI Compatible)
 
-| Field | Value |
-|-------|-------|
-| Name | `MiniMax` |
-| Service Type | `openai` |
-| Base URL | `https://api.minimax.io/v1` |
-| API Keys | Your MiniMax API Key |
+| Field        | Value                       |
+| ------------ | --------------------------- |
+| Name         | `MiniMax`                   |
+| Service Type | `openai`                    |
+| Base URL     | `https://api.minimax.io/v1` |
+| API Keys     | Your MiniMax API Key        |
 
 ### Option 2: Messages Endpoint (Anthropic Compatible)
 
 For Claude Code CLI and other tools using Claude Messages protocol.
 
-| Field | Value |
-|-------|-------|
-| Name | `MiniMax Claude` |
-| Service Type | `claude` |
-| Base URL | `https://api.minimax.io/anthropic` |
-| API Keys | Your MiniMax API Key |
+| Field        | Value                              |
+| ------------ | ---------------------------------- |
+| Name         | `MiniMax Claude`                   |
+| Service Type | `claude`                           |
+| Base URL     | `https://api.minimax.io/anthropic` |
+| API Keys     | Your MiniMax API Key               |
 
 #### Model Mapping (Recommended for Messages)
 
-| Request Model | Redirects To |
-|---------------|--------------|
-| `opus` | `MiniMax-M2.7` |
-| `sonnet` | `MiniMax-M2.7` |
-| `haiku` | `MiniMax-M2.7-highspeed` |
+| Request Model | Redirects To             |
+| ------------- | ------------------------ |
+| `opus`        | `MiniMax-M2.7`           |
+| `sonnet`      | `MiniMax-M2.7`           |
+| `haiku`       | `MiniMax-M2.7-highspeed` |
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `MiniMax-M2.7` | Latest flagship, 230B MoE with self-evolution |
-| `MiniMax-M2.7-highspeed` | High-speed version |
+| Model                    | Description                                   |
+| ------------------------ | --------------------------------------------- |
+| `MiniMax-M2.7`           | Latest flagship, 230B MoE with self-evolution |
+| `MiniMax-M2.7-highspeed` | High-speed version                            |
 
 ## Notes
 

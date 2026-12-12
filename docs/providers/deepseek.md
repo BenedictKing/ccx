@@ -32,12 +32,12 @@ OpenAI 兼容工具       ──→  /v1/chat/completions  ──→  CCX  ─�
 2. 点击「添加渠道」，切换到详细配置模式
 3. 填写以下信息：
 
-| 字段 | 值 |
-|------|-----|
-| **服务类型** | `OpenAI Chat` |
-| **名称** | `DeepSeek Chat` |
-| **Base URL** | `https://api.deepseek.com` |
-| **API Keys** | 你的 DeepSeek API Key |
+| 字段           | 值                                     |
+| -------------- | -------------------------------------- |
+| **服务类型**   | `OpenAI Chat`                          |
+| **名称**       | `DeepSeek Chat`                        |
+| **Base URL**   | `https://api.deepseek.com`             |
+| **API Keys**   | 你的 DeepSeek API Key                  |
 | **模型白名单** | `deepseek-v4-pro`, `deepseek-v4-flash` |
 
 ![添加 DeepSeek 渠道](/images/guide/add-channel-deepseek.png)
@@ -66,12 +66,12 @@ Claude Code CLI 使用 Messages API。需要在 Messages 入口配置 Claude 服
 2. 点击「添加渠道」
 3. 填写以下信息：
 
-| 字段 | 值 |
-|------|-----|
-| **服务类型** | `Claude` |
-| **名称** | `DeepSeek Claude` |
-| **Base URL** | `https://api.deepseek.com/anthropic` |
-| **API Keys** | 你的 DeepSeek API Key |
+| 字段           | 值                                     |
+| -------------- | -------------------------------------- |
+| **服务类型**   | `Claude`                               |
+| **名称**       | `DeepSeek Claude`                      |
+| **Base URL**   | `https://api.deepseek.com/anthropic`   |
+| **API Keys**   | 你的 DeepSeek API Key                  |
 | **模型白名单** | `deepseek-v4-pro`, `deepseek-v4-flash` |
 
 4. 保存
@@ -80,11 +80,11 @@ Claude Code CLI 使用 Messages API。需要在 Messages 入口配置 Claude 服
 
 Claude Code CLI 默认使用 Claude 模型名（如 `claude-opus-4-7`）发起请求。配置模型映射让 CCX 自动重定向到 DeepSeek 模型：
 
-| 请求模型 | 重定向到 |
-|----------|----------|
-| `opus` | `deepseek-v4-pro` |
-| `sonnet` | `deepseek-v4-pro` |
-| `haiku` | `deepseek-v4-flash` |
+| 请求模型 | 重定向到            |
+| -------- | ------------------- |
+| `opus`   | `deepseek-v4-pro`   |
+| `sonnet` | `deepseek-v4-pro`   |
+| `haiku`  | `deepseek-v4-flash` |
 
 ![模型映射配置](/images/guide/model-mapping-deepseek.png)
 
@@ -120,12 +120,12 @@ Codex CLI 使用 OpenAI Responses API。需要在 Responses 入口配置 Chat �
 2. 点击「添加渠道」
 3. 填写以下信息：
 
-| 字段 | 值 |
-|------|-----|
-| **服务类型** | `OpenAI Chat` |
-| **名称** | `DeepSeek Chat` |
-| **Base URL** | `https://api.deepseek.com` |
-| **API Keys** | 你的 DeepSeek API Key |
+| 字段           | 值                                     |
+| -------------- | -------------------------------------- |
+| **服务类型**   | `OpenAI Chat`                          |
+| **名称**       | `DeepSeek Chat`                        |
+| **Base URL**   | `https://api.deepseek.com`             |
+| **API Keys**   | 你的 DeepSeek API Key                  |
 | **模型白名单** | `deepseek-v4-pro`, `deepseek-v4-flash` |
 
 4. 保存后，**编辑**该渠道，启用 **规范化非标准 Chat role** 开关
@@ -140,11 +140,11 @@ Codex 的 Responses 请求转换为 Chat Completions 后，可能包含 `develop
 
 Codex CLI/App 默认使用 GPT 模型名。配置映射让 CCX 自动重定向：
 
-| 请求模型 | 重定向到 |
-|----------|----------|
-| `astra` | `deepseek-v4-pro` |
-| `sol` | `deepseek-v4-flash` |
-| `luna` | `deepseek-v4-flash` |
+| 请求模型 | 重定向到            |
+| -------- | ------------------- |
+| `astra`  | `deepseek-v4-pro`   |
+| `sol`    | `deepseek-v4-flash` |
+| `luna`   | `deepseek-v4-flash` |
 
 ![Responses 渠道模型映射](/images/guide/model-mapping-deepseek.png)
 
@@ -164,22 +164,22 @@ codex "你好"
 
 **Codex App（VS Code / JetBrains）：**
 
-| 设置项 | 值 |
-|--------|-----|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | `gpt-5`（CCX 自动重定向到 `deepseek-v4-pro`） |
+| 设置项   | 值                                            |
+| -------- | --------------------------------------------- |
+| API Key  | `your-ccx-proxy-key`                          |
+| Base URL | `http://localhost:3000/v1`                    |
+| Model    | `gpt-5`（CCX 自动重定向到 `deepseek-v4-pro`） |
 
 ---
 
 ## 可用模型
 
-| 模型 | 说明 |
-|------|------|
-| `deepseek-v4-pro` | DeepSeek-V4 Pro 旗舰模型 |
-| `deepseek-v4-flash` | DeepSeek-V4 Flash 快速模型 |
-| `deepseek-chat` | DeepSeek-V3 通用对话模型（旧版） |
-| `deepseek-reasoner` | DeepSeek-R1 推理模型 |
+| 模型                | 说明                             |
+| ------------------- | -------------------------------- |
+| `deepseek-v4-pro`   | DeepSeek-V4 Pro 旗舰模型         |
+| `deepseek-v4-flash` | DeepSeek-V4 Flash 快速模型       |
+| `deepseek-chat`     | DeepSeek-V3 通用对话模型（旧版） |
+| `deepseek-reasoner` | DeepSeek-R1 推理模型             |
 
 ## 图片/视觉支持
 
@@ -190,6 +190,7 @@ DeepSeek 不支持图片输入。在 CCX 中配置 DeepSeek 渠道时，建议**
 <figcaption>编辑渠道界面 — 关闭视觉支持后，眼睛图标变为灰色，悬停提示「此渠道不支持图片输入」</figcaption>
 
 关闭后的行为：
+
 - 纯文本请求正常路由到 DeepSeek 渠道
 - 包含图片的请求会自动跳过该渠道，**failover 到调度队列中下一个支持视觉的渠道**
 - 无需手动干预，CCX 会自动完成路由切换
@@ -211,10 +212,10 @@ curl http://localhost:3000/v1/models \
 
 ## 故障排查
 
-| 问题 | 解决方案 |
-|------|----------|
-| `401 Unauthorized` | 确认工具中的 Key 与 CCX 的 `PROXY_ACCESS_KEY` 一致 |
-| `Model not found` | 确认渠道中的模型名称正确 |
-| `Connection refused` | 确认 CCX 正在运行，Base URL 指向正确地址 |
-| 渠道 unhealthy | 检查 DeepSeek API Key 是否正确，网络是否能访问 `api.deepseek.com` |
-| Claude Code 响应格式异常 | 确认 `ANTHROPIC_BASE_URL` 指向根地址，不含 `/v1` |
+| 问题                     | 解决方案                                                          |
+| ------------------------ | ----------------------------------------------------------------- |
+| `401 Unauthorized`       | 确认工具中的 Key 与 CCX 的 `PROXY_ACCESS_KEY` 一致                |
+| `Model not found`        | 确认渠道中的模型名称正确                                          |
+| `Connection refused`     | 确认 CCX 正在运行，Base URL 指向正确地址                          |
+| 渠道 unhealthy           | 检查 DeepSeek API Key 是否正确，网络是否能访问 `api.deepseek.com` |
+| Claude Code 响应格式异常 | 确认 `ANTHROPIC_BASE_URL` 指向根地址，不含 `/v1`                  |

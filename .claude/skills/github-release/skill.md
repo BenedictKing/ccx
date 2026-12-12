@@ -222,6 +222,7 @@ gh release view <tag> --json url,publishedAt,assets --jq '{url: .url, publishedA
 ```
 
 此操作会：
+
 1. 从刚发布的 Release 下载 Store MSIX 包（amd64/arm64）
 2. 校验 SHA256 完整性
 3. 从 Release body 生成 Store 更新说明预览

@@ -39,20 +39,21 @@ A channel represents a configured upstream API connection, including:
 
 ### Six Proxy Endpoints
 
-| Endpoint | Path | Description |
-|----------|------|-------------|
-| Claude Messages | `/v1/messages` | Claude native protocol |
-| OpenAI Chat | `/v1/chat/completions` | OpenAI Chat protocol |
-| Codex Responses | `/v1/responses` | OpenAI Responses protocol |
-| Gemini | `/v1beta/models/*` | Gemini native protocol |
-| Images | `/v1/images/*` | OpenAI Images protocol |
-| Vectors | `/v1/embeddings` | OpenAI Embeddings protocol |
+| Endpoint        | Path                   | Description                |
+| --------------- | ---------------------- | -------------------------- |
+| Claude Messages | `/v1/messages`         | Claude native protocol     |
+| OpenAI Chat     | `/v1/chat/completions` | OpenAI Chat protocol       |
+| Codex Responses | `/v1/responses`        | OpenAI Responses protocol  |
+| Gemini          | `/v1beta/models/*`     | Gemini native protocol     |
+| Images          | `/v1/images/*`         | OpenAI Images protocol     |
+| Vectors         | `/v1/embeddings`       | OpenAI Embeddings protocol |
 
 ## Admin Console
 
 Visit `http://localhost:3000` and log in with your `ADMIN_ACCESS_KEY`.
 
 From the admin console you can:
+
 - Add and manage channels
 - View request logs and traffic stats
 - Test channel connectivity

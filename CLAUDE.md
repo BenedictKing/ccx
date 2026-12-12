@@ -52,6 +52,7 @@ Client -> backend :3000 ->
 ```
 
 六类正式渠道：
+
 - `messages`
 - `chat`
 - `responses`
@@ -69,6 +70,7 @@ Client -> backend :3000 ->
 ## API 总览
 
 ### 代理入口
+
 - `POST /v1/messages`
 - `POST /v1/messages/count_tokens`
 - `POST /v1/chat/completions`
@@ -84,6 +86,7 @@ Client -> backend :3000 ->
 - `GET /health`
 
 ### 管理入口
+
 - `/api/messages/channels/*`
 - `/api/chat/channels/*`
 - `/api/responses/channels/*`
@@ -95,14 +98,14 @@ Client -> backend :3000 ->
 
 ## 关键配置
 
-| 环境变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `PORT` | 3000 | 服务器端口 |
-| `ENV` | production | 运行环境 |
-| `PROXY_ACCESS_KEY` | - | 代理访问密钥 |
-| `ADMIN_ACCESS_KEY` | - | 可选管理密钥 |
-| `QUIET_POLLING_LOGS` | true | 静默轮询日志 |
-| `MAX_REQUEST_BODY_SIZE_MB` | 50 | 请求体最大大小 |
+| 环境变量                   | 默认值     | 说明           |
+| -------------------------- | ---------- | -------------- |
+| `PORT`                     | 3000       | 服务器端口     |
+| `ENV`                      | production | 运行环境       |
+| `PROXY_ACCESS_KEY`         | -          | 代理访问密钥   |
+| `ADMIN_ACCESS_KEY`         | -          | 可选管理密钥   |
+| `QUIET_POLLING_LOGS`       | true       | 静默轮询日志   |
+| `MAX_REQUEST_BODY_SIZE_MB` | 50         | 请求体最大大小 |
 
 完整配置参考 `docs/guide/environment.md` 与 `backend-go/.env.example`。
 
@@ -123,12 +126,14 @@ Client -> backend :3000 ->
 ## 编码约定
 
 ### 命名规范
+
 - Go 文件名：`snake_case`
 - Go 函数：PascalCase 导出 / camelCase 私有
 - Vue 组件：PascalCase
 - TS 文件名：`kebab-case`
 
 ### 日志格式
+
 所有后端日志使用 `[Component-Action]` 标签格式，禁止 emoji：
 
 ```go
@@ -136,6 +141,7 @@ log.Printf("[Scheduler-Channel] 选择渠道: %s", channelName)
 ```
 
 ### 测试风格
+
 Go 测试优先使用表驱动测试 + `httptest`。
 
 ## 前端注意事项

@@ -18,13 +18,13 @@ OpenCode  ->  CCX /v1/chat/completions  ->  Chat channel  ->  upstream Chat-comp
 
 Common examples:
 
-| Upstream | Service type | Base URL example |
-|----------|--------------|------------------|
-| OpenAI | `OpenAI Chat` | `https://api.openai.com/v1` |
-| DeepSeek | `OpenAI Chat` | `https://api.deepseek.com` |
-| GLM | `OpenAI Chat` | `https://open.bigmodel.cn/api/paas/v4` |
-| MiniMax | `OpenAI Chat` | `https://api.minimax.io/v1` |
-| Kimi | `OpenAI Chat` | `https://api.moonshot.ai/v1` |
+| Upstream | Service type  | Base URL example                       |
+| -------- | ------------- | -------------------------------------- |
+| OpenAI   | `OpenAI Chat` | `https://api.openai.com/v1`            |
+| DeepSeek | `OpenAI Chat` | `https://api.deepseek.com`             |
+| GLM      | `OpenAI Chat` | `https://open.bigmodel.cn/api/paas/v4` |
+| MiniMax  | `OpenAI Chat` | `https://api.minimax.io/v1`            |
+| Kimi     | `OpenAI Chat` | `https://api.moonshot.ai/v1`           |
 
 ::: tip
 Model names, vision support, and special options differ by upstream. Finish the matching [provider setup guide](/en/providers/) first, then configure OpenCode.
@@ -53,11 +53,11 @@ Agent Config also offers direct providers, but only for currently supported Open
 
 In OpenCode, choose an OpenAI-compatible / custom provider and fill in:
 
-| Setting | Value |
-|---------|-------|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | requested model name, for example `gpt-5` or `deepseek-v4-pro` |
+| Setting  | Value                                                          |
+| -------- | -------------------------------------------------------------- |
+| API Key  | `your-ccx-proxy-key`                                           |
+| Base URL | `http://localhost:3000/v1`                                     |
+| Model    | requested model name, for example `gpt-5` or `deepseek-v4-pro` |
 
 If your OpenCode version uses a config file, the core values are still the same:
 
@@ -77,12 +77,12 @@ If OpenCode sends OpenAI-style model names but the upstream uses provider-specif
 
 Example:
 
-| Request model match | Example upstream model |
-|---------------------|------------------------|
-| `astra` | upstream flagship model |
-| `sol` | upstream primary model |
-| `luna` | upstream lightweight model |
-| `deepseek` | DeepSeek model |
+| Request model match | Example upstream model     |
+| ------------------- | -------------------------- |
+| `astra`             | upstream flagship model    |
+| `sol`               | upstream primary model     |
+| `luna`              | upstream lightweight model |
+| `deepseek`          | DeepSeek model             |
 
 If you prefer OpenCode to request upstream model names directly, skip mapping and enter the actual model name in OpenCode.
 

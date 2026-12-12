@@ -104,15 +104,15 @@ echo "有效提交: ${TOTAL} 条, 已记录: ${RECORDED} 条"
 
 **按 type 分组规则：**
 
-| type | CHANGELOG 分类 |
-|------|---------------|
-| `feat` | 新增 |
-| `fix` | 修复 |
-| `perf` | 优化 |
-| `refactor` | 重构 |
-| `docs` | 文档 |
-| `chore`, `ci`, `build` | 其他 |
-| `revert` | 回滚 |
+| type                   | CHANGELOG 分类 |
+| ---------------------- | -------------- |
+| `feat`                 | 新增           |
+| `fix`                  | 修复           |
+| `perf`                 | 优化           |
+| `refactor`             | 重构           |
+| `docs`                 | 文档           |
+| `chore`, `ci`, `build` | 其他           |
+| `revert`               | 回滚           |
 
 **替换为新版本号：**
 
@@ -168,12 +168,14 @@ git commit -m "chore: bump version to v{新版本号}"
 **执行步骤：**
 
 1. **运行后端测试：**
+
    ```bash
    cd backend-go && make test
    ```
    - 测试失败 → ❌ 中止流程，提示用户修复测试后重试
 
 2. **执行完整构建（前端 + 后端）：**
+
    ```bash
    make build
    ```
@@ -189,6 +191,7 @@ git commit -m "chore: bump version to v{新版本号}"
 **中止时的处理：**
 
 如果编译验证失败：
+
 - 不创建 tag
 - 不推送
 - 已提交的 commit 保留在本地
@@ -312,13 +315,13 @@ git push origin v{新版本号}
 
 当推送 `v*` 格式的 tag 时，会自动触发 `release.yml` workflow，在三平台并行编译：
 
-| Job               | Runner              | 产物                                                      |
-| ----------------- | ------------------- | --------------------------------------------------------- |
-| `build-macos`     | macos-latest        | `ccx-darwin-arm64`, `ccx-darwin-amd64`, DMG 安装包        |
-| `build-windows`   | windows-latest      | `ccx-windows-amd64.exe`, `ccx-windows-arm64.exe`, NSIS 安装包 |
-| `build-linux`     | ubuntu-latest       | `ccx-linux-amd64`, `ccx-linux-arm64`, AppImage            |
-| `build-linux-arm64-desktop` | ubuntu-24.04-arm | `CCX-Desktop-linux-arm64.AppImage`              |
-| `docker-build`    | ubuntu-latest       | Docker 镜像 (阿里云容器镜像服务, linux/amd64 + linux/arm64) |
+| Job                         | Runner           | 产物                                                          |
+| --------------------------- | ---------------- | ------------------------------------------------------------- |
+| `build-macos`               | macos-latest     | `ccx-darwin-arm64`, `ccx-darwin-amd64`, DMG 安装包            |
+| `build-windows`             | windows-latest   | `ccx-windows-amd64.exe`, `ccx-windows-arm64.exe`, NSIS 安装包 |
+| `build-linux`               | ubuntu-latest    | `ccx-linux-amd64`, `ccx-linux-arm64`, AppImage                |
+| `build-linux-arm64-desktop` | ubuntu-24.04-arm | `CCX-Desktop-linux-arm64.AppImage`                            |
+| `docker-build`              | ubuntu-latest    | Docker 镜像 (阿里云容器镜像服务, linux/amd64 + linux/arm64)   |
 
 ### Concurrency 配置
 

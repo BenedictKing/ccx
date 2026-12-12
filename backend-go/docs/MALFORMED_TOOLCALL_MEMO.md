@@ -10,6 +10,7 @@
 ### 表现形式
 
 1. **参数拼接**：两个工具的 JSON 参数被拼接成无效格式
+
    ```json
    {"command": "git diff --stat", "description": "..."}{"command": "git diff xxx", "description": "..."}
    ```
@@ -33,6 +34,7 @@ Tool Call: Bash({"command": "git diff --stat", "description": "获取变更统�
 在 SSE 流传输过程中实时检测并修复畸形数据。
 
 **实现内容**：
+
 - `toolCallFixer` 结构体跟踪状态
 - `findJSONObjectBoundary()` 使用状态机检测 JSON 边界
 - `inferToolName()` 根据参数推断工具名称
@@ -40,6 +42,7 @@ Tool Call: Bash({"command": "git diff --stat", "description": "获取变更统�
 - `cleanupOnStop()` 清理内存
 
 **放弃原因**：
+
 - 逻辑复杂，经过多轮 Codex Review 仍有边缘问题
 - 合成 block 的 index 可能与后续上游 index 冲突
 - 需要处理重复 `content_block_stop` 事件
@@ -50,10 +53,12 @@ Tool Call: Bash({"command": "git diff --stat", "description": "获取变更统�
 在流式响应完全结束后，检测并修复拼接的 tool_call。
 
 **优势**：
+
 - 逻辑简单：只在流结束时处理一次
 - 无状态冲突：不需要实时跟踪 block index
 
 **未实现原因**：
+
 - 问题发生频率较低
 - 等待上游修复
 
@@ -61,18 +66,18 @@ Tool Call: Bash({"command": "git diff --stat", "description": "获取变更统�
 
 如果将来需要实现修复，可根据参数 key 组合推断工具类型：
 
-| 参数组合 | 工具名称 |
-|---------|---------|
-| `file_path` + `content` | Write |
-| `file_path` + `old_string` + `new_string` | Edit |
-| `file_path` (仅) | Read |
-| `command` | Bash |
-| `pattern` + `output_mode`/`glob`/`type` | Grep |
-| `pattern` (仅) | Glob |
-| `url` | WebFetch |
-| `query` | WebSearch |
-| `todos` | TodoWrite |
-| `prompt` + `subagent_type` | Task |
+| 参数组合                                  | 工具名称  |
+| ----------------------------------------- | --------- |
+| `file_path` + `content`                   | Write     |
+| `file_path` + `old_string` + `new_string` | Edit      |
+| `file_path` (仅)                          | Read      |
+| `command`                                 | Bash      |
+| `pattern` + `output_mode`/`glob`/`type`   | Grep      |
+| `pattern` (仅)                            | Glob      |
+| `url`                                     | WebFetch  |
+| `query`                                   | WebSearch |
+| `todos`                                   | TodoWrite |
+| `prompt` + `subagent_type`                | Task      |
 
 ## 相关文件
 

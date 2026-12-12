@@ -11,12 +11,12 @@
 
 ### Gemini Endpoint (Native Protocol)
 
-| Field | Value |
-|-------|-------|
-| Name | `Gemini` |
-| Service Type | `gemini` |
-| Base URL | `https://generativelanguage.googleapis.com` |
-| API Keys | Your Google AI API Key |
+| Field        | Value                                       |
+| ------------ | ------------------------------------------- |
+| Name         | `Gemini`                                    |
+| Service Type | `gemini`                                    |
+| Base URL     | `https://generativelanguage.googleapis.com` |
+| API Keys     | Your Google AI API Key                      |
 
 ### Steps
 
@@ -31,21 +31,21 @@
 
 Gemini can also be accessed via OpenAI-compatible interface:
 
-| Field | Value |
-|-------|-------|
-| Name | `Gemini (OpenAI)` |
-| Service Type | `openai` |
-| Base URL | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| API Keys | Your Google AI API Key |
+| Field        | Value                                                     |
+| ------------ | --------------------------------------------------------- |
+| Name         | `Gemini (OpenAI)`                                         |
+| Service Type | `openai`                                                  |
+| Base URL     | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| API Keys     | Your Google AI API Key                                    |
 
 ## Available Models
 
-| Model | Description |
-|-------|-------------|
-| `gemini-2.5-pro` | Latest flagship with thinking |
-| `gemini-2.5-flash` | Fast version with thinking |
-| `gemini-2.0-flash` | High-speed multimodal |
-| `gemini-1.5-pro` | Ultra-long context (2M tokens) |
+| Model              | Description                    |
+| ------------------ | ------------------------------ |
+| `gemini-2.5-pro`   | Latest flagship with thinking  |
+| `gemini-2.5-flash` | Fast version with thinking     |
+| `gemini-2.0-flash` | High-speed multimodal          |
+| `gemini-1.5-pro`   | Ultra-long context (2M tokens) |
 
 ## Advanced Configuration
 

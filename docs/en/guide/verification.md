@@ -48,11 +48,11 @@ Download from [GitHub Releases](https://github.com/BenedictKing/ccx/releases):
 
 For single-platform verification, use `checksums-{platform}.txt` and `checksums-{platform}.txt.sigstore.json`:
 
-| Platform | Manifest | Signature Bundle |
-|----------|----------|-----------------|
-| macOS | `checksums-macos.txt` | `checksums-macos.txt.sigstore.json` |
-| Windows | `checksums-windows.txt` | `checksums-windows.txt.sigstore.json` |
-| Linux | `checksums-linux.txt` | `checksums-linux.txt.sigstore.json` |
+| Platform | Manifest                | Signature Bundle                      |
+| -------- | ----------------------- | ------------------------------------- |
+| macOS    | `checksums-macos.txt`   | `checksums-macos.txt.sigstore.json`   |
+| Windows  | `checksums-windows.txt` | `checksums-windows.txt.sigstore.json` |
+| Linux    | `checksums-linux.txt`   | `checksums-linux.txt.sigstore.json`   |
 
 ### 2. Verify the checksums manifest signature
 
@@ -110,25 +110,25 @@ $signature.SignerCertificate.Subject
 
 ## Common Verification Failures
 
-| Symptom | Cause |
-|---------|-------|
-| `error: verifying bundle: mismatched identities` | Signature was not produced by this project's CI, or wrong version specified |
-| `error: matching certificate identity failed` | `--certificate-identity` doesn't match the actual signing identity; check the version number |
-| `error: tlog entry is not trusted` | Rekor transparency log verification failed; the bundle file may be corrupted |
-| `error: no matching signatures` | `checksums.txt` content differs from when it was signed; file may have been corrupted during download |
-| Signature passes but SHA256 mismatch | The downloaded binary itself is corrupted; re-download and try again |
+| Symptom                                          | Cause                                                                                                 |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `error: verifying bundle: mismatched identities` | Signature was not produced by this project's CI, or wrong version specified                           |
+| `error: matching certificate identity failed`    | `--certificate-identity` doesn't match the actual signing identity; check the version number          |
+| `error: tlog entry is not trusted`               | Rekor transparency log verification failed; the bundle file may be corrupted                          |
+| `error: no matching signatures`                  | `checksums.txt` content differs from when it was signed; file may have been corrupted during download |
+| Signature passes but SHA256 mismatch             | The downloaded binary itself is corrupted; re-download and try again                                  |
 
 ## Artifact Descriptions
 
-| File | Contents |
-|------|----------|
-| `checksums.txt` | SHA256 hashes for all cross-platform artifacts (`sha256sum` format) |
-| `checksums.txt.sigstore.json` | Sigstore bundle: signature, OIDC certificate, Rekor transparency log entry |
-| `checksums-{platform}.txt` | Single-platform SHA256 manifest |
-| `checksums-{platform}.txt.sigstore.json` | Single-platform Sigstore bundle |
-| `{artifact}.sha256` | Individual artifact SHA256 (hex hash only, used by updater for automated verification) |
-| `CCX-Desktop-*-windows-*-setup.exe` | SignPath Authenticode-signed Windows GitHub installer |
-| `CCX-Desktop-*-windows-*-store.msix` | Windows Store/MSIX submission and validation package; public installs should prefer Microsoft Store |
+| File                                     | Contents                                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `checksums.txt`                          | SHA256 hashes for all cross-platform artifacts (`sha256sum` format)                                 |
+| `checksums.txt.sigstore.json`            | Sigstore bundle: signature, OIDC certificate, Rekor transparency log entry                          |
+| `checksums-{platform}.txt`               | Single-platform SHA256 manifest                                                                     |
+| `checksums-{platform}.txt.sigstore.json` | Single-platform Sigstore bundle                                                                     |
+| `{artifact}.sha256`                      | Individual artifact SHA256 (hex hash only, used by updater for automated verification)              |
+| `CCX-Desktop-*-windows-*-setup.exe`      | SignPath Authenticode-signed Windows GitHub installer                                               |
+| `CCX-Desktop-*-windows-*-store.msix`     | Windows Store/MSIX submission and validation package; public installs should prefer Microsoft Store |
 
 ## Learn More
 

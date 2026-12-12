@@ -28,17 +28,17 @@
 
 以下事实已在本轮代码核对；表内路径均相对仓库根目录。
 
-| 现状 | 实现入口 | 改造重点 |
-|---|---|---|
-| 子代理模型位于渠道编辑 | `frontend/src/components/EditChannelModal.vue`、`frontend/src/composables/useEditChannelModal.ts` | 移出单渠道表单，新增独立策略组件 |
-| 模型覆盖为渠道字段 `SubagentModel` | `backend-go/internal/config/config.go`、`config_utils.go` | 改为协议级统一默认模型，保留旧读取兼容 |
-| 候选过滤按角色解析模型，但共用 `Status` / `Priority` | `backend-go/internal/scheduler/select.go` | 独立参与集合、顺序和有效模型，覆盖亲和恢复与兜底分支 |
-| 四文本入口及 Responses WS 已提取代理上下文 | `backend-go/internal/utils/headers.go`、`internal/handlers/{messages,responses,chat,gemini}/` | 将识别置信度纳入路由判定，覆盖单渠道分支 |
-| 原模型候选链会与子代理模型覆盖交互 | `backend-go/internal/handlers/common/multi_channel_failover.go`、`retry_budget.go`、`upstream_failover.go` | 统一有效模型，防止后续重试改回主代理模型 |
-| 已存在稳定渠道身份 `ChannelUID` | `backend-go/internal/config/channel_uid.go` | 策略引用 UID，不能持久引用数组 index |
-| Web 渠道页直接展示普通编排组件 | `frontend/src/views/ChannelsView.vue`、`components/ChannelOrchestration.vue` | tab 放在视图层，普通编排保持现有职责 |
-| 两端均有驾驶舱与 override 调用 | Web `ConversationsView.vue`、`ConversationDashboard.vue`；Desktop `components/console/ConversationDashboard.vue`、`composables/useConversations.ts` | 替代流程验收后移除人工调度入口 |
-| 日志已有角色、置信度及实际发送模型 | `internal/handlers/common/routing_observation.go`、两端 `ChannelLogsDialog.vue` | 补充策略来源与跳过原因，复用现有日志 |
+| 现状                                                 | 实现入口                                                                                                                                            | 改造重点                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| 子代理模型位于渠道编辑                               | `frontend/src/components/EditChannelModal.vue`、`frontend/src/composables/useEditChannelModal.ts`                                                   | 移出单渠道表单，新增独立策略组件                     |
+| 模型覆盖为渠道字段 `SubagentModel`                   | `backend-go/internal/config/config.go`、`config_utils.go`                                                                                           | 改为协议级统一默认模型，保留旧读取兼容               |
+| 候选过滤按角色解析模型，但共用 `Status` / `Priority` | `backend-go/internal/scheduler/select.go`                                                                                                           | 独立参与集合、顺序和有效模型，覆盖亲和恢复与兜底分支 |
+| 四文本入口及 Responses WS 已提取代理上下文           | `backend-go/internal/utils/headers.go`、`internal/handlers/{messages,responses,chat,gemini}/`                                                       | 将识别置信度纳入路由判定，覆盖单渠道分支             |
+| 原模型候选链会与子代理模型覆盖交互                   | `backend-go/internal/handlers/common/multi_channel_failover.go`、`retry_budget.go`、`upstream_failover.go`                                          | 统一有效模型，防止后续重试改回主代理模型             |
+| 已存在稳定渠道身份 `ChannelUID`                      | `backend-go/internal/config/channel_uid.go`                                                                                                         | 策略引用 UID，不能持久引用数组 index                 |
+| Web 渠道页直接展示普通编排组件                       | `frontend/src/views/ChannelsView.vue`、`components/ChannelOrchestration.vue`                                                                        | tab 放在视图层，普通编排保持现有职责                 |
+| 两端均有驾驶舱与 override 调用                       | Web `ConversationsView.vue`、`ConversationDashboard.vue`；Desktop `components/console/ConversationDashboard.vue`、`composables/useConversations.ts` | 替代流程验收后移除人工调度入口                       |
+| 日志已有角色、置信度及实际发送模型                   | `internal/handlers/common/routing_observation.go`、两端 `ChannelLogsDialog.vue`                                                                     | 补充策略来源与跳过原因，复用现有日志                 |
 
 特别注意：Responses 已有 `preferredTraceChannel` 和按主/子角色保存的成功渠道。不能删除 conversation tracker，也不能把普通渠道重排误当作子代理渠道变更。
 
@@ -50,11 +50,11 @@
 
 子代理 tab 的内容：
 
-| 区域 | 控件与行为 |
-|---|---|
-| 顶部 | 默认模型 combobox；第一项「保持原请求模型」，提供已有模型大类及手动输入具体模型名 |
-| 渠道行 | 拖动手柄、顺序、名称、子代理参与开关、映射后模型预览、可用状态 |
-| 页尾 | 「保存」「取消」；保存期间禁用重复提交，成功后展示服务端返回的真实配置 |
+| 区域   | 控件与行为                                                                        |
+| ------ | --------------------------------------------------------------------------------- |
+| 顶部   | 默认模型 combobox；第一项「保持原请求模型」，提供已有模型大类及手动输入具体模型名 |
+| 渠道行 | 拖动手柄、顺序、名称、子代理参与开关、映射后模型预览、可用状态                    |
+| 页尾   | 「保存」「取消」；保存期间禁用重复提交，成功后展示服务端返回的真实配置            |
 
 操作流程：
 
@@ -104,10 +104,10 @@
 
 管理接口：
 
-| 方法与路径 | 用途 |
-|---|---|
+| 方法与路径                                  | 用途                                                  |
+| ------------------------------------------- | ----------------------------------------------------- |
 | `GET /api/{type}/channels/subagent-routing` | 返回持久策略、兼容状态、脱敏的有效渠道视图及 revision |
-| `PUT /api/{type}/channels/subagent-routing` | 原子保存默认模型和完整序列，携带 GET 返回的 revision |
+| `PUT /api/{type}/channels/subagent-routing` | 原子保存默认模型和完整序列，携带 GET 返回的 revision  |
 
 接口仅接受四类文本协议，沿用管理鉴权。静态路由应在 `/:id` 路由前注册；两端 API 客户端同步类型。
 
@@ -156,12 +156,12 @@
 
 新版本读取旧配置时不自动启用独立策略，保证升级本身不改变已有流量。首次进入子代理 tab 时生成转换草稿：
 
-| 旧配置 | 转换草稿 |
-|---|---|
-| 全部渠道未设置子代理模型 | 默认「保持原请求模型」；顺序和参与状态按旧配置初始化 |
-| 所有非空子代理模型一致，其他渠道为空 | 建议统一值，同时说明原空值渠道将改用统一模型；保存前仅预览 |
-| 存在不同子代理模型 | 显示旧渠道与模型列表，要求明确选择统一模型，不按多数值自动覆盖 |
-| 已有手动 override | 展示该协议存在旧人工排序，保存新策略后停用旧 override，不转换成全局默认顺序 |
+| 旧配置                               | 转换草稿                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| 全部渠道未设置子代理模型             | 默认「保持原请求模型」；顺序和参与状态按旧配置初始化                        |
+| 所有非空子代理模型一致，其他渠道为空 | 建议统一值，同时说明原空值渠道将改用统一模型；保存前仅预览                  |
+| 存在不同子代理模型                   | 显示旧渠道与模型列表，要求明确选择统一模型，不按多数值自动覆盖              |
+| 已有手动 override                    | 展示该协议存在旧人工排序，保存新策略后停用旧 override，不转换成全局默认顺序 |
 
 只有明确保存才激活新策略。初始化时 `status=disabled` 的渠道参与关闭，其他渠道保留位置；共享暂停仍显示不可用。取消或保存失败均继续旧行为。
 
@@ -185,14 +185,14 @@
 
 依赖顺序：P0 → P1 → P2；P3/P4 可在 P1 接口稳定后分别开发，必须在 P2 完成后联调；P5 依赖 P2/P3/P4 全部验收。
 
-| 阶段 | 工作 | 完成条件 |
-|---|---|---|
-| P0 环境与基线 | 检查 worktree、父分支漂移、两端依赖/锁文件、本地配置及端口；确认旧行为和测试基线 | 环境可构建，既有缺陷与本次改动分开记录 |
-| P1 配置与 API | 定义协议策略、UID 校验、原子保存、revision、兼容状态与两端类型 | 保存/热重载/并发/导入恢复测试通过 |
-| P2 请求执行 | 统一角色与模型解析，独立候选顺序，覆盖 HTTP/WS、单渠道、fallback、亲和与续聊 | 上游实际收到预期模型，主代理与候选集合隔离 |
-| P3 Web | 独立 tab、草稿保存、模型预览、开关排序、旧配置转换；移出编辑框模型项 | 真实页面完成从配置到发送模型的闭环 |
-| P4 Desktop | 对应独立 tab、API 客户端和模型读取；处理旧 tab 与驾驶舱入口 | Desktop 使用同一后端策略并完成闭环 |
-| P5 收敛与交付 | 按迁移状态下线驾驶舱人工调度，补日志与文档，执行集成矩阵 | 用户无需逐会话调度；未转换配置和回退路径可用 |
+| 阶段          | 工作                                                                             | 完成条件                                     |
+| ------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
+| P0 环境与基线 | 检查 worktree、父分支漂移、两端依赖/锁文件、本地配置及端口；确认旧行为和测试基线 | 环境可构建，既有缺陷与本次改动分开记录       |
+| P1 配置与 API | 定义协议策略、UID 校验、原子保存、revision、兼容状态与两端类型                   | 保存/热重载/并发/导入恢复测试通过            |
+| P2 请求执行   | 统一角色与模型解析，独立候选顺序，覆盖 HTTP/WS、单渠道、fallback、亲和与续聊     | 上游实际收到预期模型，主代理与候选集合隔离   |
+| P3 Web        | 独立 tab、草稿保存、模型预览、开关排序、旧配置转换；移出编辑框模型项             | 真实页面完成从配置到发送模型的闭环           |
+| P4 Desktop    | 对应独立 tab、API 客户端和模型读取；处理旧 tab 与驾驶舱入口                      | Desktop 使用同一后端策略并完成闭环           |
+| P5 收敛与交付 | 按迁移状态下线驾驶舱人工调度，补日志与文档，执行集成矩阵                         | 用户无需逐会话调度；未转换配置和回退路径可用 |
 
 P0 的前端 worktree 检查应在开发前完成：
 
@@ -249,15 +249,15 @@ desktop/frontend：bun run type-check；bun run test；bun run build（以当时
 
 ## 9. 风险与回退
 
-| 风险 | 处理 |
-|---|---|
-| 启发式误判把主代理降级 | 新策略只接受精确角色；日志保留识别置信度 |
-| 低阶模型不支持工具、图片或所需上下文 | 复用实际模型能力和请求硬约束；无候选时明确失败 |
-| 普通排序、促销、override 或重试越过独立策略 | 集中解析有效策略，在所有调度分支复用同一候选集合 |
-| 普通渠道重排后策略指向错误渠道 | 引用 UID，管理保存校验 revision，禁止持久引用 index |
-| 加密历史跨模型/上游失效 | 保留成功来源与兼容模型，覆盖实际 HTTP/WS 续轮，不改写密文 |
-| 两端保存或旧客户端覆盖策略 | 同步类型、原子保存、冲突反馈；已迁移字段拒绝旧写入 |
-| 提前移除驾驶舱使旧配置无入口 | P5 在两端替代流程通过后执行，按协议迁移状态收敛 |
+| 风险                                        | 处理                                                      |
+| ------------------------------------------- | --------------------------------------------------------- |
+| 启发式误判把主代理降级                      | 新策略只接受精确角色；日志保留识别置信度                  |
+| 低阶模型不支持工具、图片或所需上下文        | 复用实际模型能力和请求硬约束；无候选时明确失败            |
+| 普通排序、促销、override 或重试越过独立策略 | 集中解析有效策略，在所有调度分支复用同一候选集合          |
+| 普通渠道重排后策略指向错误渠道              | 引用 UID，管理保存校验 revision，禁止持久引用 index       |
+| 加密历史跨模型/上游失效                     | 保留成功来源与兼容模型，覆盖实际 HTTP/WS 续轮，不改写密文 |
+| 两端保存或旧客户端覆盖策略                  | 同步类型、原子保存、冲突反馈；已迁移字段拒绝旧写入        |
+| 提前移除驾驶舱使旧配置无入口                | P5 在两端替代流程通过后执行，按协议迁移状态收敛           |
 
 回退方案：保存前使用现有配置备份机制；需要撤销独立策略时，通过备份恢复该协议策略及旧渠道/override 状态，并验证旧调度恢复。不能只降级程序而保留新策略，旧版本会忽略字段并可能重新使用强模型。
 

@@ -16,13 +16,13 @@ OpenCode  ->  CCX /v1/chat/completions  ->  Chat 渠道  ->  上游 Chat 兼容�
 
 常见配置：
 
-| 上游 | 服务类型 | Base URL 示例 |
-|------|----------|---------------|
-| OpenAI | `OpenAI Chat` | `https://api.openai.com/v1` |
-| DeepSeek | `OpenAI Chat` | `https://api.deepseek.com` |
-| GLM | `OpenAI Chat` | `https://open.bigmodel.cn/api/paas/v4` |
-| MiniMax | `OpenAI Chat` | `https://api.minimax.io/v1` |
-| Kimi | `OpenAI Chat` | `https://api.moonshot.ai/v1` |
+| 上游     | 服务类型      | Base URL 示例                          |
+| -------- | ------------- | -------------------------------------- |
+| OpenAI   | `OpenAI Chat` | `https://api.openai.com/v1`            |
+| DeepSeek | `OpenAI Chat` | `https://api.deepseek.com`             |
+| GLM      | `OpenAI Chat` | `https://open.bigmodel.cn/api/paas/v4` |
+| MiniMax  | `OpenAI Chat` | `https://api.minimax.io/v1`            |
+| Kimi     | `OpenAI Chat` | `https://api.moonshot.ai/v1`           |
 
 ::: tip
 不同上游的模型名、视觉能力和特殊开关不同。先完成对应[提供商配置教程](/providers/)后，再配置 OpenCode。
@@ -51,11 +51,11 @@ Agent Config 也提供直连选项，但只列出当前适合 OpenCode OpenAI Ch
 
 在 OpenCode 中选择 OpenAI 兼容 / 自定义 Provider，并填写：
 
-| 设置项 | 值 |
-|--------|----|
-| API Key | `your-ccx-proxy-key` |
-| Base URL | `http://localhost:3000/v1` |
-| Model | 客户端请求模型名，例如 `gpt-5`、`deepseek-v4-pro` |
+| 设置项   | 值                                                |
+| -------- | ------------------------------------------------- |
+| API Key  | `your-ccx-proxy-key`                              |
+| Base URL | `http://localhost:3000/v1`                        |
+| Model    | 客户端请求模型名，例如 `gpt-5`、`deepseek-v4-pro` |
 
 如果你的 OpenCode 版本使用配置文件，核心仍是同一组值：
 
@@ -76,11 +76,11 @@ OpenCode 的配置界面和字段名可能随版本变化。只要选择的是 O
 示例：
 
 | 请求模型匹配 | 映射到上游模型示例 |
-|--------------|--------------------|
-| `astra` | 上游旗舰模型 |
-| `sol` | 上游主力模型 |
-| `luna` | 上游轻量模型 |
-| `deepseek` | DeepSeek 模型 |
+| ------------ | ------------------ |
+| `astra`      | 上游旗舰模型       |
+| `sol`        | 上游主力模型       |
+| `luna`       | 上游轻量模型       |
+| `deepseek`   | DeepSeek 模型      |
 
 如果你希望 OpenCode 直接请求上游模型名，也可以不配置映射，直接在 OpenCode 中填写渠道支持的模型名。
 

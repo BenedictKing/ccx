@@ -47,17 +47,18 @@ cat .agents/skills/upstream-check/scripts/upstream-state.json
 4. 输出最终判断：`真实协议变更` 或 `误报（仅 bug 修复/体验改进）`
 
 **判断标准**：
+
 - ✅ **真实变更**：影响 CCX 代理层协议转换、请求构造、响应解析的变更
 - ❌ **误报**：仅影响 Claude Code/Codex 客户端内部行为，不影响 API 协议的变更
 
 ### 4. 升级建议逻辑
 
-| 条件 | 输出 |
-|------|------|
-| `up_to_date: true` 且 `protocol_changes: false` | "✅ 已是最新版本，无需关注。" |
-| `up_to_date: true` 且 `protocol_changes: true` | "✅ 版本已是最新。以下版本发布说明涉及协议/工具/用法变更，值得阅读了解：[关键字列表]" |
-| `up_to_date: false` 且 `protocol_changes: false` | "⬆️ 有新版本 [remote_version] 可用（本地: [local_version]）。非紧急，可在方便时升级。" |
-| `up_to_date: false` 且 `protocol_changes: true` | "⬆️ 有新版本 [remote_version] 可用（本地: [local_version]），涉及协议/工具/用法变更：[关键字列表]。**建议关注并评估对 ccx 的影响。**" |
+| 条件                                             | 输出                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `up_to_date: true` 且 `protocol_changes: false`  | "✅ 已是最新版本，无需关注。"                                                                                                         |
+| `up_to_date: true` 且 `protocol_changes: true`   | "✅ 版本已是最新。以下版本发布说明涉及协议/工具/用法变更，值得阅读了解：[关键字列表]"                                                 |
+| `up_to_date: false` 且 `protocol_changes: false` | "⬆️ 有新版本 [remote_version] 可用（本地: [local_version]）。非紧急，可在方便时升级。"                                                |
+| `up_to_date: false` 且 `protocol_changes: true`  | "⬆️ 有新版本 [remote_version] 可用（本地: [local_version]），涉及协议/工具/用法变更：[关键字列表]。**建议关注并评估对 ccx 的影响。**" |
 
 ### 5. 更新 TODO.md
 
@@ -77,6 +78,7 @@ cat .agents/skills/upstream-check/scripts/upstream-state.json
 - 分组标识使用分隔线 + 引用块，不使用 `##` 标题，避免与待办项层级冲突
 - 推荐追加格式：
 
+<!-- prettier-ignore -->
 ```markdown
 ---
 
@@ -132,6 +134,7 @@ cat .agents/skills/upstream-check/scripts/upstream-state.json
 ```
 
 **重要**：协议/工具变更字段的逻辑：
+
 - **仅当 `up_to_date: false` 且 AI 判断为"真实协议变更"时**，显示"发现变更 - [变更要点简述]"
 - **其他情况（版本一致、无关键词匹配或 AI 判断为误报）**，显示"无"
 

@@ -3,6 +3,7 @@
 This document explains how to set up CCX for local development, common commands, and the verification workflow.
 
 > Related docs:
+>
 > - Architecture: [architecture.md](architecture.md)
 > - Environment variables: [environment.md](environment.md)
 > - Release process: [release.md](release.md)
@@ -11,13 +12,13 @@ This document explains how to set up CCX for local development, common commands,
 
 ### Prerequisites
 
-| Tool | Project Version | Install (macOS) | Install (Linux) | Notes |
-| --- | --- | --- | --- | --- |
-| **Go** | Backend 1.25.11, Desktop 1.27.3 | `brew install go` | [go.dev/dl](https://go.dev/dl/) | Backend compilation and runtime |
-| **Node.js** | 24 | `brew install node@24` | [nodejs.org](https://nodejs.org/) | Node runtime used in frontend CI |
-| **Bun** | `.bun-version` | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | Frontend dependency management and build |
-| **Git** | - | Comes with Xcode CLT | `apt install git` / `yum install git` | Version control |
-| **Make** | - | Comes with Xcode CLT | Usually pre-installed | Build scripts |
+| Tool        | Project Version                 | Install (macOS)                | Install (Linux)                             | Notes                                    |
+| ----------- | ------------------------------- | ------------------------------ | ------------------------------------------- | ---------------------------------------- |
+| **Go**      | Backend 1.25.11, Desktop 1.27.3 | `brew install go`              | [go.dev/dl](https://go.dev/dl/)             | Backend compilation and runtime          |
+| **Node.js** | 24                              | `brew install node@24`         | [nodejs.org](https://nodejs.org/)           | Node runtime used in frontend CI         |
+| **Bun**     | `.bun-version`                  | `brew install oven-sh/bun/bun` | `curl -fsSL https://bun.sh/install \| bash` | Frontend dependency management and build |
+| **Git**     | -                               | Comes with Xcode CLT           | `apt install git` / `yum install git`       | Version control                          |
+| **Make**    | -                               | Comes with Xcode CLT           | Usually pre-installed                       | Build scripts                            |
 
 macOS users who do not have Xcode Command Line Tools yet, run:
 
@@ -43,12 +44,12 @@ make help      # confirm available commands
 
 ## Recommended Development Methods
 
-| Method | Use Case | Description |
-| --- | --- | --- |
-| Root Makefile | Full-stack development | Starts frontend dev server and backend hot-reload simultaneously |
-| backend-go Makefile | Backend-only development | Runs Go backend commands only |
-| Frontend Bun | Frontend-only development | Runs Vue/Vite frontend commands only |
-| Docker | Production-like verification | Not recommended as the primary hot-reload development method |
+| Method              | Use Case                     | Description                                                      |
+| ------------------- | ---------------------------- | ---------------------------------------------------------------- |
+| Root Makefile       | Full-stack development       | Starts frontend dev server and backend hot-reload simultaneously |
+| backend-go Makefile | Backend-only development     | Runs Go backend commands only                                    |
+| Frontend Bun        | Frontend-only development    | Runs Vue/Vite frontend commands only                             |
+| Docker              | Production-like verification | Not recommended as the primary hot-reload development method     |
 
 ## Method 1: Root Directory (Recommended)
 
@@ -64,6 +65,7 @@ make clean
 ```
 
 Details:
+
 - `make dev`: Starts the frontend dev server and runs the Go backend with hot-reload in `backend-go/`
 - `make run`: Builds the frontend then runs the backend
 - `make build`: Builds the frontend and compiles the Go backend
@@ -89,6 +91,7 @@ make deps
 ```
 
 Details:
+
 - `make dev`: Uses Air for hot-reload
 - `make run`: Copies frontend build artifacts then runs directly
 - The backend `build` and `build-local` targets copy an existing `frontend/dist` from the repository root. If that directory is absent, they require a valid embedded frontend. `make build` writes the binary to the repository’s `dist/`.
@@ -127,6 +130,7 @@ bun run dev
 ```
 
 Recommended installations:
+
 - Go
 - Bun
 - Make

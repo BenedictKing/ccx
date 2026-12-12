@@ -7,6 +7,7 @@ Vision fallback 模型替换（`visionFallbackModel`）对 Gemini 渠道不生�
 `TryUpstreamWithAllKeys` 中通过 `sjson.SetBytes(requestBody, "model", fallback)` 替换 model 字段，但 Gemini handler 的 `buildProviderRequest` 闭包使用的是独立的 `geminiReq` 结构体和外部 `model` 变量，不读取 `requestBody` 中的 model 字段。
 
 参考：`backend-go/internal/handlers/gemini/handler.go:163-164`
+
 ```go
 func(c *gin.Context, upstreamCopy *config.UpstreamConfig, apiKey string) (*http.Request, error) {
     return buildProviderRequest(c, upstreamCopy, upstreamCopy.BaseURL, apiKey, geminiReq, model, isStream)
