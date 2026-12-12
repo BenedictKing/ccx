@@ -24,7 +24,7 @@ context: fork
 | Thinking 模式 | `adaptive_only` / `adaptive_always_on` / `adaptive` / `extended` |
 | Reasoning efforts | `["low", "medium", "high", "xhigh", "max"]` |
 | Provider | `anthropic` |
-| 是否更新 "sonnet"/"opus" 等 bare alias | 需要用户确认 |
+| 短别名（如 `astra`、`opus`、`sonnet`） | 默认指向同系列最新版本，随新版本一并迁移，无需确认 |
 
 ### 1. 更新上游能力源（single source of truth）
 
@@ -46,6 +46,8 @@ context: fork
 
 **注意：** 如果该模型存在 `-thinking` 变体（如 `claude-sonnet-4-6-thinking`），使用合并 pattern：`claude-<ID>(?:-thinking)?(?:-...)?`。4.6 系列以后的新模型通常不需要单独的 thinking 条目。
 
+**短别名：** 无版本号的短别名（如 GPT 的 `astra`）默认指向同系列最新版本。旧版本条目的 `patterns` 带有该别名时，把它移到新版本条目（移动而非复制，`patterns` 全局唯一）。
+
 ### 2. 更新后端 AgentModelProfile
 
 **文件：** `backend-go/internal/config/model_registry.go` → `BuiltinAgentModelProfiles()`
@@ -61,7 +63,7 @@ context: fork
 },
 ```
 
-如果需要更新 bare alias（如 `sonnet` → sonnet-5），同步更新：
+bare alias（如 `sonnet` → sonnet-5）默认跟随最新版本，同步更新其取值：
 
 ```go
 "sonnet": {
@@ -119,6 +121,6 @@ node scripts/generate-model-registry.mjs
 - [ ] `ccx_model_registry.json` 中新增条目且 pattern 正确
 - [ ] `model_registry.go` 中新增 AgentModelProfile
 - [ ] `model-priority.ts` 中正确位置插入优先级模式
-- [ ] bare alias 是否需要更新（向用户确认）
+- [ ] bare alias 已跟随最新版本（默认行为，无需确认）
 - [ ] `generate-model-registry.mjs` 已运行，三端生成文件已更新
 - [ ] 验证 grep 确认新模型 ID 出现在生成文件中

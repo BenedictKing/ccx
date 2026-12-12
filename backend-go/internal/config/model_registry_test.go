@@ -63,7 +63,7 @@ func TestResolveAgentModelProfile_LatestBuiltins(t *testing.T) {
 	}
 }
 
-// GPT-6.3 Astra 与 astra 稳定别名共用后缀，必须命中更精确的专属条目，并沿用官方两档定价。
+// GPT-6.3 Astra 与 astra 短别名共用后缀：精确模型名必须命中更精确的专属条目，并沿用官方两档定价。
 func TestResolveUpstreamCapability_GPT63AstraBuiltin(t *testing.T) {
 	const wantPattern = `(?:^|[-/])gpt-6\.3-astra(?=$|@)`
 
@@ -139,6 +139,46 @@ func TestResolveUpstreamCapability_GPT63AstraBuiltin(t *testing.T) {
 	// 行业配置（如医疗版）有独立计费口径，不得被通用条目或 astra 别名误吃。
 	if resolved := ResolveUpstreamCapability("gpt-6.3-astra-healthcare", nil, nil); resolved.Known && resolved.Capability.DisplayName == "GPT-6.3 Astra" {
 		t.Errorf("unexpected partial match for gpt-6.3-astra-healthcare: %s", resolved.MatchedPattern)
+	}
+}
+
+// 无版本号的短别名默认指向同系列最新版本：astra 按 GPT-6.3 Astra 解析，固定版本名称保持原条目。
+func TestResolveUpstreamCapability_AstraAliasFollowsLatest(t *testing.T) {
+	const aliasPattern = `(?:^|[-/])astra(?=$|@)`
+
+	for _, variant := range []string{"astra", "ASTRA", "openai/astra", "astra@custom"} {
+		t.Run("alias "+variant, func(t *testing.T) {
+			resolved := ResolveUpstreamCapability(variant, nil, nil)
+			capability := resolved.Capability
+			if !resolved.Known || resolved.Source != "builtin" || resolved.MatchedPattern != aliasPattern {
+				t.Fatalf("resolved = %+v, want builtin match %q", resolved, aliasPattern)
+			}
+			if capability.DisplayName != "GPT-6.3 Astra" {
+				t.Fatalf("DisplayName = %q, want GPT-6.3 Astra", capability.DisplayName)
+			}
+			if capability.Pricing == nil {
+				t.Fatal("missing registered pricing")
+			}
+			assertFloatPointerValue(t, capability.Pricing.InputCacheMissPrice, 8, "input price")
+			assertFloatPointerValue(t, capability.Pricing.OutputPrice, 40, "output price")
+		})
+	}
+
+	for _, tt := range []struct{ model, pattern string }{
+		{"gpt-6-astra", `(?:^|[-/])gpt-6-astra(?=$|@)`},
+		{"gpt-6", `(?:^|[-/])gpt-6(?=$|@)`},
+	} {
+		t.Run(tt.model, func(t *testing.T) {
+			resolved := ResolveUpstreamCapability(tt.model, nil, nil)
+			if !resolved.Known || resolved.MatchedPattern != tt.pattern || resolved.Capability.DisplayName != "GPT-6 Astra" {
+				t.Fatalf("resolved = %+v, want GPT-6 Astra via %q", resolved, tt.pattern)
+			}
+			if resolved.Capability.Pricing == nil {
+				t.Fatal("missing registered pricing")
+			}
+			assertFloatPointerValue(t, resolved.Capability.Pricing.InputCacheMissPrice, 10, "input price")
+			assertFloatPointerValue(t, resolved.Capability.Pricing.OutputPrice, 50, "output price")
+		})
 	}
 }
 

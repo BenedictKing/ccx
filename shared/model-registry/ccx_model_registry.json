@@ -659,7 +659,7 @@
       }
     },
     {
-      "patterns": ["(?:^|[-/])gpt-6\\.3-astra(?=$|@)"],
+      "patterns": ["(?:^|[-/])gpt-6\\.3-astra(?=$|@)", "(?:^|[-/])astra(?=$|@)"],
       "provider": "openai",
       "displayName": "GPT-6.3 Astra",
       "description": "Released 2026-12-11. Flagship reasoning model for complex coding, visual design and research; accepts text, image and audio input. Does not support reasoning effort none; use low instead. Supports Fast mode but not Ultrafast mode or Pro mode. Inputs above 272K tokens bill the full request at 2x input/cache and 1.5x output rates.",
@@ -799,7 +799,7 @@
       }
     },
     {
-      "patterns": ["(?:^|[-/])gpt-6-astra(?=$|@)", "(?:^|[-/])gpt-6(?=$|@)", "(?:^|[-/])astra(?=$|@)"],
+      "patterns": ["(?:^|[-/])gpt-6-astra(?=$|@)", "(?:^|[-/])gpt-6(?=$|@)"],
       "provider": "openai",
       "displayName": "GPT-6 Astra",
       "description": "GPT-6 flagship for the most demanding reasoning, coding and professional work. Does not support reasoning effort none; use low instead.",
