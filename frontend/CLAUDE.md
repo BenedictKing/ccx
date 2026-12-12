@@ -20,7 +20,6 @@ bun run preview   # 预览构建
 |------|------|
 | `App.vue` | 根组件，认证、布局、主题、能力测试入口 |
 | `ChannelOrchestration.vue` | 渠道编排主界面 |
-| `ChannelCard.vue` | 渠道卡片（状态、密钥、指标） |
 | `AddChannelModal.vue` | 添加/编辑渠道对话框（模型映射、高级选项、模型过滤等） |
 | `CapabilityTestDialog.vue` | 渠道能力测试结果对话框 |
 
