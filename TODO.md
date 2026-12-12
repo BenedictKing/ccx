@@ -156,5 +156,19 @@ Chat/Responses 转换未设置 `strict`，上游只按 schema 尽量约束输出
 
 来源：[rust-v0.175.0 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.175.0)、[#65091](https://github.com/openai/codex/pull/65091)、[#65168](https://github.com/openai/codex/pull/65168)、[#65193](https://github.com/openai/codex/pull/65193)。
 
+## [ ] Claude Code v2.1.346 上游协议/工具变更评估
+
+Claude Code 通过 LLM 网关发送模型请求时，会在 `metadata.user_id` 中加入 `cc_entrypoint`。设置 `CLAUDE_CODE_ATTRIBUTION_HEADER=0` 时省略该字段。用 2.1.346 核对带和不带该字段的 Messages 请求，确认原生路径保留归因、开启 `normalizeMetadataUserId` 时仍兼容严格校验的上游，以及两种请求在各自会话内保持渠道亲和性。对 Messages 转 Chat/Responses，核对映射后的用户标识是否影响上游接受请求。
+
+来源：[v2.1.346 发布说明](https://github.com/anthropics/claude-code/releases/tag/v2.1.346)。
+
+## [ ] Codex rust-v0.177.3 上游协议/工具变更评估
+
+Codex 内置目录的默认模型改为 `gpt-6.3-astra`。CCX 已登记模型能力和定价（`4824e6f0`）。用未固定 `model` 且采用内置目录的 Codex 会话验证 Responses 请求的模型 ID、渠道白名单、模型映射及原生 SSE/WebSocket，确认实际发往支持该模型的上游。内置目录支持音频输入，Bedrock 与 Vertex AI 的目录仅支持文本和图片，验收以实际提供方能力为准。
+
+同轮检查 0.176.0 在 Search MCP 不可用时回退为原生搜索工具，以及 0.177.1 对 `response.metadata` 事件中 `metadata.type: "safety_buffering_released"` 的处理。核对原生工具和事件的透传，确认跨协议路径按其上游工具能力处理。
+
+来源：[rust-v0.177.3 发布说明](https://github.com/openai/codex/releases/tag/rust-v0.177.3)、[默认模型与提供方能力](https://github.com/openai/codex/pull/67276)、[搜索回退](https://github.com/openai/codex/pull/66498)、[流内缓冲元数据](https://github.com/openai/codex/pull/66951)。
+
 ---
 
