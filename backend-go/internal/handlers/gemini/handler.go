@@ -650,11 +650,7 @@ func handleSuccess(
 	case "gemini":
 		// 直接解析 Gemini 响应
 		if err := json.Unmarshal(bodyBytes, &geminiResp); err != nil {
-			preview := bodyBytes
-			if len(preview) > 100 {
-				preview = preview[:100]
-			}
-			common.RequestLogf(c, "[Gemini-InvalidBody] 响应体解析失败: %v, body前100字节: %s", err, preview)
+			common.RequestLogf(c, "[Gemini-InvalidBody] 响应体解析失败: %v, body前100字节: %s", err, utils.PreviewBytesPrefix(bodyBytes, 100))
 			return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 		}
 
@@ -662,11 +658,7 @@ func handleSuccess(
 		// 转换 Claude 响应为 Gemini 格式
 		var claudeResp map[string]interface{}
 		if err := json.Unmarshal(bodyBytes, &claudeResp); err != nil {
-			preview := bodyBytes
-			if len(preview) > 100 {
-				preview = preview[:100]
-			}
-			common.RequestLogf(c, "[Gemini-InvalidBody] Claude响应体解析失败: %v, body前100字节: %s", err, preview)
+			common.RequestLogf(c, "[Gemini-InvalidBody] Claude响应体解析失败: %v, body前100字节: %s", err, utils.PreviewBytesPrefix(bodyBytes, 100))
 			return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 		}
 		geminiResp, err = converters.ClaudeResponseToGemini(claudeResp)
@@ -679,11 +671,7 @@ func handleSuccess(
 		// 转换 OpenAI 响应为 Gemini 格式
 		var openaiResp map[string]interface{}
 		if err := json.Unmarshal(bodyBytes, &openaiResp); err != nil {
-			preview := bodyBytes
-			if len(preview) > 100 {
-				preview = preview[:100]
-			}
-			common.RequestLogf(c, "[Gemini-InvalidBody] OpenAI响应体解析失败: %v, body前100字节: %s", err, preview)
+			common.RequestLogf(c, "[Gemini-InvalidBody] OpenAI响应体解析失败: %v, body前100字节: %s", err, utils.PreviewBytesPrefix(bodyBytes, 100))
 			return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 		}
 		geminiResp, err = converters.OpenAIResponseToGemini(openaiResp)
@@ -696,11 +684,7 @@ func handleSuccess(
 		// 转换 Responses 响应为 Gemini 格式
 		var responsesResp map[string]interface{}
 		if err := json.Unmarshal(bodyBytes, &responsesResp); err != nil {
-			preview := bodyBytes
-			if len(preview) > 100 {
-				preview = preview[:100]
-			}
-			common.RequestLogf(c, "[Gemini-InvalidBody] Responses响应体解析失败: %v, body前100字节: %s", err, preview)
+			common.RequestLogf(c, "[Gemini-InvalidBody] Responses响应体解析失败: %v, body前100字节: %s", err, utils.PreviewBytesPrefix(bodyBytes, 100))
 			return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 		}
 		geminiResp, err = converters.ResponsesResponseToGemini(responsesResp)

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BenedictKing/ccx/internal/types"
 )
@@ -569,6 +570,30 @@ func TestConversationTracker_MaskUserID(t *testing.T) {
 	result = maskUserID("a_very_long_user_id_that_has_no_sess_keyword_1234567890")
 	if result != "a_very_l...7890" {
 		t.Errorf("expected a_very_l...7890, got %s", result)
+	}
+}
+
+func TestConversationTracker_MaskUserIDPreservesUTF8(t *testing.T) {
+	tests := []struct {
+		name   string
+		userID string
+		want   string
+	}{
+		{name: "短中文 ID", userID: "张三", want: "张***"},
+		{name: "中等长度", userID: "一二三四五六七八九", want: "一二三四***六七八九"},
+		{name: "带 session 标记", userID: "用户甲乙丙丁_session_会话标识一二三四五六", want: "sess:会话标识一二三四"},
+		{name: "长 ID", userID: strings.Repeat("甲", 21), want: strings.Repeat("甲", 8) + "..." + "甲甲甲甲"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := maskUserID(tt.userID)
+			if got != tt.want {
+				t.Fatalf("maskUserID() = %q, want %q", got, tt.want)
+			}
+			if !utf8.ValidString(got) {
+				t.Fatalf("maskUserID() returned invalid UTF-8: %q", got)
+			}
+		})
 	}
 }
 

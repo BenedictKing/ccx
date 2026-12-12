@@ -35,7 +35,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-async function openDialog() {
+async function openDialog(logs: Array<typeof log & Record<string, unknown>> = [log]) {
   const open = { value: false }
   const Root = defineComponent({
     data: () => open,
@@ -43,7 +43,7 @@ async function openDialog() {
       return h(ChannelLogsDialog, { open: this.value, channelType: 'messages', channelId: 0, channelName: 'A' })
     }
   })
-  get.mockResolvedValue({ channelIndex: 0, logs: [log] })
+  get.mockResolvedValue({ channelIndex: 0, logs })
   const container = document.createElement('div')
   document.body.append(container)
   const app = createApp(Root)
@@ -74,6 +74,12 @@ describe('Desktop 渠道日志', () => {
     expect(text).toContain('1.5s')
     // 上游地址与 Key 收进详情，折叠时不展示
     expect(text).not.toContain('https://upstream.test')
+  })
+
+  it('reasoning effort 超长时按码点截断，不切断 emoji', async () => {
+    const effort = `${'a'.repeat(20)}😀${'b'.repeat(10)}`
+    const body = await openDialog([{ ...log, originalReasoningEffort: effort, actualReasoningEffort: effort }])
+    expect(body.textContent).toContain(`${'a'.repeat(20)}😀...`)
   })
 
   it('展开后显示请求、耗时、Token 详情，调度轨迹只随复制导出', async () => {

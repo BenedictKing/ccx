@@ -56,11 +56,13 @@ func NewUpstreamStreamError(jsonData string) *UpstreamStreamError {
 	}
 }
 
+// truncateStreamErrorForLog 按字符数截断流内错误摘要，避免切断 UTF-8 多字节字符。
 func truncateStreamErrorForLog(msg string, maxLen int) string {
-	if len(msg) <= maxLen {
+	runes := []rune(msg)
+	if len(runes) <= maxLen {
 		return msg
 	}
-	return msg[:maxLen] + "...(truncated)"
+	return string(runes[:maxLen]) + "...(truncated)"
 }
 
 // normalizeSSEFieldLine 标准化 SSE 字段行的格式

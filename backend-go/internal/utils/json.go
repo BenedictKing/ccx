@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strings"
+	"unicode/utf8"
 )
 
 // MarshalJSONNoEscape 序列化 JSON 并禁用 HTML 字符转义
@@ -67,6 +68,32 @@ func TruncateStringForLog(value string, maxLength int) string {
 		return value
 	}
 	return string(runes[:maxLength]) + "..."
+}
+
+// PreviewBytesPrefix 返回 body 不超过 limit 字节的前缀预览；截断点回退到 UTF-8 字符边界，
+// 不切断多字节字符。limit <= 0 时返回完整内容。
+func PreviewBytesPrefix(body []byte, limit int) string {
+	if limit <= 0 || len(body) <= limit {
+		return string(body)
+	}
+	end := limit
+	for end > 0 && !utf8.RuneStart(body[end]) {
+		end--
+	}
+	return string(body[:end])
+}
+
+// PreviewBytesSuffix 返回 body 不超过 limit 字节的后缀预览；起点前进到 UTF-8 字符边界，
+// 不以被切断字符的续字节开头。limit <= 0 时返回完整内容。
+func PreviewBytesSuffix(body []byte, limit int) string {
+	if limit <= 0 || len(body) <= limit {
+		return string(body)
+	}
+	start := len(body) - limit
+	for start < len(body) && !utf8.RuneStart(body[start]) {
+		start++
+	}
+	return string(body[start:])
 }
 
 // SimplifyToolsArray 简化tools数组为名称列表,减少日志输出

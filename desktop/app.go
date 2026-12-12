@@ -724,8 +724,9 @@ func normalizeFrontendLogField(value string, maxLen int) string {
 	value = strings.ReplaceAll(value, "\r\n", "\n")
 	value = strings.ReplaceAll(value, "\r", "\n")
 	value = strings.ReplaceAll(value, "\n", " | ")
-	if len(value) > maxLen {
-		return value[:maxLen] + "...(truncated)"
+	// 按字符数截断，避免切断 UTF-8 多字节字符
+	if runes := []rune(value); len(runes) > maxLen {
+		return string(runes[:maxLen]) + "...(truncated)"
 	}
 	return value
 }

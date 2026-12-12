@@ -421,7 +421,7 @@ func handleNormalResponse(
 	if err != nil {
 		// JSON 解析失败（如上游返回 HTML 错误页面）：不写 Header，返回可 failover 的错误
 		common.RequestLogf(c, "[Messages-InvalidBody] 响应体解析失败: %v, body_len=%d, json_valid=%t, looks_sse=%t, body前100字节=%q, body后300字节=%q",
-			err, len(bodyBytes), json.Valid(bodyBytes), looksLikeSSEPayload(bodyBytes), previewPrefix(bodyBytes, 100), previewSuffix(bodyBytes, 300))
+			err, len(bodyBytes), json.Valid(bodyBytes), looksLikeSSEPayload(bodyBytes), utils.PreviewBytesPrefix(bodyBytes, 100), utils.PreviewBytesSuffix(bodyBytes, 300))
 		return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 	}
 
@@ -528,8 +528,8 @@ func logNormalProtocolDebug(c *gin.Context, resp *http.Response, bodyBytes []byt
 		len(bodyBytes),
 		json.Valid(bodyBytes),
 		looksLikeSSEPayload(bodyBytes),
-		previewPrefix(bodyBytes, 300),
-		previewSuffix(bodyBytes, 300),
+		utils.PreviewBytesPrefix(bodyBytes, 300),
+		utils.PreviewBytesSuffix(bodyBytes, 300),
 	)
 }
 
@@ -544,20 +544,6 @@ func looksLikeSSEPayload(bodyBytes []byte) bool {
 		bytes.Contains(trimmed, []byte("\ndata:")) ||
 		bytes.Contains(trimmed, []byte("\nevent:")) ||
 		bytes.Contains(trimmed, []byte("[DONE]"))
-}
-
-func previewPrefix(bodyBytes []byte, limit int) string {
-	if limit <= 0 || len(bodyBytes) <= limit {
-		return string(bodyBytes)
-	}
-	return string(bodyBytes[:limit])
-}
-
-func previewSuffix(bodyBytes []byte, limit int) string {
-	if limit <= 0 || len(bodyBytes) <= limit {
-		return string(bodyBytes)
-	}
-	return string(bodyBytes[len(bodyBytes)-limit:])
 }
 
 func isClaudeCodeTitleRequest(bodyBytes []byte) bool {

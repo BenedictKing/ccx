@@ -44,6 +44,7 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 - “成功请求去向”每个成功请求只归最终成功路径；“全部上游尝试”包含失败、取消和进行中尝试。两个分母和占比不得复用。
 - 首字节与首内容是独立样本；首内容只统计已结束且观测到内容的请求，客户端取消和内部忽略重试不计入。P50/P95 使用有界近似，样本少于 5 时提示不足。
 - 渠道日志按 metricsKey 最近保留 50 条且为内存态，生命周期含 pending/connecting/streaming/completed/failed/cancelled。`ErrorInfo` 在存储边界统一脱敏 `sk-` Key、Bearer 令牌、`x-api-key`/`x-goog-api-key`、`api_key`、`access_token` 与 `key=` 等凭证形态，超过 4,096 个字符按 UTF-8 安全截断；首次记录和后续更新采用同一规则。代理与能力测试入口在写入前先将 `ErrorInfo` 归一化并按字符数截断到 200 个字符，超出时以 `...` 结尾；截断一律落在 UTF-8 字符边界，不得按字节切点。
+- 日志与展示文本的截断同样不得从字符中间切断。上游响应体预览保持字节预算：前缀预览的截断点回退到完整字符（`[Messages-InvalidBody]`、`[Messages-Protocol-Debug]`、`[Responses-InvalidBody]`、`[Gemini-InvalidBody]`），后缀预览跳过被切断字符的续字节；流内上游错误按 400 个字符截断，`user_id` 掩码按字符取首尾；Web/Desktop 渠道日志的 reasoning effort 按码点截断，Desktop 前端错误上报字段按字符截断。
 - 每个 `KeyMetrics.requestHistory` 除 24 小时裁剪外最多保留 10,000 条记录，超限优先淘汰最旧的已结束记录；进行中记录不淘汰，全部在途时允许暂时超限，任一请求结束后立即收敛。聚合后的指标身份沿用同一上限。
 - 模型去向内存窗口最多 50,000 个逻辑请求，固定查询快照额外保留 15 分钟宽限；达到容量或覆盖起点必须显示不完整。
 
@@ -107,12 +108,15 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 - Key 运维待写序号集合：`metrics/key_operations.go`；写盘暂停后 1,000 条追加事件不丢失的回归见 `dirty_write_regression_test.go`。
 - 查询接口：`handlers/routing_handler.go`、`routing_handler_test.go`、`routing_integration_test.go`；完整保留范围的游标寿命、过期和越界回归位于 `handlers/routing_history_regression_test.go`。
 - 渠道日志：`metrics/channel_log.go`；存储边界脱敏与长度限制位于 `metrics/channel_log_sanitization.go`，回归见 `channel_log_sanitization_test.go`。写入钩子位于 `handlers/common/routing_observation.go`；流式标识由 `handlers/common/channel_log_helper.go` 的 `WithStreamMode` 写入，单条费用在 `handlers/channel_logs_handler.go` 查询时估算，指标身份与脱敏 Key 冲突回归位于 `handlers/channel_logs_cost_test.go`；Web 展示为 `ChannelLogsDialog.vue` 及测试，Desktop 为 `console/ChannelLogsDialog.vue` 及测试，两端列表五栏、展开详情三区和复制导出行为保持一致（Desktop 不含复测模型和调度历史入口）。
+- 日志与展示文本的字符边界截断：响应体前后缀预览位于 `utils/json.go` 的 `PreviewBytesPrefix`/`PreviewBytesSuffix`，按字符数截断为同文件的 `TruncateStringForLog`，回归见 `utils/json_utf8_test.go`；`[Messages-InvalidBody]`/`[Messages-Protocol-Debug]`、`[Responses-InvalidBody]`、`[Gemini-InvalidBody]` 的日志回归见 `handlers/{messages,responses,gemini}` 下的 `invalid_body_preview_test.go`；流内上游错误截断位于 `providers/provider.go`（回归 `stream_error_log_test.go`），`user_id` 掩码位于 `scheduler/delegates.go` 与 `conversation/tracker.go`，reasoning effort 按码点截断由 Web/Desktop 的 `ChannelLogsDialog.test.ts` 覆盖。
 - Key 请求历史容量：`metrics/channel_metrics_recording.go`、`channel_metrics.go`；淘汰与 pending 索引回归见 `history_bounds_test.go` 的 `TestKeyRequestHistoryCapEvictsOldestFinishedRecords`。
 - Key 运维：`handlers/key_observability.go`、`metrics/key_operations.go`及测试。
 - 运行诊断：`handlers/diagnostics.go`。
 - 用量报表：`handlers/usage_report_handler.go`、`usage_report_handler_test.go`、`group_multiplier_cost_test.go`；趋势与 CSV 共用的时区解析位于 `handlers/report_timezone.go`（解析、非法时区 400、入口透传与日桶补零回归见 `handlers/report_timezone_test.go`），日历日合并位于 `metrics/sqlite_aggregated_calendar_day.go`，非整点时区、夏令时切换日与 nil 时区回归见 `metrics/sqlite_calendar_day_test.go`，趋势与 CSV 日合计一致性见 `metrics/history_bounds_test.go` 的 `TestLongTrendDailyBucketsMatchUsageCSVInTimezone` 与 `metrics/report_timezone_integration_test.go`。
 - 单价来源优先级：`metrics/cost.go` 的 `CalculateTokenCostUSDWithConfig`/`lookupSitePrice`，回归见 `metrics/cost_test.go` 的 `TestCalculateTokenCostUSDWithConfigSitePricingPriority`。缓存写入分档计价见 `metrics/cost.go` 的 `cacheCreationPrices`，用量分档解析见 `types/types.go` 的 `Usage.CacheCreationSplit`、`handlers/common/stream_usage_patch.go` 的 `extractUsageFromMap` 与 `converters/claude_to_responses.go`，统计口径归一化见 `metrics/channel_metrics.go` 的 `ExtractUsageTokens`，指标库加列见 `metrics/sqlite_store.go`；回归见 `metrics/cost_test.go`、`types/usage_cache_creation_test.go`、`handlers/common/stream_usage_patch_test.go`。人民币折算：`metrics.CostCNYForChannel`、`handlers/global_stats_handler.go` 的 `channelCostTable`、Key 趋势汇总与渠道日志写入点，回归见 `handlers/recharge_rate_cost_test.go`；Web `GlobalStatsChart.vue`、`KeyTrendChart.vue`、`ChannelLogsDialog.vue`，Desktop `console/charts/GlobalStatsChart.vue`、`KeyTrendChart.vue`。
 - Web 展示：`GlobalStatsChart.vue`、`ModelRoutingFlow.vue`、`ModelRoutingPanel.vue`、`KeyOperationsDialog.vue`及对应测试。
+
+2026-12-12 字符边界截断本地验收：新增回归在旧实现下均失败、修复后通过；后端全量测试与 `go vet`、Desktop Go 模块测试、`make build`、Web/Desktop 前端全量单测与 Desktop 类型检查、文档站构建通过。未用真实上游验证，运行实例需重启后生效。
 
 2026-12-07 缓存写入分档计费本地验收：Go 全量测试、`go vet`、Web/Desktop `vue-tsc` 与渠道日志组件测试通过；真实对账样例（Opus 5.5、256,664 个 1 小时写入、倍率 1.3）复算为 $2.6804，与上游账单一致。尚未用真实上游确认响应携带官方嵌套分档，运行实例需重启后生效。
 

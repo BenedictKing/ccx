@@ -765,21 +765,24 @@ func removeString(slice []string, target string) []string {
 	return result
 }
 
+// maskUserID 掩码 user_id（保护隐私）
+// 使用 rune 切片确保 UTF-8 安全
 func maskUserID(userID string) string {
-	if len(userID) <= 8 {
-		return userID[:1] + "***"
+	runes := []rune(userID)
+	if len(runes) <= 8 {
+		return string(runes[:1]) + "***"
 	}
 	if idx := strings.Index(userID, "_session_"); idx >= 0 {
-		sessionPart := userID[idx+9:]
+		sessionPart := []rune(userID[idx+9:])
 		if len(sessionPart) > 8 {
 			sessionPart = sessionPart[:8]
 		}
-		return "sess:" + sessionPart
+		return "sess:" + string(sessionPart)
 	}
-	if len(userID) > 20 {
-		return userID[:8] + "..." + userID[len(userID)-4:]
+	if len(runes) > 20 {
+		return string(runes[:8]) + "..." + string(runes[len(runes)-4:])
 	}
-	return userID[:4] + "***" + userID[len(userID)-4:]
+	return string(runes[:4]) + "***" + string(runes[len(runes)-4:])
 }
 
 func containsString(slice []string, s string) bool {

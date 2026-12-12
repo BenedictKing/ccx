@@ -614,7 +614,10 @@ const latencyTone = (log: ChannelLogEntry): 'good' | 'warn' | 'bad' | 'neutral' 
 
 const formatReasoningEffort = (effort: string): string => {
   const value = effort.trim()
-  return value.length > 24 ? `${value.slice(0, 21)}...` : value
+  if (value.length <= 24) return value
+  // 按码点截断，避免切断 emoji 等代理对字符
+  const chars = Array.from(value)
+  return chars.length > 24 ? `${chars.slice(0, 21).join('')}...` : value
 }
 
 const normalizedReasoningEffort = (effort?: string): string => effort?.trim() || ''

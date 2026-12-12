@@ -90,6 +90,19 @@ describe('渠道日志列表', () => {
     }
   })
 
+  it('reasoning effort 超长时按码点截断，不切断 emoji', async () => {
+    const effort = `${'a'.repeat(20)}😀${'b'.repeat(10)}`
+    vi.mocked(api.getChannelLogs).mockResolvedValue({
+      channelIndex: 1, logs: [{ ...logs[0]!, originalReasoningEffort: effort, actualReasoningEffort: effort }],
+    })
+    const wrapper = await openDialog()
+    try {
+      expect(wrapper.find('.log-item').text()).toContain(`${'a'.repeat(20)}😀...`)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it('默认显示请求摘要，点击后展开并收起完整诊断', async () => {
     const wrapper = await openDialog()
     try {

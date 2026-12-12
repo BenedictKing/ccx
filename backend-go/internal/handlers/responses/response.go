@@ -82,11 +82,7 @@ func handleSuccess(
 	responsesResp, err := provider.ConvertToResponsesResponse(providerResp, upstreamType, "")
 	if err != nil {
 		// JSON 解析失败（如上游返回 HTML 错误页面）：不写 Header，返回可 failover 的错误
-		preview := bodyBytes
-		if len(preview) > 100 {
-			preview = preview[:100]
-		}
-		common.RequestLogf(c, "[Responses-InvalidBody] 响应体解析失败: %v, body前100字节: %s", err, preview)
+		common.RequestLogf(c, "[Responses-InvalidBody] 响应体解析失败: %v, body前100字节: %s", err, utils.PreviewBytesPrefix(bodyBytes, 100))
 		return nil, fmt.Errorf("%w: %v", common.ErrInvalidResponseBody, err)
 	}
 

@@ -436,11 +436,13 @@ func MaskUserIDForLog(userID string) string {
 }
 
 // maskUserID 掩码 user_id（保护隐私）
+// 使用 rune 切片确保 UTF-8 安全
 func maskUserID(userID string) string {
-	if len(userID) <= 16 {
+	runes := []rune(userID)
+	if len(runes) <= 16 {
 		return "***"
 	}
-	return userID[:8] + "***" + userID[len(userID)-4:]
+	return string(runes[:8]) + "***" + string(runes[len(runes)-4:])
 }
 
 // GetSortedURLsForChannel 获取渠道排序后的 URL 列表（非阻塞，立即返回）
