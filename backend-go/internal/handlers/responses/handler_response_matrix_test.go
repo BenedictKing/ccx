@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -77,6 +78,69 @@ func performResponsesHandlerRequest(t *testing.T, router *gin.Engine, body strin
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+func TestResponsesHandler_BoundSourceRestrictsOnlyMappedKeyModel(t *testing.T) {
+	const model = "gpt-6.3-astra"
+	var rejected, fallback, otherModel atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Model string }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		key := r.Header.Get("Authorization")
+		switch {
+		case key == "Bearer first" && req.Model == model:
+			rejected.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = fmt.Fprint(w, `{"error":{"code":"token_route_session_unavailable","message":"已绑定的来源当前均不可用：cg_42（不支持该模型）","type":"new_api_error"}}`)
+			return
+		case key == "Bearer second" && req.Model == model:
+			fallback.Add(1)
+		case key == "Bearer first" && req.Model == "gpt-6.2-sol":
+			otherModel.Add(1)
+		default:
+			t.Errorf("意外的上游请求: %s %s", key, req.Model)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = fmt.Fprint(w, "event: response.completed\ndata: "+`{"type":"response.completed","response":{"id":"resp_ok","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"ok"}]}]}}`+"\n\n")
+	}))
+	defer server.Close()
+	cm, sch := newEncryptedAffinityTestScheduler(t, []config.UpstreamConfig{{
+		Name: "bound", BaseURL: server.URL, ServiceType: "responses", Status: "active",
+		ModelMapping: map[string]string{"astra-alias": model}, APIKeys: []string{"first", "second"},
+		APIKeyConfigs: []config.APIKeyConfig{{Key: "first", QuotaGroup: "shared"}, {Key: "second", QuotaGroup: "shared"}},
+	}})
+	router := gin.New()
+	router.POST("/v1/responses", Handler(&config.EnvConfig{ProxyAccessKey: "secret-key", MaxRequestBodySize: 1 << 20}, cm, nil, sch))
+	request := func(name string) {
+		t.Helper()
+		w := performResponsesHandlerRequest(t, router, `{"model":"`+name+`","stream":true,"input":"hello"}`)
+		if w.Code != http.StatusOK || !bytes.Contains(w.Body.Bytes(), []byte("response.completed")) {
+			t.Fatalf("%s: HTTP %d %s", name, w.Code, w.Body.String())
+		}
+	}
+	request("astra-alias")
+	up := cm.GetConfig().ResponsesUpstream[0]
+	if len(up.DisabledAPIKeys) != 0 || len(up.DisabledKeyModels) != 1 ||
+		up.DisabledKeyModels[0].Reason != "model_not_found" || !up.IsKeyModelDisabledNow("first", model, time.Now()) {
+		t.Fatalf("应仅限制 first 的实际模型，整 Key=%v，模型=%v", up.DisabledAPIKeys, up.DisabledKeyModels)
+	}
+	if cm.IsKeyFailed("first", "Responses") {
+		t.Error("模型不匹配不应冷却整把 Key")
+	}
+	m := sch.GetResponsesMetricsManager().GetKeyMetrics(server.URL, "first", "responses")
+	if m == nil || m.FailureCount != 1 || m.ConsecutiveFailures != 0 {
+		t.Error("模型不匹配应记录失败但不计入熔断")
+	}
+	request(model)
+	request("gpt-6.2-sol")
+	if rejected.Load() != 1 || fallback.Load() != 2 || otherModel.Load() != 1 {
+		t.Fatalf("上游次数: 拒绝=%d 同组接手=%d 原 Key 其他模型=%d", rejected.Load(), fallback.Load(), otherModel.Load())
+	}
 }
 
 func TestResponsesHandler_NonStreamMatrix_AllFourUpstreams(t *testing.T) {

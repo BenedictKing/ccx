@@ -1356,7 +1356,8 @@ func keyModelRestrictionReason(bodyBytes []byte) string {
 	if isImageGenerationKeyRestrictionMessage(message) {
 		return "image_generation_not_enabled"
 	}
-	if code == "model_not_found" {
+	// 绑定来源也可能只是临时不可用，不能仅凭 429 或路由错误码限制模型。
+	if code == "model_not_found" || (code == "token_route_session_unavailable" && strings.Contains(message, "不支持该模型")) {
 		return "model_not_found"
 	}
 	if strings.Contains(message, "supported api model names") ||

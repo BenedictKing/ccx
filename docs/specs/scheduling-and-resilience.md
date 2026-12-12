@@ -55,6 +55,8 @@
 ### 请求预算与故障转移
 
 - 同一请求内，已成功拉黑或已对当前模型禁用的 Key 在切换 BaseURL 后继续排除。仅针对单个地址的失败仍允许在同渠道的下一个地址重试。
+- 上游 HTTP 错误的 `error.code` 为 `token_route_session_unavailable` 且 `error.message` 明确写明「不支持该模型」时，即使状态码为 429，也按 `model_not_found` 处理：仅在当前渠道限制该 Key 与映射后的实际模型，默认 1 小时后恢复，并继续故障转移。仅提示绑定来源临时不可用或普通限流时，沿用现有冷却与重试策略，不添加模型限制。
+- 确定性的 Key×模型错误记为失败，但不据此标记整 Key 临时失败、累计熔断失败或降低地址优先级。上游明确提供的限速响应头仍按限速规则处理。
 
 - 显式模型 fallback 策略的非法/缺省预算归一为最多 6 次上游尝试、90 秒；允许配置上限为 30 次、300 秒。预算被该请求的所有目标和尝试共享，子代理池退回普通池时沿用剩余次数和原截止时间。每次实际出站前消费一次。
 - 未配置显式模型策略时沿用各协议渠道、URL、Key 循环，不虚构统一的 6 次/90 秒默认。
@@ -105,6 +107,7 @@
 | 显式模型 fallback              | 主模型穷尽后才到备用；所有尝试共享次数/时间，第三把超限 Key 不发送。  |
 | 加密续轮与显式模型 fallback      | Responses 请求带 `encrypted_content` 或 `previous_response_id` 时不进入回退目标，只以原模型在渠道/Key 间 failover（主对话与子代理一致）；无续轮字段的请求候选链照常。 |
 | 同渠换 Key/URL 与跨渠道        | 每次正文按当前尝试独立构造，渠道身份、尝试数和失败原因记录准确。      |
+| 绑定来源不支持模型             | 429 后同组其他 Key 能接手；后续请求跳过受限组合，原 Key 仍能请求其他模型。 |
 | 熔断与关闭开关                 | open→half-open→closed/open 正确；关闭自动熔断后鉴权/余额/限速仍拦截。 |
 | 限流水位与响应头               | 50%/30%+5 分钟状态正确，冷却不缩短且最长 1 小时，取消排队及时退出。   |
 | 提交后断流和取消               | 不拼流、不继续重试，终态不被误记成功。                                |
@@ -118,6 +121,7 @@
 - 定时恢复的原子写入和旧时间戳兼容见 `config/scheduled_key_recovery.go` 及对应测试。配置重载按 UID 保留并发计数见 `backend-go/rate_limit_config_test.go`，等待顺序、超时和取消见 `ratelimit/limiter_test.go`。Messages 多地址的凭证和模型限制回归见 `handlers/messages/handler_response_matrix_test.go`。
 
 - 候选过滤与选择：`backend-go/internal/scheduler/select.go`及 `channel_scheduler_test.go`。
+- 绑定来源不支持模型：`common/failover.go` 的 `keyModelRestrictionReason` 识别错误，`common/upstream_failover.go` 调用 `config.DisableKeyModel`。回归见 `common/failover_blacklist_test.go` 和 `responses/handler_response_matrix_test.go`，使用本地假上游，未请求真实站点。
 - 周期用量上限：识别见 `common/failover_usage_limit.go` 的 `isUsageLimitMessage`（`ShouldBlacklistKey` 与流内 `DetectStreamBlacklistError` 共用），重置时间解析复用 `utils/quota_reset.go` 的 `ExtractQuotaRecoverAt`（不带时区按 UTC+8），回归见 `failover_usage_limit_test.go`、`utils/quota_reset_test.go` 及 `upstream_failover_test.go` 的智谱 1308 假上游；拉黑写入见 `config.BlacklistKeyUntil`（`usage_limit_recovery_test.go`）；精确恢复见 `config/scheduled_key_recovery.go` 的 `RestoreDueUsageLimitKeys`、`scheduler/recovery.go` 的 `RunDueUsageLimitRecoveries`，循环接入见 `backend-go/recovery_checkpoint.go`。
 - 定时恢复：`scheduler/recovery.go`、`channel_scheduler_recovery_test.go`。网关循环、检查点和延迟 tick 回归见 `backend-go/recovery_checkpoint.go`、`backend-go/recovery_state_test.go`。恢复后仅 open 的 Key 转 half-open 见 `transitions/recovery.go`、`transitions/recovery_test.go` 及 `metrics` 的 `MoveKeyToHalfOpenIfOpen`。
 - 请求预算与故障转移：`common/retry_budget.go`、`multi_channel_failover.go`、`upstream_failover.go`及对应集成测试。加密续轮关闭模型候选链见 `common/multi_channel_failover.go` 的 `HandleMultiChannelFailoverWithSelectionFilter`（`preserveTraceAffinity` 成立即不采用回退策略，判定入口 `common/responses_affinity.go`）；回归 `common/model_fallback_test.go` 的 `TestResponsesEncryptedContinuationDisablesModelFallbackChain`（主对话带 `encrypted_content` / `previous_response_id` 只尝试原模型，无续轮字段时候选链照常）。仅用本地假渠道验证，未在真实 Codex 客户端复测。

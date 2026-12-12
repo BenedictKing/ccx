@@ -556,6 +556,7 @@ func TryUpstreamWithAllKeys(
 
 				// 检查是否应永久拉黑该 Key（认证/权限/余额错误）
 				blResult := ShouldBlacklistKey(resp.StatusCode, respBodyBytes)
+				modelRestriction := !blResult.ShouldBlacklist && redirectedModel != "" && isKeyModelRestrictionError(respBodyBytes)
 				if blResult.ShouldBlacklist {
 					if !IsBalanceBlacklistReason(blResult.Reason) || upstream.IsAutoBlacklistBalanceEnabled() {
 						blacklistMessage := blResult.Message
@@ -568,11 +569,11 @@ func TryUpstreamWithAllKeys(
 							excludedAcrossURLs[apiKey] = true
 						}
 					}
-				} else if redirectedModel != "" && isKeyModelRestrictionError(respBodyBytes) {
-					// model_not_found / no available channel：该 Key 在此渠道缺少这个特定模型。
-					// 仅限制 (Key, 模型) 组合（持久化+定时恢复），保留 failover 换渠道，不连累该 Key 其他模型。
+				} else if modelRestriction {
+					// 只限制原渠道的 Key 与实际模型，避免在途请求写回到已替换的渠道。
 					summary := errorBodySummaryForLog(apiType, resp.StatusCode, respBodyBytes)
-					if err := cfgManager.DisableKeyModel(apiType, channelIndex, apiKey, redirectedModel, "model_not_found", summary, ""); err != nil {
+					snapshot := config.RequestChannelSnapshot(channelIndex, upstream)
+					if err := cfgManager.DisableKeyModel(apiType, channelIndex, apiKey, redirectedModel, "model_not_found", summary, "", snapshot); err != nil {
 						RequestLogf(c, "[%s-KeyModel] 限制 (Key,模型) 组合失败: %v", apiType, err)
 					} else {
 						excludedAcrossURLs[apiKey] = true
@@ -582,7 +583,7 @@ func TryUpstreamWithAllKeys(
 				if shouldFailover {
 					lastError = fmt.Errorf("上游错误: %d", resp.StatusCode)
 					failedKeys[apiKey] = true
-					if !upstream.CircuitBreakerDisabled {
+					if !modelRestriction && !upstream.CircuitBreakerDisabled {
 						cfgManager.MarkKeyAsFailed(apiKey, apiType)
 					}
 					failureClass := metrics.FailureClassRetryable
@@ -592,14 +593,13 @@ func TryUpstreamWithAllKeys(
 					if isTemporarilyOverloaded || isAccountPoolUnavailable {
 						failureClass = metrics.FailureClassOverloaded
 					}
-					if isLocalModeration {
-						// 本地审核拦截是请求内容相关，与渠道-模型健康度无关：
-						// 不计 breaker / 模型熔断，避免反复发送此类请求的客户端误伤健康渠道。
+					if isLocalModeration || modelRestriction {
+						// 本地审核或模型不匹配仍可换候选，但不代表当前 Key 故障。
 						failureClass = metrics.FailureClassNonRetryable
 					}
 					metricsManager.RecordRequestFinalizeFailureWithClass(currentBaseURL, apiKey, metricsServiceType, requestID, failureClass)
 					channelScheduler.RecordRequestEnd(currentBaseURL, apiKey, metricsServiceType, kind)
-					if markURLFailure != nil {
+					if !modelRestriction && markURLFailure != nil {
 						markURLFailure(currentBaseURL)
 					}
 					errorSummary := errorBodySummaryForLog(apiType, resp.StatusCode, respBodyBytes)
@@ -622,6 +622,10 @@ func TryUpstreamWithAllKeys(
 					}
 					completeRoutingLog(c, channelLogStore, metricsKey, logRequestID, resp.StatusCode, false, channelErrorInfo, isRetryAttempt)
 
+					if modelRestriction {
+						// 不把模型限制扩大到同额度组的其他 Key 或整个渠道。
+						continue
+					}
 					if isQuotaRelated {
 						deprioritizeCandidates[apiKey] = true
 						if selection.QuotaGroup != "" {

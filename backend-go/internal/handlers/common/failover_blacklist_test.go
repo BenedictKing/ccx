@@ -600,6 +600,26 @@ func TestIsKeyModelRestrictionError(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "bound source does not support the model",
+			body: `{"error":{"code":"token_route_session_unavailable","message":"已绑定的来源当前均不可用：cg_42（不支持该模型） (request id: test)","type":"new_api_error"}}`,
+			want: true,
+		},
+		{
+			name: "bound source temporarily rate limited",
+			body: `{"error":{"code":"token_route_session_unavailable","message":"已绑定的来源当前均不可用：cg_42（临时限流）"}}`,
+			want: false,
+		},
+		{
+			name: "ordinary rate limit",
+			body: `{"error":{"code":"rate_limit_exceeded","message":"请求过于频繁，请稍后重试"}}`,
+			want: false,
+		},
+		{
+			name: "unsupported model message without bound source code",
+			body: `{"error":{"code":"invalid_request_error","message":"当前请求参数不支持该模型"}}`,
+			want: false,
+		},
+		{
 			name: "direct model not found code",
 			body: `{"error":{"code":"model_not_found","message":"Model claude-sonnet-5 does not exist"}}`,
 			want: true,
