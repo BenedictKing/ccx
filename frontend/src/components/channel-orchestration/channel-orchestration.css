@@ -312,6 +312,18 @@
   transition: all 0.1s ease;
 }
 
+.channel-keys .key-status-divider {
+  align-self: stretch;
+  margin-inline: 4px;
+  border-inline-start: 1px solid rgba(var(--v-theme-on-surface), 0.24);
+}
+
+.channel-keys .paused-key-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .channel-keys .keys-chip:hover {
   background: rgba(var(--v-theme-primary), 0.1);
   border-color: rgb(var(--v-theme-primary));

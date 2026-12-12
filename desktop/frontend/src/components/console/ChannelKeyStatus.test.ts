@@ -105,12 +105,13 @@ describe('ChannelKeyStatus', () => {
     vi.useRealTimers()
   })
 
-  it('主徽标显示可调度/含拉黑的总数，仅单独显示暂停计数', () => {
+  it('主徽标显示可调度/含拉黑的总数，并在同一徽标内标出暂停数量', () => {
     const { root } = render()
-    expect(badge(root).textContent?.trim()).toBe('1/4 keys')
+    expect(badge(root).textContent?.trim()).toContain('1/4 keys')
     expect(badge(root).className).toContain('border-amber-500/40')
-    expect(chip(root, 'paused-keys-chip').textContent?.trim()).toBe('1')
-    expect(root.querySelectorAll('button')).toHaveLength(2)
+    expect(chip(root, 'paused-keys-count').textContent?.trim()).toBe('1')
+    expect(root.querySelector('[data-testid="paused-keys-chip"]')).toBeNull()
+    expect(root.querySelectorAll('button')).toHaveLength(1)
     expect(root.querySelector('[data-testid="blacklisted-keys-chip"]')).toBeNull()
     expect(root.querySelector('.tooltip')).toBeNull()
   })
@@ -148,6 +149,7 @@ describe('ChannelKeyStatus', () => {
 
     expect(text).toContain('orchestration.keyStatus.limitedKeys{"count":"1"}')
     expect(text).toContain('sk-coo***002：orchestration.keyStatus.issue.cooldown')
+    expect(text).toContain('orchestration.pausedKeys{"count":"1"}')
   })
 
   it('跨天的截止时间带日期', async () => {
@@ -187,7 +189,7 @@ describe('ChannelKeyStatus', () => {
 
   it('渠道级冷却期间可调度数为 0', async () => {
     const { root } = render({ metrics: { ...metrics, keyStates: [], cooldownUntil: resetAt } })
-    expect(badge(root).textContent?.trim()).toBe('0/4 keys')
+    expect(badge(root).textContent?.trim()).toContain('0/4 keys')
     await hover(badge(root).parentElement!)
     expect(tooltip(root).textContent).toContain('orchestration.keyStatus.issue.channelCooldown')
   })

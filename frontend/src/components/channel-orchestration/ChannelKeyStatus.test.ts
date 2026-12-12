@@ -26,7 +26,8 @@ const resetAt = '2026-12-07T05:49:29Z'
 
 const channel: Channel = {
   name: 'open-bigmodel', index: 0, baseUrl: 'https://open.bigmodel.cn', serviceType: 'claude', status: 'active',
-  apiKeys: ['sk-live-0000000000000001', 'sk-cool-0000000000000002'],
+  apiKeys: ['sk-live-0000000000000001', 'sk-cool-0000000000000002', 'sk-paused-0000000000000003'],
+  apiKeyConfigs: [{ key: 'sk-paused-0000000000000003', enabled: false }],
   disabledApiKeys: [
     { key: 'sk-usage-000000000000003', reason: 'usage_limit', message: '', disabledAt: '2026-12-07T02:22:48Z', recoverAt: resetAt },
     { key: 'sk-auth-0000000000000004', reason: 'authentication_error', message: '', disabledAt: '2026-12-07T02:22:48Z' },
@@ -35,7 +36,7 @@ const channel: Channel = {
 const metrics = {
   channelIndex: 0, requestCount: 0, successCount: 0, failureCount: 0, successRate: 100, errorRate: 0,
   consecutiveFailures: 0, latency: 0,
-  keyStates: [{}, { cooldownUntil: resetAt }],
+  keyStates: [{}, { cooldownUntil: resetAt }, {}],
 } as ChannelMetrics
 
 function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> = {}) {
@@ -46,11 +47,12 @@ function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> =
 }
 
 describe('ChannelKeyStatus', () => {
-  it('主徽标显示可调度/含拉黑的总数，不重复显示受限计数', () => {
+  it('主徽标合并显示暂停数，不重复显示受限计数', () => {
     const wrapper = render()
     const chips = wrapper.findAll('.chip')
     expect(chips).toHaveLength(1)
-    expect(chips[0].text()).toBe('1/4')
+    expect(chips[0].text()).toContain('1/4')
+    expect(chips[0].find('.paused-key-count').text()).toBe('1')
     expect(chips[0].attributes('data-color')).toBe('warning')
     expect(wrapper.find('[data-testid="blacklisted-keys-chip"]').exists()).toBe(false)
     expect(wrapper.find('.tooltip').exists()).toBe(false)
@@ -63,6 +65,7 @@ describe('ChannelKeyStatus', () => {
     const text = wrapper.get('.tooltip').text()
     expect(text).toContain('orchestration.keyStatus.limitedKeys{"count":1}')
     expect(text).toContain('orchestration.keyStatus.issue.cooldown')
+    expect(text).toContain('orchestration.pausedKeys{"count":1}')
     expect(text).toContain('orchestration.blacklistedKeys')
     expect(text).toContain('channelCard.blacklistReason.usage_limit')
     expect(text).toContain('orchestration.keyStatus.recoverAt')
@@ -71,12 +74,12 @@ describe('ChannelKeyStatus', () => {
 
   it('没有可调度 Key 时主徽标为错误色；无运行态数据时与旧显示一致', () => {
     const blocked = render({ metrics: { ...metrics, keyStates: [{ cooldownUntil: resetAt }, { circuitState: 'open' }] } })
-    expect(blocked.findAll('.chip')[0].text()).toBe('0/4')
+    expect(blocked.findAll('.chip')[0].text()).toContain('0/4')
     expect(blocked.findAll('.chip')[0].attributes('data-color')).toBe('error')
 
-    const plain = render({ channel: { ...channel, disabledApiKeys: [] }, metrics: undefined })
+    const plain = render({ channel: { ...channel, apiKeyConfigs: [], disabledApiKeys: [] }, metrics: undefined })
     expect(plain.findAll('.chip')).toHaveLength(1)
-    expect(plain.findAll('.chip')[0].text()).toBe('2')
+    expect(plain.findAll('.chip')[0].text()).toBe('3')
     expect(plain.findAll('.chip')[0].attributes('data-color')).toBeUndefined()
   })
 })

@@ -54,7 +54,9 @@ const mainClass = computed(() => {
 
 const mainLabelAria = computed(() => {
   const { schedulable, total } = summary.value
-  return schedulable === total ? undefined : t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) })
+  const status = t('orchestration.keyStatus.schedulable', { schedulable: String(schedulable), total: String(total) })
+  if (pausedCount.value) return `${status}, ${pausedTitle.value}`
+  return schedulable === total ? undefined : status
 })
 
 const mainDescription = computed(() => {
@@ -99,10 +101,19 @@ function recoverText(item: DisabledKeyInfo) {
         >
           <Key class="h-3 w-3" />
           {{ mainLabel }} keys
+          <span
+            v-if="pausedCount"
+            data-testid="paused-keys-count"
+            class="ml-1 inline-flex items-center gap-0.5 border-l border-amber-500/30 pl-1 text-amber-700 dark:text-amber-300"
+          >
+            <Pause class="h-3 w-3" />
+            {{ pausedCount }}
+          </span>
         </button>
       </TooltipTrigger>
-      <TooltipContent v-if="mainDescription || blacklisted.length" side="top" class="max-w-[360px] text-xs">
+      <TooltipContent v-if="mainDescription || blacklisted.length || pausedCount" side="top" class="max-w-[360px] text-xs">
         <div v-if="mainDescription" class="font-semibold">{{ mainDescription }}</div>
+        <div v-if="pausedCount" class="font-semibold">{{ pausedTitle }}</div>
         <template v-if="summary.blocked.length">
           <div class="font-semibold">{{ limitedTitle }}</div>
           <div v-for="item in summary.blocked" :key="item.key" class="text-muted-foreground">{{ keyDetails(item) }}</div>
@@ -115,23 +126,6 @@ function recoverText(item: DisabledKeyInfo) {
           </div>
         </template>
       </TooltipContent>
-    </Tooltip>
-
-    <!-- 手动暂停的 Key -->
-    <Tooltip v-if="pausedCount" :delay-duration="300">
-      <TooltipTrigger as-child>
-        <button
-          type="button"
-          data-testid="paused-keys-chip"
-          class="inline-flex items-center gap-0.5 border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300"
-          :aria-label="pausedTitle"
-          @click.stop="emit('edit')"
-        >
-          <Pause class="h-3 w-3" />
-          {{ pausedCount }}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top" class="text-xs">{{ pausedTitle }}</TooltipContent>
     </Tooltip>
   </div>
 </template>

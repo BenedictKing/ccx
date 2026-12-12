@@ -1,7 +1,13 @@
 <template>
   <!-- 提示只在悬停/聚焦时挂载，避免大量渠道常驻 overlay 实例。 -->
   <div class="channel-keys d-flex align-center ga-1" @click.stop>
-    <span v-bind="hoverProps('main')">
+    <span
+      class="d-inline-flex"
+      @mouseenter="isMainHovered = true"
+      @mouseleave="isMainHovered = false"
+      @focusin="isMainHovered = true"
+      @focusout="isMainHovered = false"
+    >
       <v-chip
         size="x-small"
         variant="outlined"
@@ -11,9 +17,17 @@
       >
         <v-icon start size="x-small">mdi-key</v-icon>
         {{ mainLabel }}
+        <template v-if="pausedCount">
+          <span class="key-status-divider" aria-hidden="true"></span>
+          <span class="paused-key-count text-warning">
+            <v-icon size="x-small">mdi-pause</v-icon>
+            {{ pausedCount }}
+          </span>
+        </template>
       </v-chip>
-      <v-tooltip v-if="hovered === 'main' && (mainDescription || blacklisted.length)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
+      <v-tooltip v-if="isMainHovered && (mainDescription || blacklisted.length || pausedCount)" :model-value="true" activator="parent" location="top" content-class="ccx-tooltip">
         <div v-if="mainDescription" class="font-weight-bold">{{ mainDescription }}</div>
+        <div v-if="pausedCount" class="font-weight-bold">{{ t('orchestration.pausedKeys', { count: pausedCount }) }}</div>
         <template v-if="summary.blocked.length">
           <div class="font-weight-bold">{{ t('orchestration.keyStatus.limitedKeys', { count: summary.blocked.length }) }}</div>
           <div v-for="item in summary.blocked" :key="item.key" class="text-caption">{{ keyDetails(item) }}</div>
@@ -28,15 +42,6 @@
       </v-tooltip>
     </span>
 
-    <span v-if="pausedCount" v-bind="hoverProps('paused')">
-      <v-chip size="x-small" color="warning" variant="tonal" @click="emit('edit')">
-        <v-icon start size="x-small">mdi-pause</v-icon>
-        {{ pausedCount }}
-      </v-chip>
-      <v-tooltip v-if="hovered === 'paused'" :model-value="true" activator="parent" location="top" color="warning" content-class="ccx-tooltip">
-        {{ t('orchestration.pausedKeys', { count: pausedCount }) }}
-      </v-tooltip>
-    </span>
   </div>
 </template>
 
@@ -68,14 +73,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [] }>()
 const { t } = useI18n()
 
-const hovered = ref('')
-const hoverProps = (name: string) => ({
-  class: 'd-inline-flex',
-  onMouseenter: () => { hovered.value = name },
-  onMouseleave: () => { if (hovered.value === name) hovered.value = '' },
-  onFocusin: () => { hovered.value = name },
-  onFocusout: () => { if (hovered.value === name) hovered.value = '' },
-})
+const isMainHovered = ref(false)
 
 const summary = computed(() => channelKeySchedulability({
   ...props.channel,
