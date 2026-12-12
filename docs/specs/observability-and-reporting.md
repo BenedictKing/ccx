@@ -43,7 +43,7 @@ Web 提供以下观测入口。Desktop 原生控制台提供全局统计、渠�
 
 - “成功请求去向”每个成功请求只归最终成功路径；“全部上游尝试”包含失败、取消和进行中尝试。两个分母和占比不得复用。
 - 首字节与首内容是独立样本；首内容只统计已结束且观测到内容的请求，客户端取消和内部忽略重试不计入。P50/P95 使用有界近似，样本少于 5 时提示不足。
-- 渠道日志按 metricsKey 最近保留 50 条且为内存态，生命周期含 pending/connecting/streaming/completed/failed/cancelled。`ErrorInfo` 在存储边界统一脱敏 `sk-` Key、Bearer 令牌、`x-api-key`/`x-goog-api-key`、`api_key`、`access_token` 与 `key=` 等凭证形态，超过 4,096 个字符按 UTF-8 安全截断；首次记录和后续更新采用同一规则。
+- 渠道日志按 metricsKey 最近保留 50 条且为内存态，生命周期含 pending/connecting/streaming/completed/failed/cancelled。`ErrorInfo` 在存储边界统一脱敏 `sk-` Key、Bearer 令牌、`x-api-key`/`x-goog-api-key`、`api_key`、`access_token` 与 `key=` 等凭证形态，超过 4,096 个字符按 UTF-8 安全截断；首次记录和后续更新采用同一规则。代理与能力测试入口在写入前先将 `ErrorInfo` 归一化并按字符数截断到 200 个字符，超出时以 `...` 结尾；截断一律落在 UTF-8 字符边界，不得按字节切点。
 - 每个 `KeyMetrics.requestHistory` 除 24 小时裁剪外最多保留 10,000 条记录，超限优先淘汰最旧的已结束记录；进行中记录不淘汰，全部在途时允许暂时超限，任一请求结束后立即收敛。聚合后的指标身份沿用同一上限。
 - 模型去向内存窗口最多 50,000 个逻辑请求，固定查询快照额外保留 15 分钟宽限；达到容量或覆盖起点必须显示不完整。
 

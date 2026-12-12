@@ -176,10 +176,7 @@ func completeLogWithGatewayID(channelLogStore *metrics.ChannelLogStore, metricsK
 		return
 	}
 
-	errorInfo = normalizeChannelLogErrorInfo(errorInfo)
-	if len(errorInfo) > 200 {
-		errorInfo = errorInfo[:200]
-	}
+	errorInfo = truncateChannelLogErrorInfo(normalizeChannelLogErrorInfo(errorInfo))
 
 	status := getStatusFromResult(success, errorInfo)
 	now := time.Now()
@@ -304,10 +301,7 @@ func RecordChannelLogWithSource(
 	if channelLogStore == nil || metricsKey == "" {
 		return
 	}
-	errorInfo = normalizeChannelLogErrorInfo(errorInfo)
-	if len(errorInfo) > 200 {
-		errorInfo = errorInfo[:200]
-	}
+	errorInfo = truncateChannelLogErrorInfo(normalizeChannelLogErrorInfo(errorInfo))
 	if requestSource == "" {
 		requestSource = metrics.RequestSourceProxy
 	}
@@ -368,4 +362,16 @@ func normalizeChannelLogErrorInfo(errorInfo string) string {
 	default:
 		return errorInfo
 	}
+}
+
+// maxChannelLogErrorInfoChars 是渠道日志错误信息的字符数上限。
+const maxChannelLogErrorInfoChars = 200
+
+// truncateChannelLogErrorInfo 按字符数截断错误信息。
+// 不能按字节切片：中文等多字节 UTF-8 字符会被从中间切断，序列化后显示为乱码。
+func truncateChannelLogErrorInfo(errorInfo string) string {
+	if len(errorInfo) > maxChannelLogErrorInfoChars {
+		return utils.TruncateStringForLog(errorInfo, maxChannelLogErrorInfoChars)
+	}
+	return errorInfo
 }

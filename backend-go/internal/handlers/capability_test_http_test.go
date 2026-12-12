@@ -722,8 +722,12 @@ func TestExecuteModelTest_TruncatesLargeFailureBody(t *testing.T) {
 	if result.Success {
 		t.Fatalf("result.Success=true, want false")
 	}
-	if result.Error == nil || len(*result.Error) != 200 {
-		t.Fatalf("result.Error len=%d, want 200", len(*result.Error))
+	if result.Error == nil {
+		t.Fatal("result.Error=nil, want truncated error")
+	}
+	wantError := strings.Repeat("x", 200) + "..."
+	if *result.Error != wantError {
+		t.Fatalf("result.Error=%q, want %q", *result.Error, wantError)
 	}
 
 	metricsKey := metrics.GenerateMetricsIdentityKey(server.URL, "test-key", "claude")
@@ -731,8 +735,8 @@ func TestExecuteModelTest_TruncatesLargeFailureBody(t *testing.T) {
 	if len(logs) != 1 {
 		t.Fatalf("logs count=%d, want 1", len(logs))
 	}
-	if len(logs[0].ErrorInfo) != 200 {
-		t.Fatalf("log errorInfo len=%d, want 200", len(logs[0].ErrorInfo))
+	if logs[0].ErrorInfo != wantError {
+		t.Fatalf("log errorInfo=%q, want %q", logs[0].ErrorInfo, wantError)
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/types"
@@ -62,11 +63,59 @@ func TestRecordChannelLog_TruncatesAndMasks(t *testing.T) {
 	if !got.IsRetry {
 		t.Fatalf("isRetry = false, want true")
 	}
-	if len(got.ErrorInfo) != 200 {
-		t.Fatalf("errorInfo len = %d, want 200", len(got.ErrorInfo))
+	if want := strings.Repeat("x", 200) + "..."; got.ErrorInfo != want {
+		t.Fatalf("errorInfo = %q, want %q", got.ErrorInfo, want)
 	}
 	if got.KeyMask == "sk-test-very-secret" || got.KeyMask == "" {
 		t.Fatalf("keyMask = %q, want masked non-empty value", got.KeyMask)
+	}
+}
+
+func TestChannelLogErrorInfo_TruncatesByRune(t *testing.T) {
+	// 中文每字符占 3 字节：按字节截断会在第 200 字节处切断字符，序列化后显示为乱码。
+	const balanceError = `{"error":{"code":"insufficient_balance","message":"可用余额不足。 原因：可用余额不足以支付本次请求的最高费用，还差 ¥1.49。 解决方案：请充值后重试；可在用户中心充值。"}}`
+
+	inputs := []struct {
+		name      string
+		errorInfo string
+		want      string
+	}{
+		{"ascii", strings.Repeat("x", 260), strings.Repeat("x", 200) + "..."},
+		{"multibyte", strings.Repeat("余额不足，", 60), strings.Repeat("余额不足，", 40) + "..."},
+		{"multibyte_within_limit", balanceError, balanceError},
+	}
+	writes := []struct {
+		name  string
+		write func(store *metrics.ChannelLogStore, errorInfo string)
+	}{
+		{"RecordChannelLog", func(store *metrics.ChannelLogStore, errorInfo string) {
+			RecordChannelLog(store, "test-metrics-key", 0, "model-a", "", 403, 1, false, "sk-test", "https://example.com", errorInfo, "Responses", false)
+		}},
+		{"CompleteLog", func(store *metrics.ChannelLogStore, errorInfo string) {
+			requestID := CreatePendingLog(store, "test-metrics-key", 0, "test-channel", "model-a", "", "", "", "sk-test", "https://example.com", "Responses", "", metrics.RequestSourceProxy, nil, "")
+			CompleteLog(store, "test-metrics-key", requestID, 403, false, errorInfo, false)
+		}},
+	}
+
+	for _, write := range writes {
+		for _, input := range inputs {
+			t.Run(write.name+"/"+input.name, func(t *testing.T) {
+				store := metrics.NewChannelLogStore()
+				write.write(store, input.errorInfo)
+
+				logs := store.Get("test-metrics-key")
+				if len(logs) != 1 {
+					t.Fatalf("logs count = %d, want 1", len(logs))
+				}
+				got := logs[0].ErrorInfo
+				if !utf8.ValidString(got) {
+					t.Fatalf("errorInfo 含被切断的 UTF-8 字符: %q", got)
+				}
+				if got != input.want {
+					t.Fatalf("errorInfo = %q, want %q", got, input.want)
+				}
+			})
+		}
 	}
 }
 

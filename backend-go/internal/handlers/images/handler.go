@@ -102,7 +102,7 @@ func sanitizeDiagnosticError(err error) string {
 	msg = strings.ReplaceAll(msg, "\r", " ")
 	msg = strings.Join(strings.Fields(msg), " ")
 	if len(msg) > 200 {
-		msg = msg[:200]
+		msg = utils.TruncateStringForLog(msg, 200)
 	}
 	return msg
 }

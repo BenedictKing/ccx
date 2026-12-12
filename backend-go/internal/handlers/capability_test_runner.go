@@ -11,6 +11,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/handlers/common"
 	"github.com/BenedictKing/ccx/internal/metrics"
 	"github.com/BenedictKing/ccx/internal/scheduler"
+	"github.com/BenedictKing/ccx/internal/utils"
 )
 
 // ============== 核心测试逻辑 ==============
@@ -763,7 +764,7 @@ func executeModelTestWithReasoningEffort(ctx context.Context, channel *config.Up
 
 func truncateCapabilityError(msg string) string {
 	if len(msg) > 200 {
-		return msg[:200]
+		return utils.TruncateStringForLog(msg, 200)
 	}
 	return msg
 }
