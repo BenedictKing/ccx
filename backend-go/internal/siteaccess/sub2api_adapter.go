@@ -81,7 +81,7 @@ func (a *sub2APIAdapter) VerifyWithFallback(ctx context.Context, baseURL, jwt, u
 		return nil, "", fmt.Errorf("sub2api 用户身份无效或已停用")
 	}
 	if userID != "" && userID != strconv.Itoa(user.ID) {
-		return nil, "", fmt.Errorf("管理令牌属于其他用户，请另建账号")
+		return nil, "", errAccountIdentityMismatch
 	}
 	return &NewApiUserSelf{ID: user.ID, Username: user.Username}, strconv.Itoa(user.ID), nil
 }
@@ -186,40 +186,42 @@ func (a *sub2APIAdapter) GetTokenKey(ctx context.Context, baseURL, jwt, userID, 
 func (a *sub2APIAdapter) DeleteToken(ctx context.Context, baseURL, jwt, userID, mode string, id int) error {
 	return a.request(ctx, http.MethodDelete, baseURL, fmt.Sprintf("/keys/%d", id), jwt, nil, nil)
 }
-func (a *sub2APIAdapter) ProvisionKey(ctx context.Context, baseURL, jwt, userID, mode string, opts NewApiProvisionOptions) (int, string, bool, string, error) {
-	account := SiteAccount{BaseURL: baseURL, UserID: userID, AuthTokenMode: mode}
+func (a *sub2APIAdapter) findProvisionKey(ctx context.Context, account SiteAccount, jwt string, opts NewApiProvisionOptions) (string, *NewApiToken, error) {
 	items, err := a.ListAllTokens(ctx, account, jwt)
 	if err != nil {
-		return 0, "", false, "", err
+		return opts.Name, nil, err
 	}
 	for _, key := range items {
 		if key.Name == opts.Name && key.Group == opts.Group {
 			if key.Status != 1 {
-				return 0, "", true, key.Name, fmt.Errorf("同名 Key 已停用，请检查远端状态")
+				return key.Name, &key, fmt.Errorf("同名 Key 已停用，请检查远端状态")
 			}
-			if key.Key == "" || IsMaskedNewApiKey(key.Key) {
-				key.Key, err = a.GetTokenKey(ctx, baseURL, jwt, userID, mode, key.ID)
-				if err != nil {
-					return 0, "", true, key.Name, err
-				}
-			}
-			return key.ID, key.Key, true, key.Name, nil
+			return key.Name, &key, nil
 		}
 	}
 	groupID, err := strconv.Atoi(opts.Group)
 	if err != nil || groupID <= 0 {
-		return 0, "", false, "", fmt.Errorf("sub2api 分组 ID 无效")
+		return opts.Name, nil, fmt.Errorf("sub2api 分组 ID 无效")
+	}
+	return opts.Name, nil, nil
+}
+
+func (a *sub2APIAdapter) createProvisionKey(ctx context.Context, account SiteAccount, jwt string, opts NewApiProvisionOptions) (int, string, string, error) {
+	groupID, err := strconv.Atoi(opts.Group)
+	if err != nil || groupID <= 0 {
+		return 0, "", opts.Name, fmt.Errorf("sub2api 分组 ID 无效")
 	}
 	var key sub2APIKey
-	err = a.request(ctx, http.MethodPost, baseURL, "/keys", jwt, map[string]any{"name": opts.Name, "group_id": groupID}, &key)
+	err = a.request(ctx, http.MethodPost, account.BaseURL, "/keys", jwt, map[string]any{"name": opts.Name, "group_id": groupID}, &key)
 	if err != nil {
-		return 0, "", false, "", err
+		return 0, "", opts.Name, err
 	}
 	if key.ID <= 0 || key.Key == "" || key.GroupID == nil || *key.GroupID != groupID {
-		return key.ID, "", false, opts.Name, fmt.Errorf("创建后无法确认 Key 归属，请核对站点后台")
+		return key.ID, "", opts.Name, fmt.Errorf("创建后无法确认 Key 归属，请核对站点后台")
 	}
-	return key.ID, key.Key, false, key.Name, nil
+	return key.ID, key.Key, key.Name, nil
 }
+
 func (a *sub2APIAdapter) FetchGroupModels(ctx context.Context, baseURL, jwt, userID, mode, group string) ([]string, error) {
 	var plaza struct {
 		Groups []struct {

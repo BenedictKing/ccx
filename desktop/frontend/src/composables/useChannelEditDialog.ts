@@ -3,6 +3,7 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } 
 import { useConsoleChannels } from '@/composables/useConsoleChannels'
 import { useLanguage } from '@/composables/useLanguage'
 import { useAdminApi } from '@/composables/useAdminApi'
+import { useSiteAccounts } from '@/composables/useSiteAccounts'
 import {
   buildChannelPayload,
   embeddingCapabilitiesToRows,
@@ -197,7 +198,37 @@ export function useChannelEditDialog(props: ChannelEditDialogProps, emit: Channe
     stripCodexClientTools: false,
     stripImageGenerationTool: false
   })
-  const managedMultiplier = computed(() => !!form.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId))
+  const siteAccounts = useSiteAccounts()
+  const siteAccount = computed(() =>
+    siteAccounts.accounts.value.find(account => account.uid === props.channel?.siteAccountUid)
+  )
+  const siteLinkedChannel = computed(() =>
+    siteAccount.value?.linkedChannels?.find(
+      channel => channel.uid === props.channel?.channelUid && channel.protocol === props.channelType && channel.primary
+    )
+  )
+  const hasSiteBindings = computed(
+    () =>
+      !!props.channel?.siteAccountUid ||
+      !!props.channel?.apiKeyConfigs?.some(key => key.sourceAccountUid && !key.siteDetached) ||
+      !!props.channel?.disabledApiKeys?.some(key => key.config?.sourceAccountUid && !key.config.siteDetached)
+  )
+  watch(
+    [() => props.channel?.channelUid, hasSiteBindings],
+    ([, bound]) => {
+      if (bound) void siteAccounts.refreshAccounts()
+    },
+    { immediate: true }
+  )
+  const managedMultiplier = computed(() => {
+    const uid = props.channel?.siteAccountUid
+    if (!uid || !props.channel?.siteGroup || siteAccount.value?.credentialMode === 'key') return false
+    if (siteLinkedChannel.value) return siteLinkedChannel.value.multiplierManaged
+    // 账号清单暂不可用时，只把渠道主账号的托管 Key 视作倍率来源。
+    return [...(props.channel?.apiKeyConfigs ?? []), ...disabledApiKeys.value.flatMap(key => key.config ?? [])].some(
+      key => !key.siteDetached && key.sourceRemoteTokenId && (!key.sourceAccountUid || key.sourceAccountUid === uid)
+    )
+  })
 
   const supportsOpenAIAdvanced = computed(
     () => props.channelType !== 'vectors' && supportsAdvancedChannelOptions(form.serviceType)
@@ -927,6 +958,11 @@ export function useChannelEditDialog(props: ChannelEditDialogProps, emit: Channe
         isEditMode.value && baselinePayload
           ? channelEditPatch(payload, JSON.parse(baselinePayload) as typeof payload)
           : undefined
+      if (managedMultiplier.value) {
+        // 同步数据不是用户编辑；不把弹窗打开时的旧倍率写回，也不改变草稿基线。
+        delete payload.groupMultiplier
+        if (editPatch) delete editPatch.groupMultiplier
+      }
       const result = await saveChannel(
         payload,
         editingIndex.value,
@@ -1170,7 +1206,7 @@ export function useChannelEditDialog(props: ChannelEditDialogProps, emit: Channe
         defaultContextWindowTokens: form.defaultContextWindowTokens,
         defaultMaxOutputTokens: form.defaultMaxOutputTokens,
         allowUnknownContext: form.allowUnknownContext,
-        groupMultiplier: managedMultiplier.value ? undefined : form.groupMultiplier,
+        groupMultiplier: form.groupMultiplier,
         rechargeRate: form.rechargeRate,
         modelMapping,
         modelCapabilityRows: modelCapabilityRows.value,
@@ -1260,6 +1296,9 @@ export function useChannelEditDialog(props: ChannelEditDialogProps, emit: Channe
     reasoningEffortOptions,
     form,
     managedMultiplier,
+    siteAccount,
+    siteAccounts,
+    siteLinkedChannel,
     disabledApiKeys,
     visibleDisabledKeys,
     disabledGroupModels,

@@ -7,7 +7,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -48,10 +50,11 @@ type SiteAccount struct {
 	ProvisionedKeys []ProvisionedKeyMeta `json:"provisionedKeys,omitempty"`
 
 	// Evidence 按协议+分组记录验收证据等级（配置/信息验证/真实请求）。
-	Evidence      []ChannelEvidence  `json:"evidence,omitempty"`
-	LastSyncAt    *time.Time         `json:"lastSyncAt,omitempty"`
-	LastSyncError string             `json:"lastSyncError,omitempty"`
-	Plans         []ProvisionRequest `json:"plans,omitempty"`
+	Evidence              []ChannelEvidence  `json:"evidence,omitempty"`
+	LastSyncAt            *time.Time         `json:"lastSyncAt,omitempty"`
+	LastSyncError         string             `json:"lastSyncError,omitempty"`
+	Plans                 []ProvisionRequest `json:"plans,omitempty"`
+	LastMultiplierChanges []ReconcileAction  `json:"lastMultiplierChanges,omitempty"`
 
 	// SiteRechargePrice 是站点 /api/status 公示的充值价格（¥/$），仅供参考，不写入渠道。
 	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
@@ -139,20 +142,13 @@ func (s *AccountStore) nowTime() time.Time {
 // 更新凭据时保留已有托管记录；元数据写入应使用 Patch 在锁内完成。
 // 返回实际使用的账号 UID。
 func (s *AccountStore) Upsert(account SiteAccount) (string, error) {
-	if account.CredentialMode == "" {
-		account.CredentialMode = "management"
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	accounts, err := s.loadLocked()
+	if err != nil {
+		return "", err
 	}
-	if account.CredentialMode != "management" && account.CredentialMode != "key" {
-		return "", fmt.Errorf("不支持的凭据类型")
-	}
-	if account.SiteType != "newapi" && account.SiteType != "sub2api" {
-		return "", fmt.Errorf("不支持的站点类型")
-	}
-	account.BaseURL = NormalizeSiteURL(account.BaseURL)
-	if strings.TrimSpace(account.SiteType) == "" || strings.TrimSpace(account.BaseURL) == "" {
-		return "", fmt.Errorf("[SiteAccess-Store] siteType 与 baseUrl 不能为空")
-	}
-	plain, err := account.plaintextAccessToken()
+	account, index, err := resolveAccountCandidate(accounts, account, s.nowTime())
 	if err != nil {
 		return "", err
 	}
@@ -166,70 +162,100 @@ func (s *AccountStore) Upsert(account SiteAccount) (string, error) {
 			return "", err
 		}
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	accounts, err := s.loadLocked()
-	if err != nil {
+	if index < 0 {
+		accounts = append(accounts, account)
+	} else {
+		accounts[index] = account
+	}
+	if err := s.saveLocked(accounts); err != nil {
 		return "", err
 	}
-	now := time.Now()
-	for i := range accounts {
-		existing := accounts[i]
-		matches := account.UID != "" && existing.UID == account.UID
+	s.invalidateEvidenceWritesLocked(account.UID)
+	return account.UID, nil
+}
+
+var errAccountIdentityMismatch = errors.New("账号身份不匹配，请单独接入新账号")
+
+func resolveAccountCandidate(accounts []SiteAccount, candidate SiteAccount, now time.Time) (SiteAccount, int, error) {
+	if candidate.CredentialMode == "" {
+		candidate.CredentialMode = "management"
+	}
+	if candidate.CredentialMode != "management" && candidate.CredentialMode != "key" {
+		return SiteAccount{}, -1, fmt.Errorf("不支持的凭据类型")
+	}
+	if candidate.SiteType != "newapi" && candidate.SiteType != "sub2api" {
+		return SiteAccount{}, -1, fmt.Errorf("不支持的站点类型")
+	}
+	candidate.BaseURL = NormalizeSiteURL(candidate.BaseURL)
+	base, err := url.Parse(candidate.BaseURL)
+	if err != nil || base.Host == "" || base.User != nil || (base.Scheme != "https" && base.Scheme != "http") {
+		return SiteAccount{}, -1, fmt.Errorf("请输入有效的 HTTP(S) 站点地址，不要在地址中包含凭据")
+	}
+	candidate.UserID = strings.TrimSpace(candidate.UserID)
+	plain, err := candidate.plaintextAccessToken()
+	if err != nil {
+		return SiteAccount{}, -1, err
+	}
+	index := -1
+	for i, existing := range accounts {
 		existingMode := existing.CredentialMode
 		if existingMode == "" {
 			existingMode = "management"
 		}
-		if account.UID == "" && existingMode == account.CredentialMode && existing.SiteType == account.SiteType && existing.BaseURL == account.BaseURL {
-			oldToken, _ := existing.plaintextAccessToken()
-			matches = (account.UserID != "" && existing.UserID == account.UserID) || (plain != "" && oldToken == plain)
+		sameSite := existingMode == candidate.CredentialMode && existing.SiteType == candidate.SiteType && NormalizeSiteURL(existing.BaseURL) == candidate.BaseURL
+		matches := candidate.UID != "" && existing.UID == candidate.UID
+		if sameSite {
+			if plain != "" {
+				oldToken, _ := existing.plaintextAccessToken()
+				if oldToken == plain {
+					if candidate.UID != "" && existing.UID != candidate.UID {
+						return SiteAccount{}, -1, errAccountIdentityMismatch
+					}
+					matches = true
+				}
+			}
+			if candidate.UID == "" && candidate.UserID != "" && existing.UserID == candidate.UserID {
+				matches = true
+			}
 		}
-		if matches {
-			if existingMode != account.CredentialMode || existing.SiteType != account.SiteType || existing.BaseURL != account.BaseURL ||
-				(existing.UserID != "" && account.UserID != "" && existing.UserID != account.UserID) {
-				return "", fmt.Errorf("账号身份不匹配，请单独接入新账号")
-			}
-			account.UID = existing.UID
-			account.CreatedAt = accounts[i].CreatedAt
-			account.ProvisionedKeys = existing.ProvisionedKeys
-			account.Evidence = existing.Evidence
-			account.LastSyncAt, account.LastSyncError = existing.LastSyncAt, existing.LastSyncError
-			account.Plans = existing.Plans
-			account.SiteRechargePrice, account.SiteRechargePriceAt = existing.SiteRechargePrice, existing.SiteRechargePriceAt
-			if account.UserID == "" {
-				account.UserID = existing.UserID
-			}
-			if plain == "" {
-				account.AccessToken = existing.AccessToken
-			}
-			account.UpdatedAt = now
-			accounts[i] = account
-			if err := s.saveLocked(accounts); err != nil {
-				return "", err
-			}
-			s.invalidateEvidenceWritesLocked(account.UID)
-			return account.UID, nil
+		if !matches {
+			continue
 		}
+		if index >= 0 || !sameSite || (existing.UserID != "" && candidate.UserID != "" && existing.UserID != candidate.UserID) {
+			return SiteAccount{}, -1, errAccountIdentityMismatch
+		}
+		index = i
 	}
-	if account.UID != "" {
-		return "", fmt.Errorf("账号不存在: %s", account.UID)
+	if index >= 0 {
+		existing := accounts[index]
+		existing.BaseURL = candidate.BaseURL
+		existing.CredentialMode = candidate.CredentialMode
+		if candidate.AuthTokenMode != "" {
+			existing.AuthTokenMode = candidate.AuthTokenMode
+		}
+		if candidate.UserID != "" {
+			existing.UserID = candidate.UserID
+		}
+		if plain != "" {
+			existing.AccessToken = candidate.AccessToken
+		}
+		existing.UpdatedAt = now
+		return existing, index, nil
+	}
+	if candidate.UID != "" {
+		return SiteAccount{}, -1, fmt.Errorf("账号不存在: %s", candidate.UID)
 	}
 	if strings.TrimSpace(plain) == "" {
-		return "", fmt.Errorf("新账号必须提供管理令牌或推理 Key")
+		return SiteAccount{}, -1, fmt.Errorf("新账号必须提供管理令牌或推理 Key")
 	}
-	identityType := account.SiteType
-	if account.CredentialMode == "key" {
+	identityType := candidate.SiteType
+	if candidate.CredentialMode == "key" {
 		identityType += "_key"
 	}
-	account.UID = DeriveAccountUID(identityType, account.BaseURL, account.UserID, plain)
-	account.CreatedAt = now
-	account.UpdatedAt = now
-	accounts = append(accounts, account)
-	if err := s.saveLocked(accounts); err != nil {
-		return "", err
-	}
-	return account.UID, nil
+	candidate.UID = DeriveAccountUID(identityType, candidate.BaseURL, candidate.UserID, plain)
+	candidate.CreatedAt = now
+	candidate.UpdatedAt = now
+	return candidate, -1, nil
 }
 
 // Patch 在同一临界区读取、修改并保存账号，避免接入与业务证据相互覆盖。

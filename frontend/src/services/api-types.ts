@@ -122,6 +122,7 @@ export interface APIKeyConfig {
   quotaGroup?: string
   sourceAccountUid?: string
   sourceRemoteTokenId?: number
+  siteDetached?: boolean
   remoteStatus?: string
   rateLimitRpm?: number
   rateLimitWindowMinutes?: number
@@ -857,6 +858,26 @@ export interface SiteChannelEvidence {
   lastDiagnostic?: string
 }
 
+export interface SiteLinkedKey {
+  maskedKey: string
+  group: string
+  remoteTokenId?: number
+  name?: string
+  status?: string
+  disabled?: boolean
+}
+
+export interface SiteLinkedChannel {
+  uid: string
+  protocol: string
+  name: string
+  group: string
+  primary: boolean
+  multiplierManaged: boolean
+  groupMultiplier?: number | null
+  keys: SiteLinkedKey[]
+}
+
 export interface SiteAccount {
   plans?: SiteProvisionRequest[]
   credentialMode?: 'management' | 'key'
@@ -875,6 +896,9 @@ export interface SiteAccount {
   /** 站点公示充值价格（¥/$），仅供参考 */
   siteRechargePrice?: number
   siteRechargePriceAt?: string
+  linkedChannels?: SiteLinkedChannel[]
+  syncIntervalSeconds?: number
+  lastMultiplierChanges?: SiteReconcileAction[]
 }
 
 export interface SiteAccountUpsertRequest {
@@ -891,7 +915,7 @@ export interface SiteGroupPreview {
   name: string
   displayName?: string
   modelsUnknown?: boolean
-  ratio: number
+  ratio: number | null
   models?: string[]
   error?: string
 }
@@ -905,6 +929,14 @@ export interface SiteGroupsPreviewResponse {
 export interface SiteVerifyResponse {
   verified: boolean
   error?: string
+}
+
+export interface SiteAccountInspection extends SiteVerifyResponse {
+  account: SiteAccount
+  groups: SiteGroupPreview[]
+  groupsError?: string
+  keys: SiteRemoteKey[]
+  keysError?: string
 }
 
 export interface SiteProvisionRequest {
@@ -936,6 +968,36 @@ export interface SiteProvisionResult {
   groups: SiteProvisionGroupResult[]
 }
 
+export interface SiteRoutingRule {
+  agent?: string
+  protocol: string
+  requestModel: string
+  models: string[]
+  maxAttempts: number
+  maxWaitSeconds: number
+}
+
+export interface SiteProvisionPreview {
+  protocol: string
+  groups: {
+    group: string
+    ratio?: number
+    keyName: string
+    remoteTokenId?: number
+    channelName: string
+    channelUid?: string
+    keyAction: 'create' | 'reuse' | 'selected' | 'import' | 'skip'
+    channelAction: 'create' | 'update' | 'skip'
+    skipped?: string
+  }[]
+  routing?: {
+    agent: string
+    protocol: string
+    before: SiteRoutingRule[]
+    after: SiteRoutingRule[]
+  }
+}
+
 export interface SiteRemoteKey {
   id: number
   name: string
@@ -957,6 +1019,10 @@ export interface SiteReconcileAction {
   channelName: string
   action: string
   detail: string
+  previousMultiplier?: number | null
+  groupMultiplier?: number
+  changedAt?: string
+  channelUid?: string
 }
 
 export interface SiteBalanceResponse {

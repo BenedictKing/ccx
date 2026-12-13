@@ -12,6 +12,9 @@ import (
 // MinReconcileInterval 定期对账的频率硬下限，防止过于频繁地打点上游管理面。
 const MinReconcileInterval = 30 * time.Minute
 
+// DefaultReconcileInterval 是后台定时对账与账号状态 API 共用的周期。
+const DefaultReconcileInterval = time.Hour
+
 // StartReconcileScheduler 启动定期对账：间隔低于硬下限时收敛到下限。
 // 返回幂等停止函数，该函数取消并等待对账循环退出。对账同步状态和倍率；
 // 仅在账号已显式启用 AutoSyncGroups 时创建符合原策略的新分组 Key。

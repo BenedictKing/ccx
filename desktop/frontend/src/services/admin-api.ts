@@ -130,6 +130,7 @@ export interface GroupModelMutationResponse {
 export interface APIKeyConfig {
   sourceAccountUid?: string
   sourceRemoteTokenId?: number
+  siteDetached?: boolean
   remoteStatus?: string
   key: string
   name?: string

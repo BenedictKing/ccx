@@ -929,6 +929,22 @@ export class ApiService {
     return this.request('/siteaccess/accounts', { method: 'POST', body: JSON.stringify(req) })
   }
 
+  async inspectSiteAccount(
+    req: import('./api-types').SiteAccountUpsertRequest
+  ): Promise<import('./api-types').SiteAccountInspection> {
+    return this.request('/siteaccess/accounts/inspect', { method: 'POST', body: JSON.stringify(req) })
+  }
+
+  async previewSiteProvision(
+    account: import('./api-types').SiteAccountUpsertRequest,
+    provision: import('./api-types').SiteProvisionRequest
+  ): Promise<import('./api-types').SiteProvisionPreview> {
+    return this.request('/siteaccess/accounts/provision-preview', {
+      method: 'POST',
+      body: JSON.stringify({ account, provision })
+    })
+  }
+
   async deleteSiteAccount(uid: string): Promise<void> {
     await this.request(`/siteaccess/accounts/${uid}`, { method: 'DELETE' })
   }
@@ -947,9 +963,13 @@ export class ApiService {
 
   async provisionSiteAccount(
     uid: string,
-    req: import('./api-types').SiteProvisionRequest
+    req: import('./api-types').SiteProvisionRequest,
+    expectedPreview?: import('./api-types').SiteProvisionPreview
   ): Promise<import('./api-types').SiteProvisionResult> {
-    return this.request(`/siteaccess/accounts/${uid}/provision`, { method: 'POST', body: JSON.stringify(req) })
+    return this.request(`/siteaccess/accounts/${uid}/provision`, {
+      method: 'POST',
+      body: JSON.stringify({ ...req, expectedPreview })
+    })
   }
 
   async verifySiteRealRequest(

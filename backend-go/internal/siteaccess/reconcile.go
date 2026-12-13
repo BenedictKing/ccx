@@ -2,6 +2,7 @@ package siteaccess
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -11,12 +12,28 @@ import (
 
 // ReconcileAction 对账产生的本地动作记录。
 type ReconcileAction struct {
-	Protocol    string `json:"protocol"`
-	Group       string `json:"group"`
-	KeyName     string `json:"keyName"`
-	ChannelName string `json:"channelName"`
-	Action      string `json:"action"` // "disabled" / "missing_local" / "pricing_unavailable" / "error"
-	Detail      string `json:"detail"`
+	Protocol           string     `json:"protocol"`
+	Group              string     `json:"group"`
+	KeyName            string     `json:"keyName"`
+	ChannelName        string     `json:"channelName"`
+	Action             string     `json:"action"`
+	Detail             string     `json:"detail"`
+	ChannelUID         string     `json:"channelUid,omitempty"`
+	PreviousMultiplier *float64   `json:"previousMultiplier,omitempty"`
+	GroupMultiplier    *float64   `json:"groupMultiplier,omitempty"`
+	ChangedAt          *time.Time `json:"changedAt,omitempty"`
+}
+
+func (a ReconcileAction) MarshalJSON() ([]byte, error) {
+	type actionFields ReconcileAction
+	if a.Action != "multiplier_updated" {
+		return json.Marshal(actionFields(a))
+	}
+	// 初次同步前没有倍率，显式输出 null，与配置过的零倍率区分。
+	return json.Marshal(struct {
+		actionFields
+		PreviousMultiplier *float64 `json:"previousMultiplier"`
+	}{actionFields(a), a.PreviousMultiplier})
 }
 
 // ReconcileAccount 按远端 ID 同步 Key 状态与倍率，并按用户授权补接新分组。
@@ -39,6 +56,15 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 			if siteRechargePrice != nil {
 				current.SiteRechargePrice = siteRechargePrice
 				current.SiteRechargePriceAt = &now
+			}
+			var changes []ReconcileAction
+			for _, action := range actions {
+				if action.Action == "multiplier_updated" {
+					changes = append(changes, action)
+				}
+			}
+			if len(changes) != 0 {
+				current.LastMultiplierChanges = changes
 			}
 			current.LastSyncError = ""
 			if retErr != nil {
@@ -120,9 +146,15 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 				})
 				actions = append(actions, action)
 			} else {
-				_, err := syncRemoteKey(cfgManager, apiType, i, channel, meta, *remote, ratios)
+				multiplier, err := syncRemoteKey(cfgManager, apiType, i, channel, account, meta, *remote, ratios)
 				if err != nil {
 					action.Action, action.Detail = "error", err.Error()
+					actions = append(actions, action)
+				} else if multiplier != nil {
+					changedAt := store.nowTime().UTC()
+					action.Action = "multiplier_updated"
+					action.ChannelUID, action.ChangedAt = channel.ChannelUID, &changedAt
+					action.PreviousMultiplier, action.GroupMultiplier = channel.GroupMultiplier, multiplier
 					actions = append(actions, action)
 				}
 			}

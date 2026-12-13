@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -63,7 +64,7 @@ func applyAgentDefaults(req *ProvisionRequest) error {
 	return nil
 }
 
-func saveAgentRouting(cm *config.ConfigManager, req ProvisionRequest) error {
+func agentRoutingPolicies(req ProvisionRequest) []config.ModelFallbackPolicy {
 	if req.Agent == "" || req.Agent == "custom" {
 		return nil
 	}
@@ -100,9 +101,10 @@ func saveAgentRouting(cm *config.ConfigManager, req ProvisionRequest) error {
 				}
 			}
 		}
-		policies = append(policies, config.ModelFallbackPolicy{Protocol: req.Protocol, RequestModel: from, Models: order, MaxAttempts: attempts, MaxWaitSeconds: wait})
+		policies = append(policies, config.ModelFallbackPolicy{Agent: req.Agent, Protocol: req.Protocol, RequestModel: from, Models: order, MaxAttempts: attempts, MaxWaitSeconds: wait})
 	}
-	return cm.ReplaceAgentModelFallbackPolicies(req.Agent, req.Protocol, policies)
+	sort.Slice(policies, func(i, j int) bool { return policies[i].RequestModel < policies[j].RequestModel })
+	return policies
 }
 
 func fetchInferenceModels(ctx context.Context, account SiteAccount) ([]string, error) {
@@ -140,40 +142,72 @@ func fetchInferenceModels(ctx context.Context, account SiteAccount) ([]string, e
 	return models, nil
 }
 
-func provisionOrImportKey(ctx context.Context, adapter siteAdapter, account SiteAccount, token string, existingID int, opts NewApiProvisionOptions) (int, string, bool, string, error) {
+type provisionKeyPlan struct {
+	options  NewApiProvisionOptions
+	existing *NewApiToken
+	selected bool
+}
+
+func selectProvisionKey(ctx context.Context, adapter siteAdapter, account SiteAccount, token string, existingID int, opts NewApiProvisionOptions) (provisionKeyPlan, error) {
+	choice := provisionKeyPlan{options: opts, selected: existingID != 0}
 	if existingID == 0 {
-		return adapter.ProvisionKey(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, opts)
+		name, existing, err := adapter.findProvisionKey(ctx, account, token, opts)
+		choice.options.Name, choice.existing = name, existing
+		return choice, err
 	}
 	items, err := adapter.ListAllTokens(ctx, account, token)
 	if err != nil {
-		return 0, "", false, "", err
+		return choice, err
 	}
 	for _, item := range items {
 		if item.ID != existingID {
 			continue
 		}
+		choice.options.Name = item.Name
 		if item.Group != opts.Group || (item.Status != 0 && item.Status != 1) {
-			return 0, "", false, "", fmt.Errorf("已有 Key 的分组或状态不符合接入条件")
+			return choice, fmt.Errorf("已有 Key 的分组或状态不符合接入条件")
 		}
 		if !newApiTokenSupportsModels(item, opts.Models) {
-			return 0, "", false, "", fmt.Errorf("已有 Key 未授权所选目标模型")
+			return choice, fmt.Errorf("已有 Key 未授权所选目标模型")
 		}
-		plain := item.Key
-		if plain == "" || IsMaskedNewApiKey(plain) {
-			plain, err = adapter.GetTokenKey(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, item.ID)
-		}
-		if err != nil {
-			return 0, "", false, "", err
-		}
-		if plain == "" || IsMaskedNewApiKey(plain) {
-			return 0, "", false, "", fmt.Errorf("远端未返回完整 Key，请在站点后台获取后导入")
-		}
-		if account.SiteType == "newapi" {
-			plain = normalizeNewApiPlaintextKey(plain)
-		}
-		return item.ID, plain, true, item.Name, nil
+		choice.existing = &item
+		return choice, nil
 	}
-	return 0, "", false, "", fmt.Errorf("选择的远端 Key 不存在")
+	return choice, fmt.Errorf("选择的远端 Key 不存在")
+}
+
+func (choice provisionKeyPlan) execute(ctx context.Context, adapter siteAdapter, account SiteAccount, token string) (int, string, bool, string, error) {
+	if choice.existing == nil {
+		id, key, name, err := adapter.createProvisionKey(ctx, account, token, choice.options)
+		return id, key, false, name, err
+	}
+	item := *choice.existing
+	plain := item.Key
+	if plain == "" || IsMaskedNewApiKey(plain) {
+		var err error
+		plain, err = adapter.GetTokenKey(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, item.ID)
+		if err != nil {
+			return item.ID, "", true, item.Name, err
+		}
+	}
+	if plain == "" || IsMaskedNewApiKey(plain) {
+		return item.ID, "", true, item.Name, fmt.Errorf("远端未返回完整 Key，请在站点后台获取后导入")
+	}
+	if account.SiteType == "newapi" {
+		plain = normalizeNewApiPlaintextKey(plain)
+	}
+	return item.ID, plain, true, item.Name, nil
+}
+
+func provisionOrImportKey(ctx context.Context, adapter siteAdapter, account SiteAccount, token string, existingID int, opts NewApiProvisionOptions) (int, string, bool, string, error) {
+	choice, err := selectProvisionKey(ctx, adapter, account, token, existingID, opts)
+	if err != nil {
+		if choice.existing != nil {
+			return choice.existing.ID, "", true, choice.options.Name, err
+		}
+		return 0, "", false, choice.options.Name, err
+	}
+	return choice.execute(ctx, adapter, account, token)
 }
 
 func newApiTokenSupportsModels(token NewApiToken, models []string) bool {
@@ -190,49 +224,4 @@ func newApiTokenSupportsModels(token NewApiToken, models []string) bool {
 		}
 	}
 	return true
-}
-
-func importInferenceKey(store *AccountStore, cm *config.ConfigManager, account SiteAccount, req ProvisionRequest, apiType, serviceType string) (*ProvisionResult, error) {
-	key, err := account.plaintextAccessToken()
-	if err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(key) == "" {
-		return nil, fmt.Errorf("推理 Key 不能为空")
-	}
-	group := newApiResolvedGroup{Name: "imported"}
-	name := ProvisionedChannelName(account.BaseURL, req.Protocol, group.Name)
-	models := append([]string(nil), req.Models...)
-	for alias := range req.ModelMapping {
-		models = append(models, alias)
-	}
-	previousFingerprint := keyFingerprint(key)
-	for _, meta := range account.ProvisionedKeys {
-		if meta.Protocol == req.Protocol && meta.Group == group.Name {
-			previousFingerprint = meta.KeyFingerprint
-			break
-		}
-	}
-	if err := upsertProvisionedChannel(cm, apiType, serviceType, account, group, 0, name, key, previousFingerprint, req.ModelMapping, models); err != nil {
-		return nil, err
-	}
-	if err := recordProvisionedKey(store, account, req.Protocol, group, 0, "imported", key); err != nil {
-		return nil, err
-	}
-	_ = store.Patch(account.UID, func(a *SiteAccount) error {
-		for i := range a.ProvisionedKeys {
-			if a.ProvisionedKeys[i].Protocol == req.Protocol {
-				a.ProvisionedKeys[i].Imported = true
-			}
-		}
-		return nil
-	})
-	RecordConfigured(store, account.UID, req.Protocol, group.Name)
-	for _, ch := range protocolChannels(cm, apiType) {
-		if ch.SiteAccountUID == account.UID && ch.SiteGroup == group.Name {
-			name = ch.Name
-			break
-		}
-	}
-	return &ProvisionResult{AccountUID: account.UID, Protocol: req.Protocol, Groups: []ProvisionGroupResult{{Group: group.Name, ChannelName: name, KeyName: "imported", Reused: true}}}, nil
 }

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Channel } from '@/services/admin-api'
 
 const saveChannel = vi.fn()
+const getAdmin = vi.fn().mockResolvedValue({})
 
 vi.mock('@/composables/useConsoleChannels', () => ({
   useConsoleChannels: () => ({
@@ -16,7 +17,7 @@ vi.mock('@/composables/useLanguage', () => ({
   useLanguage: () => ({ t: (key: string) => key })
 }))
 vi.mock('@/composables/useAdminApi', () => ({
-  useAdminApi: () => ({ get: vi.fn().mockResolvedValue({}), post: vi.fn().mockResolvedValue({}) })
+  useAdminApi: () => ({ get: getAdmin, post: vi.fn().mockResolvedValue({}) })
 }))
 vi.mock('@bindings/github.com/BenedictKing/ccx/desktop/desktopservice', () => ({
   GetAdminAccessKey: async () => 'test-key'
@@ -82,6 +83,56 @@ describe('useChannelEditDialog 提交', () => {
     saveChannel.mockResolvedValueOnce({ success: true })
     await dialog.handleSubmit()
     expect(saveChannel).toHaveBeenCalledTimes(2)
+  })
+
+  it('账号读回将旧渠道识别为托管时，不污染草稿或写回旧倍率', async () => {
+    let resolveAccounts!: (value: unknown) => void
+    getAdmin.mockReturnValueOnce(
+      new Promise(resolve => {
+        resolveAccounts = resolve
+      })
+    )
+    const { dialog, emit, unmount } = mountDialog({
+      channel: {
+        ...channel,
+        siteAccountUid: 'account-a',
+        siteGroup: 'vip',
+        groupMultiplier: 1
+      }
+    })
+    cleanup = unmount
+    await nextTick()
+    expect(dialog.managedMultiplier.value).toBe(false)
+    resolveAccounts({
+      accounts: [
+        {
+          uid: 'account-a',
+          linkedChannels: [
+            {
+              uid: channel.channelUid,
+              protocol: 'messages',
+              primary: true,
+              multiplierManaged: true,
+              groupMultiplier: 2
+            }
+          ]
+        }
+      ]
+    })
+    await vi.waitFor(() => expect(dialog.managedMultiplier.value).toBe(true))
+    const confirm = vi.spyOn(window, 'confirm')
+    try {
+      dialog.requestClose()
+      expect(confirm).not.toHaveBeenCalled()
+      expect(emit).toHaveBeenCalledWith('close')
+      dialog.form.groupMultiplier = 3
+      saveChannel.mockResolvedValueOnce({ success: true })
+      await dialog.handleSubmit()
+      expect(saveChannel.mock.calls[0][0]).not.toHaveProperty('groupMultiplier')
+      expect(saveChannel.mock.calls[0][2].editPatch).not.toHaveProperty('groupMultiplier')
+    } finally {
+      confirm.mockRestore()
+    }
   })
 
   it('编辑保存带打开时的渠道 UID 与 Key 基线，未改动的默认能力不提交', async () => {

@@ -3,13 +3,11 @@ package siteaccess
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"github.com/BenedictKing/ccx/internal/httpclient"
 	"github.com/BenedictKing/ccx/internal/utils"
 	"io"
-	"math/big"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -288,6 +286,12 @@ func isNewApiUserHeaderError(err error) bool {
 		strings.Contains(errStr, "new-api-user") && strings.Contains(errStr, "unauthorized")
 }
 
+// isNewApiUserIDMismatch 识别 new-api 对鉴权头与令牌身份不匹配的明确拒绝。
+func isNewApiUserIDMismatch(err error) bool {
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "user id mismatch") || strings.Contains(message, "用户 id 不匹配")
+}
+
 // FetchBalance 查询余额（复用 Verify，返回 quota 原值 + 固定 currency="quota"）。
 // 满足 SubscriptionBalanceFetcher 风格，但 new-api 需要 userID，因此不直接实现该接口，
 // 由订阅 handler 层组合调用。
@@ -462,50 +466,53 @@ func (a *NewApiAdapter) resolveMaskedPlaintextKey(ctx context.Context, baseURL, 
 // new-api 建 key 成功后部分 fork 直接在响应里带明文 key，部分需要再查列表；
 // 此处优先取创建响应的 data.key，为空则回退查列表按 name 取。
 // 新版 new-api 三处都可能只回掩码 key（中段 "*"），出口统一经揭示端点换回明文。
-func (a *NewApiAdapter) ProvisionKey(ctx context.Context, baseURL, accessToken, userID, authTokenMode string, opts NewApiProvisionOptions) (tokenID int, keyPlainText string, reused bool, finalName string, err error) {
-	tokenID, keyPlainText, reused, finalName, err = a.provisionKey(ctx, baseURL, accessToken, userID, authTokenMode, opts)
-	if err == nil {
-		keyPlainText, err = a.resolveMaskedPlaintextKey(ctx, baseURL, accessToken, userID, authTokenMode, tokenID, keyPlainText)
-	}
-	return tokenID, normalizeNewApiPlaintextKey(keyPlainText), reused, finalName, err
+func (a *NewApiAdapter) ProvisionKey(ctx context.Context, baseURL, accessToken, userID, authTokenMode string, opts NewApiProvisionOptions) (int, string, bool, string, error) {
+	account := SiteAccount{BaseURL: baseURL, UserID: userID, AuthTokenMode: authTokenMode, SiteType: "newapi"}
+	return provisionOrImportKey(ctx, a, account, accessToken, 0, opts)
 }
 
-// provisionKey 是 ProvisionKey 的具体实现，返回 new-api 原始形式的 key（可能不带 "sk-" 前缀）。
-// finalName 带出实际使用的 key 名（同名冲突避让时会追加 2 位后缀），调用方必须记录该名字。
-func (a *NewApiAdapter) provisionKey(ctx context.Context, baseURL, accessToken, userID, authTokenMode string, opts NewApiProvisionOptions) (tokenID int, keyPlainText string, reused bool, finalName string, err error) {
-	name := strings.TrimSpace(opts.Name)
-	if name == "" {
-		name = DefaultNewApiProvisionKeyName
+func (a *NewApiAdapter) findProvisionKey(ctx context.Context, account SiteAccount, accessToken string, opts NewApiProvisionOptions) (string, *NewApiToken, error) {
+	baseName := strings.TrimSpace(opts.Name)
+	if baseName == "" {
+		baseName = DefaultNewApiProvisionKeyName
 	}
-	finalName = name
-
-	// 1. 查重：同名同组且状态/模型限制一致才复用；同名异组换 2 位随机后缀重试，
-	//    避免误绑不属于目标分组的同名 key（new-api 不支持明文回显，复用必须确认分组）。
-	existing, err := a.FindTokenByName(ctx, baseURL, accessToken, userID, authTokenMode, name)
-	if err != nil {
-		return 0, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 查重失败: %w", err)
-	}
-	for attempt := 0; existing != nil; attempt++ {
+	name := baseName
+	for attempt := 0; ; attempt++ {
+		existing, err := a.FindTokenByName(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, name)
+		if err != nil {
+			return name, nil, fmt.Errorf("[NewApiAdapter-ProvisionKey] 查重失败: %w", err)
+		}
+		if existing == nil {
+			return name, nil, nil
+		}
 		expectedGroup := strings.TrimSpace(opts.Group)
 		if expectedGroup == "" || existing.Group == expectedGroup {
 			if existing.Status != 0 && existing.Status != 1 {
-				return existing.ID, "", true, name, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 已被站点停用，请先在站点后台检查", name)}
+				return name, existing, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 已被站点停用，请先在站点后台检查", name)}
 			}
 			if !sameProvisionedModels(*existing, opts.Models) {
-				return existing.ID, "", true, name, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 的模型限制与当前选择不一致，请先在站点后台检查", name)}
+				return name, existing, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 的模型限制与当前选择不一致，请先在站点后台检查", name)}
 			}
-			return existing.ID, existing.Key, true, name, nil
+			return name, existing, nil
 		}
 		if attempt >= 3 {
-			return existing.ID, "", true, name, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 的分组为 %q，无法确认其属于目标分组 %q", name, existing.Group, strings.TrimSpace(opts.Group))}
+			return name, existing, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 的分组为 %q，无法确认其属于目标分组 %q", name, existing.Group, expectedGroup)}
 		}
-		name = name + "-" + newApiRandomSuffix2()
-		existing, err = a.FindTokenByName(ctx, baseURL, accessToken, userID, authTokenMode, name)
-		if err != nil {
-			return 0, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 查重失败: %w", err)
-		}
+		// 同组重试与确认前预览使用同一个确定性名称，避免随机避让产生重复 Key。
+		name = fmt.Sprintf("%s-%02d", baseName, attempt+1)
 	}
+}
 
+func (a *NewApiAdapter) createProvisionKey(ctx context.Context, account SiteAccount, accessToken string, opts NewApiProvisionOptions) (int, string, string, error) {
+	id, key, err := a.createToken(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, opts)
+	if err == nil {
+		key, err = a.resolveMaskedPlaintextKey(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, id, key)
+	}
+	return id, normalizeNewApiPlaintextKey(key), opts.Name, err
+}
+
+func (a *NewApiAdapter) createToken(ctx context.Context, baseURL, accessToken, userID, authTokenMode string, opts NewApiProvisionOptions) (int, string, error) {
+	name := opts.Name
 	// 2. 新建。
 	modelLimits := ""
 	modelLimitsEnabled := false
@@ -527,36 +534,36 @@ func (a *NewApiAdapter) provisionKey(ctx context.Context, baseURL, accessToken, 
 	var created NewApiToken
 	createErr := a.doRequest(ctx, http.MethodPost, baseURL, "/api/token/", accessToken, userID, authTokenMode, createReq, &created)
 	if createErr != nil {
-		return 0, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建失败: %w", createErr)
+		return 0, "", fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建失败: %w", createErr)
 	}
 
 	if expectedGroup := strings.TrimSpace(opts.Group); expectedGroup != "" {
 		if created.Group == expectedGroup && created.Key != "" {
-			return created.ID, created.Key, false, name, nil
+			return created.ID, created.Key, nil
 		}
 		fresh, findErr := a.FindTokenByName(ctx, baseURL, accessToken, userID, authTokenMode, name)
 		if findErr != nil || fresh == nil || fresh.Group != expectedGroup {
-			return created.ID, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建后无法确认 key=%s 属于目标分组 %q", name, expectedGroup)
+			return created.ID, "", fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建后无法确认 key=%s 属于目标分组 %q", name, expectedGroup)
 		}
 		if fresh.Key != "" {
-			return fresh.ID, fresh.Key, false, name, nil
+			return fresh.ID, fresh.Key, nil
 		}
 		if created.Key != "" {
-			return fresh.ID, created.Key, false, name, nil
+			return fresh.ID, created.Key, nil
 		}
-		return fresh.ID, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建成功但无法取回 key 明文，请到站点后台手动核对 name=%s", name)
+		return fresh.ID, "", fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建成功但无法取回 key 明文，请到站点后台手动核对 name=%s", name)
 	}
 
 	if created.Key != "" {
-		return created.ID, created.Key, false, name, nil
+		return created.ID, created.Key, nil
 	}
 
 	// 3. 容错：部分上游创建响应不带明文 key，回查列表按 name 取。
 	fresh, findErr := a.FindTokenByName(ctx, baseURL, accessToken, userID, authTokenMode, name)
 	if findErr != nil || fresh == nil {
-		return created.ID, "", false, name, fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建成功但无法取回 key 明文，请到站点后台手动核对 name=%s", name)
+		return created.ID, "", fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建成功但无法取回 key 明文，请到站点后台手动核对 name=%s", name)
 	}
-	return fresh.ID, fresh.Key, false, name, nil
+	return fresh.ID, fresh.Key, nil
 }
 
 func sameProvisionedModels(token NewApiToken, requested []string) bool {
@@ -582,20 +589,6 @@ func sameProvisionedModels(token NewApiToken, requested []string) bool {
 		}
 	}
 	return true
-}
-
-// newApiRandomSuffix2 生成 2 位 [a-z0-9] 随机后缀，用于同名冲突时的 key 名避让。
-func newApiRandomSuffix2() string {
-	const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
-	out := make([]byte, 2)
-	for i := range out {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(alphabet))))
-		if err != nil {
-			return "x0"
-		}
-		out[i] = alphabet[n.Int64()]
-	}
-	return string(out)
 }
 
 // DeleteToken 删除本次 provision 新建但尚未绑定到渠道的远端 Key，用于失败补偿。

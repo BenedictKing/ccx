@@ -20,6 +20,8 @@ import {
 import { useLanguage } from '@/composables/useLanguage'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { maskApiKey } from '@/utils/api-key-mask'
+import KeySiteBinding from './KeySiteBinding.vue'
+import type { SiteAccount } from '../../../../../../frontend/src/services/api-types'
 import type { APIKeyConfig } from '@/services/admin-api'
 import type { ManagedChannelType } from '@/utils/channel-type-api'
 
@@ -27,6 +29,7 @@ interface DisabledKeyInfo {
   key: string
   reason?: string
   disabledAt?: string
+  config?: APIKeyConfig
 }
 
 interface KeyModelsStatus {
@@ -39,6 +42,11 @@ interface KeyModelsStatus {
 
 const props = defineProps<{
   apiKeyConfigs?: APIKeyConfig[]
+  siteAccounts?: SiteAccount[]
+  accountsLoading?: boolean
+  accountsError?: string
+  siteAccountUid?: string
+  siteGroup?: string
   existingApiKeys: string[]
   newApiKeysText: string
   copiedKeyIndex: number | null
@@ -65,6 +73,8 @@ const emit = defineEmits<{
   copyApiKey: [key: string, index: number]
   handleDisabledKeyRestore: [key: string]
   handleDisabledKeyRemove: [key: string]
+  viewSiteAccount: [uid: string]
+  reloadSiteAccounts: []
 }>()
 
 const { t, tf } = useLanguage()
@@ -154,19 +164,26 @@ const visibleDisabledKeys = computed(() => {
     <p v-if="errors.apiKeys" class="text-[10px] text-destructive">{{ errors.apiKeys }}</p>
     <p v-if="suspendError" class="text-[10px] text-destructive">{{ suspendError }}</p>
 
+    <div v-if="accountsError" class="flex flex-wrap items-center gap-2">
+      <p role="alert" class="text-xs text-destructive">{{ accountsError }}</p>
+      <Button type="button" size="sm" variant="outline" @click="emit('reloadSiteAccounts')">{{
+        t('siteOnboarding.reloadAccounts')
+      }}</Button>
+    </div>
+
     <!-- API Keys 列表 -->
-    <div v-if="existingApiKeys.length" class="grid gap-2 max-h-[160px] overflow-y-auto pr-1">
+    <div v-if="existingApiKeys.length" class="grid max-h-[19rem] gap-2 overflow-y-auto pr-1">
       <div
         v-for="(key, index) in existingApiKeys"
         :key="`${index}-${key}`"
-        class="flex items-center justify-between gap-4 rounded-lg px-3 py-2 text-xs shadow-2xs transition-all group"
+        class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg px-3 py-2 text-xs shadow-2xs transition-all"
         :class="
           duplicateKeyIndex === index
             ? 'border-destructive/70 bg-destructive/10 animate-pulse'
             : 'border border-border/60 bg-background/60 hover:bg-background'
         "
       >
-        <div class="flex min-w-0 items-center gap-2.5">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <AlertTriangle v-if="duplicateKeyIndex === index" class="h-3.5 w-3.5 shrink-0 text-destructive" />
           <Key v-else class="h-3.5 w-3.5 shrink-0 text-primary/70" />
           <code class="font-mono text-muted-foreground font-medium select-all">{{ maskApiKey(key) }}</code>
@@ -266,6 +283,17 @@ const visibleDisabledKeys = computed(() => {
             <Trash2 class="h-3.5 w-3.5" />
           </Button>
         </div>
+        <KeySiteBinding
+          v-if="['messages', 'chat', 'responses', 'gemini'].includes(channelKind)"
+          class="col-span-full"
+          :config="apiKeyConfigs?.find(item => item.key === key)"
+          :channel-account-uid="siteAccountUid"
+          :channel-group="siteGroup"
+          :accounts="siteAccounts ?? []"
+          :loading="accountsLoading"
+          :load-error="accountsError"
+          @view="emit('viewSiteAccount', $event)"
+        />
       </div>
     </div>
 
@@ -300,7 +328,11 @@ const visibleDisabledKeys = computed(() => {
       <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
         {{ t('channelEditor.auth.disabledKeys.label') }} ({{ visibleDisabledKeys.length }})
       </div>
-      <div v-for="item in visibleDisabledKeys" :key="item.key" class="flex items-center justify-between gap-2 text-xs">
+      <div
+        v-for="item in visibleDisabledKeys"
+        :key="item.key"
+        class="flex flex-wrap items-center justify-between gap-2 text-xs"
+      >
         <div class="min-w-0 space-y-0.5">
           <div class="flex min-w-0 items-center gap-1.5">
             <span class="truncate font-mono text-muted-foreground">{{ maskApiKey(item.key) }}</span>
@@ -312,6 +344,16 @@ const visibleDisabledKeys = computed(() => {
             </span>
           </div>
           <div v-if="item.disabledAt" class="text-[10px] text-muted-foreground">{{ item.disabledAt }}</div>
+          <KeySiteBinding
+            v-if="['messages', 'chat', 'responses', 'gemini'].includes(channelKind)"
+            :config="item.config"
+            :channel-account-uid="siteAccountUid"
+            :channel-group="siteGroup"
+            :accounts="siteAccounts ?? []"
+            :loading="accountsLoading"
+            :load-error="accountsError"
+            @view="emit('viewSiteAccount', $event)"
+          />
         </div>
         <div class="flex items-center gap-1">
           <Button

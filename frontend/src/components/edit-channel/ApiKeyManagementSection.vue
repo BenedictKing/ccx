@@ -81,29 +81,21 @@
                 </div>
               </v-list-item-title>
 
+              <SiteKeyAssociation
+                v-if="siteBindingAvailable"
+                :config="configOf(key)"
+                :account="accountOf(key)"
+                :primary-account-uid="siteAccountUid"
+                :channel-group="siteGroup"
+                :can-bind="siteBindableKeys?.includes(key)"
+                :loading="siteAccountsLoading"
+                :load-error="siteAccountsError"
+                @bind="emit('bind-account', key)"
+                @view="emit('view-account', $event)"
+              />
+
               <template #append>
-                <div class="d-flex align-center ga-1">
-                  <v-tooltip
-                    v-if="isEditing && channelId !== undefined"
-                    :text="t('channelEditor.accountBinding.keyAction')"
-                    location="top"
-                    :open-delay="150"
-                    content-class="key-tooltip"
-                  >
-                    <template #activator="{ props: tooltipProps }">
-                      <v-btn
-                        v-bind="tooltipProps"
-                        size="small"
-                        color="primary"
-                        icon
-                        variant="text"
-                        rounded="md"
-                        @click="$emit('bind-account', key)"
-                      >
-                        <v-icon size="small">mdi-account-switch</v-icon>
-                      </v-btn>
-                    </template>
-                  </v-tooltip>
+                <div class="d-flex align-center ga-1 flex-wrap justify-end key-actions">
                   <v-tooltip
                     v-if="isEditing && channelId !== undefined"
                     :text="isKeyPaused(key) ? t('channelCard.resumeKey') : t('channelCard.suspendKey')"
@@ -387,7 +379,7 @@
                 <v-icon size="small" color="error" class="mr-2">mdi-key-alert</v-icon>
               </template>
               <v-list-item-title class="text-caption font-weight-mono">
-                {{ dk.key.length > 20 ? dk.key.slice(0, 8) + '***' + dk.key.slice(-5) : dk.key }}
+                {{ maskApiKey(dk.key) }}
               </v-list-item-title>
               <v-list-item-subtitle class="d-flex align-center ga-1">
                 <v-chip
@@ -399,6 +391,16 @@
                 </v-chip>
                 <span class="text-caption">{{ new Date(dk.disabledAt).toLocaleDateString() }}</span>
               </v-list-item-subtitle>
+              <SiteKeyAssociation
+                v-if="siteBindingAvailable"
+                :config="configOf(dk.key) ?? dk.config"
+                :account="accountOf(dk.key, dk.config)"
+                :primary-account-uid="siteAccountUid"
+                :channel-group="siteGroup"
+                :loading="siteAccountsLoading"
+                :load-error="siteAccountsError"
+                @view="emit('view-account', $event)"
+              />
               <template #append>
                 <div class="d-flex align-center ga-1">
                   <v-btn
@@ -482,9 +484,11 @@
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useI18n } from '../../i18n'
 import { ApiService } from '../../services/api'
-import type { APIKeyConfig } from '../../services/api-types'
+import type { APIKeyConfig, SiteAccount } from '../../services/api-types'
 import { maskApiKey } from '../../utils/apiKeyMask'
 import { disabledKeyReasonLabelKey, isAutoRecoverableDisabledReason } from '../../utils/channelApiKeys'
+import { sourceAccountUid } from '../../utils/siteAccess'
+import SiteKeyAssociation from './SiteKeyAssociation.vue'
 
 interface KeyModelsStatus {
   loading?: boolean
@@ -498,6 +502,7 @@ interface DisabledKey {
   key: string
   reason: string
   disabledAt: string
+  config?: APIKeyConfig
 }
 
 interface DisabledKeyModel {
@@ -522,6 +527,13 @@ interface Props {
   channelId?: number
   proxyUrl?: string
   apiKeyConfigs?: APIKeyConfig[]
+  siteBindingAvailable?: boolean
+  siteBindableKeys?: string[]
+  siteAccounts?: SiteAccount[]
+  siteAccountsLoading?: boolean
+  siteAccountsError?: boolean
+  siteAccountUid?: string
+  siteGroup?: string
 }
 
 const props = defineProps<Props>()
@@ -530,6 +542,7 @@ const emit = defineEmits<{
   'update:apiKeys': [string[]]
   'update:proxyUrl': [string]
   'bind-account': [string]
+  'view-account': [string]
   'restore-key': [string]
   'restore-key-model': [string, string]
   'suspend-key': [string]
@@ -538,6 +551,11 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const configOf = (key: string) => props.apiKeyConfigs?.find(config => config.key === key)
+const accountOf = (key: string, fallback?: APIKeyConfig) => {
+  const uid = sourceAccountUid(configOf(key) ?? fallback, props.siteAccountUid)
+  return uid ? props.siteAccounts?.find(account => account.uid === uid) : undefined
+}
 const apiService = new ApiService()
 
 const newApiKey = ref('')
@@ -753,6 +771,12 @@ const getDisabledKeyLabel = (reason: string) => disabledKeyReasonLabelKey(reason
 </script>
 
 <style scoped>
+@media (max-width: 599px) {
+  .key-actions {
+    max-width: 66px;
+  }
+}
+
 .section-title {
   font-size: 1.125rem;
   font-weight: 600;

@@ -36,12 +36,32 @@ func listAllTokens(ctx context.Context, a siteAdapter, account SiteAccount, toke
 	return nil, fmt.Errorf("Key 列表分页超过限制，停止同步")
 }
 
-func syncRemoteKey(cm *config.ConfigManager, apiType string, index int, channel config.UpstreamConfig, meta ProvisionedKeyMeta, remote NewApiToken, ratios map[string]float64) (bool, error) {
+func syncRemoteKey(cm *config.ConfigManager, apiType string, index int, channel config.UpstreamConfig, account SiteAccount, meta ProvisionedKeyMeta, remote NewApiToken, ratios map[string]float64) (*float64, error) {
 	configs := append([]config.APIKeyConfig(nil), channel.APIKeyConfigs...)
-	found := false
+	ratio, exists := ratios[remote.Group]
+	matches := func(key string) bool { return keyFingerprint(key) == meta.KeyFingerprint }
+	canManageMultiplier := account.CredentialMode != "key" && channel.SiteAccountUID == account.UID &&
+		channel.SiteGroup == meta.Group && remote.Group == meta.Group && exists
+	if exists && !validNewApiGroupRatio(ratio) {
+		return nil, fmt.Errorf("远端分组倍率无效，保留最近可信配置")
+	}
 	var multiplier config.OptionalMultiplier
+	if canManageMultiplier && (channel.GroupMultiplier == nil || *channel.GroupMultiplier != ratio) {
+		for _, key := range channel.APIKeys {
+			if matches(key) {
+				multiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
+				break
+			}
+		}
+		for _, key := range channel.DisabledAPIKeys {
+			if matches(key.Key) {
+				multiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
+				break
+			}
+		}
+	}
 	for _, key := range channel.APIKeys {
-		if keyFingerprint(key) != meta.KeyFingerprint {
+		if !matches(key) {
 			continue
 		}
 		pos := -1
@@ -57,16 +77,8 @@ func syncRemoteKey(cm *config.ConfigManager, apiType string, index int, channel 
 		}
 		cfg := &configs[pos]
 		cfg.RemoteStatus = ""
-		ratio, exists := ratios[remote.Group]
 		if !exists {
 			cfg.RemoteStatus = "group_missing"
-		} else if !validNewApiGroupRatio(ratio) {
-			return false, fmt.Errorf("远端分组倍率无效，保留最近可信配置")
-		} else if remote.Group == meta.Group && channel.SiteGroup == meta.Group &&
-			(cfg.SourceAccountUID == "" || cfg.SourceAccountUID == channel.SiteAccountUID) {
-			if channel.GroupMultiplier == nil || *channel.GroupMultiplier != ratio {
-				multiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
-			}
 		}
 		if remote.Status != 0 && remote.Status != 1 {
 			cfg.RemoteStatus = "disabled"
@@ -80,22 +92,20 @@ func syncRemoteKey(cm *config.ConfigManager, apiType string, index int, channel 
 		if remote.UnlimitedQuota != nil && !*remote.UnlimitedQuota && remote.RemainQuota != nil && *remote.RemainQuota <= 0 {
 			cfg.RemoteStatus = "quota_exhausted"
 		}
-		accountUID := cfg.SourceAccountUID
-		if accountUID == "" {
-			accountUID = channel.SiteAccountUID
-			cfg.SourceAccountUID = accountUID
-		}
-		cfg.QuotaGroup = accountUID + "/" + remote.Group
+		cfg.SourceAccountUID = account.UID
+		cfg.QuotaGroup = account.UID + "/" + remote.Group
 		cfg.SourceRemoteTokenID = remote.ID
-		found = true
 	}
-	if !found {
-		return false, nil
+	configsChanged := !reflect.DeepEqual(channel.APIKeyConfigs, configs)
+	if !multiplier.Present && !configsChanged {
+		return nil, nil
 	}
-	changed := multiplier.Present || !reflect.DeepEqual(channel.APIKeyConfigs, configs)
-	if !changed {
-		return false, nil
+	if !configsChanged {
+		configs = nil
 	}
 	_, err := updateProtocolChannel(cm, apiType, index, config.UpstreamUpdate{APIKeyConfigs: configs, GroupMultiplier: multiplier, ExpectedSiteSnapshot: &channel})
-	return true, err
+	if err != nil {
+		return nil, err
+	}
+	return multiplier.Value, nil
 }

@@ -52,11 +52,17 @@
                     :recharge-rate="form.rechargeRate"
                     :managed-multiplier="managedMultiplier"
                     :site-group="props.channel?.siteGroup"
-                    :site-account-uid="props.channel?.siteAccountUid"
+                    :channel-uid="props.channel?.channelUid"
+                    :account="primarySiteAccount"
+                    :account-loading="siteAccountsLoading"
+                    :account-load-error="siteAccountsError"
+                    :syncing="syncingSite"
+                    :sync-result="siteSyncResult"
                     :can-copy-group="canBindSite && !!props.bindingChannel?.apiKeys?.length"
                     @update:group-multiplier="form.groupMultiplier = $event"
                     @update:recharge-rate="form.rechargeRate = $event"
                     @copy-group="openSiteBinding('copy', props.bindingChannel!.apiKeys[0])"
+                    @sync="syncSiteAccount"
                   />
                 </template>
               </BasicInfoSection>
@@ -78,9 +84,17 @@
                 :channel-id="props.channel?.index"
                 :proxy-url="form.proxyUrl"
                 :api-key-configs="form.apiKeyConfigs"
+                :site-binding-available="canBindSite"
+                :site-bindable-keys="props.bindingChannel?.apiKeys"
+                :site-accounts="siteAccounts"
+                :site-accounts-loading="siteAccountsLoading"
+                :site-accounts-error="siteAccountsError"
+                :site-account-uid="props.channel?.siteAccountUid"
+                :site-group="props.channel?.siteGroup"
                 @update:api-keys="form.apiKeys = $event"
                 @update:proxy-url="form.proxyUrl = $event"
                 @bind-account="openSiteBinding('bind', $event)"
+                @view-account="viewAccountUid = $event"
                 @restore-key="restoreDisabledKey"
                 @restore-key-model="restoreDisabledKeyModel"
                 @suspend-key="suspendKey"
@@ -102,11 +116,36 @@
                 @update:show="!$event && (bindingKey = '')"
                 @updated="
                   () => {
-                    bindingKey = ''
+                    refreshSiteAccounts()
                     emit('updated')
                   }
                 "
               />
+              <v-dialog
+                :model-value="!!viewAccount"
+                max-width="720"
+                scrollable
+                @update:model-value="!$event && (viewAccountUid = '')"
+              >
+                <v-card v-if="viewAccount">
+                  <v-card-title class="text-wrap">{{ viewAccount.baseUrl }}</v-card-title>
+                  <v-card-subtitle class="text-wrap">
+                    {{ formatSiteAccountIdentity(viewAccount, t) }} ·
+                    {{
+                      t(
+                        viewAccount.credentialMode === 'key'
+                          ? 'siteOnboarding.inferenceKey'
+                          : 'siteOnboarding.managementCredential'
+                      )
+                    }}
+                  </v-card-subtitle>
+                  <v-card-text><SiteAccountOverview :account="viewAccount" /></v-card-text>
+                  <v-card-actions>
+                    <v-spacer />
+                    <v-btn @click="viewAccountUid = ''">{{ t('app.actions.close') }}</v-btn>
+                  </v-card-actions>
+                </v-card>
+              </v-dialog>
             </section>
 
             <!-- 模型重定向（模型映射 + Vision 回退 + 模型过滤） -->
@@ -451,8 +490,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 // 子组件导入
+import SiteAccountOverview from './SiteAccountOverview.vue'
 import AddChannelHeader from './edit-channel/AddChannelHeader.vue'
 import AddChannelSidebarNav from './edit-channel/AddChannelSidebarNav.vue'
 import BasicInfoSection from './edit-channel/BasicInfoSection.vue'
@@ -469,6 +509,9 @@ import StreamTimeoutSection from './edit-channel/StreamTimeoutSection.vue'
 import AdvancedOptionsSection from './edit-channel/AdvancedOptionsSection.vue'
 import TransportConfigGroup from './edit-channel/TransportConfigGroup.vue'
 import RateLimitGroup from './edit-channel/RateLimitGroup.vue'
+import api from '../services/api'
+import type { SiteAccount } from '../services/api-types'
+import { formatSiteAccountIdentity, formatSiteSyncResult, siteSyncError } from '../utils/siteAccess'
 import {
   useEditChannelModal,
   type EditChannelModalEmits,
@@ -585,6 +628,89 @@ const openSiteBinding = (mode: 'bind' | 'copy', apiKey: string) => {
   if (!canBindSite.value) return
   bindingMode.value = mode
   bindingKey.value = apiKey
+}
+
+const siteAccounts = ref<SiteAccount[]>([])
+const siteAccountsLoading = ref(false)
+const siteAccountsError = ref(false)
+const primarySiteAccount = computed(() =>
+  siteAccounts.value.find(account => account.uid === props.channel?.siteAccountUid)
+)
+const viewAccountUid = ref('')
+const viewAccount = computed(() => siteAccounts.value.find(account => account.uid === viewAccountUid.value))
+const syncingSite = ref(false)
+const siteSyncResult = ref<{ text: string; type: 'success' | 'warning' | 'error' } | null>(null)
+const associatedAccounts = computed(() => {
+  const channel = props.bindingChannel
+  return [
+    ...new Set(
+      [
+        channel?.siteAccountUid,
+        ...(channel?.apiKeyConfigs ?? []).map(key => key.sourceAccountUid),
+        ...(channel?.disabledApiKeys ?? []).map(key => key.config?.sourceAccountUid)
+      ].filter(Boolean)
+    )
+  ]
+    .sort()
+    .join(',')
+})
+
+let siteAccountLoad = 0
+async function refreshSiteAccounts() {
+  const load = ++siteAccountLoad
+  siteAccountsError.value = false
+  siteAccountsLoading.value = props.show && !!associatedAccounts.value
+  if (!siteAccountsLoading.value) {
+    siteAccounts.value = []
+    return
+  }
+  try {
+    const { accounts } = await api.listSiteAccounts()
+    if (load === siteAccountLoad) siteAccounts.value = accounts
+  } catch {
+    if (load === siteAccountLoad) siteAccountsError.value = true
+  } finally {
+    if (load === siteAccountLoad) siteAccountsLoading.value = false
+  }
+}
+
+watch(
+  [() => props.show, () => props.channel, associatedAccounts],
+  () => {
+    if (!props.show) viewAccountUid.value = ''
+    void refreshSiteAccounts()
+  },
+  { immediate: true }
+)
+
+watch([() => props.show, () => props.channel?.channelUid, () => props.channel?.siteAccountUid], () => {
+  siteSyncResult.value = null
+})
+
+async function syncSiteAccount() {
+  const account = primarySiteAccount.value
+  const channel = props.channel
+  if (!account || syncingSite.value) return
+  const stillEditing = () => props.show && props.channel === channel && props.channel?.siteAccountUid === account.uid
+  syncingSite.value = true
+  siteSyncResult.value = null
+  try {
+    const { actions } = await api.reconcileSiteAccount(account.uid)
+    if (stillEditing()) {
+      const change = actions.find(
+        action => action.action === 'multiplier_updated' && action.channelUid === channel?.channelUid
+      )
+      if (change?.groupMultiplier != null) form.groupMultiplier = change.groupMultiplier
+      const incomplete = actions.some(action => action.action === 'error' || action.action === 'pricing_unavailable')
+      siteSyncResult.value = { type: incomplete ? 'warning' : 'success', text: formatSiteSyncResult(actions, t) }
+    }
+  } catch (error) {
+    if (stillEditing()) siteSyncResult.value = { type: 'error', text: siteSyncError(error, t) }
+  } finally {
+    emit('updated')
+    if (stillEditing()) await refreshSiteAccounts()
+    syncingSite.value = false
+  }
 }
 </script>
 

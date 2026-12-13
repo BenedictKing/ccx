@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { useDialogStore } from '../stores/dialog'
 import type {
+  APIKeyConfig,
   Channel,
   ChannelDiscoveryRequest,
   ChannelDiscoveryResponse,
@@ -195,9 +196,18 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
     historicalImageTurnLimit: 0
   })
 
-  const managedMultiplier = computed(
-    () => !!props.channel?.siteAccountUid && !!props.channel.apiKeyConfigs?.some(cfg => cfg.sourceRemoteTokenId)
-  )
+  const managedMultiplier = computed(() => {
+    const channel = props.channel
+    if (!channel?.siteAccountUid || !channel.siteGroup) return false
+    const canSync = (cfg: APIKeyConfig) =>
+      !cfg.siteDetached &&
+      !!cfg.sourceRemoteTokenId &&
+      (!cfg.sourceAccountUid || cfg.sourceAccountUid === channel.siteAccountUid)
+    return (
+      !!channel.apiKeyConfigs?.some(cfg => channel.apiKeys.includes(cfg.key) && canSync(cfg)) ||
+      !!channel.disabledApiKeys?.some(key => key.config && canSync(key.config))
+    )
+  })
 
   watch(
     () =>
@@ -216,7 +226,13 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
         const before = oldConfigs.get(key)
         const after = newConfigs.get(key)
         if (!before?.sourceAccountUid && !after?.sourceAccountUid) continue
-        const fields = ['sourceAccountUid', 'sourceRemoteTokenId', 'quotaGroup', 'remoteStatus'] as const
+        const fields = [
+          'sourceAccountUid',
+          'sourceRemoteTokenId',
+          'quotaGroup',
+          'remoteStatus',
+          'siteDetached'
+        ] as const
         if (fields.every(field => before?.[field] === after?.[field])) continue
         const draft = form.apiKeyConfigs?.find(config => config.key === key)
         if (draft) {
@@ -224,7 +240,8 @@ export function useEditChannelModal(props: ResolvedEditChannelModalProps, emit: 
             sourceAccountUid: after?.sourceAccountUid,
             sourceRemoteTokenId: after?.sourceRemoteTokenId,
             quotaGroup: after?.quotaGroup,
-            remoteStatus: after?.remoteStatus
+            remoteStatus: after?.remoteStatus,
+            siteDetached: after?.siteDetached
           })
         } else if (after) {
           ;(form.apiKeyConfigs ??= []).push({ ...after })

@@ -5,15 +5,17 @@ import { defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SiteOnboardingWizard from './SiteOnboardingWizard.vue'
 import api from '../services/api'
+import { ApiError } from '../services/api-helpers'
+import type { SiteProvisionPreview } from '../services/api-types'
 
 vi.mock('../i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
-vi.mock('../services/api', () => ({
+vi.mock('../services/api', async () => ({
+  ApiError: (await import('../services/api-helpers')).ApiError,
   default: {
     listSiteAccounts: vi.fn(),
     upsertSiteAccount: vi.fn(),
-    verifySiteAccount: vi.fn(),
-    getSiteAccountGroups: vi.fn(),
-    getSiteAccountKeys: vi.fn(),
+    inspectSiteAccount: vi.fn(),
+    previewSiteProvision: vi.fn(),
     provisionSiteAccount: vi.fn()
   }
 }))
@@ -81,35 +83,71 @@ async function click(wrapper: Wizard, label: string) {
   await flushPromises()
 }
 
+const account = { uid: 'account-1', siteType: 'newapi', baseUrl: 'https://relay.example', createdAt: '', updatedAt: '' }
+const preview: SiteProvisionPreview = {
+  protocol: 'responses',
+  groups: [
+    {
+      group: 'cheap',
+      keyName: 'ccx-cheap-key',
+      channelName: 'responses-cheap',
+      keyAction: 'reuse',
+      channelAction: 'update'
+    }
+  ],
+  routing: {
+    protocol: 'responses',
+    agent: 'codex',
+    before: [
+      { protocol: 'responses', requestModel: 'sol', models: ['previous-model'], maxAttempts: 2, maxWaitSeconds: 30 }
+    ],
+    after: [
+      { protocol: 'responses', requestModel: 'sol', models: ['model-a', 'model-b'], maxAttempts: 6, maxWaitSeconds: 90 }
+    ]
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listSiteAccounts).mockResolvedValue({ accounts: [] })
-  vi.mocked(api.upsertSiteAccount).mockResolvedValue({
-    account: { uid: 'account-1', siteType: 'newapi', baseUrl: 'https://relay.example', createdAt: '', updatedAt: '' }
-  })
-  vi.mocked(api.verifySiteAccount).mockResolvedValue({ verified: true })
-  vi.mocked(api.getSiteAccountKeys).mockResolvedValue({ keys: null as never })
-  vi.mocked(api.getSiteAccountGroups).mockResolvedValue({
-    identified: true,
+  vi.mocked(api.upsertSiteAccount).mockResolvedValue({ account })
+  vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+    account,
+    verified: true,
+    keys: [],
     groups: [
       { name: 'cheap', ratio: 0.5, models: ['model-a', 'model-b'] },
       { name: 'expensive', ratio: 2, models: ['model-a'] }
     ]
   })
+  vi.mocked(api.previewSiteProvision).mockResolvedValue(preview)
   vi.mocked(api.provisionSiteAccount).mockResolvedValue({ accountUID: 'account-1', protocol: 'responses', groups: [] })
 })
 
+async function reachReview() {
+  const wrapper = renderWizard()
+  await flushPromises()
+  await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+  await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+  await click(wrapper, 'siteOnboarding.verifyAndContinue')
+  await setField(wrapper, 'siteOnboarding.targetModels', ['model-a', 'model-b'])
+  await click(wrapper, 'siteOnboarding.next')
+  await setField(wrapper, 'siteOnboarding.allowFallback', true)
+  await click(wrapper, 'siteOnboarding.reviewChanges')
+  return wrapper
+}
+
 describe('站点接入向导', () => {
-  it('新账号无 Key 时仍可选模型，按倍率筛组并显式提交备用顺序', async () => {
-    const wrapper = renderWizard()
-    await flushPromises()
-    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
-    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
-    await click(wrapper, 'siteOnboarding.verifyAndContinue')
-    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a', 'model-b'])
-    await click(wrapper, 'siteOnboarding.next')
-    await setField(wrapper, 'siteOnboarding.allowFallback', true)
+  it('确认前展示复用、渠道变更、覆盖的路由与重试，确认后才保存', async () => {
+    const wrapper = await reachReview()
+    expect(api.upsertSiteAccount).not.toHaveBeenCalled()
+    expect(api.provisionSiteAccount).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('ccx-cheap-key')
+    expect(wrapper.text()).toContain('responses-cheap')
+    expect(wrapper.text()).toContain('previous-model')
+    expect(wrapper.text()).toContain('model-a → model-b')
     await click(wrapper, 'siteOnboarding.startProvision')
+    expect(api.upsertSiteAccount).toHaveBeenCalledOnce()
     expect(api.provisionSiteAccount).toHaveBeenCalledWith(
       'account-1',
       expect.objectContaining({
@@ -121,16 +159,42 @@ describe('站点接入向导', () => {
         maxAttempts: 6,
         maxWaitSeconds: 90,
         autoSyncGroups: false
-      })
+      }),
+      preview
     )
     wrapper.unmount()
   })
 
+  it('取消预览不写账号或渠道', async () => {
+    const wrapper = await reachReview()
+    await click(wrapper, 'siteOnboarding.cancelDraft')
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    expect(api.upsertSiteAccount).not.toHaveBeenCalled()
+    expect(api.provisionSiteAccount).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('确认期间计划变更要求重新预览，并提示凭据已保存', async () => {
+    vi.mocked(api.provisionSiteAccount).mockRejectedValueOnce(
+      new ApiError('Plan changed', 409, { code: 'SITE_PROVISION_PREVIEW_CHANGED' })
+    )
+    const wrapper = await reachReview()
+    await click(wrapper, 'siteOnboarding.startProvision')
+    expect(wrapper.text()).toContain('siteOnboarding.credentialsSaved')
+    expect(wrapper.text()).toContain('siteOnboarding.previewChanged')
+    await click(wrapper, 'siteOnboarding.reviewChanges')
+    await click(wrapper, 'siteOnboarding.startProvision')
+    expect(api.upsertSiteAccount).toHaveBeenCalledOnce()
+    expect(api.provisionSiteAccount).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it('只有推理 Key 且模型列表失败时仍可手动输入模型接入', async () => {
-    vi.mocked(api.verifySiteAccount).mockResolvedValue({ verified: false, error: 'models unavailable' })
-    vi.mocked(api.getSiteAccountGroups).mockResolvedValue({
-      identified: false,
-      groups: [{ name: 'imported', ratio: 0, models: [] }],
+    vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+      account: { ...account, credentialMode: 'key' },
+      verified: false,
+      keys: [],
+      groups: [{ name: 'imported', ratio: null, models: [] }],
       error: 'manual model required'
     })
     const wrapper = renderWizard()
@@ -141,11 +205,13 @@ describe('站点接入向导', () => {
     await click(wrapper, 'siteOnboarding.verifyAndContinue')
     await setField(wrapper, 'siteOnboarding.targetModels', ['chosen-model'])
     await click(wrapper, 'siteOnboarding.next')
+    await click(wrapper, 'siteOnboarding.reviewChanges')
     await click(wrapper, 'siteOnboarding.startProvision')
-    expect(api.getSiteAccountKeys).not.toHaveBeenCalled()
+    expect(api.inspectSiteAccount).toHaveBeenCalledWith(expect.objectContaining({ credentialMode: 'key' }))
     expect(api.provisionSiteAccount).toHaveBeenCalledWith(
       'account-1',
-      expect.objectContaining({ groups: ['imported'], models: ['chosen-model'], allowModelFallback: false })
+      expect.objectContaining({ groups: ['imported'], models: ['chosen-model'], allowModelFallback: false }),
+      preview
     )
     wrapper.unmount()
   })

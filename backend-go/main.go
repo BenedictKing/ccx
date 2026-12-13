@@ -388,7 +388,7 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	siteaccess.SetDefaultStore(siteAccessStore)
 	siteAccessAdapter := &siteaccess.NewApiAdapter{}
 	siteAccessDeps := &siteaccess.Deps{Store: siteAccessStore, CfgManager: cfgManager, Adapter: siteAccessAdapter}
-	stopSiteAccessReconcile := siteaccess.StartReconcileScheduler(context.Background(), siteAccessStore, cfgManager, siteAccessAdapter, time.Hour)
+	stopSiteAccessReconcile := siteaccess.StartReconcileScheduler(context.Background(), siteAccessStore, cfgManager, siteAccessAdapter, siteaccess.DefaultReconcileInterval)
 
 	applyThinkingCacheConfig := func(cfg config.Config) {
 		if err := thinkingcache.Configure(thinkingcache.Config{

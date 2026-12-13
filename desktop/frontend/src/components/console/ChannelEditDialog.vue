@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -8,6 +8,8 @@ import ChannelEditorHeader from './channel-edit/ChannelEditorHeader.vue'
 import QuickCreatePanel from './channel-edit/QuickCreatePanel.vue'
 import BasicConfigPanel from './channel-edit/BasicConfigPanel.vue'
 import AuthPanel from './channel-edit/AuthPanel.vue'
+import SiteAccountDetails from '@/components/site-accounts/SiteAccountDetails.vue'
+import { siteAccountLabel } from '@/composables/useSiteAccounts'
 import GroupMultiplierField from './channel-edit/GroupMultiplierField.vue'
 import LegacyGroupModelRestrictions from './channel-edit/LegacyGroupModelRestrictions.vue'
 import ModelMappingPanel from './channel-edit/ModelMappingPanel.vue'
@@ -71,6 +73,9 @@ const {
   reasoningEffortOptions,
   form,
   managedMultiplier,
+  siteAccount,
+  siteAccounts,
+  siteLinkedChannel,
   disabledGroupModels,
   historicalApiKeys,
   detectedBaseUrls,
@@ -150,6 +155,35 @@ const {
   applyChannelDiscoveryRecommendation,
   t
 } = useChannelEditDialog(props, emit)
+
+const { accounts, accountsError, loadingAccounts, refreshAccounts, syncingAccount, syncResults, syncAccount } =
+  siteAccounts
+const currentGroupMultiplier = computed(() => {
+  if (!managedMultiplier.value) return form.groupMultiplier
+  if (accountsError.value && siteAccount.value) {
+    const change = syncResults.value[siteAccount.value.uid]?.actions.find(
+      action => action.action === 'multiplier_updated' && action.channelUid === props.channel?.channelUid
+    )
+    if (change?.groupMultiplier != null) return change.groupMultiplier
+  }
+  return siteLinkedChannel.value ? (siteLinkedChannel.value.groupMultiplier ?? null) : form.groupMultiplier
+})
+const viewedAccountUid = ref('')
+const viewedAccount = computed(() => accounts.value.find(account => account.uid === viewedAccountUid.value))
+const siteAccountHeading = ref<HTMLElement>()
+let accountTrigger: HTMLElement | undefined
+
+async function viewSiteAccount(uid: string) {
+  accountTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+  viewedAccountUid.value = uid
+  await nextTick()
+  siteAccountHeading.value?.focus()
+}
+
+function closeSiteAccount() {
+  viewedAccountUid.value = ''
+  accountTrigger?.focus()
+}
 
 const embeddingTargetModels = computed(() => targetModelDatalist.value.map(m => ({ title: m, value: m })))
 </script>
@@ -255,11 +289,20 @@ const embeddingTargetModels = computed(() => targetModelDatalist.value.map(m => 
                     >
                       <template #group>
                         <GroupMultiplierField
-                          :group-multiplier="form.groupMultiplier"
+                          :group-multiplier="currentGroupMultiplier"
                           :recharge-rate="form.rechargeRate"
                           :managed-multiplier="managedMultiplier"
                           :site-group="props.channel?.siteGroup"
                           :site-account-uid="props.channel?.siteAccountUid"
+                          :channel-uid="props.channel?.channelUid"
+                          :account="siteAccount"
+                          :accounts-loading="loadingAccounts"
+                          :accounts-error="accountsError"
+                          :syncing="!!siteAccount && syncingAccount === siteAccount.uid"
+                          :sync-disabled="!!syncingAccount || saving"
+                          :sync-result="siteAccount ? syncResults[siteAccount.uid] : undefined"
+                          @sync="syncAccount"
+                          @reload-accounts="refreshAccounts"
                           :error="errors.groupMultiplier"
                           :recharge-rate-error="errors.rechargeRate"
                           @update:group-multiplier="form.groupMultiplier = $event"
@@ -273,6 +316,13 @@ const embeddingTargetModels = computed(() => targetModelDatalist.value.map(m => 
                   <section :ref="(el: any) => setSectionRef('auth', el)" data-section-id="auth" class="scroll-mt-4">
                     <AuthPanel
                       :api-key-configs="form.apiKeyConfigs"
+                      :site-accounts="accounts"
+                      :accounts-loading="loadingAccounts"
+                      :accounts-error="accountsError"
+                      :site-account-uid="props.channel?.siteAccountUid"
+                      :site-group="props.channel?.siteGroup"
+                      @view-site-account="viewSiteAccount"
+                      @reload-site-accounts="refreshAccounts"
                       @update:api-key-configs="form.apiKeyConfigs = $event"
                       :existing-api-keys="existingApiKeys"
                       :new-api-keys-text="newApiKeysText"
@@ -302,6 +352,30 @@ const embeddingTargetModels = computed(() => targetModelDatalist.value.map(m => 
                       @handle-disabled-key-restore="handleDisabledKeyRestore"
                       @handle-disabled-key-remove="handleDisabledKeyRemove"
                     />
+                    <section v-if="viewedAccountUid" class="mt-3 space-y-3 rounded-lg border border-border p-4">
+                      <header class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <h4 ref="siteAccountHeading" tabindex="-1" class="text-sm font-semibold">
+                            {{ t('siteOnboarding.accountDetails') }}
+                          </h4>
+                          <p v-if="viewedAccount" class="break-all text-xs text-muted-foreground">
+                            {{ viewedAccount.baseUrl }} · {{ siteAccountLabel(viewedAccount, t) }}
+                          </p>
+                        </div>
+                        <Button type="button" size="sm" variant="ghost" @click="closeSiteAccount">{{
+                          t('siteOnboarding.closeAccountDetails')
+                        }}</Button>
+                      </header>
+                      <SiteAccountDetails
+                        v-if="viewedAccount"
+                        :account="viewedAccount"
+                        :syncing="syncingAccount === viewedAccount.uid"
+                        :disabled="!!syncingAccount || saving"
+                        :sync-result="syncResults[viewedAccount.uid]"
+                        @sync="syncAccount"
+                      />
+                      <p v-else class="text-xs text-muted-foreground">{{ t('siteOnboarding.keyAccountMissing') }}</p>
+                    </section>
                     <LegacyGroupModelRestrictions
                       :records="disabledGroupModels"
                       :channel-kind="props.channelType"

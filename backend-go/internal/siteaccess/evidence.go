@@ -148,6 +148,8 @@ func RecordRealTrafficByChannelName(channelName string, success bool, diagnostic
 // VerifyAccountInfo 用户主动触发的管理面信息验证：校验令牌 + 逐渠道读取分组模型。
 // 任何失败只写诊断；成功时升级对应渠道证据到 info_verified。
 func VerifyAccountInfo(ctx context.Context, store *AccountStore, adapter *NewApiAdapter, accountUID string) error {
+	store.operations.Lock()
+	defer store.operations.Unlock()
 	account, found, err := store.Get(accountUID)
 	if err != nil {
 		return err
@@ -164,27 +166,26 @@ func VerifyAccountInfo(ctx context.Context, store *AccountStore, adapter *NewApi
 		return err
 	}
 
-	self, derivedUserID, err := adapterForAccount(account, adapter).VerifyWithFallback(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode)
+	derivedUserID, err := verifyManagementIdentity(ctx, adapter, account)
 	if err != nil {
 		_ = store.Patch(account.UID, func(current *SiteAccount) error {
 			for i := range current.Evidence {
-				current.Evidence[i].LastDiagnostic = fmt.Sprintf("令牌校验失败: %v", err)
+				current.Evidence[i].LastDiagnostic = "令牌校验失败: " + accountDiagnostic(account, err)
 			}
 			return nil
 		})
-		return err
+		return fmt.Errorf("%s", accountDiagnostic(account, err))
 	}
 
 	// fork 回退派生出的 userID 写回账号，后续 provision/对账复用
-	if account.UserID != derivedUserID {
+	if derivedUserID != "" && account.UserID != derivedUserID {
 		account.UserID = derivedUserID
 		_ = store.Patch(account.UID, func(current *SiteAccount) error { current.UserID = derivedUserID; return nil })
 	}
-	_ = self
 
 	for _, meta := range account.ProvisionedKeys {
 		// 分组被撤销时 new-api 会返回空模型或错误：仅记录诊断，不自动禁用
-		_, err := adapterForAccount(account, adapter).FetchGroupModels(ctx, account.BaseURL, accessToken, derivedUserID, account.AuthTokenMode, meta.Group)
+		_, err := adapterForAccount(account, adapter).FetchGroupModels(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, meta.Group)
 		RecordInfoVerified(store, accountUID, meta.Protocol, meta.Group, err)
 	}
 	return nil

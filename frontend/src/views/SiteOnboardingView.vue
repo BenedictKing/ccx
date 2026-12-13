@@ -1,128 +1,300 @@
 <template>
   <div class="site-onboarding-view">
-    <v-card class="mb-4">
+    <v-card v-if="wizardOpen" ref="wizardCard" class="mb-4">
       <v-card-title>{{ t('siteOnboarding.title') }}</v-card-title>
-      <v-card-subtitle class="onboarding-subtitle">{{ t('siteOnboarding.subtitle') }}</v-card-subtitle>
-      <v-card-text>
-        <SiteOnboardingWizard @provisioned="onProvisioned" />
+      <v-card-subtitle class="text-wrap">{{ t('siteOnboarding.subtitle') }}</v-card-subtitle>
+      <v-card-text class="wizard-body">
+        <SiteOnboardingWizard
+          :accounts="accounts"
+          :initial-account-uid="wizardAccountUid"
+          @changed="refresh()"
+          @provisioned="finishWizard"
+          @cancel="wizardOpen = false"
+        />
       </v-card-text>
     </v-card>
 
     <v-card>
-      <v-card-title>{{ t('siteOnboarding.accounts') }}</v-card-title>
+      <v-card-title class="d-flex flex-wrap align-center justify-space-between ga-2">
+        <span>{{ t('siteOnboarding.accounts') }}</span>
+        <v-btn v-if="!wizardOpen" color="primary" variant="tonal" prepend-icon="mdi-plus" @click="openWizard()">
+          {{ t('siteOnboarding.title') }}
+        </v-btn>
+      </v-card-title>
       <v-card-text>
-        <v-table v-if="accounts.length > 0" density="compact">
-          <thead>
-            <tr>
-              <th>{{ t('siteOnboarding.baseUrl') }}</th>
-              <th>{{ t('siteOnboarding.accessToken') }}</th>
-              <th>{{ t('siteOnboarding.provisioned') }}</th>
-              <th>{{ t('siteOnboarding.balance') }}</th>
-              <th>{{ t('siteOnboarding.syncStatus') }}</th>
-              <th>{{ t('siteOnboarding.actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="account in accounts" :key="account.uid">
-              <td>{{ account.baseUrl }}</td>
-              <td>{{ account.maskedAccessToken }}</td>
-              <td>
-                <v-chip
-                  v-for="key in account.provisionedKeys ?? []"
-                  :key="key.protocol + key.group"
-                  size="x-small"
-                  class="mr-1"
-                  variant="outlined"
-                >
-                  {{ key.protocol }}/{{ key.group }}
+        <v-progress-linear v-if="loading" indeterminate :aria-label="t('siteOnboarding.accounts')" />
+        <v-alert v-if="loadError" type="error" variant="tonal" class="mb-3">
+          {{ loadError }}
+          <v-btn size="small" variant="text" :disabled="loading" @click="refresh()">{{
+            t('siteOnboarding.reload')
+          }}</v-btn>
+        </v-alert>
+        <p v-if="!loading && !loadError && !accounts.length" class="text-body-2 text-medium-emphasis">
+          {{ t('siteOnboarding.noAccounts') }}
+        </p>
+        <section v-for="[url, siteAccounts] in sites" :key="url" class="site-group">
+          <h2 class="text-subtitle-1 font-weight-bold site-address">{{ url }}</h2>
+          <article v-for="account in siteAccounts" :key="account.uid" class="site-account py-4">
+            <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">
+              <div class="d-flex flex-wrap align-center ga-2">
+                <h3 class="text-subtitle-2 font-weight-bold">{{ formatSiteAccountIdentity(account, t) }}</h3>
+                <v-chip size="small" variant="tonal">
+                  {{
+                    t(
+                      account.credentialMode === 'key'
+                        ? 'siteOnboarding.inferenceKey'
+                        : 'siteOnboarding.managementCredential'
+                    )
+                  }}
                 </v-chip>
-              </td>
-              <td>
-                <v-btn size="small" variant="text" @click="showBalance(account)">{{
-                  t('siteOnboarding.balance')
-                }}</v-btn>
-              </td>
-              <td class="text-caption">
-                {{
-                  account.lastSyncError || (account.lastSyncAt ? new Date(account.lastSyncAt).toLocaleString() : '-')
-                }}
-              </td>
-              <td>
-                <v-btn size="small" variant="text" @click="syncAccount(account)">{{
-                  t('siteOnboarding.reconcile')
-                }}</v-btn>
-                <v-btn size="small" variant="text" @click="verify(account)">{{ t('siteOnboarding.verify') }}</v-btn>
-                <v-btn size="small" variant="text" color="error" @click="remove(account)">{{
-                  t('siteOnboarding.delete')
-                }}</v-btn>
-              </td>
-            </tr>
-          </tbody>
-        </v-table>
-        <div v-else class="text-medium-emphasis">{{ t('siteOnboarding.noAccounts') }}</div>
-        <v-alert v-if="actionMessage" variant="tonal" density="compact" class="mt-3">{{ actionMessage }}</v-alert>
+                <code v-if="account.userId && account.maskedAccessToken" class="text-caption text-medium-emphasis">
+                  {{ account.maskedAccessToken }}
+                </code>
+              </div>
+              <div class="d-flex flex-wrap align-center ga-1">
+                <v-btn v-if="!wizardOpen" size="small" variant="text" @click="openWizard(account.uid)">
+                  {{ t('siteOnboarding.useAccount') }}
+                </v-btn>
+                <template v-if="account.credentialMode !== 'key'">
+                  <v-btn
+                    size="small"
+                    variant="tonal"
+                    color="primary"
+                    :loading="active[account.uid] === 'sync'"
+                    :disabled="!!active[account.uid]"
+                    @click="syncAccount(account)"
+                    >{{ t('siteOnboarding.reconcile') }}</v-btn
+                  >
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    :loading="active[account.uid] === 'balance'"
+                    :disabled="!!active[account.uid]"
+                    @click="showBalance(account)"
+                    >{{ t('siteOnboarding.balance') }}</v-btn
+                  >
+                  <v-btn
+                    size="small"
+                    variant="text"
+                    :loading="active[account.uid] === 'verify'"
+                    :disabled="!!active[account.uid]"
+                    @click="verify(account)"
+                    >{{ t('siteOnboarding.verify') }}</v-btn
+                  >
+                </template>
+                <v-btn
+                  size="small"
+                  variant="text"
+                  color="error"
+                  :disabled="!!active[account.uid]"
+                  @click="accountToDelete = account"
+                  >{{ t('siteOnboarding.delete') }}</v-btn
+                >
+              </div>
+            </div>
+            <SiteAccountOverview :account="account" />
+            <v-alert
+              v-if="messages[account.uid]"
+              :type="messages[account.uid].type"
+              variant="tonal"
+              density="compact"
+              class="mt-3"
+            >
+              <div class="site-result">{{ messages[account.uid].text }}</div>
+            </v-alert>
+          </article>
+        </section>
       </v-card-text>
     </v-card>
+
+    <v-dialog
+      :model-value="!!accountToDelete"
+      max-width="480"
+      :persistent="deleting"
+      @update:model-value="!$event && (accountToDelete = null)"
+    >
+      <v-card>
+        <v-card-title>{{ t('siteOnboarding.deleteAccountTitle') }}</v-card-title>
+        <v-card-text>
+          <p v-if="accountToDelete" class="site-address font-weight-medium mb-2">
+            {{ accountToDelete.baseUrl }} · {{ formatSiteAccountIdentity(accountToDelete, t) }}
+          </p>
+          {{ t('siteOnboarding.deleteAccountHint') }}
+          <v-alert v-if="deleteError" type="error" variant="tonal" density="compact" class="mt-3">{{
+            deleteError
+          }}</v-alert>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="deleting" @click="accountToDelete = null">{{ t('app.actions.cancel') }}</v-btn>
+          <v-btn color="error" :loading="deleting" @click="remove">{{ t('siteOnboarding.delete') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from '../i18n'
 import api from '../services/api'
 import type { SiteAccount } from '../services/api-types'
+import { useAuthStore } from '../stores/auth'
+import { formatSiteAccountIdentity, formatSiteSyncResult, siteErrorMessage, siteSyncError } from '../utils/siteAccess'
+import SiteAccountOverview from '../components/SiteAccountOverview.vue'
 import SiteOnboardingWizard from '../components/SiteOnboardingWizard.vue'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 const accounts = ref<SiteAccount[]>([])
-const actionMessage = ref('')
-
-async function refresh() {
-  const { accounts: list } = await api.listSiteAccounts()
-  accounts.value = list
-}
-
-async function onProvisioned() {
-  await refresh()
-}
-
-async function verify(account: SiteAccount) {
-  const result = await api.verifySiteAccount(account.uid)
-  actionMessage.value = result.verified
-    ? t('siteOnboarding.verifyOk', { url: account.baseUrl })
-    : result.error || t('siteOnboarding.realVerifyFailed')
-}
-
-async function showBalance(account: SiteAccount) {
-  const result = await api.getSiteAccountBalance(account.uid)
-  actionMessage.value = result.identified
-    ? `${account.baseUrl}: ${result.balance} (${result.currency})`
-    : result.error || t('siteOnboarding.realVerifyFailed')
-}
-
-async function syncAccount(account: SiteAccount) {
-  try {
-    const result = await api.reconcileSiteAccount(account.uid)
-    actionMessage.value =
-      result.actions.map(action => (action.group ? `${action.group}: ${action.detail}` : action.detail)).join('\n') ||
-      t('siteOnboarding.reconcileClean')
-  } catch (error) {
-    actionMessage.value = String(error)
+const sites = computed(() => {
+  const grouped = new Map<string, SiteAccount[]>()
+  for (const account of accounts.value) {
+    const siteAccounts = grouped.get(account.baseUrl)
+    if (siteAccounts) siteAccounts.push(account)
+    else grouped.set(account.baseUrl, [account])
   }
-  await refresh()
+  return [...grouped].sort(([a], [b]) => a.localeCompare(b))
+})
+const loading = ref(true)
+const loadError = ref('')
+const wizardOpen = ref(false)
+const wizardAccountUid = ref<string>()
+const wizardCard = useTemplateRef('wizardCard')
+const active = ref<Record<string, string>>({})
+type Result = { type: 'success' | 'warning' | 'error'; text: string }
+const messages = ref<Record<string, Result>>({})
+const accountToDelete = ref<SiteAccount | null>(null)
+const deleting = ref(false)
+const deleteError = ref('')
+watch(accountToDelete, () => {
+  deleteError.value = ''
+})
+
+let latestLoad = 0
+async function refresh() {
+  if (!auth.isAuthenticated || !auth.isInitialized) return
+  const request = ++latestLoad
+  loading.value = true
+  loadError.value = ''
+  try {
+    const { accounts: list } = await api.listSiteAccounts()
+    if (request === latestLoad) accounts.value = list
+  } catch (error) {
+    if (request === latestLoad) loadError.value = siteErrorMessage(error)
+  } finally {
+    if (request === latestLoad) loading.value = false
+  }
 }
 
-async function remove(account: SiteAccount) {
-  await api.deleteSiteAccount(account.uid)
-  await refresh()
+async function openWizard(uid?: string) {
+  wizardAccountUid.value = uid
+  wizardOpen.value = true
+  await nextTick()
+  wizardCard.value?.$el.scrollIntoView({ block: 'start' })
 }
 
-onMounted(refresh)
+function finishWizard() {
+  wizardOpen.value = false
+  void refresh()
+}
+
+async function runAction(account: SiteAccount, action: 'verify' | 'sync' | 'balance', run: () => Promise<Result>) {
+  if (active.value[account.uid]) return
+  active.value[account.uid] = action
+  delete messages.value[account.uid]
+  try {
+    messages.value[account.uid] = await run()
+  } catch (error) {
+    if (auth.isAuthenticated) {
+      messages.value[account.uid] = {
+        type: 'error',
+        text: action === 'sync' ? siteSyncError(error, t) : siteErrorMessage(error)
+      }
+    }
+  } finally {
+    if (action !== 'balance') await refresh()
+    delete active.value[account.uid]
+  }
+}
+
+function verify(account: SiteAccount) {
+  return runAction(account, 'verify', async () => {
+    const result = await api.verifySiteAccount(account.uid)
+    return result.verified
+      ? { type: 'success', text: t('siteOnboarding.verifyOk', { url: account.baseUrl }) }
+      : { type: 'warning', text: result.error || t('siteOnboarding.inspectionNotVerified') }
+  })
+}
+
+function showBalance(account: SiteAccount) {
+  return runAction(account, 'balance', async () => {
+    const result = await api.getSiteAccountBalance(account.uid)
+    return result.identified
+      ? { type: 'success', text: `${t('siteOnboarding.balance')}: ${result.balance} ${result.currency}` }
+      : { type: 'warning', text: result.error || t('siteOnboarding.balanceUnavailable') }
+  })
+}
+
+function syncAccount(account: SiteAccount) {
+  return runAction(account, 'sync', async () => {
+    const { actions } = await api.reconcileSiteAccount(account.uid)
+    const incomplete = actions.some(action => action.action === 'error' || action.action === 'pricing_unavailable')
+    return { type: incomplete ? 'warning' : 'success', text: formatSiteSyncResult(actions, t) }
+  })
+}
+
+async function remove() {
+  if (!accountToDelete.value || deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
+  try {
+    await api.deleteSiteAccount(accountToDelete.value.uid)
+    accountToDelete.value = null
+    await refresh()
+  } catch (error) {
+    deleteError.value = siteErrorMessage(error)
+  } finally {
+    deleting.value = false
+  }
+}
+
+watch(
+  [() => auth.isInitialized, () => auth.isAuthenticated, () => auth.sessionVersion],
+  ([initialized, loggedIn]) => {
+    if (initialized && loggedIn) {
+      void refresh()
+    } else {
+      latestLoad++
+      accounts.value = []
+      messages.value = {}
+      loadError.value = ''
+      wizardOpen.value = false
+      accountToDelete.value = null
+      loading.value = false
+    }
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
-.onboarding-subtitle {
-  white-space: normal;
-  overflow: visible;
+.site-group + .site-group {
+  margin-top: 20px;
+}
+.site-address,
+.site-result {
+  overflow-wrap: anywhere;
+}
+.site-result {
+  white-space: pre-line;
+}
+.site-account + .site-account {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+@media (max-width: 599px) {
+  .wizard-body {
+    padding-inline: 8px;
+  }
 }
 </style>

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -90,25 +89,13 @@ func provisionProtocolInfo(protocol string) (apiType, serviceType string, err er
 // ProvisionProtocol 为指定协议执行分组接入：校验分组倍率与目标模型 →
 // 逐组建或复用远端 Key → 写入该协议的独立渠道 → 记录 Key 元数据。
 // 渠道创建失败时，本次新建的远端 Key 会被删除回收（复用的已有 Key 不动）。
-func ProvisionProtocol(ctx context.Context, store *AccountStore, cfgManager *config.ConfigManager, adapter *NewApiAdapter, req ProvisionRequest) (*ProvisionResult, error) {
+func ProvisionProtocol(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter *NewApiAdapter, req ProvisionRequest) (*ProvisionResult, error) {
+	return provisionProtocol(ctx, store, cm, adapter, req, nil)
+}
+
+func provisionProtocol(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter *NewApiAdapter, req ProvisionRequest, expected *provisionPreview) (*ProvisionResult, error) {
 	store.operations.Lock()
 	defer store.operations.Unlock()
-	if err := applyAgentDefaults(&req); err != nil {
-		return nil, err
-	}
-	apiType, serviceType, err := provisionProtocolInfo(req.Protocol)
-	if err != nil {
-		return nil, err
-	}
-	selectedModels := make(map[string]bool, len(req.Models))
-	for _, model := range req.Models {
-		selectedModels[model] = true
-	}
-	for alias, target := range req.ModelMapping {
-		if strings.TrimSpace(alias) == "" || !selectedModels[target] {
-			return nil, fmt.Errorf("[SiteAccess-Provision] 模型映射 %q 的目标 %q 不在所选模型中", alias, target)
-		}
-	}
 	account, found, err := store.Get(req.AccountUID)
 	if err != nil {
 		return nil, err
@@ -116,28 +103,42 @@ func ProvisionProtocol(ctx context.Context, store *AccountStore, cfgManager *con
 	if !found {
 		return nil, fmt.Errorf("[SiteAccess-Provision] 账号不存在: %s", req.AccountUID)
 	}
-	if account.CredentialMode == "key" {
-		result, err := importInferenceKey(store, cfgManager, account, req, apiType, serviceType)
-		if err == nil {
-			err = saveAgentRouting(cfgManager, req)
-		}
-		if err == nil {
-			err = rememberPlan(store, account.UID, req)
-		}
-		return result, err
-	}
-	site := adapterForAccount(account, adapter)
-	accessToken, err := account.plaintextAccessToken()
+	plan, err := prepareProvision(ctx, cm, adapter, account, req)
 	if err != nil {
+		if expected != nil {
+			return nil, fmt.Errorf("%w: %v", errProvisionPreviewChanged, err)
+		}
 		return nil, err
 	}
-	if accessToken == "" {
-		return nil, fmt.Errorf("[SiteAccess-Provision] 账号 %s 缺少管理令牌", req.AccountUID)
+	if expected != nil && !plan.matchesPreview(expected) {
+		return nil, errProvisionPreviewChanged
 	}
 
-	groupRatios, err := site.FetchGroups(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode)
+	result := &ProvisionResult{AccountUID: account.UID, Protocol: plan.request.Protocol, Groups: make([]ProvisionGroupResult, 0, len(plan.groups))}
+	configured := false
+	site := adapterForAccount(account, adapter)
+	for _, group := range plan.groups {
+		groupResult := executeProvisionGroup(ctx, store, cm, site, account, plan.apiType, plan.serviceType, plan.request, group)
+		result.Groups = append(result.Groups, groupResult)
+		configured = configured || groupResult.Skipped == ""
+	}
+	if configured {
+		if plan.preview.Routing != nil {
+			if err := cm.ReplaceAgentModelFallbackPolicies(plan.request.Agent, plan.request.Protocol, plan.preview.Routing.After); err != nil {
+				return result, err
+			}
+		}
+		if err := rememberPlan(store, account.UID, plan.request); err != nil {
+			return result, err
+		}
+	}
+	return result, nil
+}
+
+func resolveProvisionGroups(ctx context.Context, site siteAdapter, account SiteAccount, token string, req ProvisionRequest) ([]newApiResolvedGroup, error) {
+	groupRatios, err := site.FetchGroups(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode)
 	if err != nil {
-		return nil, fmt.Errorf("[SiteAccess-Provision] 拉取分组失败: %w", err)
+		return nil, fmt.Errorf("[SiteAccess-Provision] 拉取分组失败: %s", accountDiagnostic(account, err))
 	}
 
 	// 显式选定/排除分组 → 逐组校验倍率
@@ -183,29 +184,13 @@ func ProvisionProtocol(ctx context.Context, store *AccountStore, cfgManager *con
 		}
 	}
 
-	result := &ProvisionResult{AccountUID: req.AccountUID, Protocol: strings.ToLower(req.Protocol), Groups: make([]ProvisionGroupResult, 0, len(resolved))}
 	sort.Slice(resolved, func(i, j int) bool {
 		if resolved[i].Ratio != resolved[j].Ratio {
 			return resolved[i].Ratio < resolved[j].Ratio
 		}
 		return resolved[i].Name < resolved[j].Name
 	})
-	for _, group := range resolved {
-		groupResult := aProvisionGroup(ctx, store, cfgManager, site, account, apiType, serviceType, req, group)
-		result.Groups = append(result.Groups, groupResult)
-	}
-	for _, group := range result.Groups {
-		if group.Skipped == "" {
-			if err := saveAgentRouting(cfgManager, req); err != nil {
-				return result, err
-			}
-			if err := rememberPlan(store, account.UID, req); err != nil {
-				return result, err
-			}
-			break
-		}
-	}
-	return result, nil
+	return resolved, nil
 }
 
 func provisionMaxMultiplier(requested *float64) float64 {
@@ -215,137 +200,65 @@ func provisionMaxMultiplier(requested *float64) float64 {
 	return *requested
 }
 
-// aProvisionGroup 接入单个分组；任何失败都记入 Skipped 而不是中断整批，
-// 让用户看到每个分组的明确去向。
-func aProvisionGroup(ctx context.Context, store *AccountStore, cfgManager *config.ConfigManager, adapter siteAdapter, account SiteAccount, apiType, serviceType string, req ProvisionRequest, group newApiResolvedGroup) ProvisionGroupResult {
-	protocol := strings.ToLower(req.Protocol)
-	groupResult := ProvisionGroupResult{
-		Group:       group.Name,
-		ChannelName: ProvisionedChannelName(account.BaseURL, protocol, group.Name),
-	}
-	accessToken, err := account.plaintextAccessToken()
-	if err != nil {
-		groupResult.Skipped = err.Error()
-		return groupResult
-	}
-
-	// 模型可用性按该协议逐组校验：0 模型分组跳过；指定了目标模型但分组
-	// 不含任何目标模型时同样跳过（不为该分组建可用渠道）。
-	models, err := adapter.FetchGroupModels(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, group.Name)
-	if errors.Is(err, ErrGroupModelsUnknown) {
-		models, err = append([]string(nil), req.Models...), nil
-	}
-	if err != nil {
-		groupResult.Skipped = fmt.Sprintf("查询分组模型失败: %v", err)
-		return groupResult
-	}
-	if len(models) == 0 {
-		groupResult.Skipped = "分组无可用模型"
-		return groupResult
-	}
-	groupModels := req.Models
-	groupMapping := req.ModelMapping
-	if len(req.Models) > 0 {
-		available := make(map[string]bool, len(models))
-		for _, m := range models {
-			available[m] = true
-		}
-		groupModels = make([]string, 0, len(req.Models))
-		for _, target := range req.Models {
-			if available[target] {
-				groupModels = append(groupModels, target)
-			}
-		}
-		if len(groupModels) == 0 {
-			groupResult.Skipped = "分组不含任何目标模型"
-			return groupResult
-		}
-		groupMapping = make(map[string]string)
-		for alias, target := range req.ModelMapping {
-			if available[target] {
-				groupMapping[alias] = target
-			}
-		}
-	}
-	groupResult.KeyName = provisionedKeyName(protocol, group.Name, groupModels)
-	supportedModels := append([]string(nil), groupModels...)
-	for alias := range groupMapping {
-		supportedModels = append(supportedModels, alias)
-	}
-	sort.Strings(supportedModels)
-
-	tokenID, keyPlaintext, reused, finalName, err := provisionOrImportKey(ctx, adapter, account, accessToken, req.ExistingTokenIDs[group.Name], NewApiProvisionOptions{
-		Name:   groupResult.KeyName,
-		Group:  group.Name,
-		Models: groupModels,
-	})
-	if err != nil {
-		groupResult.Skipped = fmt.Sprintf("建 Key 失败: %v", err)
-		return groupResult
-	}
-	groupResult.KeyName = finalName
-	groupResult.Reused = reused
-
-	previousFingerprint := ""
-	for _, meta := range account.ProvisionedKeys {
-		if meta.Protocol == protocol && meta.Group == group.Name {
-			previousFingerprint = meta.KeyFingerprint
-			break
-		}
-	}
-	if err := upsertProvisionedChannel(cfgManager, apiType, serviceType, account, group, tokenID, groupResult.ChannelName, keyPlaintext, previousFingerprint, groupMapping, supportedModels); err != nil {
-		if !reused {
-			if deleteErr := adapter.DeleteToken(ctx, account.BaseURL, accessToken, account.UserID, account.AuthTokenMode, tokenID); deleteErr != nil {
-				groupResult.Skipped = fmt.Sprintf("写入渠道失败: %v；新建远端 Key 回收也失败: %v，请到站点后台手动删除 %s", err, deleteErr, finalName)
-				return groupResult
-			}
-		}
-		groupResult.Skipped = fmt.Sprintf("写入渠道失败: %v", err)
-		return groupResult
-	}
-
-	if err := recordProvisionedKey(store, account, protocol, group, tokenID, finalName, keyPlaintext); err != nil {
-		groupResult.Skipped = fmt.Sprintf("渠道已写入，但托管记录保存失败，请重试: %v", err)
-		return groupResult
-	}
-	for _, channel := range protocolChannels(cfgManager, apiType) {
-		if channel.SiteAccountUID == account.UID && channel.SiteGroup == group.Name {
-			groupResult.ChannelName = channel.Name
-			break
-		}
-	}
-	if req.ExistingTokenIDs[group.Name] > 0 {
-		_ = store.Patch(account.UID, func(a *SiteAccount) error {
-			for i := range a.ProvisionedKeys {
-				if a.ProvisionedKeys[i].Protocol == protocol && a.ProvisionedKeys[i].Group == group.Name {
-					a.ProvisionedKeys[i].Imported = true
-				}
-			}
-			return nil
-		})
-	}
-	RecordConfigured(store, account.UID, protocol, group.Name)
-	return groupResult
+// aProvisionGroup 执行单组接入，供定期补接沿用已授权计划。
+func aProvisionGroup(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter siteAdapter, account SiteAccount, apiType, serviceType string, req ProvisionRequest, group newApiResolvedGroup) ProvisionGroupResult {
+	prepared := prepareManagedGroup(ctx, adapter, account, req, group)
+	prepared.locateChannel(protocolChannels(cm, apiType), account, req.Protocol)
+	return executeProvisionGroup(ctx, store, cm, adapter, account, apiType, serviceType, req, prepared)
 }
 
-// upsertProvisionedChannel 按账号和分组幂等写入：已存在则替换旧托管 Key、更新模型范围与映射，
-// 不存在则新建该协议的独立渠道。不触碰其他协议的配置数组。
-func upsertProvisionedChannel(cfgManager *config.ConfigManager, apiType, serviceType string, account SiteAccount, group newApiResolvedGroup, tokenID int, channelName, apiKey, previousFingerprint string, modelMapping map[string]string, supportedModels []string) error {
-	channels := protocolChannels(cfgManager, apiType)
+func executeProvisionGroup(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter siteAdapter, account SiteAccount, apiType, serviceType string, req ProvisionRequest, prepared preparedProvisionGroup) ProvisionGroupResult {
+	preview := prepared.preview
+	result := ProvisionGroupResult{Group: preview.Group, ChannelName: preview.ChannelName, KeyName: preview.KeyName, Skipped: preview.Skipped}
+	if result.Skipped != "" {
+		return result
+	}
+	token, err := account.plaintextAccessToken()
+	if err != nil {
+		result.Skipped = err.Error()
+		return result
+	}
+	key, tokenID, imported := token, 0, account.CredentialMode == "key"
+	result.Reused = imported
+	if !imported {
+		tokenID, key, result.Reused, result.KeyName, err = prepared.key.execute(ctx, adapter, account, token)
+		if err != nil {
+			result.Skipped = "建 Key 失败: " + accountDiagnostic(account, err)
+			return result
+		}
+	}
+	if err := writeProvisionedChannel(cm, apiType, serviceType, account, prepared, tokenID, key); err != nil {
+		result.Skipped = fmt.Sprintf("写入渠道失败: %v", err)
+		if !result.Reused {
+			if deleteErr := adapter.DeleteToken(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, tokenID); deleteErr != nil {
+				result.Skipped += fmt.Sprintf("；新建远端 Key 回收也失败: %s，请到站点后台手动删除 %s", accountDiagnostic(account, deleteErr), result.KeyName)
+			}
+		}
+		return result
+	}
+	if err := recordProvisionedKey(store, account, req.Protocol, prepared.group, tokenID, result.KeyName, key, imported || prepared.key.selected); err != nil {
+		result.Skipped = fmt.Sprintf("渠道已写入，但托管记录保存失败，请重试: %v", err)
+		return result
+	}
+	RecordConfigured(store, account.UID, req.Protocol, prepared.group.Name)
+	return result
+}
+
+// writeProvisionedChannel 使用预览计算的目标，渠道并发编辑仍由配置层快照保护。
+func writeProvisionedChannel(cm *config.ConfigManager, apiType, serviceType string, account SiteAccount, plan preparedProvisionGroup, tokenID int, apiKey string) error {
+	group := plan.group
 	keyConfig := config.APIKeyConfig{Key: apiKey, QuotaGroup: account.UID + "/" + group.Name,
 		SourceAccountUID: account.UID, SourceRemoteTokenID: tokenID}
 	var multiplier *float64
 	if account.CredentialMode != "key" {
 		multiplier = &group.Ratio
 	}
-	for i := range channels {
-		if !matchesAccountChannel(channels[i], account, group.Name, previousFingerprint) {
-			continue
-		}
-		keys := make([]string, 0, len(channels[i].APIKeys)+1)
+	if plan.target != nil {
+		channel := plan.target.channel
+		keys := make([]string, 0, len(channel.APIKeys)+1)
 		found := false
-		for _, k := range channels[i].APIKeys {
-			if previousFingerprint != "" && keyFingerprint(k) == previousFingerprint && k != apiKey {
+		for _, k := range channel.APIKeys {
+			if plan.previousFingerprint != "" && keyFingerprint(k) == plan.previousFingerprint && k != apiKey {
 				continue
 			}
 			if k == apiKey {
@@ -356,7 +269,7 @@ func upsertProvisionedChannel(cfgManager *config.ConfigManager, apiType, service
 		if !found {
 			keys = append(keys, apiKey)
 		}
-		configs := append([]config.APIKeyConfig(nil), channels[i].APIKeyConfigs...)
+		configs := append([]config.APIKeyConfig(nil), channel.APIKeyConfigs...)
 		for j := range configs {
 			if configs[j].Key == apiKey {
 				previous := configs[j]
@@ -368,21 +281,15 @@ func upsertProvisionedChannel(cfgManager *config.ConfigManager, apiType, service
 			}
 		}
 		configs = append(configs, keyConfig)
-		_, err := updateProtocolChannel(cfgManager, apiType, i, config.UpstreamUpdate{APIKeys: keys, APIKeyConfigs: configs,
-			ExpectedSiteSnapshot: &channels[i],
+		_, err := updateProtocolChannel(cm, apiType, plan.target.index, config.UpstreamUpdate{APIKeys: keys, APIKeyConfigs: configs,
+			ExpectedSiteSnapshot: &channel,
 			SiteAccountUID:       &account.UID, SiteGroup: &group.Name, GroupMultiplier: config.OptionalMultiplier{Present: multiplier != nil, Value: multiplier},
-			ModelMapping: modelMapping, SupportedModels: withLocalExclusionRules(supportedModels, channels[i].SupportedModels), ServiceType: &serviceType})
+			ModelMapping: plan.mapping, SupportedModels: withLocalExclusionRules(plan.supportedModels, channel.SupportedModels), ServiceType: &serviceType})
 		return err
-	}
-	for _, existing := range channels {
-		if existing.Name == channelName {
-			channelName += " / " + account.UID
-			break
-		}
 	}
 
 	channel := config.UpstreamConfig{
-		Name:            channelName,
+		Name:            plan.preview.ChannelName,
 		BaseURL:         account.BaseURL,
 		SiteAccountUID:  account.UID,
 		SiteGroup:       group.Name,
@@ -391,26 +298,15 @@ func upsertProvisionedChannel(cfgManager *config.ConfigManager, apiType, service
 		APIKeyConfigs:   []config.APIKeyConfig{keyConfig},
 		ServiceType:     serviceType,
 		Status:          "active",
-		ModelMapping:    modelMapping,
-		SupportedModels: supportedModels,
+		ModelMapping:    plan.mapping,
+		SupportedModels: plan.supportedModels,
 	}
-	switch apiType {
-	case "Messages":
-		return cfgManager.AddUpstream(channel)
-	case "Chat":
-		return cfgManager.AddChatUpstream(channel)
-	case "Responses":
-		return cfgManager.AddResponsesUpstream(channel)
-	case "Gemini":
-		return cfgManager.AddGeminiUpstream(channel)
-	default:
-		return fmt.Errorf("不支持的 apiType: %s", apiType)
-	}
+	return addProtocolChannel(cm, apiType, channel)
 }
 
 // recordProvisionedKey 把远端 Key 元数据（含明文指纹，不含明文）记回账号。
 // 记录失败返回给接入流程；重试会复用远端 Key 和本地渠道。
-func recordProvisionedKey(store *AccountStore, account SiteAccount, protocol string, group newApiResolvedGroup, tokenID int, keyName, keyPlaintext string) error {
+func recordProvisionedKey(store *AccountStore, account SiteAccount, protocol string, group newApiResolvedGroup, tokenID int, keyName, keyPlaintext string, imported bool) error {
 	return store.Patch(account.UID, func(account *SiteAccount) error {
 		meta := ProvisionedKeyMeta{
 			Name:           keyName,
@@ -418,6 +314,7 @@ func recordProvisionedKey(store *AccountStore, account SiteAccount, protocol str
 			TokenID:        tokenID,
 			Protocol:       protocol,
 			KeyFingerprint: keyFingerprint(keyPlaintext),
+			Imported:       imported,
 		}
 		keys := account.ProvisionedKeys[:0]
 		for _, k := range account.ProvisionedKeys {
@@ -498,7 +395,10 @@ func withLocalExclusionRules(managed, existing []string) []string {
 }
 
 func protocolChannels(cfgManager *config.ConfigManager, apiType string) []config.UpstreamConfig {
-	cfg := cfgManager.GetConfig()
+	return channelsByProtocol(cfgManager.GetConfig(), apiType)
+}
+
+func channelsByProtocol(cfg config.Config, apiType string) []config.UpstreamConfig {
 	switch apiType {
 	case "Messages":
 		return cfg.Upstream

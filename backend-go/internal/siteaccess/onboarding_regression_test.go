@@ -206,7 +206,7 @@ func TestSyncDoesNotOverwriteConcurrentManualEdit(t *testing.T) {
 	if _, err := cm.UpdateChatUpstream(0, config.UpstreamUpdate{APIKeyConfigs: latest.APIKeyConfigs}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = syncRemoteKey(cm, "Chat", 0, stale, meta, NewApiToken{ID: meta.TokenID, Group: meta.Group, Status: 1}, map[string]float64{meta.Group: 0.5})
+	_, err = syncRemoteKey(cm, "Chat", 0, stale, account, meta, NewApiToken{ID: meta.TokenID, Group: meta.Group, Status: 1}, map[string]float64{meta.Group: 0.5})
 	if err == nil || *cm.GetConfig().ChatUpstream[0].APIKeyConfigs[0].Enabled {
 		t.Fatal("后台同步覆盖了最新的人工停用设置")
 	}

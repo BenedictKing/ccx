@@ -14,7 +14,8 @@ type siteAdapter interface {
 	VerifyWithFallback(context.Context, string, string, string, string) (*NewApiUserSelf, string, error)
 	ListTokens(context.Context, string, string, string, string, int, int) ([]NewApiToken, error)
 	ListAllTokens(context.Context, SiteAccount, string) ([]NewApiToken, error)
-	ProvisionKey(context.Context, string, string, string, string, NewApiProvisionOptions) (int, string, bool, string, error)
+	findProvisionKey(context.Context, SiteAccount, string, NewApiProvisionOptions) (string, *NewApiToken, error)
+	createProvisionKey(context.Context, SiteAccount, string, NewApiProvisionOptions) (int, string, string, error)
 	GetTokenKey(context.Context, string, string, string, string, int) (string, error)
 	DeleteToken(context.Context, string, string, string, string, int) error
 }

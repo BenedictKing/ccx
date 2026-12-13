@@ -21,6 +21,7 @@
           :items="accountOptions"
           :label="t('channelEditor.accountBinding.account')"
           :loading="loadingAccounts"
+          :disabled="loadingAccounts || saving"
           variant="outlined"
           density="compact"
         />
@@ -31,6 +32,7 @@
                 v-model="siteType"
                 :items="['newapi', 'sub2api']"
                 :label="t('siteOnboarding.siteType')"
+                :disabled="saving"
                 variant="outlined"
                 density="compact"
               />
@@ -40,6 +42,7 @@
                 v-model="authTokenMode"
                 :items="authModes"
                 :label="t('siteOnboarding.authMode')"
+                :disabled="saving"
                 variant="outlined"
                 density="compact"
               />
@@ -48,6 +51,7 @@
           <v-text-field
             v-model="accessToken"
             :label="t('siteOnboarding.accessToken')"
+            :disabled="saving"
             type="password"
             variant="outlined"
             density="compact"
@@ -57,10 +61,12 @@
           <v-text-field
             v-model="userId"
             :label="t('siteOnboarding.userId')"
+            :disabled="saving"
             :hint="t('siteOnboarding.userIdHint')"
             variant="outlined"
             density="compact"
           />
+          <p class="text-body-2 text-medium-emphasis mb-2">{{ t('siteOnboarding.draftHint') }}</p>
         </template>
 
         <div class="d-flex justify-end mb-3">
@@ -80,6 +86,7 @@
             v-model="selectedGroup"
             :items="groupOptions"
             :label="t('channelEditor.accountBinding.group')"
+            :disabled="saving"
             variant="outlined"
             density="compact"
           />
@@ -87,7 +94,7 @@
             v-model="remoteTokenId"
             :items="remoteKeyOptions"
             :label="t('channelEditor.accountBinding.remoteKey')"
-            :disabled="!selectedGroup"
+            :disabled="!selectedGroup || saving"
             :hint="
               t(
                 mode === 'bind'
@@ -104,7 +111,7 @@
           message
         }}</v-alert>
       </v-card-text>
-      <v-card-actions>
+      <v-card-actions class="flex-wrap">
         <v-btn
           v-if="mode === 'bind' && currentBinding"
           color="warning"
@@ -115,7 +122,9 @@
           {{ t('channelEditor.accountBinding.unbindKey') }}
         </v-btn>
         <v-spacer />
-        <v-btn variant="text" @click="$emit('update:show', false)">{{ t('app.actions.cancel') }}</v-btn>
+        <v-btn variant="text" :disabled="saving" @click="$emit('update:show', false)">{{
+          t('app.actions.cancel')
+        }}</v-btn>
         <v-btn color="primary" :loading="saving" :disabled="!canSubmit" @click="submit">
           {{
             t(mode === 'bind' ? 'channelEditor.accountBinding.confirmBind' : 'channelEditor.accountBinding.createCopy')
@@ -130,9 +139,16 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '../../i18n'
 import api, { isChannelIdentityConflict } from '../../services/api'
-import type { Channel, SiteAccount, SiteGroupPreview, SiteRemoteKey } from '../../services/api-types'
+import type {
+  Channel,
+  SiteAccount,
+  SiteAccountUpsertRequest,
+  SiteGroupPreview,
+  SiteRemoteKey
+} from '../../services/api-types'
 import { maskApiKey } from '../../utils/apiKeyMask'
 import { formatSiteGroupLabel } from '../../utils/groupMultiplier'
+import { formatSiteAccountIdentity, siteErrorMessage, sortSiteGroups, sourceAccountUid } from '../../utils/siteAccess'
 
 const NEW_ACCOUNT = '__new__'
 // bind：Key 行绑定站点账号；copy：渠道“分组与倍率”区块按其他分组创建渠道副本，apiKey 仅作为附加配置模板。
@@ -155,6 +171,8 @@ const userId = ref('')
 const groups = ref<SiteGroupPreview[]>([])
 const remoteKeys = ref<SiteRemoteKey[]>([])
 const remoteLoaded = ref(false)
+const loadedAccount = ref<SiteAccount | null>(null)
+const pendingCredential = ref<SiteAccountUpsertRequest | null>(null)
 const selectedGroup = ref('')
 const remoteTokenId = ref(0)
 const message = ref('')
@@ -165,17 +183,17 @@ const authModes = [
 ]
 
 const currentConfig = computed(() => props.channel.apiKeyConfigs?.find(config => config.key === props.apiKey))
-const currentBinding = computed(() => !!currentConfig.value?.sourceAccountUid)
+const currentBinding = computed(() => sourceAccountUid(currentConfig.value, props.channel.siteAccountUid))
 const selectedAccount = computed(() => accounts.value.find(account => account.uid === selectedAccountUid.value))
-const needsCredential = computed(
-  () => selectedAccountUid.value === NEW_ACCOUNT || selectedAccount.value?.credentialMode === 'key'
-)
+const needsCredential = computed(() => selectedAccountUid.value === NEW_ACCOUNT)
 const accountOptions = computed(() => [
   { title: t('channelEditor.accountBinding.newAccount'), value: NEW_ACCOUNT },
-  ...accounts.value.map(account => ({
-    title: account.userId ? `${account.baseUrl} · ${account.userId}` : account.baseUrl,
-    value: account.uid
-  }))
+  ...accounts.value
+    .filter(account => account.credentialMode !== 'key')
+    .map(account => ({
+      title: `${account.baseUrl} · ${formatSiteAccountIdentity(account, t)}`,
+      value: account.uid
+    }))
 ])
 const groupOptions = computed(() =>
   groups.value.map(group => ({
@@ -191,24 +209,34 @@ const remoteKeyOptions = computed(() => {
   return items
 })
 const canLoadRemote = computed(
-  () => !!selectedAccountUid.value && (!needsCredential.value || !!accessToken.value.trim())
+  () =>
+    !loadingAccounts.value &&
+    !saving.value &&
+    (needsCredential.value ? !!accessToken.value.trim() : !!selectedAccount.value)
 )
 const canSubmit = computed(
-  () => remoteLoaded.value && !!selectedGroup.value && (props.mode === 'copy' || remoteTokenId.value > 0)
+  () =>
+    !saving.value && remoteLoaded.value && !!selectedGroup.value && (props.mode === 'copy' || remoteTokenId.value > 0)
 )
 
+let remoteLoad = 0
 watch(
   () => [props.show, props.apiKey, props.mode],
   ([show]) => {
     if (show) void initialize()
+    else {
+      accessToken.value = ''
+      resetRemote()
+    }
   },
   { immediate: true }
 )
-watch(selectedAccountUid, () => resetRemote())
+watch([selectedAccountUid, accessToken, userId, siteType, authTokenMode], resetRemote, { flush: 'sync' })
 watch(selectedGroup, () => {
   const current = currentConfig.value
   remoteTokenId.value =
-    current?.sourceAccountUid === selectedAccountUid.value &&
+    current?.sourceAccountUid === loadedAccount.value?.uid &&
+    current &&
     current.sourceRemoteTokenId &&
     remoteKeys.value.some(key => key.id === current.sourceRemoteTokenId && key.group === selectedGroup.value)
       ? current.sourceRemoteTokenId
@@ -224,8 +252,10 @@ async function initialize() {
   loadingAccounts.value = true
   try {
     accounts.value = (await api.listSiteAccounts()).accounts || []
-    selectedAccountUid.value = currentConfig.value?.sourceAccountUid || props.channel.siteAccountUid || NEW_ACCOUNT
-    const account = selectedAccount.value
+    if (!props.show) return
+    const currentUid = currentBinding.value || props.channel.siteAccountUid
+    const account = accounts.value.find(item => item.uid === currentUid && item.credentialMode !== 'key')
+    selectedAccountUid.value = account?.uid ?? NEW_ACCOUNT
     siteType.value = account?.siteType || 'newapi'
     userId.value = account?.userId || ''
     authTokenMode.value = account?.authTokenMode || 'bearer'
@@ -237,45 +267,60 @@ async function initialize() {
 }
 
 function resetRemote() {
+  remoteLoad++
+  loadingRemote.value = false
   groups.value = []
   remoteKeys.value = []
   remoteLoaded.value = false
+  loadedAccount.value = null
+  pendingCredential.value = null
   selectedGroup.value = ''
   remoteTokenId.value = -1
 }
 
-async function ensureAccount(): Promise<SiteAccount> {
-  if (!needsCredential.value && selectedAccount.value) return selectedAccount.value
-  const token = accessToken.value.trim()
-  if (!token) throw new Error(t('channelEditor.accountBinding.tokenRequired'))
-  const { account } = await api.upsertSiteAccount({
-    uid: selectedAccountUid.value === NEW_ACCOUNT ? undefined : selectedAccountUid.value,
-    siteType: siteType.value,
-    credentialMode: 'management',
-    baseUrl: props.channel.baseUrl,
-    userId: userId.value.trim() || undefined,
-    authTokenMode: authTokenMode.value,
-    accessToken: token
-  })
-  accounts.value = [...accounts.value.filter(item => item.uid !== account.uid), account]
-  selectedAccountUid.value = account.uid
-  accessToken.value = ''
-  return account
-}
-
 async function loadRemote() {
+  if (!canLoadRemote.value || loadingRemote.value) return
+  resetRemote()
+  const load = remoteLoad
   loadingRemote.value = true
   message.value = ''
   try {
-    const account = await ensureAccount()
-    const [groupResponse, keyResponse] = await Promise.all([
-      api.getSiteAccountGroups(account.uid),
-      api.getSiteAccountKeys(account.uid)
-    ])
-    if (!groupResponse.identified)
-      throw new Error(groupResponse.error || t('channelEditor.accountBinding.remoteLoadFailed'))
-    groups.value = (groupResponse.groups || []).sort((a, b) => a.ratio - b.ratio || a.name.localeCompare(b.name))
-    remoteKeys.value = keyResponse.keys || []
+    let account = selectedAccount.value
+    let availableGroups: SiteGroupPreview[]
+    let availableKeys: SiteRemoteKey[]
+    if (account) {
+      const [groupResponse, keyResponse] = await Promise.all([
+        api.getSiteAccountGroups(account.uid),
+        api.getSiteAccountKeys(account.uid)
+      ])
+      if (!groupResponse.identified)
+        throw new Error(groupResponse.error || t('channelEditor.accountBinding.remoteLoadFailed'))
+      availableGroups = groupResponse.groups ?? []
+      availableKeys = keyResponse.keys ?? []
+    } else {
+      const draft: SiteAccountUpsertRequest = {
+        siteType: siteType.value,
+        credentialMode: 'management',
+        baseUrl: props.channel.baseUrl,
+        userId: userId.value.trim() || undefined,
+        authTokenMode: authTokenMode.value,
+        accessToken: accessToken.value.trim()
+      }
+      const inspected = await api.inspectSiteAccount(draft)
+      if (load !== remoteLoad) return
+      if (inspected.groupsError || (inspected.keysError && props.mode === 'bind')) {
+        throw new Error(inspected.groupsError || inspected.keysError)
+      }
+      account = inspected.account
+      availableGroups = inspected.groups
+      availableKeys = inspected.keys
+      pendingCredential.value = { ...draft, baseUrl: account.baseUrl, userId: account.userId }
+    }
+    if (load !== remoteLoad) return
+    loadedAccount.value = account
+    groups.value = sortSiteGroups(availableGroups)
+    if (!groups.value.length) throw new Error(t('siteOnboarding.noGroups'))
+    remoteKeys.value = availableKeys
     const currentGroup = currentConfig.value?.quotaGroup?.startsWith(account.uid + '/')
       ? currentConfig.value.quotaGroup.slice(account.uid.length + 1)
       : props.channel.siteGroup
@@ -287,33 +332,40 @@ async function loadRemote() {
     selectedGroup.value = preferred || groups.value[0]?.name || ''
     remoteLoaded.value = true
   } catch (error) {
-    showError(error)
+    if (load === remoteLoad) showError(error)
   } finally {
-    loadingRemote.value = false
+    if (load === remoteLoad) loadingRemote.value = false
   }
 }
 
 async function submit() {
-  if (saving.value) return
+  if (!canSubmit.value || !loadedAccount.value) return
   const { channel, channelType, apiKey, mode } = props
   const group = selectedGroup.value
   const tokenId = remoteTokenId.value
   saving.value = true
   message.value = ''
+  let savedCredential = false
   try {
-    const account = await ensureAccount()
+    let account = loadedAccount.value
+    if (pendingCredential.value) {
+      const response = await api.upsertSiteAccount(pendingCredential.value)
+      account = response.account
+      loadedAccount.value = account
+      pendingCredential.value = null
+      savedCredential = true
+    }
     const request = { accountUid: account.uid, apiKey, group, remoteTokenId: tokenId }
     if (mode === 'bind') {
       await api.bindSiteKey(channelType, channel.index, request, channel.channelUid)
     } else {
       await api.copySiteChannelGroup(channelType, channel.index, request, channel.channelUid)
     }
-    messageType.value = 'success'
-    message.value = t(mode === 'bind' ? 'channelEditor.accountBinding.bound' : 'channelEditor.accountBinding.copied')
     emit('updated')
     emit('update:show', false)
   } catch (error) {
     showError(error)
+    if (savedCredential) message.value = `${t('siteOnboarding.credentialsSaved')} ${message.value}`
   } finally {
     saving.value = false
   }
@@ -342,6 +394,6 @@ function showError(error: unknown) {
     message.value = t('toast.channelListChanged')
     return
   }
-  message.value = error instanceof Error ? error.message : String(error)
+  message.value = siteErrorMessage(error)
 }
 </script>

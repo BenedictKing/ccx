@@ -23,45 +23,53 @@ type Deps struct {
 // accountResponse 是账号的对外展示形态：管理令牌只给脱敏尾部，
 // 密文与明文都不得出现在响应中。
 type accountResponse struct {
-	UID             string               `json:"uid"`
-	SiteType        string               `json:"siteType"`
-	BaseURL         string               `json:"baseUrl"`
-	UserID          string               `json:"userId,omitempty"`
-	AuthTokenMode   string               `json:"authTokenMode,omitempty"`
-	CredentialMode  string               `json:"credentialMode,omitempty"`
-	MaskedToken     string               `json:"maskedAccessToken,omitempty"`
-	CreatedAt       time.Time            `json:"createdAt"`
-	UpdatedAt       time.Time            `json:"updatedAt"`
-	ProvisionedKeys []ProvisionedKeyMeta `json:"provisionedKeys,omitempty"`
-	Evidence        []ChannelEvidence    `json:"evidence,omitempty"`
-	LastSyncAt      *time.Time           `json:"lastSyncAt,omitempty"`
-	LastSyncError   string               `json:"lastSyncError,omitempty"`
-	Plans           []ProvisionRequest   `json:"plans,omitempty"`
+	UID                   string               `json:"uid"`
+	SiteType              string               `json:"siteType"`
+	BaseURL               string               `json:"baseUrl"`
+	UserID                string               `json:"userId,omitempty"`
+	AuthTokenMode         string               `json:"authTokenMode,omitempty"`
+	CredentialMode        string               `json:"credentialMode,omitempty"`
+	MaskedToken           string               `json:"maskedAccessToken,omitempty"`
+	CreatedAt             time.Time            `json:"createdAt"`
+	UpdatedAt             time.Time            `json:"updatedAt"`
+	ProvisionedKeys       []ProvisionedKeyMeta `json:"provisionedKeys,omitempty"`
+	Evidence              []ChannelEvidence    `json:"evidence,omitempty"`
+	LastSyncAt            *time.Time           `json:"lastSyncAt,omitempty"`
+	LastSyncError         string               `json:"lastSyncError,omitempty"`
+	Plans                 []ProvisionRequest   `json:"plans,omitempty"`
+	LinkedChannels        []linkedSiteChannel  `json:"linkedChannels,omitempty"`
+	SyncIntervalSeconds   int                  `json:"syncIntervalSeconds,omitempty"`
+	LastMultiplierChanges []ReconcileAction    `json:"lastMultiplierChanges,omitempty"`
 	// SiteRechargePrice 是站点公示充值价格（¥/$），仅供参考。
 	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
 	SiteRechargePriceAt *time.Time `json:"siteRechargePriceAt,omitempty"`
 }
 
 func toAccountResponse(a SiteAccount) accountResponse {
-	return accountResponse{
-		UID:             a.UID,
-		Plans:           a.Plans,
-		CredentialMode:  a.CredentialMode,
-		LastSyncAt:      a.LastSyncAt,
-		LastSyncError:   a.LastSyncError,
-		SiteType:        a.SiteType,
-		BaseURL:         a.BaseURL,
-		UserID:          a.UserID,
-		AuthTokenMode:   a.AuthTokenMode,
-		MaskedToken:     a.MaskedAccessToken(),
-		CreatedAt:       a.CreatedAt,
-		UpdatedAt:       a.UpdatedAt,
-		ProvisionedKeys: a.ProvisionedKeys,
-		Evidence:        a.Evidence,
+	response := accountResponse{
+		UID:                   a.UID,
+		Plans:                 a.Plans,
+		CredentialMode:        a.CredentialMode,
+		LastSyncAt:            a.LastSyncAt,
+		LastSyncError:         a.LastSyncError,
+		LastMultiplierChanges: a.LastMultiplierChanges,
+		SiteType:              a.SiteType,
+		BaseURL:               a.BaseURL,
+		UserID:                a.UserID,
+		AuthTokenMode:         a.AuthTokenMode,
+		MaskedToken:           a.MaskedAccessToken(),
+		CreatedAt:             a.CreatedAt,
+		UpdatedAt:             a.UpdatedAt,
+		ProvisionedKeys:       a.ProvisionedKeys,
+		Evidence:              a.Evidence,
 
 		SiteRechargePrice:   a.SiteRechargePrice,
 		SiteRechargePriceAt: a.SiteRechargePriceAt,
 	}
+	if a.CredentialMode != "key" {
+		response.SyncIntervalSeconds = int(DefaultReconcileInterval / time.Second)
+	}
+	return response
 }
 
 // RegisterRoutes 注册站点接入管理端点（统一在 /api/siteaccess 下）。
@@ -82,44 +90,33 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		items := make([]accountResponse, 0, len(accounts))
+		cfg := deps.CfgManager.GetConfig()
 		for _, a := range accounts {
-			items = append(items, toAccountResponse(a))
+			item := toAccountResponse(a)
+			item.LinkedChannels = linkedAccountChannels(cfg, a)
+			items = append(items, item)
 		}
 		c.JSON(http.StatusOK, gin.H{"accounts": items})
 	})
 
 	group.POST("/accounts", func(c *gin.Context) {
-		var req struct {
-			UID            string `json:"uid"`
-			CredentialMode string `json:"credentialMode"`
-			SiteType       string `json:"siteType"`
-			BaseURL        string `json:"baseUrl"`
-			UserID         string `json:"userId"`
-			AuthTokenMode  string `json:"authTokenMode"`
-			AccessToken    string `json:"accessToken"`
-		}
+		var req accountInput
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体解析失败"})
 			return
 		}
-		candidate := SiteAccount{
-			UID:            req.UID,
-			CredentialMode: req.CredentialMode,
-			SiteType:       req.SiteType,
-			BaseURL:        req.BaseURL,
-			UserID:         req.UserID,
-			AuthTokenMode:  req.AuthTokenMode,
-			AccessToken:    req.AccessToken,
-		}
-		// 新接入优先使用站点确认的用户身份，同一账号换令牌不会再创建副本。
-		// 管理面不支持自检时仍允许保存，后续明确展示未验证状态。
-		candidate.BaseURL = NormalizeSiteURL(candidate.BaseURL)
-		if candidate.UID == "" && candidate.CredentialMode != "key" && candidate.AccessToken != "" {
-			if _, derived, err := adapterForAccount(candidate, adapter).VerifyWithFallback(c.Request.Context(), candidate.BaseURL, candidate.AccessToken, candidate.UserID, candidate.AuthTokenMode); err == nil && derived != "" {
-				candidate.UserID = derived
+		candidate := req.candidate()
+		if req.AccessToken != "" && req.CredentialMode != "key" {
+			account, _, err := prepareAccount(c.Request.Context(), deps.Store, adapter, req)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+				return
 			}
+			candidate.UserID = account.UserID
 		}
+		deps.Store.operations.Lock()
 		uid, err := deps.Store.Upsert(candidate)
+		deps.Store.operations.Unlock()
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
@@ -128,8 +125,25 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 		c.JSON(http.StatusOK, gin.H{"account": toAccountResponse(account)})
 	})
 
+	group.POST("/accounts/inspect", func(c *gin.Context) {
+		var req accountInput
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体解析失败"})
+			return
+		}
+		result, err := inspectAccount(c.Request.Context(), deps.Store, adapter, req)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
+
 	group.DELETE("/accounts/:uid", func(c *gin.Context) {
-		if err := deps.Store.Delete(c.Param("uid")); err != nil {
+		deps.Store.operations.Lock()
+		err := deps.Store.Delete(c.Param("uid"))
+		deps.Store.operations.Unlock()
+		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
@@ -145,41 +159,44 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 		c.JSON(http.StatusOK, gin.H{"verified": true})
 	})
 
-	// 协议级接入：每次只为选定协议建渠道
-	group.POST("/accounts/:uid/provision", func(c *gin.Context) {
+	group.POST("/accounts/provision-preview", func(c *gin.Context) {
 		var req struct {
-			Protocol           string            `json:"protocol"`
-			Agent              string            `json:"agent"`
-			AllowModelFallback bool              `json:"allowModelFallback"`
-			MaxAttempts        int               `json:"maxAttempts"`
-			MaxWaitSeconds     int               `json:"maxWaitSeconds"`
-			ExistingTokenIDs   map[string]int    `json:"existingTokenIds"`
-			AutoSyncGroups     bool              `json:"autoSyncGroups"`
-			Groups             []string          `json:"groups"`
-			ExcludeGroups      []string          `json:"excludeGroups"`
-			MaxMultiplier      *float64          `json:"maxMultiplier"`
-			Models             []string          `json:"models"`
-			ModelMapping       map[string]string `json:"modelMapping"`
+			Account   accountInput     `json:"account"`
+			Provision ProvisionRequest `json:"provision"`
 		}
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体解析失败"})
 			return
 		}
-		result, err := ProvisionProtocol(c.Request.Context(), deps.Store, deps.CfgManager, adapter, ProvisionRequest{
-			AccountUID:         c.Param("uid"),
-			Agent:              req.Agent,
-			AllowModelFallback: req.AllowModelFallback,
-			MaxAttempts:        req.MaxAttempts,
-			MaxWaitSeconds:     req.MaxWaitSeconds,
-			ExistingTokenIDs:   req.ExistingTokenIDs,
-			AutoSyncGroups:     req.AutoSyncGroups,
-			Protocol:           req.Protocol,
-			Groups:             req.Groups,
-			ExcludeGroups:      req.ExcludeGroups,
-			MaxMultiplier:      req.MaxMultiplier,
-			Models:             req.Models,
-			ModelMapping:       req.ModelMapping,
-		})
+		account, _, err := prepareAccount(c.Request.Context(), deps.Store, adapter, req.Account)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		plan, err := prepareProvision(c.Request.Context(), deps.CfgManager, adapter, account, req.Provision)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, plan.preview)
+	})
+
+	// 协议级接入：未传预览的旧客户端沿用原接入流程。
+	group.POST("/accounts/:uid/provision", func(c *gin.Context) {
+		var req struct {
+			ProvisionRequest
+			ExpectedPreview *provisionPreview `json:"expectedPreview"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体解析失败"})
+			return
+		}
+		req.AccountUID = c.Param("uid")
+		result, err := provisionProtocol(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req.ProvisionRequest, req.ExpectedPreview)
+		if errors.Is(err, errProvisionPreviewChanged) {
+			c.JSON(http.StatusConflict, gin.H{"code": "SITE_PROVISION_PREVIEW_CHANGED", "error": err.Error()})
+			return
+		}
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
@@ -328,22 +345,10 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "账号不存在"})
 			return
 		}
-		if account.CredentialMode == "key" {
-			c.JSON(http.StatusOK, gin.H{"keys": []any{}})
-			return
-		}
-		token, err := account.plaintextAccessToken()
+		items, err, status := listAccountKeys(c.Request.Context(), adapter, account)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			c.JSON(status, gin.H{"error": accountDiagnostic(account, err)})
 			return
-		}
-		items, err := adapterForAccount(account, adapter).ListAllTokens(c.Request.Context(), account, token)
-		if err != nil {
-			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
-			return
-		}
-		for i := range items {
-			items[i].Key = ""
 		}
 		c.JSON(http.StatusOK, gin.H{"keys": items})
 	})
@@ -354,53 +359,20 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "账号不存在"})
 			return
 		}
+		groups, err, status := listAccountGroups(c.Request.Context(), adapter, account)
+		if status != http.StatusOK {
+			c.JSON(status, gin.H{"error": accountDiagnostic(account, err)})
+			return
+		}
+		if err != nil && account.CredentialMode != "key" {
+			c.JSON(http.StatusOK, gin.H{"identified": false, "error": accountDiagnostic(account, err)})
+			return
+		}
+		response := gin.H{"identified": err == nil, "groups": groups}
 		if account.CredentialMode == "key" {
-			models, err := fetchInferenceModels(c.Request.Context(), account)
-			message := ""
-			if err != nil {
-				message = err.Error()
-			}
-			c.JSON(http.StatusOK, gin.H{"identified": err == nil, "groups": []gin.H{{"name": "imported", "ratio": nil, "models": models}}, "error": message})
-			return
+			response["error"] = accountDiagnostic(account, err)
 		}
-		token, err := account.plaintextAccessToken()
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		site := adapterForAccount(account, adapter)
-		ratios, err := site.FetchGroups(c.Request.Context(), account.BaseURL, token, account.UserID, account.AuthTokenMode)
-		if err != nil {
-			c.JSON(http.StatusOK, gin.H{"identified": false, "error": err.Error()})
-			return
-		}
-		type groupPreview struct {
-			DisplayName   string   `json:"displayName,omitempty"`
-			Name          string   `json:"name"`
-			Ratio         float64  `json:"ratio"`
-			Models        []string `json:"models"`
-			Error         string   `json:"error,omitempty"`
-			ModelsUnknown bool     `json:"modelsUnknown,omitempty"`
-		}
-		previews := make([]groupPreview, 0, len(ratios))
-		for name, ratio := range ratios {
-			preview := groupPreview{Name: name, Ratio: ratio}
-			if sub, ok := site.(*sub2APIAdapter); ok {
-				preview.DisplayName = sub.groupNames[name]
-			}
-			models, err := site.FetchGroupModels(c.Request.Context(), account.BaseURL, token, account.UserID, account.AuthTokenMode, name)
-			if err != nil {
-				if errors.Is(err, ErrGroupModelsUnknown) {
-					preview.ModelsUnknown = true
-				} else {
-					preview.Error = err.Error()
-				}
-			} else {
-				preview.Models = models
-			}
-			previews = append(previews, preview)
-		}
-		c.JSON(http.StatusOK, gin.H{"identified": true, "groups": previews})
+		c.JSON(http.StatusOK, response)
 	})
 
 	// 余额状态展示（只读，不写配额真相、不参与调度）

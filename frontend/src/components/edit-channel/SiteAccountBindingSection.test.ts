@@ -13,6 +13,7 @@ vi.mock('../../services/api', () => ({
   default: {
     listSiteAccounts: vi.fn(),
     upsertSiteAccount: vi.fn(),
+    inspectSiteAccount: vi.fn(),
     getSiteAccountGroups: vi.fn(),
     getSiteAccountKeys: vi.fn(),
     bindSiteKey: vi.fn(),
@@ -113,6 +114,12 @@ beforeEach(() => {
   vi.mocked(api.getSiteAccountKeys).mockResolvedValue({
     keys: [{ id: 7, name: 'remote-key', group: 'default', status: 1, model_limits_enabled: false, model_limits: '' }]
   })
+  vi.mocked(api.inspectSiteAccount).mockImplementation(async () => ({
+    account,
+    verified: true,
+    groups: (await api.getSiteAccountGroups(account.uid)).groups ?? [],
+    keys: (await api.getSiteAccountKeys(account.uid)).keys
+  }))
   vi.mocked(api.bindSiteKey).mockResolvedValue(undefined)
   vi.mocked(api.unbindSiteKey).mockResolvedValue(undefined)
   vi.mocked(api.copySiteChannelGroup).mockResolvedValue({
@@ -130,6 +137,7 @@ describe('Key 账号绑定与按分组创建渠道', () => {
     await flushPromises()
     await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
     await click(wrapper, 'channelEditor.accountBinding.loadRemote')
+    expect(api.upsertSiteAccount).not.toHaveBeenCalled()
     await setField(wrapper, 'channelEditor.accountBinding.group', 'default')
     await setField(wrapper, 'channelEditor.accountBinding.remoteKey', 7)
     await click(wrapper, 'channelEditor.accountBinding.confirmBind')
@@ -147,6 +155,19 @@ describe('Key 账号绑定与按分组创建渠道', () => {
       channel.channelUid
     )
     expect(wrapper.emitted('updated')).toHaveLength(1)
+  })
+
+  it('读取新账号之后取消，不保存凭据、不绑定 Key', async () => {
+    const wrapper = renderSection()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+    await click(wrapper, 'channelEditor.accountBinding.loadRemote')
+    expect(api.inspectSiteAccount).toHaveBeenCalledOnce()
+    await click(wrapper, 'app.actions.cancel')
+    expect(api.upsertSiteAccount).not.toHaveBeenCalled()
+    expect(api.bindSiteKey).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:show')).toEqual([[false]])
+    wrapper.unmount()
   })
 
   it('绑定模式不提供按分组复制入口', async () => {
