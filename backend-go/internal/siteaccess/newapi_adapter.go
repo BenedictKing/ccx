@@ -46,13 +46,13 @@ type NewApiUserSelf struct {
 }
 
 // NewApiGroupInfo 对应 GET /api/user/self/groups 的单个分组信息。
-// Ratio 通常是数字，但 auto 分组返回 "自动" 等字符串，部分 fork 用数字字符串，因此按 any 容错解析。
+// Ratio 通常是数字，但上游 auto 分组固定返回字符串 "auto"（controller/group.go），部分 fork 用数字字符串，因此按 any 容错解析。
 type NewApiGroupInfo struct {
 	Desc  string `json:"desc"`
 	Ratio any    `json:"ratio"`
 }
 
-// parseNewApiGroupRatio 把分组倍率解析为数值；非数值（如 auto 分组的 "自动"）返回 false。
+// parseNewApiGroupRatio 把分组倍率解析为数值；非数值（如 auto 分组的 "auto"）返回 false。
 func parseNewApiGroupRatio(raw any) (float64, bool) {
 	switch v := raw.(type) {
 	case float64:

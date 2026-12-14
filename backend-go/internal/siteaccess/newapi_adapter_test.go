@@ -211,7 +211,7 @@ func TestNewApiAdapter_FetchGroupsToleratesNonNumericRatio(t *testing.T) {
 	srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
 		writeEnvelope(w, true, map[string]any{
 			"default": map[string]any{"desc": "默认分组", "ratio": 1},
-			"auto":    map[string]any{"desc": "自动选择", "ratio": "自动"},
+			"auto":    map[string]any{"desc": "自动选择", "ratio": "auto"},
 			"cheap":   map[string]any{"desc": "字符串倍率", "ratio": "0.3"},
 		}, "")
 	})
