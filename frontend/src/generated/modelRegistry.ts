@@ -2603,6 +2603,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2634,6 +2635,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2665,6 +2667,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2695,6 +2698,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2725,6 +2729,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],

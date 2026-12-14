@@ -1739,7 +1739,7 @@
       "contextWindowTokens": 1000000,
       "maxOutputTokens": 384000,
       "thinkingMode": "thinking",
-      "reasoningEfforts": ["high", "max"],
+      "reasoningEfforts": ["low", "high", "max"],
       "capabilities": {
         "jsonOutput": true,
         "toolCalls": true,
@@ -1768,7 +1768,7 @@
       "contextWindowTokens": 1000000,
       "maxOutputTokens": 384000,
       "thinkingMode": "thinking",
-      "reasoningEfforts": ["high", "max"],
+      "reasoningEfforts": ["low", "high", "max"],
       "capabilities": {
         "vision": true,
         "jsonOutput": true,
@@ -1796,7 +1796,7 @@
       "contextWindowTokens": 1000000,
       "maxOutputTokens": 384000,
       "thinkingMode": "thinking",
-      "reasoningEfforts": ["high", "max"],
+      "reasoningEfforts": ["low", "high", "max"],
       "capabilities": {
         "jsonOutput": true,
         "toolCalls": true,
