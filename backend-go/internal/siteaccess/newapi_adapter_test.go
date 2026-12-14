@@ -725,6 +725,41 @@ func TestNewApiAdapter_ProvisionKey_MaskedRevealUnavailable_Error(t *testing.T) 
 	}
 }
 
+func TestNewApiAdapter_ProvisionKey_NewKeyRevealDenied_Reclaimed(t *testing.T) {
+	// 新版 new-api：令牌缺 api_key:reveal 时揭示返回 403；刚建出的 Key 必须回收，不留孤儿。
+	listCalls, deleted := 0, false
+	srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/token/":
+			listCalls++
+			items := []NewApiToken{}
+			if listCalls > 1 {
+				items = append(items, NewApiToken{ID: 55, Key: "oxGA********x9Zk", Name: DefaultNewApiProvisionKeyName, Status: 1})
+			}
+			writeEnvelope(w, true, map[string]interface{}{"items": items}, "")
+		case r.Method == http.MethodPost && r.URL.Path == "/api/token/":
+			writeEnvelope(w, true, nil, "")
+		case r.Method == http.MethodPost && r.URL.Path == "/api/token/55/key":
+			w.WriteHeader(http.StatusForbidden)
+			writeEnvelope(w, false, nil, "The access token lacks the required permission: api_key:reveal")
+		case r.Method == http.MethodDelete && r.URL.Path == "/api/token/55":
+			deleted = true
+			writeEnvelope(w, true, nil, "")
+		default:
+			t.Fatalf("意外请求: %s %s", r.Method, r.URL.Path)
+		}
+	})
+
+	adapter := &NewApiAdapter{HTTPClient: srv.Client()}
+	tokenID, key, _, _, err := adapter.ProvisionKey(context.Background(), srv.URL, "token", "1", "", NewApiProvisionOptions{})
+	if err == nil || !strings.Contains(err.Error(), "api_key:reveal") {
+		t.Fatalf("应提示缺少 api_key:reveal 权限, err=%v", err)
+	}
+	if !deleted || tokenID != 0 || key != "" {
+		t.Fatalf("新建 Key 应被回收: deleted=%v id=%d key=%q", deleted, tokenID, key)
+	}
+}
+
 func TestNewApiAdapter_GetTokenKey(t *testing.T) {
 	t.Run("成功揭示", func(t *testing.T) {
 		srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {

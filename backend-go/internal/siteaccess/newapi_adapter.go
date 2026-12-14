@@ -473,7 +473,7 @@ func (a *NewApiAdapter) resolveMaskedPlaintextKey(ctx context.Context, baseURL, 
 	}
 	revealed, err := a.GetTokenKey(ctx, baseURL, accessToken, userID, authTokenMode, tokenID)
 	if err != nil {
-		return "", fmt.Errorf("站点对 key 列表返回掩码且揭示接口不可用: %w；请删除站点侧同名 key 后重试，或手动填写 key", err)
+		return "", fmt.Errorf("站点对 key 列表返回掩码且揭示接口不可用: %w；请确认访问令牌已授予 api_key:reveal 权限，或手动填写 key", err)
 	}
 	return revealed, nil
 }

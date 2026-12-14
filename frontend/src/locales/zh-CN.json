@@ -996,7 +996,7 @@
   "siteOnboarding.subtitle": "new-api / sub2api：连接账号或已有 Key，选择 Agent 和模型，自动配置分组与重试。",
   "siteOnboarding.baseUrl": "站点地址",
   "siteOnboarding.accessToken": "系统访问令牌（access_token）",
-  "siteOnboarding.accessTokenHint": "从站点的个人设置获取系统访问令牌。CCX 用它读取分组、倍率和远端 Key，并在确认后按需创建 Key。",
+  "siteOnboarding.accessTokenHint": "从站点的个人设置获取系统访问令牌。CCX 用它读取分组、倍率和远端 Key，并在确认后按需创建 Key。新版 new-api 的令牌需勾选权限：profile:read、api_key:read、api_key:write、api_key:reveal。",
   "siteOnboarding.userId": "用户 ID（可选）",
   "siteOnboarding.userIdHint": "标准 new-api 可留空，部分 fork 需要",
   "siteOnboarding.authMode": "认证方式",

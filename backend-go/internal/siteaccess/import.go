@@ -179,6 +179,15 @@ func selectProvisionKey(ctx context.Context, adapter siteAdapter, account SiteAc
 func (choice provisionKeyPlan) execute(ctx context.Context, adapter siteAdapter, account SiteAccount, token string) (int, string, bool, string, error) {
 	if choice.existing == nil {
 		id, key, name, err := adapter.createProvisionKey(ctx, account, token, choice.options)
+		if err != nil && id > 0 {
+			// 远端已建出但无法取回可用明文（如令牌缺 api_key:reveal）时立即回收，
+			// 避免站点残留孤儿 Key，且重试时不会卡在复用同名 Key。
+			if deleteErr := adapter.DeleteToken(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, id); deleteErr != nil {
+				err = fmt.Errorf("%w；新建远端 Key 回收失败: %v，请到站点后台手动删除 %s", err, deleteErr, name)
+			} else {
+				id = 0
+			}
+		}
 		return id, key, false, name, err
 	}
 	item := *choice.existing

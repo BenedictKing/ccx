@@ -996,7 +996,7 @@
   "siteOnboarding.subtitle": "new-api / sub2api: hubungkan akun atau key, pilih agent dan model, lalu atur grup dan percobaan ulang.",
   "siteOnboarding.baseUrl": "Site URL",
   "siteOnboarding.accessToken": "System access token",
-  "siteOnboarding.accessTokenHint": "Ambil token akses sistem dari pengaturan akun situs untuk membaca grup, pengali, dan key, serta membuat key bila diperlukan setelah konfirmasi.",
+  "siteOnboarding.accessTokenHint": "Ambil token akses sistem dari pengaturan akun situs untuk membaca grup, pengali, dan key, serta membuat key bila diperlukan setelah konfirmasi. Token new-api versi baru memerlukan izin: profile:read, api_key:read, api_key:write, api_key:reveal.",
   "siteOnboarding.userId": "User ID (optional)",
   "siteOnboarding.userIdHint": "Leave empty for standard new-api; some forks require it",
   "siteOnboarding.authMode": "Auth mode",

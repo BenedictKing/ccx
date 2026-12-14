@@ -996,7 +996,7 @@
   "siteOnboarding.subtitle": "new-api / sub2api: connect an account or existing key, choose an agent and models, then configure groups and retries.",
   "siteOnboarding.baseUrl": "Site URL",
   "siteOnboarding.accessToken": "System access token",
-  "siteOnboarding.accessTokenHint": "Get a system access token from your site account settings. CCX uses it to read groups, rates and remote keys, and to create a key if needed after confirmation.",
+  "siteOnboarding.accessTokenHint": "Get a system access token from your site account settings. CCX uses it to read groups, rates and remote keys, and to create a key if needed after confirmation. Newer new-api tokens need these scopes: profile:read, api_key:read, api_key:write, api_key:reveal.",
   "siteOnboarding.userId": "User ID (optional)",
   "siteOnboarding.userIdHint": "Leave empty for standard new-api; some forks require it",
   "siteOnboarding.authMode": "Auth mode",
