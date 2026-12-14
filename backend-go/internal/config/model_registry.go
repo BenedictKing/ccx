@@ -287,6 +287,17 @@ func BuiltinAgentModelProfiles() map[string]AgentModelProfile {
 			MaxOutputTokens:     524288,
 			ReasoningEfforts:    []string{"low", "medium", "high", "xhigh", "max"},
 		},
+		"deepseek-v4.1-flash*": {
+			DisplayName:         "DeepSeek V4.1 Flash",
+			ContextWindowTokens: 1000000,
+			MaxOutputTokens:     384000,
+			ReasoningEfforts:    []string{"low", "high", "max"},
+		},
+		"deepseek-flash": {
+			DisplayName:         "DeepSeek V4.1 Flash alias",
+			ContextWindowTokens: 1000000,
+			MaxOutputTokens:     384000,
+		},
 		"claude-haiku-4-5*": {
 			DisplayName:         "Claude Haiku 4.5",
 			ContextWindowTokens: 200000,

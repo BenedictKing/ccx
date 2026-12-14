@@ -50,6 +50,8 @@ func TestResolveAgentModelProfile_LatestBuiltins(t *testing.T) {
 		{"glm-5.4[1m]", "GLM-5.4", 1048576},
 		{"MiniMax-M4", "MiniMax M4", 1000000},
 		{"MiniMax-M3.1-Flash", "MiniMax M3.1 Flash", 1000000},
+		{"deepseek-v4.1-flash-1214", "DeepSeek V4.1 Flash", 1000000},
+		{"deepseek-flash", "DeepSeek V4.1 Flash alias", 1000000},
 	} {
 		t.Run(tt.model, func(t *testing.T) {
 			profile := ResolveAgentModelProfile(tt.model, nil)
@@ -560,6 +562,67 @@ func TestResolveUpstreamCapability_MiniMaxM4AndM31FlashBuiltin(t *testing.T) {
 	}
 	// M3.1 条目不得抢占 M3 及其 highspeed 变体。
 	for model, display := range map[string]string{"MiniMax-M3": "MiniMax M3", "minimax-m3-highspeed": "MiniMax M3"} {
+		if resolved := ResolveUpstreamCapability(model, nil, nil); !resolved.Known || resolved.Capability.DisplayName != display {
+			t.Errorf("%s resolved to %q, want %s", model, resolved.Capability.DisplayName, display)
+		}
+	}
+}
+
+// DeepSeek-V4.1-Flash-1214 是 deepseek-flash 的当前快照：日期后缀、厂商前缀与别名
+// 解析到同一条目，窗口、档位与价格沿用官方口径。
+func TestResolveUpstreamCapability_DeepSeekV41Flash1214(t *testing.T) {
+	for _, model := range []string{
+		"deepseek-v4.1-flash",
+		"deepseek-v4.1-flash-1017",
+		"DeepSeek-V4.1-Flash-1214",
+		"deepseek-v4.1-flash-1214",
+		"deepseek-v4.1-flash-2026-12-14",
+		"deepseek-v4.1-flash-20261214",
+		"deepseek-ai/DeepSeek-V4.1-Flash-1214",
+		"deepseek/deepseek-v4.1-flash-1214",
+		"DeepSeek-V4.1-Flash-1214@abc",
+		"deepseek-flash",
+	} {
+		t.Run(model, func(t *testing.T) {
+			resolved := ResolveUpstreamCapability(model, nil, nil)
+			if !resolved.Known || resolved.Source != "builtin" {
+				t.Fatalf("source = %q known=%v, want builtin known", resolved.Source, resolved.Known)
+			}
+			capability := resolved.Capability
+			if capability.Provider != "deepseek" || capability.DisplayName != "DeepSeek V4.1 Flash" {
+				t.Fatalf("resolved = %s/%q, want deepseek / DeepSeek V4.1 Flash", capability.Provider, capability.DisplayName)
+			}
+			if capability.ContextWindowTokens != 1000000 || capability.MaxOutputTokens != 384000 {
+				t.Fatalf("limits = %d/%d, want 1000000/384000", capability.ContextWindowTokens, capability.MaxOutputTokens)
+			}
+			// 思考默认开启且可关闭；档位按官方思考模式指南登记为 low/high/max。
+			if capability.ThinkingMode != "thinking" || len(capability.ReasoningEfforts) != 3 {
+				t.Fatalf("thinking = %q %v, want thinking with three efforts", capability.ThinkingMode, capability.ReasoningEfforts)
+			}
+			for _, effort := range []string{"low", "high", "max"} {
+				if !containsString(capability.ReasoningEfforts, effort) {
+					t.Errorf("ReasoningEfforts = %v, want %s", capability.ReasoningEfforts, effort)
+				}
+			}
+			for _, name := range []string{"vision", "jsonOutput", "toolCalls", "contextCaching"} {
+				if !capability.Capabilities[name] {
+					t.Errorf("missing %s capability: %v", name, capability.Capabilities)
+				}
+			}
+			// 官方闲时人民币单价：升级到 1214 后价格不变。
+			if capability.Pricing == nil || capability.Pricing.Unit != "per_1m_tokens_cny" || capability.Pricing.Currency != "CNY" {
+				t.Fatalf("pricing = %+v, want per_1m_tokens_cny / CNY", capability.Pricing)
+			}
+			assertFloatPointerValue(t, capability.Pricing.InputCacheMissPrice, 1, "input price")
+			assertFloatPointerValue(t, capability.Pricing.InputCacheHitPrice, 0.02, "cache hit price")
+			assertFloatPointerValue(t, capability.Pricing.OutputPrice, 4, "output price")
+		})
+	}
+	// V4.1 Flash 条目不得抢占其他 DeepSeek 条目。
+	for model, display := range map[string]string{
+		"deepseek-v4-pro":   "DeepSeek V4 Pro",
+		"deepseek-v4-flash": "DeepSeek V4 Flash",
+	} {
 		if resolved := ResolveUpstreamCapability(model, nil, nil); !resolved.Known || resolved.Capability.DisplayName != display {
 			t.Errorf("%s resolved to %q, want %s", model, resolved.Capability.DisplayName, display)
 		}

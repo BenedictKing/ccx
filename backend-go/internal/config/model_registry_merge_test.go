@@ -72,6 +72,7 @@ func TestResolveUpstreamCapabilityMergedFamiliesAndLegacyAliases(t *testing.T) {
 		{"gpt-6.2-sol", 1050000, 128000},
 		{"gpt-6.2-astra", 1050000, 128000},
 		{"gpt-6-astra", 1050000, 128000},
+		{"DeepSeek-V4.1-Flash-1214", 1000000, 384000},
 		{"deepseek-v4-flash-20261112", 1000000, 384000},
 		{"deepseek-v4-flash-vision-exp", 1000000, 384000},
 		{"deepseek-v4-pro", 1000000, 384000},

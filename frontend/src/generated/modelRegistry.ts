@@ -2522,11 +2522,12 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|[-/])deepseek-v4\\.1-flash(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{4,8})?(?=$|@)": {
     "provider": "deepseek",
     "displayName": "DeepSeek V4.1 Flash",
-    "description": "New asymmetric architecture with native visual understanding. deepseek-flash is the current API model name, served by DeepSeek-V4.1-Flash-1017; legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp route to the same model.",
+    "description": "New asymmetric architecture with native visual understanding. deepseek-flash is the current API model name, served by DeepSeek-V4.1-Flash-1214 (2026-12-14 update; calling method and pricing unchanged); legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp route to the same model.",
     "contextWindowTokens": 1000000,
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2551,6 +2552,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "https://api-docs.deepseek.com",
       "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
       "https://api-docs.deepseek.com/updates",
+      "https://api-docs.deepseek.com/updates#date-2026-12-14",
       "https://api-docs.deepseek.com/guides/vision/",
       "https://api-docs.deepseek.com/guides/thinking_mode"
     ]
@@ -2558,11 +2560,12 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
   "(?:^|[-/])deepseek-flash(?=$|@)": {
     "provider": "deepseek",
     "displayName": "DeepSeek V4.1 Flash",
-    "description": "New asymmetric architecture with native visual understanding. deepseek-flash is the current API model name, served by DeepSeek-V4.1-Flash-1017; legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp route to the same model.",
+    "description": "New asymmetric architecture with native visual understanding. deepseek-flash is the current API model name, served by DeepSeek-V4.1-Flash-1214 (2026-12-14 update; calling method and pricing unchanged); legacy deepseek-v4-flash and deepseek-v4-flash-vision-exp route to the same model.",
     "contextWindowTokens": 1000000,
     "maxOutputTokens": 384000,
     "thinkingMode": "thinking",
     "reasoningEfforts": [
+      "low",
       "high",
       "max"
     ],
@@ -2587,6 +2590,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "https://api-docs.deepseek.com",
       "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
       "https://api-docs.deepseek.com/updates",
+      "https://api-docs.deepseek.com/updates#date-2026-12-14",
       "https://api-docs.deepseek.com/guides/vision/",
       "https://api-docs.deepseek.com/guides/thinking_mode"
     ]
