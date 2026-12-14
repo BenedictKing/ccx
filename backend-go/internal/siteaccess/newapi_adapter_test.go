@@ -207,6 +207,28 @@ func TestNewApiAdapter_FetchGroups(t *testing.T) {
 	}
 }
 
+func TestNewApiAdapter_FetchGroupsToleratesNonNumericRatio(t *testing.T) {
+	srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
+		writeEnvelope(w, true, map[string]any{
+			"default": map[string]any{"desc": "默认分组", "ratio": 1},
+			"auto":    map[string]any{"desc": "自动选择", "ratio": "自动"},
+			"cheap":   map[string]any{"desc": "字符串倍率", "ratio": "0.3"},
+		}, "")
+	})
+
+	adapter := &NewApiAdapter{HTTPClient: srv.Client()}
+	groups, err := adapter.FetchGroups(context.Background(), srv.URL, "token", "1", "")
+	if err != nil {
+		t.Fatalf("FetchGroups 失败: %v", err)
+	}
+	if _, ok := groups["auto"]; ok {
+		t.Fatalf("非数值倍率分组应被跳过: %+v", groups)
+	}
+	if len(groups) != 2 || groups["default"] != 1 || groups["cheap"] != 0.3 {
+		t.Fatalf("分组倍率不符: %+v", groups)
+	}
+}
+
 // ── FetchModels ──
 
 func TestNewApiAdapter_FetchModels(t *testing.T) {

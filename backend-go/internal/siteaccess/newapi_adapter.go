@@ -46,9 +46,23 @@ type NewApiUserSelf struct {
 }
 
 // NewApiGroupInfo 对应 GET /api/user/self/groups 的单个分组信息。
+// Ratio 通常是数字，但 auto 分组返回 "自动" 等字符串，部分 fork 用数字字符串，因此按 any 容错解析。
 type NewApiGroupInfo struct {
-	Desc  string  `json:"desc"`
-	Ratio float64 `json:"ratio"`
+	Desc  string `json:"desc"`
+	Ratio any    `json:"ratio"`
+}
+
+// parseNewApiGroupRatio 把分组倍率解析为数值；非数值（如 auto 分组的 "自动"）返回 false。
+func parseNewApiGroupRatio(raw any) (float64, bool) {
+	switch v := raw.(type) {
+	case float64:
+		return v, true
+	case string:
+		ratio, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		return ratio, err == nil
+	default:
+		return 0, false
+	}
 }
 
 // NewApiToken 对应 GET /api/token/ 列表中的单条记录，及 POST /api/token/ 的响应。
@@ -312,7 +326,10 @@ func (a *NewApiAdapter) FetchGroups(ctx context.Context, baseURL, accessToken, u
 	}
 	result := make(map[string]float64, len(raw))
 	for name, info := range raw {
-		result[name] = info.Ratio
+		// 倍率非数值的分组（如 auto 自动路由）无法参与倍率筛选，跳过而非让整个列表失败。
+		if ratio, ok := parseNewApiGroupRatio(info.Ratio); ok {
+			result[name] = ratio
+		}
 	}
 	return result, nil
 }
