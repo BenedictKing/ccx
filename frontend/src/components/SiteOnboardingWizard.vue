@@ -4,204 +4,228 @@
       {{ verifyError }}
     </v-alert>
     <div class="d-sm-none text-subtitle-2 mb-2">{{ step }} / {{ stepTitles.length }} {{ stepTitles[step - 1] }}</div>
-    <v-stepper v-model="step" :items="stepTitles" alt-labels hide-actions class="mb-4">
+    <v-stepper v-model="step" :items="stepItems" alt-labels hide-actions flat class="wizard-stepper">
       <template #[`item.1`]>
-        <v-card variant="flat">
-          <v-card-text>
+        <div class="wizard-step">
+          <div class="wizard-form">
             <v-select
+              v-if="accountOptions.length"
               v-model="existingAccountUid"
               :items="accountOptions"
               :label="t('siteOnboarding.existingAccount')"
               clearable
               variant="outlined"
               density="compact"
+              hide-details
               @update:model-value="selectAccount"
             />
-            <v-row dense>
-              <v-col cols="12" sm="6"
-                ><v-select
-                  v-model="form.siteType"
-                  :items="['newapi', 'sub2api']"
-                  :label="t('siteOnboarding.siteType')"
-                  variant="outlined"
-                  density="compact"
-              /></v-col>
-              <v-col cols="12" sm="6"
-                ><v-select
-                  v-model="form.credentialMode"
-                  :items="credentialModes"
-                  :label="t('siteOnboarding.credentialMode')"
-                  variant="outlined"
-                  density="compact"
-              /></v-col>
-            </v-row>
+            <div class="wizard-form__row">
+              <v-select
+                v-model="form.siteType"
+                :items="['newapi', 'sub2api']"
+                :label="t('siteOnboarding.siteType')"
+                variant="outlined"
+                density="compact"
+                hide-details
+              />
+              <v-select
+                v-model="form.credentialMode"
+                :items="credentialModes"
+                :label="t('siteOnboarding.credentialMode')"
+                variant="outlined"
+                density="compact"
+                hide-details
+              />
+            </div>
             <v-text-field
               v-model="form.baseUrl"
               :label="t('siteOnboarding.baseUrl')"
+              :hint="recognizedBaseUrl ? t('siteOnboarding.recognizedBaseUrl', { url: recognizedBaseUrl }) : ''"
+              persistent-hint
+              hide-details="auto"
               placeholder="https://your-newapi-instance.com"
               variant="outlined"
               density="compact"
-              class="mb-1"
             />
-            <div v-if="recognizedBaseUrl" class="text-caption text-medium-emphasis mb-3">
-              <v-icon size="14" color="success">mdi-arrow-right</v-icon>
-              {{ t('siteOnboarding.recognizedBaseUrl', { url: recognizedBaseUrl }) }}
-            </div>
             <v-text-field
               v-model="form.accessToken"
               :label="t(form.credentialMode === 'key' ? 'siteOnboarding.inferenceKey' : 'siteOnboarding.accessToken')"
               :hint="t(existingAccountUid ? 'siteOnboarding.keepCredential' : credentialHint)"
               persistent-hint
+              hide-details="auto"
               variant="outlined"
               density="compact"
               type="password"
-              class="mb-2"
             />
-            <p v-if="existingAccountUid" class="text-body-2 text-medium-emphasis mt-2">{{ t(credentialHint) }}</p>
-            <v-row v-if="form.credentialMode === 'management' && form.siteType === 'newapi'" dense>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model="form.userId"
-                  :label="t('siteOnboarding.userId')"
-                  :hint="t('siteOnboarding.userIdHint')"
-                  variant="outlined"
-                  density="compact"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="form.authTokenMode"
-                  :items="authModes"
-                  :label="t('siteOnboarding.authMode')"
-                  variant="outlined"
-                  density="compact"
-                />
-              </v-col>
-            </v-row>
-            <p class="text-body-2 text-medium-emphasis mt-3">{{ t('siteOnboarding.draftHint') }}</p>
-            <div class="d-flex flex-wrap ga-2 mt-4">
-              <v-btn variant="text" :disabled="verifying" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
-              <v-btn
-                color="primary"
-                :loading="verifying"
-                :disabled="!form.baseUrl || (!form.accessToken && !existingAccountUid)"
-                @click="verifyAndContinue"
-              >
-                {{ t('siteOnboarding.verifyAndContinue') }}
-              </v-btn>
+            <p v-if="existingAccountUid" class="text-body-2 text-medium-emphasis">{{ t(credentialHint) }}</p>
+            <div v-if="form.credentialMode === 'management' && form.siteType === 'newapi'" class="wizard-form__row">
+              <v-text-field
+                v-model="form.userId"
+                :label="t('siteOnboarding.userId')"
+                :hint="t('siteOnboarding.userIdHint')"
+                persistent-hint
+                hide-details="auto"
+                variant="outlined"
+                density="compact"
+              />
+              <v-select
+                v-model="form.authTokenMode"
+                :items="authModes"
+                :label="t('siteOnboarding.authMode')"
+                variant="outlined"
+                density="compact"
+                hide-details
+              />
             </div>
-          </v-card-text>
-        </v-card>
+          </div>
+          <div class="wizard-actions">
+            <span class="text-body-2 text-medium-emphasis me-auto">{{ t('siteOnboarding.draftHint') }}</span>
+            <v-btn variant="text" :disabled="verifying" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              :loading="verifying"
+              :disabled="!form.baseUrl || (!form.accessToken && !existingAccountUid)"
+              @click="verifyAndContinue"
+            >
+              {{ t('siteOnboarding.verifyAndContinue') }}
+            </v-btn>
+          </div>
+        </div>
       </template>
 
       <template #[`item.2`]>
-        <v-card variant="flat">
-          <v-card-text>
-            <v-select
-              v-model="agent"
-              :items="agents"
-              :label="t('siteOnboarding.agent')"
-              variant="outlined"
-              density="compact"
-              @update:model-value="selectAgent"
-            />
-            <v-select
-              v-model="protocol"
-              :items="protocols"
-              :label="t('siteOnboarding.protocol')"
-              variant="outlined"
-              density="compact"
-              class="mb-3"
-              :disabled="agent === 'claude' || agent === 'codex'"
-            />
-            <v-combobox
-              v-model="selectedModels"
-              :items="availableModels"
-              :label="t('siteOnboarding.targetModels')"
-              :hint="t('siteOnboarding.modelFirstHint')"
-              persistent-hint
-              multiple
-              chips
-              closable-chips
-              variant="outlined"
-              density="compact"
-              class="mb-4"
-            />
-            <v-text-field
-              v-if="form.credentialMode !== 'key'"
-              v-model.number="maxMultiplier"
-              :label="t('siteOnboarding.maxMultiplier')"
-              type="number"
-              variant="outlined"
-              density="compact"
-              class="mb-3"
-            />
-            <v-table v-if="form.credentialMode !== 'key' && groupsPreview.length" density="compact">
-              <thead>
-                <tr>
-                  <th></th>
-                  <th>{{ t('siteOnboarding.group') }}</th>
-                  <th>{{ t('siteOnboarding.ratio') }}</th>
-                  <th>{{ t('siteOnboarding.modelCount') }}</th>
-                  <th>{{ t('siteOnboarding.existingKey') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="group in groupsPreview" :key="group.name">
-                  <td>
-                    <v-checkbox-btn v-model="selectedGroups" :value="group.name" :disabled="!groupEligible(group)" />
-                  </td>
-                  <td>{{ group.displayName || group.name }}</td>
-                  <td>{{ formatGroupMultiplier(group.ratio) ?? '' }}</td>
-                  <td>
-                    <span v-if="group.error" class="text-warning">{{ t('siteOnboarding.groupQueryFailed') }}</span>
-                    <span v-else-if="group.modelsUnknown">{{ t('siteOnboarding.modelsUnknown') }}</span>
-                    <span v-else>{{ group.models?.length ?? 0 }}</span>
-                  </td>
-                  <td>
-                    <v-select
-                      :model-value="existingTokenIds[group.name] || 0"
-                      :items="keyOptions(group.name)"
-                      variant="outlined"
-                      density="compact"
-                      hide-details
-                      style="min-width: 160px"
-                      @update:model-value="existingTokenIds[group.name] = $event"
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
-            <p v-if="form.credentialMode !== 'key' && !groupsPreview.length" class="mt-3 text-body-2">
-              {{ t('siteOnboarding.noGroups') }}
-            </p>
-            <div class="d-flex flex-wrap ga-2 mt-4">
-              <v-btn variant="text" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
-              <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
-              <v-btn
-                color="primary"
-                :disabled="selectedGroups.length === 0 || selectedModels.length === 0"
-                @click="step = 3"
-              >
-                {{ t('siteOnboarding.next') }}
-              </v-btn>
+        <div class="wizard-step">
+          <div class="wizard-form">
+            <div class="wizard-form__row">
+              <v-select
+                v-model="agent"
+                :items="agents"
+                :label="t('siteOnboarding.agent')"
+                variant="outlined"
+                density="compact"
+                hide-details
+                @update:model-value="selectAgent"
+              />
+              <v-select
+                v-model="protocol"
+                :items="protocols"
+                :label="t('siteOnboarding.protocol')"
+                variant="outlined"
+                density="compact"
+                hide-details
+                :disabled="agent === 'claude' || agent === 'codex'"
+              />
             </div>
-          </v-card-text>
-        </v-card>
+            <div class="wizard-form__row wizard-form__row--models">
+              <v-combobox
+                v-model="selectedModels"
+                :items="availableModels"
+                :label="t('siteOnboarding.targetModels')"
+                :hint="t('siteOnboarding.modelFirstHint')"
+                persistent-hint
+                multiple
+                chips
+                closable-chips
+                variant="outlined"
+                density="compact"
+              />
+              <v-text-field
+                v-if="form.credentialMode !== 'key'"
+                v-model.number="maxMultiplier"
+                :label="t('siteOnboarding.maxMultiplier')"
+                type="number"
+                min="0"
+                step="0.1"
+                variant="outlined"
+                density="compact"
+                hide-details
+              />
+            </div>
+          </div>
+          <v-table v-if="form.credentialMode !== 'key' && groupsPreview.length" density="compact" class="wizard-table">
+            <thead>
+              <tr>
+                <th class="wizard-table__check"></th>
+                <th>{{ t('siteOnboarding.group') }}</th>
+                <th>{{ t('siteOnboarding.ratio') }}</th>
+                <th>{{ t('siteOnboarding.modelCount') }}</th>
+                <th>{{ t('siteOnboarding.existingKey') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="group in groupsPreview"
+                :key="group.name"
+                :class="{ 'wizard-table__row--muted': !groupEligible(group) }"
+              >
+                <td class="wizard-table__check">
+                  <v-checkbox-btn
+                    v-model="selectedGroups"
+                    :value="group.name"
+                    :disabled="!groupEligible(group)"
+                    density="compact"
+                  />
+                </td>
+                <td class="py-2">
+                  <div>{{ group.displayName || group.name }}</div>
+                  <div v-if="groupIneligibleReason(group)" class="text-caption text-medium-emphasis">
+                    {{ groupIneligibleReason(group) }}
+                  </div>
+                </td>
+                <td>{{ formatGroupMultiplier(group.ratio) ?? '' }}</td>
+                <td>
+                  <span v-if="group.error" class="text-warning">{{ t('siteOnboarding.groupQueryFailed') }}</span>
+                  <span v-else-if="group.modelsUnknown">{{ t('siteOnboarding.modelsUnknown') }}</span>
+                  <span v-else>{{ group.models?.length ?? 0 }}</span>
+                </td>
+                <td>
+                  <v-select
+                    :model-value="existingTokenIds[group.name] || 0"
+                    :items="keyOptions(group.name)"
+                    :disabled="!selectedGroups.includes(group.name)"
+                    variant="outlined"
+                    density="compact"
+                    hide-details
+                    style="min-width: 160px"
+                    @update:model-value="existingTokenIds[group.name] = $event"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+          <p v-if="form.credentialMode !== 'key' && !groupsPreview.length" class="text-body-2 text-medium-emphasis">
+            {{ t('siteOnboarding.noGroups') }}
+          </p>
+          <div class="wizard-actions">
+            <v-btn variant="text" class="me-auto" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
+            <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              :disabled="selectedGroups.length === 0 || selectedModels.length === 0"
+              @click="step = 3"
+            >
+              {{ t('siteOnboarding.next') }}
+            </v-btn>
+          </div>
+        </div>
       </template>
 
       <template #[`item.3`]>
-        <v-card variant="flat">
-          <v-card-text v-if="!preview">
-            <v-alert variant="tonal" type="info" class="mb-3">{{
-              t('siteOnboarding.mappingHint', { agent, model: selectedModels[0] || '' })
-            }}</v-alert>
+        <div v-if="!preview" class="wizard-step">
+          <v-alert variant="tonal" type="info" density="compact">{{
+            t('siteOnboarding.mappingHint', { agent, model: selectedModels[0] || '' })
+          }}</v-alert>
+          <div class="wizard-form">
             <v-switch
               v-model="allowModelFallback"
               :disabled="selectedModels.length < 2"
               :label="t('siteOnboarding.allowFallback')"
               :hint="t('siteOnboarding.fallbackOrder', { models: selectedModels.join(' → ') })"
               persistent-hint
+              color="primary"
+              density="compact"
             />
             <v-switch
               v-if="form.credentialMode === 'management'"
@@ -209,153 +233,172 @@
               :label="t('siteOnboarding.autoGroups')"
               :hint="t('siteOnboarding.autoGroupsHint')"
               persistent-hint
+              color="primary"
+              density="compact"
             />
-            <v-row dense class="my-3"
-              ><v-col cols="6"
-                ><v-text-field
-                  v-model.number="maxAttempts"
-                  type="number"
-                  min="1"
-                  max="30"
-                  :label="t('siteOnboarding.maxAttempts')"
-                  variant="outlined"
-                  density="compact" /></v-col
-              ><v-col cols="6"
-                ><v-text-field
-                  v-model.number="maxWaitSeconds"
-                  type="number"
-                  min="1"
-                  max="300"
-                  :label="t('siteOnboarding.retryWindow')"
-                  variant="outlined"
-                  density="compact" /></v-col
-            ></v-row>
-            <div class="text-subtitle-2 mb-2">{{ t('siteOnboarding.modelMapping') }}</div>
-            <div v-for="(row, idx) in mappingRows" :key="idx" class="d-flex ga-2 mb-2">
+            <div class="wizard-form__row">
               <v-text-field
-                v-model="row.from"
-                :placeholder="t('siteOnboarding.mappingFrom')"
+                v-model.number="maxAttempts"
+                type="number"
+                min="1"
+                max="30"
+                :label="t('siteOnboarding.maxAttempts')"
                 variant="outlined"
                 density="compact"
+                hide-details
               />
               <v-text-field
-                v-model="row.to"
-                :placeholder="t('siteOnboarding.mappingTo')"
+                v-model.number="maxWaitSeconds"
+                type="number"
+                min="1"
+                max="300"
+                :label="t('siteOnboarding.retryWindow')"
                 variant="outlined"
                 density="compact"
+                hide-details
               />
-              <v-btn icon="mdi-close" variant="text" size="small" @click="mappingRows.splice(idx, 1)" />
             </div>
-            <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="mappingRows.push({ from: '', to: '' })">
-              {{ t('siteOnboarding.addMapping') }}
-            </v-btn>
-            <div class="d-flex flex-wrap ga-2 mt-4">
-              <v-btn variant="text" :disabled="previewing" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
-              <v-btn variant="text" :disabled="previewing" @click="step = 2">{{ t('siteOnboarding.back') }}</v-btn>
-              <v-btn color="primary" :loading="previewing" :disabled="!validProvision" @click="loadPreview">
-                {{ t('siteOnboarding.reviewChanges') }}
-              </v-btn>
-            </div>
-          </v-card-text>
-          <v-card-text v-else>
-            <SiteProvisionReview :preview="preview" :account="account" />
-            <div class="d-flex flex-wrap ga-2 mt-4">
-              <v-btn variant="text" :disabled="provisioning" @click="cancel">{{
-                t('siteOnboarding.cancelDraft')
-              }}</v-btn>
-              <v-btn variant="text" :disabled="provisioning" @click="preview = null">{{
-                t('siteOnboarding.editDraft')
-              }}</v-btn>
+            <div>
+              <div class="text-subtitle-2 mb-2">{{ t('siteOnboarding.modelMapping') }}</div>
+              <div v-for="(row, idx) in mappingRows" :key="idx" class="d-flex align-center ga-2 mb-2">
+                <v-text-field
+                  v-model="row.from"
+                  :placeholder="t('siteOnboarding.mappingFrom')"
+                  variant="outlined"
+                  density="compact"
+                  hide-details
+                />
+                <v-text-field
+                  v-model="row.to"
+                  :placeholder="t('siteOnboarding.mappingTo')"
+                  variant="outlined"
+                  density="compact"
+                  hide-details
+                />
+                <v-btn icon="mdi-close" variant="text" size="small" @click="mappingRows.splice(idx, 1)" />
+              </div>
               <v-btn
-                color="primary"
-                :loading="provisioning"
-                :disabled="preview.groups.every(group => group.channelAction === 'skip')"
-                @click="provision"
+                size="small"
+                variant="text"
+                prepend-icon="mdi-plus"
+                @click="mappingRows.push({ from: '', to: '' })"
               >
-                {{ t('siteOnboarding.startProvision') }}
+                {{ t('siteOnboarding.addMapping') }}
               </v-btn>
             </div>
-          </v-card-text>
-        </v-card>
+          </div>
+          <div class="wizard-actions">
+            <v-btn variant="text" class="me-auto" :disabled="previewing" @click="cancel">{{
+              t('siteOnboarding.cancelDraft')
+            }}</v-btn>
+            <v-btn variant="text" :disabled="previewing" @click="step = 2">{{ t('siteOnboarding.back') }}</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              :loading="previewing"
+              :disabled="!validProvision"
+              @click="loadPreview"
+            >
+              {{ t('siteOnboarding.reviewChanges') }}
+            </v-btn>
+          </div>
+        </div>
+        <div v-else class="wizard-step">
+          <SiteProvisionReview :preview="preview" :account="account" />
+          <div class="wizard-actions">
+            <v-btn variant="text" class="me-auto" :disabled="provisioning" @click="cancel">{{
+              t('siteOnboarding.cancelDraft')
+            }}</v-btn>
+            <v-btn variant="text" :disabled="provisioning" @click="preview = null">{{
+              t('siteOnboarding.editDraft')
+            }}</v-btn>
+            <v-btn
+              color="primary"
+              variant="flat"
+              :loading="provisioning"
+              :disabled="preview.groups.every(group => group.channelAction === 'skip')"
+              @click="provision"
+            >
+              {{ t('siteOnboarding.startProvision') }}
+            </v-btn>
+          </div>
+        </div>
       </template>
 
       <template #[`item.4`]>
-        <v-card variant="flat">
-          <v-card-text>
-            <v-alert
-              v-if="provisionResult?.groups.some(group => !group.skipped)"
-              type="info"
-              variant="tonal"
-              class="mb-3"
-            >
-              {{ t('siteOnboarding.connectionReady') }}
-              <div class="mt-2">
-                <code>{{ connectionUrl }}</code>
-              </div>
-              <div>{{ t('siteOnboarding.targetModels') }}: {{ selectedModels.join(', ') }}</div>
-            </v-alert>
-            <v-table v-if="provisionResult" density="compact">
-              <thead>
-                <tr>
-                  <th>{{ t('siteOnboarding.group') }}</th>
-                  <th>{{ t('siteOnboarding.result') }}</th>
-                  <th>{{ t('siteOnboarding.evidence') }}</th>
-                  <th>{{ t('siteOnboarding.actions') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="group in provisionResult.groups" :key="group.group">
-                  <td>{{ group.group }}</td>
-                  <td class="py-2">
-                    <template v-if="!group.skipped">
-                      <div>{{ group.channelName }}</div>
-                      <div class="text-caption text-medium-emphasis">
-                        {{ t(group.reused ? 'siteOnboarding.reusedKey' : 'siteOnboarding.provisioned') }} ·
-                        {{ group.keyName }}
-                      </div>
-                    </template>
-                    <span v-else class="text-warning">{{ group.skipped }}</span>
-                  </td>
-                  <td>
-                    <v-chip v-if="!group.skipped" size="small" variant="outlined">{{
-                      evidenceLabel(group.group)
-                    }}</v-chip>
-                  </td>
-                  <td>
-                    <template v-if="!group.skipped">
-                      <v-btn
-                        size="small"
-                        variant="text"
-                        :loading="verifyingGroup === group.group"
-                        @click="verifyReal(group.group)"
-                      >
-                        {{ t('siteOnboarding.verifyReal') }}
-                      </v-btn>
-                    </template>
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
-            <v-alert
-              v-if="realVerifyMessage"
-              :type="realVerifySuccess ? 'success' : 'warning'"
-              variant="tonal"
-              density="compact"
-              class="mt-3"
-            >
-              <div class="site-operation-result">{{ realVerifyMessage }}</div>
-              <div v-if="!realVerifySuccess && resultIsProbe" class="text-caption mt-1">
-                {{ t('siteOnboarding.probeFailureNotFatal') }}
-              </div>
-            </v-alert>
-            <div class="d-flex flex-wrap ga-2 mt-4">
-              <v-btn v-if="form.credentialMode !== 'key'" variant="text" :loading="reconciling" @click="reconcile">{{
-                t('siteOnboarding.reconcile')
-              }}</v-btn>
-              <v-btn color="primary" @click="$emit('provisioned')">{{ t('siteOnboarding.finish') }}</v-btn>
+        <div class="wizard-step">
+          <v-alert v-if="provisionResult?.groups.some(group => !group.skipped)" type="info" variant="tonal">
+            {{ t('siteOnboarding.connectionReady') }}
+            <div class="mt-2">
+              <code>{{ connectionUrl }}</code>
             </div>
-          </v-card-text>
-        </v-card>
+            <div>{{ t('siteOnboarding.targetModels') }}: {{ selectedModels.join(', ') }}</div>
+          </v-alert>
+          <v-table v-if="provisionResult" density="compact" class="wizard-table">
+            <thead>
+              <tr>
+                <th>{{ t('siteOnboarding.group') }}</th>
+                <th>{{ t('siteOnboarding.result') }}</th>
+                <th>{{ t('siteOnboarding.evidence') }}</th>
+                <th>{{ t('siteOnboarding.actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="group in provisionResult.groups" :key="group.group">
+                <td>{{ group.group }}</td>
+                <td class="py-2">
+                  <template v-if="!group.skipped">
+                    <div>{{ group.channelName }}</div>
+                    <div class="text-caption text-medium-emphasis">
+                      {{ t(group.reused ? 'siteOnboarding.reusedKey' : 'siteOnboarding.provisioned') }} ·
+                      {{ group.keyName }}
+                    </div>
+                  </template>
+                  <span v-else class="text-warning">{{ group.skipped }}</span>
+                </td>
+                <td>
+                  <v-chip v-if="!group.skipped" size="small" variant="outlined">{{
+                    evidenceLabel(group.group)
+                  }}</v-chip>
+                </td>
+                <td>
+                  <template v-if="!group.skipped">
+                    <v-btn
+                      size="small"
+                      variant="text"
+                      :loading="verifyingGroup === group.group"
+                      @click="verifyReal(group.group)"
+                    >
+                      {{ t('siteOnboarding.verifyReal') }}
+                    </v-btn>
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+          <v-alert
+            v-if="realVerifyMessage"
+            :type="realVerifySuccess ? 'success' : 'warning'"
+            variant="tonal"
+            density="compact"
+          >
+            <div class="site-operation-result">{{ realVerifyMessage }}</div>
+            <div v-if="!realVerifySuccess && resultIsProbe" class="text-caption mt-1">
+              {{ t('siteOnboarding.probeFailureNotFatal') }}
+            </div>
+          </v-alert>
+          <div class="wizard-actions">
+            <v-btn
+              v-if="form.credentialMode !== 'key'"
+              variant="text"
+              class="me-auto"
+              :loading="reconciling"
+              @click="reconcile"
+              >{{ t('siteOnboarding.reconcile') }}</v-btn
+            >
+            <v-btn color="primary" variant="flat" @click="$emit('provisioned')">{{ t('siteOnboarding.finish') }}</v-btn>
+          </div>
+        </div>
       </template>
     </v-stepper>
   </div>
@@ -396,6 +439,14 @@ const stepTitles = computed(() => [
   t('siteOnboarding.stepModels'),
   t('siteOnboarding.stepAcceptance')
 ])
+// 已走过的步骤标记为完成；VStepper 不会把 color 下发给步骤项，需逐项传入。
+const stepItems = computed(() =>
+  stepTitles.value.map((title, index) => ({
+    title,
+    value: index + 1,
+    props: { complete: step.value > index + 1, color: 'primary' }
+  }))
+)
 
 const authModes = [
   { title: 'Bearer', value: 'bearer' },
@@ -533,6 +584,16 @@ function selectAgent() {
   if (agent.value === 'claude') protocol.value = 'messages'
   if (agent.value === 'codex') protocol.value = 'responses'
   if (agent.value === 'opencode') protocol.value = 'chat'
+}
+// 分组不可勾选时给出原因；可勾选时返回空串。判断顺序与 groupEligible 一致。
+function groupIneligibleReason(group: SiteGroupPreview) {
+  if (group.error) return t('siteOnboarding.groupQueryFailed')
+  if (group.ratio == null || !Number.isFinite(group.ratio)) return t('siteOnboarding.groupRatioUnknown')
+  if (group.ratio > maxMultiplier.value) return t('siteOnboarding.groupRatioTooHigh')
+  if (!selectedModels.value.length) return t('siteOnboarding.groupSelectModelsFirst')
+  if (!group.modelsUnknown && !selectedModels.value.some(model => group.models?.includes(model)))
+    return t('siteOnboarding.groupLacksModels')
+  return ''
 }
 function groupEligible(group: SiteGroupPreview) {
   return (
@@ -744,7 +805,84 @@ async function reconcile() {
   overflow-wrap: anywhere;
 }
 
+/* 外层卡片已提供边界：步骤条只保留一条分隔线，不再叠加阴影。 */
+.wizard-stepper {
+  background: transparent;
+}
+.wizard-stepper :deep(.v-stepper-header) {
+  box-shadow: none;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.wizard-stepper :deep(.v-stepper-window) {
+  margin: 0;
+}
+/* 未到达的步骤默认继承浅色主题色，数字几乎不可见，这里显式给出中性色。 */
+.wizard-stepper
+  :deep(.v-stepper-item:not(.v-stepper-item--selected):not(.v-stepper-item--complete) .v-stepper-item__avatar) {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.site-onboarding-wizard {
+  max-width: 960px;
+}
+.wizard-step {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 0 4px;
+}
+/* 模型名区分大小写，不能沿用主题的 chip 大写变换。 */
+.wizard-step :deep(.v-chip) {
+  text-transform: none;
+}
+/* 多行提示默认行高等于字号，会裁掉下划线等下伸笔画。 */
+.wizard-step :deep(.v-messages__message) {
+  line-height: 1.5;
+}
+.wizard-form {
+  display: grid;
+  gap: 20px;
+}
+.wizard-form p {
+  margin: 0;
+}
+.wizard-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.wizard-form__row--models {
+  grid-template-columns: minmax(0, 1fr) 180px;
+}
+
+.wizard-table {
+  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+}
+.wizard-table__check {
+  width: 48px;
+}
+.wizard-table__row--muted td:not(:last-child) {
+  color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
 @media (max-width: 599px) {
+  .wizard-form__row--models {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .site-onboarding-wizard :deep(.v-stepper-item) {
     flex: 0 0 40px;
     min-width: 0;

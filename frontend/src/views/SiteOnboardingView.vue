@@ -1,8 +1,12 @@
 <template>
   <div class="site-onboarding-view">
     <v-card v-if="wizardOpen" ref="wizardCard" class="mb-4">
-      <v-card-title>{{ t('siteOnboarding.title') }}</v-card-title>
-      <v-card-subtitle class="text-wrap">{{ t('siteOnboarding.subtitle') }}</v-card-subtitle>
+      <div class="section-header">
+        <div>
+          <h2 class="text-h6">{{ t('siteOnboarding.title') }}</h2>
+          <p class="text-body-2 text-medium-emphasis">{{ t('siteOnboarding.subtitle') }}</p>
+        </div>
+      </div>
       <v-card-text class="wizard-body">
         <SiteOnboardingWizard
           :accounts="accounts"
@@ -15,7 +19,7 @@
     </v-card>
 
     <v-card>
-      <div class="accounts-header">
+      <div class="section-header">
         <div>
           <h2 class="text-h6">{{ t('siteOnboarding.accounts') }}</h2>
           <p v-if="accounts.length" class="text-body-2 text-medium-emphasis">
@@ -302,7 +306,7 @@ watch(
 </script>
 
 <style scoped>
-.accounts-header {
+.section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -310,8 +314,8 @@ watch(
   gap: 8px 16px;
   padding: 16px 16px 4px;
 }
-.accounts-header h2,
-.accounts-header p {
+.section-header h2,
+.section-header p {
   margin-block: 0;
 }
 .accounts-empty {
