@@ -823,8 +823,10 @@ async function reconcile() {
   color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
+/* 宽屏下限制行长并居中，避免内容贴左、右侧大片留白。 */
 .site-onboarding-wizard {
   max-width: 960px;
+  margin-inline: auto;
 }
 .wizard-step {
   display: flex;
