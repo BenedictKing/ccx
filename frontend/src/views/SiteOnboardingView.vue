@@ -15,12 +15,23 @@
     </v-card>
 
     <v-card>
-      <v-card-title class="d-flex flex-wrap align-center justify-space-between ga-2">
-        <span>{{ t('siteOnboarding.accounts') }}</span>
-        <v-btn v-if="!wizardOpen" color="primary" variant="tonal" prepend-icon="mdi-plus" @click="openWizard()">
+      <div class="accounts-header">
+        <div>
+          <h2 class="text-h6">{{ t('siteOnboarding.accounts') }}</h2>
+          <p v-if="accounts.length" class="text-body-2 text-medium-emphasis">
+            {{ t('siteOnboarding.accountsSummary', { sites: sites.length, accounts: accounts.length }) }}
+          </p>
+        </div>
+        <v-btn
+          v-if="!wizardOpen && accounts.length"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-plus"
+          @click="openWizard()"
+        >
           {{ t('siteOnboarding.title') }}
         </v-btn>
-      </v-card-title>
+      </div>
       <v-card-text>
         <v-progress-linear v-if="loading" indeterminate :aria-label="t('siteOnboarding.accounts')" />
         <v-alert v-if="loadError" type="error" variant="tonal" class="mb-3">
@@ -29,15 +40,27 @@
             t('siteOnboarding.reload')
           }}</v-btn>
         </v-alert>
-        <p v-if="!loading && !loadError && !accounts.length" class="text-body-2 text-medium-emphasis">
-          {{ t('siteOnboarding.noAccounts') }}
-        </p>
+        <div v-if="!loading && !loadError && !accounts.length" class="accounts-empty">
+          <v-icon size="40" color="primary">mdi-server-network</v-icon>
+          <h3 class="text-subtitle-1 font-weight-medium">{{ t('siteOnboarding.noAccounts') }}</h3>
+          <p class="text-body-2 text-medium-emphasis">{{ t('siteOnboarding.noAccountsHint') }}</p>
+          <v-btn
+            v-if="!wizardOpen"
+            class="mt-5"
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-plus"
+            @click="openWizard()"
+          >
+            {{ t('siteOnboarding.title') }}
+          </v-btn>
+        </div>
         <section v-for="[url, siteAccounts] in sites" :key="url" class="site-group">
-          <h2 class="text-subtitle-1 font-weight-bold site-address">{{ url }}</h2>
+          <h3 class="text-subtitle-1 font-weight-bold site-address">{{ url }}</h3>
           <article v-for="account in siteAccounts" :key="account.uid" class="site-account py-4">
             <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">
               <div class="d-flex flex-wrap align-center ga-2">
-                <h3 class="text-subtitle-2 font-weight-bold">{{ formatSiteAccountIdentity(account, t) }}</h3>
+                <h4 class="text-subtitle-2 font-weight-bold">{{ formatSiteAccountIdentity(account, t) }}</h4>
                 <v-chip size="small" variant="tonal">
                   {{
                     t(
@@ -279,6 +302,34 @@ watch(
 </script>
 
 <style scoped>
+.accounts-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 16px 16px 4px;
+}
+.accounts-header h2,
+.accounts-header p {
+  margin-block: 0;
+}
+.accounts-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 40px 16px;
+  border: 1px dashed rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 8px;
+}
+.accounts-empty h3 {
+  margin: 12px 0 0;
+}
+.accounts-empty p {
+  max-width: 480px;
+  margin: 8px 0 0;
+}
 .site-group + .site-group {
   margin-top: 20px;
 }
