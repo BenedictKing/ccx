@@ -119,7 +119,7 @@
             </div>
             <div class="wizard-form__row wizard-form__row--models">
               <v-combobox
-                v-model="selectedModels"
+                :model-value="selectedModels"
                 :items="availableModels"
                 :label="t('siteOnboarding.targetModels')"
                 :hint="t('siteOnboarding.modelFirstHint')"
@@ -129,6 +129,7 @@
                 closable-chips
                 variant="outlined"
                 density="compact"
+                @update:model-value="updateSelectedModels"
               />
               <v-text-field
                 v-if="form.credentialMode !== 'key'"
@@ -512,13 +513,20 @@ const submitBaseUrl = computed(() => recognizedBaseUrl.value || form.value.baseU
 const groupsPreview = ref<SiteGroupPreview[]>([])
 const protocol = ref('responses')
 const excludedGroups = ref<string[]>([])
+// 未选模型时用户手动勾选的分组；选定模型后改由“可选分组 − 排除组”推导。
+const manualGroups = ref<string[]>([])
 const eligibleGroups = computed(() => groupsPreview.value.filter(groupEligible).map(group => group.name))
 const selectedGroups = computed({
-  get: () =>
-    form.value.credentialMode === 'key'
-      ? ['imported']
-      : eligibleGroups.value.filter(name => !excludedGroups.value.includes(name)),
+  get: () => {
+    if (form.value.credentialMode === 'key') return ['imported']
+    if (!selectedModels.value.length) return eligibleGroups.value.filter(name => manualGroups.value.includes(name))
+    return eligibleGroups.value.filter(name => !excludedGroups.value.includes(name))
+  },
   set: (groups: string[]) => {
+    if (!selectedModels.value.length) {
+      manualGroups.value = groups
+      return
+    }
     excludedGroups.value = [
       ...excludedGroups.value.filter(name => !eligibleGroups.value.includes(name)),
       ...eligibleGroups.value.filter(name => !groups.includes(name))
@@ -576,6 +584,7 @@ function restorePlan(selected?: SiteAccount) {
   maxWaitSeconds.value = plan?.maxWaitSeconds || 90
   existingTokenIds.value = { ...(plan?.existingTokenIds || {}) }
   excludedGroups.value = [...(plan?.excludeGroups ?? [])]
+  manualGroups.value = []
   mappingRows.value = Object.entries(plan?.modelMapping || {})
     .filter(([from, to]) => from !== to && !(['claude', 'sol'].includes(from) && to === plan?.models?.[0]))
     .map(([from, to]) => ({ from, to }))
@@ -585,25 +594,37 @@ function selectAgent() {
   if (agent.value === 'codex') protocol.value = 'responses'
   if (agent.value === 'opencode') protocol.value = 'chat'
 }
+function groupHasModels(group: SiteGroupPreview, models: string[]) {
+  return !models.length || group.modelsUnknown || models.some(model => group.models?.includes(model))
+}
 // 分组不可勾选时给出原因；可勾选时返回空串。判断顺序与 groupEligible 一致。
 function groupIneligibleReason(group: SiteGroupPreview) {
   if (group.error) return t('siteOnboarding.groupQueryFailed')
   if (group.ratio == null || !Number.isFinite(group.ratio)) return t('siteOnboarding.groupRatioUnknown')
   if (group.ratio > maxMultiplier.value) return t('siteOnboarding.groupRatioTooHigh')
-  if (!selectedModels.value.length) return t('siteOnboarding.groupSelectModelsFirst')
-  if (!group.modelsUnknown && !selectedModels.value.some(model => group.models?.includes(model)))
-    return t('siteOnboarding.groupLacksModels')
+  if (!groupHasModels(group, selectedModels.value)) return t('siteOnboarding.groupLacksModels')
   return ''
 }
+// 倍率合规即可勾选；选定模型后还须包含至少一个目标模型。
 function groupEligible(group: SiteGroupPreview) {
   return (
     !group.error &&
     group.ratio != null &&
     Number.isFinite(group.ratio) &&
     group.ratio <= maxMultiplier.value &&
-    selectedModels.value.length > 0 &&
-    (group.modelsUnknown || selectedModels.value.some(model => group.models?.includes(model)))
+    groupHasModels(group, selectedModels.value)
   )
+}
+// 首次选定模型时：已手动勾选分组则只保留这些分组，否则自动勾选全部匹配分组；
+// 清空模型时把当前勾选转回手动勾选，避免来回切换丢失选择。
+function updateSelectedModels(models: string[]) {
+  const previous = selectedModels.value
+  if (!previous.length && models.length && manualGroups.value.length) {
+    excludedGroups.value = groupsPreview.value.map(g => g.name).filter(name => !manualGroups.value.includes(name))
+  } else if (previous.length && !models.length) {
+    manualGroups.value = selectedGroups.value
+  }
+  selectedModels.value = models
 }
 function keyOptions(group: string) {
   return [
@@ -615,9 +636,12 @@ function keyOptions(group: string) {
 }
 watch(protocol, () => restorePlan(account.value ?? undefined), { flush: 'sync' })
 
+// 先勾选分组时，模型列表只列出已勾选分组的模型。
 const availableModels = computed(() => {
+  const picked = !selectedModels.value.length && manualGroups.value.length ? selectedGroups.value : null
   const models = new Set<string>()
   for (const group of groupsPreview.value) {
+    if (picked && !picked.includes(group.name)) continue
     for (const model of group.models ?? []) models.add(model)
   }
   return [...models].sort()

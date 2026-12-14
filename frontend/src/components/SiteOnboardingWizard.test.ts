@@ -189,6 +189,55 @@ describe('站点接入向导', () => {
     wrapper.unmount()
   })
 
+  it('未选模型时可直接勾选分组，之后选模型只保留已勾选分组', async () => {
+    vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+      account,
+      verified: true,
+      keys: [],
+      groups: [
+        { name: 'cheap', ratio: 0.5, models: ['model-a', 'model-b'] },
+        { name: 'other', ratio: 0.8, models: ['model-a', 'model-c'] },
+        { name: 'expensive', ratio: 2, models: ['model-a'] }
+      ]
+    })
+    const wrapper = renderWizard()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+    await click(wrapper, 'siteOnboarding.verifyAndContinue')
+
+    const checkbox = (group: string) => wrapper.findAllComponents(field).find(c => c.attributes('value') === group)!
+    const models = () => wrapper.findAllComponents(field).find(c => c.props('label') === 'siteOnboarding.targetModels')!
+    expect(checkbox('cheap').attributes('disabled')).toBe('false')
+    expect(checkbox('expensive').attributes('disabled')).toBe('true')
+
+    checkbox('cheap').vm.$emit('update:modelValue', ['cheap'])
+    await nextTick()
+    expect(models().props('items')).toEqual(['model-a', 'model-b'])
+
+    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
+    expect(checkbox('cheap').props('modelValue')).toEqual(['cheap'])
+    await click(wrapper, 'siteOnboarding.next')
+    await click(wrapper, 'siteOnboarding.reviewChanges')
+    expect(api.previewSiteProvision).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ groups: ['cheap'], models: ['model-a'], excludeGroups: ['other', 'expensive'] })
+    )
+    wrapper.unmount()
+  })
+
+  it('未勾选分组就先选模型时自动勾选匹配分组', async () => {
+    const wrapper = renderWizard()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+    await click(wrapper, 'siteOnboarding.verifyAndContinue')
+    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
+    const cheap = wrapper.findAllComponents(field).find(c => c.attributes('value') === 'cheap')!
+    expect(cheap.props('modelValue')).toEqual(['cheap'])
+    wrapper.unmount()
+  })
+
   it('只有推理 Key 且模型列表失败时仍可手动输入模型接入', async () => {
     vi.mocked(api.inspectSiteAccount).mockResolvedValue({
       account: { ...account, credentialMode: 'key' },
