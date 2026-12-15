@@ -80,7 +80,7 @@ make build
 python3 scripts/site-onboarding-fixture.py
 ```
 
-打开脚本输出的 `gateway`，用 `gateway_key` 登录；在接入向导中填 `site` 和 `management_token`，无需真实凭据。`standard` 分组提供 Astra、Sol，`priority` 倍率为 `2x`，只提供 Astra。分别试走先勾组、先选模型两条路径。在预览确认前，`GET <site>/_fixture` 的 `creates` 应始终为 `0`。
+打开脚本输出的 `gateway`，用 `gateway_key` 登录；在接入向导中填 `site` 和 `management_token`，无需真实凭据。`standard` 分组提供 Astra、Sol，`priority` 倍率为 `2x`，只提供 Astra。分别试走先勾组再选模型、先选模型自动匹配分组两条路径；进入第 3 步后无需填写映射即可直接预览。在预览确认前，`GET <site>/_fixture` 的 `creates` 应始终为 `0`。
 
 改用 `limited_token` 可复现缺少 `api_key:reveal`：确认后应显示失败原因，且新建 Key 被回收。`inference_key` 用于试走不创建远端 Key 的接入路径。验证按钮只会请求模拟站点，可从 `GET <site>/_fixture` 查看实际发送的分组和模型。按 `Ctrl+C` 停止隔离网关与模拟站点。
 

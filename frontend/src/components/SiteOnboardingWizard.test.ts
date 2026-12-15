@@ -213,7 +213,7 @@ describe('站点接入向导', () => {
     wrapper.unmount()
   })
 
-  it('未选模型时可勾选分组进入下一步，再按新模型优先顺序补选模型', async () => {
+  it('先选分组时在第二步补齐模型，第三步无需额外设置即可预览', async () => {
     vi.mocked(api.inspectSiteAccount).mockResolvedValue({
       account,
       verified: true,
@@ -241,14 +241,13 @@ describe('站点接入向导', () => {
     expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
     expect(checkbox('cheap').props('modelValue')).toEqual(['cheap'])
 
-    expect(action('siteOnboarding.next').disabled).toBe(false)
-    await click(wrapper, 'siteOnboarding.next')
-    expect(action('siteOnboarding.reviewChanges').disabled).toBe(true)
-    expect(api.previewSiteProvision).not.toHaveBeenCalled()
+    expect(action('siteOnboarding.next').disabled).toBe(true)
+    expect(wrapper.text()).toContain('siteOnboarding.chooseTargetModel')
 
-    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
-    expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
     await setField(wrapper, 'siteOnboarding.targetModels', ['model-a', 'model-b'])
+    await click(wrapper, 'siteOnboarding.next')
+    expect(models().props('modelValue')).toEqual(['model-a', 'model-b'])
+    expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
     expect(action('siteOnboarding.reviewChanges').disabled).toBe(false)
     await click(wrapper, 'siteOnboarding.reviewChanges')
     expect(api.previewSiteProvision).toHaveBeenCalledWith(
@@ -256,8 +255,38 @@ describe('站点接入向导', () => {
       expect.objectContaining({
         groups: ['cheap'],
         models: ['model-a', 'model-b'],
-        excludeGroups: ['other', 'expensive']
+        excludeGroups: ['other', 'expensive'],
+        allowModelFallback: false
       })
+    )
+    expect(vi.mocked(api.previewSiteProvision).mock.calls[0][1]).not.toHaveProperty('modelMapping')
+    wrapper.unmount()
+  })
+
+  it('继续时选用唯一的候选模型，不额外勾选支持同一模型的分组', async () => {
+    vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+      account,
+      verified: true,
+      keys: [],
+      groups: [
+        { name: 'cheap', ratio: 0.5, models: ['model-a'] },
+        { name: 'other', ratio: 0.8, models: ['model-a'] }
+      ]
+    })
+    const wrapper = renderWizard()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+    await click(wrapper, 'siteOnboarding.verifyAndContinue')
+    const cheap = wrapper.findAllComponents(field).find(c => c.attributes('value') === 'cheap')!
+    cheap.vm.$emit('update:modelValue', ['cheap'])
+    await nextTick()
+    expect(wrapper.text()).toContain('siteOnboarding.defaultTargetModel')
+    await click(wrapper, 'siteOnboarding.next')
+    await click(wrapper, 'siteOnboarding.reviewChanges')
+    expect(api.previewSiteProvision).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ groups: ['cheap'], models: ['model-a'], excludeGroups: ['other'] })
     )
     wrapper.unmount()
   })
@@ -312,6 +341,8 @@ describe('站点接入向导', () => {
     await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
     await setField(wrapper, 'siteOnboarding.inferenceKey', 'sk-inference')
     await click(wrapper, 'siteOnboarding.verifyAndContinue')
+    expect(wrapper.text()).toContain('siteOnboarding.chooseTargetModel')
+    expect(wrapper.findAll('button').find(item => item.text() === 'siteOnboarding.next')?.element.disabled).toBe(true)
     await setField(wrapper, 'siteOnboarding.targetModels', ['chosen-model'])
     await click(wrapper, 'siteOnboarding.next')
     await click(wrapper, 'siteOnboarding.reviewChanges')

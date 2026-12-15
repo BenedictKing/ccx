@@ -199,13 +199,13 @@
           <p v-if="form.credentialMode !== 'key' && !groupsPreview.length" class="text-body-2 text-medium-emphasis">
             {{ t('siteOnboarding.noGroups') }}
           </p>
-          <p v-if="form.credentialMode !== 'key' && groupsPreview.length" class="text-body-2 text-medium-emphasis">
+          <p v-else-if="groupSelectionHint" class="text-body-2 text-medium-emphasis">
             {{ groupSelectionHint }}
           </p>
           <div class="wizard-actions">
             <v-btn variant="text" class="me-auto" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
             <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
-            <v-btn color="primary" variant="flat" :disabled="selectedGroups.length === 0" @click="step = 3">
+            <v-btn color="primary" variant="flat" :disabled="!canReviewSettings" @click="reviewSettings">
               {{ t('siteOnboarding.next') }}
             </v-btn>
           </div>
@@ -229,12 +229,12 @@
             @update:model-value="updateSelectedModels"
           />
           <v-alert
-            v-if="selectedModels.length && !selectedGroups.length"
+            v-if="!selectedModels.length || !selectedGroups.length"
             variant="tonal"
             type="warning"
             density="compact"
           >
-            {{ t('siteOnboarding.noMatchingGroups') }}
+            {{ t(selectedModels.length ? 'siteOnboarding.noMatchingGroups' : 'siteOnboarding.chooseTargetModel') }}
           </v-alert>
           <div class="wizard-form">
             <v-switch
@@ -601,9 +601,17 @@ const invalidRetryBudget = computed(
       maxWaitSeconds.value > 300)
 )
 const groupSelectionHint = computed(() => {
+  if (defaultTargetModel.value) {
+    return t('siteOnboarding.defaultTargetModel', { model: defaultTargetModel.value })
+  }
+  if (form.value.credentialMode === 'key') {
+    return selectedModels.value.length ? '' : t('siteOnboarding.chooseTargetModel')
+  }
   const count = selectedGroups.value.length
   if (!count) return t('siteOnboarding.chooseGroupHint')
-  return t(selectedModels.value.length ? 'siteOnboarding.groupsSelected' : 'siteOnboarding.groupsNeedModels', { count })
+  return selectedModels.value.length
+    ? t('siteOnboarding.groupsSelected', { count })
+    : t('siteOnboarding.chooseTargetModel')
 })
 
 const provisioning = ref(false)
@@ -730,6 +738,20 @@ const reviewModelOptions = computed(() =>
     manualGroups.value.length ? manualGroups.value : selectedGroups.value.length ? selectedGroups.value : undefined
   )
 )
+const defaultTargetModel = computed(() => {
+  if (selectedModels.value.length || !selectedGroups.value.length) return undefined
+  const models = modelsForGroups(selectedGroups.value)
+  return models.length === 1 ? models[0] : undefined
+})
+const canReviewSettings = computed(
+  () => selectedGroups.value.length > 0 && (selectedModels.value.length > 0 || !!defaultTargetModel.value)
+)
+
+function reviewSettings() {
+  if (!canReviewSettings.value) return
+  if (defaultTargetModel.value) updateSelectedModels([defaultTargetModel.value])
+  step.value = 3
+}
 
 async function verifyAndContinue() {
   if (verifying.value) return
