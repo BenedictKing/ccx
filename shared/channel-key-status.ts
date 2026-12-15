@@ -51,9 +51,9 @@ export type KeyIssue = { kind: KeyIssueKind; until?: string; detail?: string }
 export type KeyStatusItem = { key: string; issues: KeyIssue[] }
 
 export type KeySchedulability = {
-  /** 现用且未暂停、当前可被调度的 Key 数 */
+  /** 现用（未拉黑、未暂停）且当前可被调度的 Key 数 */
   schedulable: number
-  /** 未暂停的 Key 数（含已拉黑，不与暂停计数重叠） */
+  /** 全部 Key 数（含暂停与已拉黑，按 Key 去重） */
   total: number
   /** 不可调度的 Key 及原因 */
   blocked: KeyStatusItem[]
@@ -109,6 +109,7 @@ function modelRestrictions(channel: KeyRuntimeInput, key: string, quotaGroup: st
 
 /**
  * 现用（未拉黑）且未暂停的 Key 当前能否被调度（与后端 keyStates 按 apiKeys 下标对齐）。
+ * 暂停与拉黑的 Key 计入总数、不计入可调度数。
  * 不可调度：远端状态异常、单 Key 熔断 open、Key 或 quota group 冷却中；渠道级冷却期间全部不可调度。
  * half-open 探测中与仅部分模型受限的 Key 仍计入可调度数，只作提示。
  */
@@ -120,9 +121,10 @@ export function channelKeySchedulability(channel: KeyRuntimeInput, now = Date.no
   const seen = new Set<string>()
   ;(channel.apiKeys || []).forEach((key, index) => {
     const config = keyConfig(channel, key)
-    if (seen.has(key) || disabled.has(key) || config?.enabled === false) return
+    if (seen.has(key) || disabled.has(key)) return
     seen.add(key)
     result.total++
+    if (config?.enabled === false) return
     const runtime = channel.keyStates?.[index] || {}
     const blocked: KeyIssue[] = []
     if (channelCooling) blocked.push({ kind: 'channel-cooldown', until: channel.channelCooldownUntil || undefined })

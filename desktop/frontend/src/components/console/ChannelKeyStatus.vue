@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Key, Pause } from 'lucide-vue-next'
+import { Key } from 'lucide-vue-next'
 import { useLanguage } from '@/composables/useLanguage'
 import { maskApiKey } from '@/utils/api-key-mask'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -105,14 +105,6 @@ function recoverText(item: DisabledKeyInfo) {
         >
           <Key class="h-3 w-3" />
           {{ mainLabel }} keys
-          <span
-            v-if="pausedCount"
-            data-testid="paused-keys-count"
-            class="ml-1 inline-flex items-center gap-0.5 border-l border-amber-500/30 pl-1 text-amber-700 dark:text-amber-300"
-          >
-            <Pause class="h-3 w-3" />
-            {{ pausedCount }}
-          </span>
         </button>
       </TooltipTrigger>
       <TooltipContent

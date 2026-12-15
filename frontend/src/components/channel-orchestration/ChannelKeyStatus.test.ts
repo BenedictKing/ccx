@@ -63,12 +63,11 @@ function render(props: Partial<{ channel: Channel; metrics?: ChannelMetrics }> =
 }
 
 describe('ChannelKeyStatus', () => {
-  it('主徽标合并显示暂停数，不重复显示受限计数', () => {
+  it('暂停 Key 计入主徽标总数，不另显示暂停或受限计数', () => {
     const wrapper = render()
     const chips = wrapper.findAll('.chip')
     expect(chips).toHaveLength(1)
-    expect(chips[0].text()).toContain('1/4')
-    expect(chips[0].find('.paused-key-count').text()).toBe('1')
+    expect(chips[0].text()).toBe('1/5')
     expect(chips[0].attributes('data-color')).toBe('warning')
     expect(wrapper.find('[data-testid="blacklisted-keys-chip"]').exists()).toBe(false)
     expect(wrapper.find('.tooltip').exists()).toBe(false)
@@ -92,7 +91,7 @@ describe('ChannelKeyStatus', () => {
     const blocked = render({
       metrics: { ...metrics, keyStates: [{ cooldownUntil: resetAt }, { circuitState: 'open' }] }
     })
-    expect(blocked.findAll('.chip')[0].text()).toContain('0/4')
+    expect(blocked.findAll('.chip')[0].text()).toBe('0/5')
     expect(blocked.findAll('.chip')[0].attributes('data-color')).toBe('error')
 
     const plain = render({ channel: { ...channel, apiKeyConfigs: [], disabledApiKeys: [] }, metrics: undefined })

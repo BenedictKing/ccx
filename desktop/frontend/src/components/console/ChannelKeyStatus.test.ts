@@ -115,7 +115,6 @@ function must<T>(value: T | null | undefined, label: string): T {
 const tooltip = (root: HTMLElement) => must(root.querySelector<HTMLElement>('.tooltip'), 'tooltip')
 const badge = (root: HTMLElement) =>
   must(root.querySelector<HTMLElement>('[data-testid="main-keys-badge"]'), 'main-keys-badge')
-const chip = (root: HTMLElement, id: string) => must(root.querySelector<HTMLElement>(`[data-testid="${id}"]`), id)
 
 async function hover(element: HTMLElement) {
   hovered?.dispatchEvent(new Event('pointerleave'))
@@ -137,11 +136,10 @@ describe('ChannelKeyStatus', () => {
     vi.useRealTimers()
   })
 
-  it('主徽标显示可调度/含拉黑的总数，并在同一徽标内标出暂停数量', () => {
+  it('主徽标显示可调度/含暂停与拉黑的总数，不另显示暂停数量', () => {
     const { root } = render()
-    expect(badge(root).textContent?.trim()).toContain('1/4 keys')
+    expect(badge(root).textContent?.trim()).toBe('1/5 keys')
     expect(badge(root).className).toContain('border-amber-500/40')
-    expect(chip(root, 'paused-keys-count').textContent?.trim()).toBe('1')
     expect(root.querySelector('[data-testid="paused-keys-chip"]')).toBeNull()
     expect(root.querySelectorAll('button')).toHaveLength(1)
     expect(root.querySelector('[data-testid="blacklisted-keys-chip"]')).toBeNull()
@@ -175,7 +173,7 @@ describe('ChannelKeyStatus', () => {
 
     await hover(badge(root).parentElement!)
     const text = tooltip(root).textContent ?? ''
-    expect(text).toContain('orchestration.keyStatus.schedulable{"schedulable":"1","total":"4"}')
+    expect(text).toContain('orchestration.keyStatus.schedulable{"schedulable":"1","total":"5"}')
     expect(text).toContain('orchestration.blacklistedKeys{"count":"2"}')
     expect(text).toContain('channelCard.blacklistReason.usage_limit')
     expect(text).toContain('orchestration.keyStatus.recoverAt')
@@ -239,7 +237,7 @@ describe('ChannelKeyStatus', () => {
 
   it('渠道级冷却期间可调度数为 0', async () => {
     const { root } = render({ metrics: { ...metrics, keyStates: [], cooldownUntil: resetAt } })
-    expect(badge(root).textContent?.trim()).toContain('0/4 keys')
+    expect(badge(root).textContent?.trim()).toBe('0/5 keys')
     await hover(badge(root).parentElement!)
     expect(tooltip(root).textContent).toContain('orchestration.keyStatus.issue.channelCooldown')
   })

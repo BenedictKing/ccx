@@ -11,13 +11,6 @@
       <v-chip size="x-small" variant="outlined" :color="mainColor" class="keys-chip" @click="emit('edit')">
         <v-icon start size="x-small">mdi-key</v-icon>
         {{ mainLabel }}
-        <template v-if="pausedCount">
-          <span class="key-status-divider" aria-hidden="true"></span>
-          <span class="paused-key-count text-warning">
-            <v-icon size="x-small">mdi-pause</v-icon>
-            {{ pausedCount }}
-          </span>
-        </template>
       </v-chip>
       <v-tooltip
         v-if="isMainHovered && (mainDescription || blacklisted.length || pausedCount)"

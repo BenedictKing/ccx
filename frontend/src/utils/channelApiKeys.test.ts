@@ -55,7 +55,8 @@ describe('渠道 Key 可调度状态', () => {
       },
       now
     )
-    expect(summary.total).toBe(5)
+    // 暂停 Key 计入总数但不可调度
+    expect(summary.total).toBe(6)
     expect(summary.schedulable).toBe(2)
     expect(summary.blocked.map(item => [item.key, item.issues.map(issue => issue.kind)])).toEqual([
       ['cool', ['cooldown']],
