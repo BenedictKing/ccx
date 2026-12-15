@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SiteOnboardingWizard from './SiteOnboardingWizard.vue'
 import api from '../services/api'
+import { usePreferencesStore } from '../stores/preferences'
 import { ApiError } from '../services/api-helpers'
 import type { SiteProvisionPreview } from '../services/api-types'
 
@@ -187,6 +188,9 @@ describe('站点接入向导', () => {
     expect(wrapper.text()).toContain('siteOnboarding.bindExistingChannel')
     await click(wrapper, 'siteOnboarding.next')
     await setField(wrapper, 'addChannel.newChannelPlacementLabel', true)
+    const preferences = usePreferencesStore()
+    expect(preferences.siteOnboardingPlacement).toBe('bottom')
+    expect(preferences.newChannelPlacement).toBe('top')
     await click(wrapper, 'siteOnboarding.reviewChanges')
     expect(api.previewSiteProvision).toHaveBeenCalledWith(
       expect.anything(),

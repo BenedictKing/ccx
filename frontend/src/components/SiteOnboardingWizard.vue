@@ -525,8 +525,8 @@ const existingTokenIds = ref<Record<string, number>>({})
 // 新建渠道位置沿用添加渠道的偏好，两处切换互相同步。
 const preferencesStore = usePreferencesStore()
 const placeAtBottom = computed({
-  get: () => preferencesStore.newChannelPlacement === 'bottom',
-  set: (value: boolean) => preferencesStore.setNewChannelPlacement(value ? 'bottom' : 'top')
+  get: () => preferencesStore.siteOnboardingPlacement === 'bottom',
+  set: (value: boolean) => preferencesStore.setSiteOnboardingPlacement(value ? 'bottom' : 'top')
 })
 // 当前协议下本地渠道已在用的远端 Key，按分组取一把，优先取在渠道中启用的。
 const inUseKeys = computed(() => {

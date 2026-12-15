@@ -36,6 +36,9 @@ export const usePreferencesStore = defineStore(
     // 新渠道插入位置偏好：'top' = 队列顶部（默认，带 5 分钟促销期），'bottom' = 队列末尾（无促销期）
     const newChannelPlacement = ref<'top' | 'bottom'>('top')
 
+    // 站点接入新建渠道的插入位置偏好，与添加渠道互相独立：'top' = 队列最前，'bottom' = 队列末尾（均无促销期）
+    const siteOnboardingPlacement = ref<'top' | 'bottom'>('top')
+
     // ===== 操作方法 =====
 
     /**
@@ -106,6 +109,13 @@ export const usePreferencesStore = defineStore(
       newChannelPlacement.value = placement
     }
 
+    /**
+     * 设置站点接入新建渠道的插入位置偏好
+     */
+    function setSiteOnboardingPlacement(placement: 'top' | 'bottom') {
+      siteOnboardingPlacement.value = placement
+    }
+
     return {
       // 状态
       darkModePreference,
@@ -114,6 +124,7 @@ export const usePreferencesStore = defineStore(
       showGlobalStats,
       hasSeenGuide,
       newChannelPlacement,
+      siteOnboardingPlacement,
 
       // 方法
       setDarkMode,
@@ -124,7 +135,8 @@ export const usePreferencesStore = defineStore(
       initializeUILanguage,
       toggleGlobalStats,
       markGuideSeen,
-      setNewChannelPlacement
+      setNewChannelPlacement,
+      setSiteOnboardingPlacement
     }
   },
   {
