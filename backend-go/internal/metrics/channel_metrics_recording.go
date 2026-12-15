@@ -242,6 +242,7 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 
 		tokens := ExtractUsageTokens(usage)
 		record.setUsageTokens(tokens)
+		m.addUpstreamAttemptLocked(metrics, record, AttemptOutcomeSuccess)
 
 		if m.store != nil {
 			m.store.AddRecord(PersistentRecord{
@@ -271,6 +272,7 @@ func (m *MetricsManager) RecordRequestFinalizeOutcome(baseURL, apiKey, serviceTy
 	metrics.LastFailureAt = &now
 	m.handleBreakerFailureLocked(metrics, failureClass, now)
 	record.setUsageTokens(UsageTokens{})
+	m.addUpstreamAttemptLocked(metrics, record, AttemptOutcomeFailure)
 
 	if m.store != nil {
 		m.store.AddRecord(PersistentRecord{
@@ -309,7 +311,7 @@ func (m *MetricsManager) RecordRequestFinalizeClientCancel(baseURL, apiKey, serv
 		return
 	}
 
-	if !m.removePendingRequestRecordLocked(metrics, requestID) {
+	if !m.removePendingRequestRecordLocked(metrics, requestID, AttemptOutcomeClientCancel) {
 		return
 	}
 
@@ -335,14 +337,16 @@ func (m *MetricsManager) RecordRequestFinalizeIgnored(baseURL, apiKey, serviceTy
 		return
 	}
 
-	m.removePendingRequestRecordLocked(metrics, requestID)
+	m.removePendingRequestRecordLocked(metrics, requestID, AttemptOutcomeRetryDiscarded)
 }
 
-func (m *MetricsManager) removePendingRequestRecordLocked(metrics *KeyMetrics, requestID uint64) bool {
+func (m *MetricsManager) removePendingRequestRecordLocked(metrics *KeyMetrics, requestID uint64, outcome string) bool {
 	idx, ok := metrics.pendingHistoryIdx[requestID]
 	if !ok || idx < 0 || idx >= len(metrics.requestHistory) {
 		return false
 	}
+	// 已到达上游的尝试可能仍被计费，移出统计前先留下校准记录。
+	m.addUpstreamAttemptLocked(metrics, &metrics.requestHistory[idx], outcome)
 	delete(metrics.pendingHistoryIdx, requestID)
 
 	// 不更新滑动窗口（不影响失败率计算）

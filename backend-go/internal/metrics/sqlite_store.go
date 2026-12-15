@@ -23,8 +23,9 @@ type SQLiteStore struct {
 	dbPath string
 
 	// 写入缓冲区
-	writeBuffer []PersistentRecord
-	bufferMu    sync.Mutex
+	writeBuffer   []PersistentRecord
+	attemptBuffer []UpstreamAttempt // 用量校准用的上游尝试，与 writeBuffer 共用 bufferMu
+	bufferMu      sync.Mutex
 
 	// 配置
 	batchSize     int           // 批量写入阈值（记录数）
@@ -218,6 +219,9 @@ func initSchema(db *sql.DB) error {
 	// 复合索引：无论 schema 版本如何，幂等创建（不改变 user_version，避免干扰 v2→v3 数据迁移流程）
 	if _, err := db.Exec("CREATE INDEX IF NOT EXISTS idx_records_api_type_metrics_key_timestamp ON request_records(api_type, metrics_key, timestamp)"); err != nil {
 		return fmt.Errorf("create composite index failed: %w", err)
+	}
+	if _, err := db.Exec(upstreamAttemptsSchema); err != nil {
+		return fmt.Errorf("create upstream_attempts failed: %w", err)
 	}
 
 	return nil
@@ -647,6 +651,7 @@ func (s *SQLiteStore) AddRecord(record PersistentRecord) {
 
 // flush 刷新缓冲区到数据库
 func (s *SQLiteStore) flush() {
+	s.flushUpstreamAttempts()
 	s.bufferMu.Lock()
 	if len(s.writeBuffer) == 0 {
 		s.bufferMu.Unlock()
@@ -885,6 +890,10 @@ func (s *SQLiteStore) CleanupOldRecords(before time.Time) (int64, error) {
 		before.Unix(),
 	)
 	if err != nil {
+		return 0, err
+	}
+	// 校准用尝试记录与请求记录同保留期，不计入清理条数。
+	if _, err := s.db.Exec("DELETE FROM upstream_attempts WHERE timestamp < ?", before.Unix()); err != nil {
 		return 0, err
 	}
 	return result.RowsAffected()
@@ -1223,6 +1232,7 @@ func (s *SQLiteStore) flushBuffer() {
 
 // flushBufferLocked 在调用方已持有 flushMu 时刷新写入缓冲区
 func (s *SQLiteStore) flushBufferLocked() {
+	s.flushUpstreamAttempts()
 	s.bufferMu.Lock()
 	records := make([]PersistentRecord, len(s.writeBuffer))
 	copy(records, s.writeBuffer)

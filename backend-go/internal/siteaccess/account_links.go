@@ -29,12 +29,7 @@ type linkedSiteKey struct {
 
 func linkedAccountChannels(cfg config.Config, account SiteAccount) []linkedSiteChannel {
 	var linked []linkedSiteChannel
-	for _, source := range []struct {
-		protocol string
-		channels []config.UpstreamConfig
-	}{
-		{"messages", cfg.Upstream}, {"chat", cfg.ChatUpstream}, {"responses", cfg.ResponsesUpstream}, {"gemini", cfg.GeminiUpstream},
-	} {
+	for _, source := range protocolChannelSources(cfg) {
 		for _, channel := range source.channels {
 			item := linkedSiteChannel{UID: channel.ChannelUID, Protocol: source.protocol, Name: channel.Name, Group: channel.SiteGroup,
 				Primary: channel.SiteAccountUID == account.UID, GroupMultiplier: channel.GroupMultiplier, Keys: []linkedSiteKey{}}
@@ -60,8 +55,20 @@ func linkedAccountChannels(cfg config.Config, account SiteAccount) []linkedSiteC
 }
 
 func appendLinkedKey(item *linkedSiteChannel, channel config.UpstreamConfig, account SiteAccount, key string, cfg *config.APIKeyConfig, disabledReason string, disabled bool) {
-	if cfg != nil && (cfg.SiteDetached || (cfg.SourceAccountUID != "" && cfg.SourceAccountUID != account.UID)) {
+	link, boundGroup, ok := resolveAccountKey(channel, account, item.Protocol, key, cfg, disabledReason, disabled)
+	if !ok {
 		return
+	}
+	if item.Primary && account.CredentialMode != "key" && link.RemoteTokenID > 0 && boundGroup == channel.SiteGroup && channel.SiteGroup != "" {
+		item.MultiplierManaged = true
+	}
+	item.Keys = append(item.Keys, link)
+}
+
+// resolveAccountKey 判断渠道 Key 是否归属该账号，并给出展示信息与绑定分组。
+func resolveAccountKey(channel config.UpstreamConfig, account SiteAccount, protocol, key string, cfg *config.APIKeyConfig, disabledReason string, disabled bool) (linkedSiteKey, string, bool) {
+	if cfg != nil && (cfg.SiteDetached || (cfg.SourceAccountUID != "" && cfg.SourceAccountUID != account.UID)) {
+		return linkedSiteKey{}, "", false
 	}
 	link := linkedSiteKey{MaskedKey: utils.MaskAPIKey(key), Group: channel.SiteGroup, Status: disabledReason, Disabled: disabled}
 	if cfg != nil {
@@ -75,14 +82,14 @@ func appendLinkedKey(item *linkedSiteChannel, channel config.UpstreamConfig, acc
 	var meta *ProvisionedKeyMeta
 	for i := range account.ProvisionedKeys {
 		m := &account.ProvisionedKeys[i]
-		if m.Protocol == item.Protocol && m.KeyFingerprint == fingerprint && (link.RemoteTokenID == 0 || link.RemoteTokenID == m.TokenID) {
+		if m.Protocol == protocol && m.KeyFingerprint == fingerprint && (link.RemoteTokenID == 0 || link.RemoteTokenID == m.TokenID) {
 			meta = m
 			break
 		}
 	}
 	if cfg == nil || cfg.SourceAccountUID == "" {
 		if meta == nil || !matchesAccountChannel(channel, account, meta.Group, fingerprint, meta.TokenID) {
-			return
+			return linkedSiteKey{}, "", false
 		}
 	}
 	if meta != nil {
@@ -100,8 +107,51 @@ func appendLinkedKey(item *linkedSiteChannel, channel config.UpstreamConfig, acc
 	if meta != nil {
 		boundGroup = meta.Group
 	}
-	if item.Primary && account.CredentialMode != "key" && link.RemoteTokenID > 0 && boundGroup == channel.SiteGroup && channel.SiteGroup != "" {
-		item.MultiplierManaged = true
+	return link, boundGroup, true
+}
+
+// accountKey 是归属账号的一把渠道 Key（含明文，仅在进程内用于计算指标键，不得输出）。
+type accountKey struct {
+	protocol string
+	channel  config.UpstreamConfig
+	key      string
+	link     linkedSiteKey
+}
+
+// accountKeys 列出四类对话协议渠道中归属该账号的现用与禁用 Key。
+func accountKeys(cfg config.Config, account SiteAccount) []accountKey {
+	var keys []accountKey
+	for _, source := range protocolChannelSources(cfg) {
+		for _, channel := range source.channels {
+			for _, key := range channel.APIKeys {
+				var keyConfig *config.APIKeyConfig
+				for i := range channel.APIKeyConfigs {
+					if channel.APIKeyConfigs[i].Key == key {
+						keyConfig = &channel.APIKeyConfigs[i]
+						break
+					}
+				}
+				if link, _, ok := resolveAccountKey(channel, account, source.protocol, key, keyConfig, "", false); ok {
+					keys = append(keys, accountKey{protocol: source.protocol, channel: channel, key: key, link: link})
+				}
+			}
+			for _, key := range channel.DisabledAPIKeys {
+				if link, _, ok := resolveAccountKey(channel, account, source.protocol, key.Key, key.Config, key.Reason, true); ok {
+					keys = append(keys, accountKey{protocol: source.protocol, channel: channel, key: key.Key, link: link})
+				}
+			}
+		}
 	}
-	item.Keys = append(item.Keys, link)
+	return keys
+}
+
+type protocolChannelSource struct {
+	protocol string
+	channels []config.UpstreamConfig
+}
+
+func protocolChannelSources(cfg config.Config) []protocolChannelSource {
+	return []protocolChannelSource{
+		{"messages", cfg.Upstream}, {"chat", cfg.ChatUpstream}, {"responses", cfg.ResponsesUpstream}, {"gemini", cfg.GeminiUpstream},
+	}
 }

@@ -441,6 +441,8 @@ func runGateway(cliOpts cliOptions, serve func(*http.Server, *config.EnvConfig) 
 	// 初始化多渠道调度器（Messages、Responses、Gemini、Chat、Images 和 Vectors 使用独立的指标管理器）
 	var messagesMetricsManager, responsesMetricsManager, geminiMetricsManager, chatMetricsManager, imagesMetricsManager, vectorsMetricsManager *metrics.MetricsManager
 	if metricsStore != nil {
+		// 站点用量校准读取上游尝试记录；未启用持久化时不注入，校准返回诊断。
+		siteaccess.SetUsageAttemptSource(metricsStore)
 		if err := metricsStore.MigrateMetricsKeysToIdentity(cfgManager.GetConfig()); err != nil {
 			log.Fatalf("[Metrics-Migration] metrics key 迁移失败: %v", err)
 		}

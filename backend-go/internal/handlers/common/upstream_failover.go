@@ -477,6 +477,10 @@ func TryUpstreamWithAllKeys(
 				req = req.WithContext(budgetCtx)
 			}
 			resp, err := SendRequestWithLifecycleTrace(req, upstream, envCfg, isStream, apiType, lifecycleTrace)
+			if resp != nil {
+				// 站点用量校准按上游请求标识精确匹配，失败与取消的尝试同样需要记录。
+				metricsManager.RecordRequestUpstreamID(currentBaseURL, apiKey, metricsServiceType, requestID, resp.Header.Get(metrics.UpstreamRequestIDHeader))
+			}
 			if budgetTimer != nil {
 				if isStream {
 					budgetTimer.Stop()

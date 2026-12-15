@@ -86,7 +86,8 @@ type RequestRecord struct {
 	FirstByteLatencyMs       float64
 	FirstContentLatencyMs    *float64
 	pending                  bool
-	Subagent                 bool // 是否经子代理渠道池路由（仅内存，用于子代理页活跃度）
+	upstreamRequestID        string // 上游返回的请求标识（仅内存，结束时写入 upstream_attempts）
+	Subagent                 bool   // 是否经子代理渠道池路由（仅内存，用于子代理页活跃度）
 	InputTokens              int64
 	OutputTokens             int64
 	CacheCreationInputTokens int64

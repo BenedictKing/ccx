@@ -96,6 +96,10 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 	if account.CredentialMode != "key" {
 		_, _ = refreshAccountBalance(ctx, store, adapter, account)
 	}
+	// 用量校准随周期同步生成，失败只记录在报告诊断中，不写入账号同步错误。
+	if account.SiteType != "sub2api" && account.CredentialMode != "key" && cfgManager != nil {
+		_, _ = RunUsageAudit(ctx, store, cfgManager, adapter, account, DefaultUsageAuditWindow)
+	}
 	managed := false
 	for _, meta := range account.ProvisionedKeys {
 		if meta.TokenID > 0 {

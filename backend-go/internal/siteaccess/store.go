@@ -62,6 +62,10 @@ type SiteAccount struct {
 
 	// LastBalance 是最近一次成功读取的余额快照，读取失败时保留旧值。
 	LastBalance *SiteBalance `json:"lastBalance,omitempty"`
+
+	// LastUsageAudit 是最近一次成功生成的用量校准报告；生成失败保留旧报告，错误写入 LastUsageAuditError。
+	LastUsageAudit      *UsageAuditReport `json:"lastUsageAudit,omitempty"`
+	LastUsageAuditError string            `json:"lastUsageAuditError,omitempty"`
 }
 
 // DeriveAccountUID 优先使用站点用户身份；尚未识别用户时才以令牌指纹兜底。

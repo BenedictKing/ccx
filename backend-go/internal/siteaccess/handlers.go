@@ -43,9 +43,11 @@ type accountResponse struct {
 	SyncIntervalSeconds   int                  `json:"syncIntervalSeconds,omitempty"`
 	LastMultiplierChanges []ReconcileAction    `json:"lastMultiplierChanges,omitempty"`
 	// SiteRechargePrice 是站点公示充值价格（¥/$），仅供参考。
-	SiteRechargePrice   *float64     `json:"siteRechargePrice,omitempty"`
-	SiteRechargePriceAt *time.Time   `json:"siteRechargePriceAt,omitempty"`
-	LastBalance         *SiteBalance `json:"lastBalance,omitempty"`
+	SiteRechargePrice   *float64          `json:"siteRechargePrice,omitempty"`
+	SiteRechargePriceAt *time.Time        `json:"siteRechargePriceAt,omitempty"`
+	LastBalance         *SiteBalance      `json:"lastBalance,omitempty"`
+	LastUsageAudit      *UsageAuditReport `json:"lastUsageAudit,omitempty"`
+	LastUsageAuditError string            `json:"lastUsageAuditError,omitempty"`
 }
 
 func toAccountResponse(a SiteAccount) accountResponse {
@@ -69,6 +71,8 @@ func toAccountResponse(a SiteAccount) accountResponse {
 		SiteRechargePrice:   a.SiteRechargePrice,
 		SiteRechargePriceAt: a.SiteRechargePriceAt,
 		LastBalance:         a.LastBalance,
+		LastUsageAudit:      a.LastUsageAudit,
+		LastUsageAuditError: a.LastUsageAuditError,
 	}
 	if a.CredentialMode != "key" {
 		response.SyncIntervalSeconds = int(DefaultReconcileInterval / time.Second)
@@ -413,6 +417,26 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"identified": true, "balance": balance})
+	})
+
+	// 用量校准：对照站点消费日志与 CCX 上游尝试，只出报告（hours 默认 24，最大 168）
+	group.POST("/accounts/:uid/usage-audit", func(c *gin.Context) {
+		account, found, err := deps.Store.Get(c.Param("uid"))
+		if err != nil || !found {
+			c.JSON(http.StatusNotFound, gin.H{"error": "账号不存在"})
+			return
+		}
+		hours, _ := strconv.Atoi(c.DefaultQuery("hours", "24"))
+		report, err := RunUsageAudit(c.Request.Context(), deps.Store, deps.CfgManager, adapter, account, time.Duration(hours)*time.Hour)
+		if err != nil && report == nil {
+			c.JSON(http.StatusOK, gin.H{"error": err.Error()})
+			return
+		}
+		response := gin.H{"report": report}
+		if err != nil {
+			response["error"] = err.Error()
+		}
+		c.JSON(http.StatusOK, response)
 	})
 
 	// 渠道 Key 级余额探测（只读展示）：auto 识别 newapi_token/sub2api/newapi_billing

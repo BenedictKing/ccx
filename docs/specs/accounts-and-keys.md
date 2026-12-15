@@ -85,17 +85,36 @@ new-api 管理凭据使用带权限范围的访问令牌，完整接入需要 `p
 
 ## 6. 验收标准
 
-| 场景                | 必须结果                                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| 新接入与换令牌      | UID 稳定，证据/计划/托管记录保留；同站点多账号及身份冲突不串绑。                               |
-| 多协议多分组        | 每次只写选定协议；倍率/模型不合格组跳过，结果含复用、创建和跳过原因。                          |
-| 保存失败补偿        | 只回收本次新建远端 Key，已有 Key 与人工渠道不受影响，无半成功展示。                            |
-| 对账状态            | 远端明确删除才停用；临时查询失败不改状态；本地删除不复活，新分组仅授权后补接。                 |
-| 证据等级            | configured/info_verified/real_request 只升不降，失败保留诊断，真实流量可升级。                 |
-| Key×模型与整 Key    | 模型缺失只限制组合，鉴权/余额按整 Key；恢复保留配置并遵守时间。                                |
-| 六协议手工 Key 运维 | 对各入口注入写盘失败，恢复后以同一请求重试；核对内存、持久配置、历史与禁用列表、协议冷却隔离。 |
-| 凭证存储            | 磁盘管理令牌加密、推理 Key 不明文入账号库、API 仅脱敏，旧密文解密失败有诊断。                  |
-| Web/Desktop 闭环    | 四步向导、已有 Key、绑定/解绑、真实验证和对账均展示真实后端结果。                              |
+| 场景                | 必须结果                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| 新接入与换令牌      | UID 稳定，证据/计划/托管记录保留；同站点多账号及身份冲突不串绑。                                  |
+| 多协议多分组        | 每次只写选定协议；倍率/模型不合格组跳过，结果含复用、创建和跳过原因。                             |
+| 保存失败补偿        | 只回收本次新建远端 Key，已有 Key 与人工渠道不受影响，无半成功展示。                               |
+| 对账状态            | 远端明确删除才停用；临时查询失败不改状态；本地删除不复活，新分组仅授权后补接。                    |
+| 证据等级            | configured/info_verified/real_request 只升不降，失败保留诊断，真实流量可升级。                    |
+| Key×模型与整 Key    | 模型缺失只限制组合，鉴权/余额按整 Key；恢复保留配置并遵守时间。                                   |
+| 六协议手工 Key 运维 | 对各入口注入写盘失败，恢复后以同一请求重试；核对内存、持久配置、历史与禁用列表、协议冷却隔离。    |
+| 凭证存储            | 磁盘管理令牌加密、推理 Key 不明文入账号库、API 仅脱敏，旧密文解密失败有诊断。                     |
+| 用量校准            | 按 request_id 精确匹配；站点独有、失败/取消仍扣费、Token 与算式偏差分别计数；日志不完整不判缺失。 |
+| Web/Desktop 闭环    | 四步向导、已有 Key、绑定/解绑、真实验证和对账均展示真实后端结果。                                 |
+
+### 用量校准（newapi 使用日志对照）
+
+目标：让用户确认 CCX 记录的上游消耗与站点实际扣费一致，并及时发现站点计费与常规做法的差异。只出报告，不回写 CCX 请求记录或费用统计。
+
+- **请求标识采集**：代理收到上游响应后读取 `X-Oneapi-Request-Id`（new-api 对所有请求返回），连同指标键、渠道、模型、Key 脱敏值、尝试时间和最终结果（成功、失败、客户端取消、内部重试被丢弃）写入 SQLite `upstream_attempts` 表。成功尝试同时写入 CCX 统计口径的 token（未命中输入、输出、缓存读取、缓存写入）。没有该响应头的尝试不写。该表不参与现有指标、熔断或费用统计；未启用指标持久化时无法校准，报告返回诊断。保留期与 `request_records` 一致。
+- **站点日志读取**：管理令牌模式的 newapi 账号分页读取 `GET /api/log/self?type=2`（消费日志），时间窗口默认最近 24 小时，不超过站点允许的最大范围；分页不完整时报告标记为不完整，不据此判定缺失。只纳入 Token ID 属于本账号已绑定 Key 的日志。sub2api 与仅推理 Key 账号不支持校准。
+- **匹配规则**：只按 `request_id` 精确匹配。早于本账号首条采集记录的站点日志不判定为缺失，只计入“采集前”数量。
+- **差异分类**：
+  - 站点有扣费，但 CCX 没有对应尝试：可能是 Key 在 CCX 之外被使用。
+  - CCX 尝试失败、被客户端取消或被内部重试丢弃，但站点仍扣费：标明 CCX 估算费用未计入这部分。
+  - CCX 成功，但窗口内（排除最近 10 分钟的日志延迟）站点没有扣费记录：仅提示。
+  - Token 不一致：输出 token 不同；或站点总输入（Claude 语义日志为 `prompt_tokens + cache_tokens + cache_creation_tokens`，否则为 `prompt_tokens`）与 CCX 总输入（未命中输入 + 缓存读取 + 缓存写入）相差超过 2% 且超过 10 token；或缓存读取量不同。
+  - 计费偏离公示算式：用日志自带的 `model_ratio`、`group_ratio`、`completion_ratio`、`cache_ratio`、`cache_creation_ratio` 按 new-api 标准算式重算额度，与实际 `quota` 相差超过 2% 且超过 1 额度。`model_price` 按次计费按“价格 × quota_per_unit × group_ratio”重算；`billing_mode=tiered_expr`、工具附加费等特殊计费只计入“未复核”。
+  - 与同步值不一致：日志 `group_ratio` 与渠道同步的分组倍率不同，或日志模型倍率与 `/api/pricing` 快照不同。
+  - 非常规计费：存在缓存读取但 `cache_ratio ≥ 1`（缓存未打折）；`is_model_mapped` 表示站点按其他模型计费。
+- **报告内容**：时间窗口、生成时间、日志是否完整；站点日志数、精确匹配数、各类差异计数；匹配请求的站点实际费用与 CCX 估算费用（均以 USD 计，站点费用 = quota / quota_per_unit，CCX 估算 = 渠道分组倍率 × 模型价格）及偏差比例；最多 50 条差异明细，每条包含时间、模型、站点 request_id、类别和双方数值。报告作为账号快照持久化，刷新页面后仍可见。
+- **触发**：周期对账成功读取后附带生成，失败保留上一份报告并记录诊断，不写入账号同步错误；账号操作“用量校准”可手动立即生成。
 
 验收使用假站点覆盖 new-api/sub2api 契约、分页、并发和远端变化；真实站点、完整 Wails 和签名安装包验证单独记录，不由 mock 结果替代。
 
@@ -116,4 +135,5 @@ new-api 管理凭据使用带权限范围的访问令牌，完整接入需要 `p
 - 证据与真实验证：`evidence.go`、`evidence_cache.go`、`verify_request.go`及测试；10 分钟摘要节流、状态变化与到期写盘回归见 `evidence_test.go` 的 `TestEvidenceWritesAreThrottledByLevelDiagnosticAndWindow`。
 - Key 管理：`backend-go/internal/handlers/key_blacklist.go`、`key_suspend.go`、`key_suspend_test.go`、`key_group_model_test.go`；公共配置见 `internal/config/config.go`。
 - 六协议手工 Key 增删与排序见 `internal/config/channel_api_keys.go`，配置与冷却回归见 `channel_api_keys_test.go`，管理 API 的写盘失败重试见 `internal/handlers/channel_api_keys_retry_test.go`。
+- 用量校准：采集见 `handlers/common/upstream_failover.go` 与 `metrics/upstream_attempts.go`；站点日志读取、匹配与分类见 `siteaccess/usage_audit.go` 及 `usage_audit_test.go`。
 - Web 向导：`SiteOnboardingWizard.vue`、`SiteOnboardingView.vue`及组件测试。
