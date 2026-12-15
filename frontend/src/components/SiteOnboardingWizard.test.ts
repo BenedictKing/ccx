@@ -213,7 +213,7 @@ describe('站点接入向导', () => {
     wrapper.unmount()
   })
 
-  it('先选分组时在第二步补齐模型，第三步无需额外设置即可预览', async () => {
+  it('只勾选分组即可使用该组的全部模型并直接预览', async () => {
     vi.mocked(api.inspectSiteAccount).mockResolvedValue({
       account,
       verified: true,
@@ -241,12 +241,11 @@ describe('站点接入向导', () => {
     expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
     expect(checkbox('cheap').props('modelValue')).toEqual(['cheap'])
 
-    expect(action('siteOnboarding.next').disabled).toBe(true)
-    expect(wrapper.text()).toContain('siteOnboarding.chooseTargetModel')
+    expect(action('siteOnboarding.next').disabled).toBe(false)
+    expect(wrapper.text()).toContain('siteOnboarding.defaultTargetModels')
 
-    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a', 'model-b'])
     await click(wrapper, 'siteOnboarding.next')
-    expect(models().props('modelValue')).toEqual(['model-a', 'model-b'])
+    expect(models().props('modelValue')).toEqual([])
     expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
     expect(action('siteOnboarding.reviewChanges').disabled).toBe(false)
     await click(wrapper, 'siteOnboarding.reviewChanges')
@@ -254,7 +253,7 @@ describe('站点接入向导', () => {
       expect.anything(),
       expect.objectContaining({
         groups: ['cheap'],
-        models: ['model-a', 'model-b'],
+        models: ['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'],
         excludeGroups: ['other', 'expensive'],
         allowModelFallback: false
       })
@@ -281,12 +280,12 @@ describe('站点接入向导', () => {
     const cheap = wrapper.findAllComponents(field).find(c => c.attributes('value') === 'cheap')!
     cheap.vm.$emit('update:modelValue', ['cheap'])
     await nextTick()
-    expect(wrapper.text()).toContain('siteOnboarding.defaultTargetModel')
+    expect(wrapper.text()).toContain('siteOnboarding.defaultTargetModels')
     await click(wrapper, 'siteOnboarding.next')
     await click(wrapper, 'siteOnboarding.reviewChanges')
     expect(api.previewSiteProvision).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ groups: ['cheap'], models: ['model-a'], excludeGroups: ['other'] })
+      expect.objectContaining({ groups: ['cheap'], models: ['model-a'] })
     )
     wrapper.unmount()
   })

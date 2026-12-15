@@ -291,6 +291,7 @@ func TestKeyBindingsSupportTwoAccountsInOneChannel(t *testing.T) {
 	accountB, _, _ := store.Get(uidB)
 	metaB := accountB.ProvisionedKeys[0]
 	site.mu.Lock()
+	site.tokens[metaB.TokenID].ModelLimitsEnabled = true
 	site.tokens[metaB.TokenID].ModelLimits = "gpt-4o,claude-sonnet-4"
 	site.mu.Unlock()
 	if err := BindExistingKey(context.Background(), store, cm, adapter, KeyBindingRequest{AccountUID: uidB, Protocol: "chat", ChannelIndex: indexA, APIKey: keyB, Group: "default", RemoteTokenID: metaB.TokenID}); err != nil {

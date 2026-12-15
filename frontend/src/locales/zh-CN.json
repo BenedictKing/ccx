@@ -1018,7 +1018,7 @@
   "siteOnboarding.reviewModelHint": "选择一个或多个模型。名称保持不变；需要换名时再添加映射。",
   "siteOnboarding.chooseGroupHint": "先勾选分组，或先选模型让系统匹配分组。",
   "siteOnboarding.chooseTargetModel": "请先选择至少一个目标模型；列表不可用时可以手动输入。",
-  "siteOnboarding.defaultTargetModel": "继续时将使用唯一的候选模型：{model}。",
+  "siteOnboarding.defaultTargetModels": "留空将使用所选分组的全部可用模型；想缩小渠道范围时再选择。",
   "siteOnboarding.groupsSelected": "将接入 {count} 个分组。",
   "siteOnboarding.noMatchingGroups": "所选模型与分组不匹配。请改选模型，或返回修改分组。",
   "siteOnboarding.reviewFallbackOrder": "备用顺序：{models}",

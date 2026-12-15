@@ -557,7 +557,7 @@ func TestNewApiAdapter_ProvisionKey_SuffixesOnNameGroupMismatch(t *testing.T) {
 	}
 }
 
-func TestNewApiAdapter_ProvisionKey_WithModelsAndGroup(t *testing.T) {
+func TestNewApiAdapter_ProvisionKey_DoesNotLimitModels(t *testing.T) {
 	srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/token/":
@@ -570,8 +570,8 @@ func TestNewApiAdapter_ProvisionKey_WithModelsAndGroup(t *testing.T) {
 			if req.Group != "vip" {
 				t.Fatalf("分组未透传: %s", req.Group)
 			}
-			if !req.ModelLimitsEnabled || req.ModelLimits != "gpt-4o,claude-3-5-sonnet" {
-				t.Fatalf("model_limits 未按预期拼接: enabled=%v limits=%s", req.ModelLimitsEnabled, req.ModelLimits)
+			if req.ModelLimitsEnabled || req.ModelLimits != "" {
+				t.Fatalf("新 Key 不应设置模型限制: enabled=%v limits=%s", req.ModelLimitsEnabled, req.ModelLimits)
 			}
 			writeEnvelope(w, true, NewApiToken{ID: 1, Key: "sk-x", Group: req.Group}, "")
 		}

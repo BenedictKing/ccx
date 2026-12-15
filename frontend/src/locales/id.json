@@ -1018,7 +1018,7 @@
   "siteOnboarding.reviewModelHint": "Pilih satu atau beberapa model. Nama model tetap sama kecuali Anda menambahkan pemetaan.",
   "siteOnboarding.chooseGroupHint": "Pilih grup, atau pilih model agar grup dicocokkan secara otomatis.",
   "siteOnboarding.chooseTargetModel": "Pilih setidaknya satu model target. Jika daftar tidak tersedia, masukkan model secara manual.",
-  "siteOnboarding.defaultTargetModel": "Langkah berikutnya akan memakai satu-satunya model yang tersedia: {model}.",
+  "siteOnboarding.defaultTargetModels": "Biarkan kosong untuk memakai semua model yang tersedia di grup terpilih, atau pilih model untuk membatasi cakupan kanal.",
   "siteOnboarding.groupsSelected": "Grup yang akan dihubungkan: {count}.",
   "siteOnboarding.noMatchingGroups": "Tidak ada grup terpilih yang mendukung model ini. Pilih model lain atau kembali untuk mengubah grup.",
   "siteOnboarding.reviewFallbackOrder": "Urutan cadangan: {models}",

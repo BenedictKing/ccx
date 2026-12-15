@@ -205,7 +205,7 @@
           <div class="wizard-actions">
             <v-btn variant="text" class="me-auto" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
             <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
-            <v-btn color="primary" variant="flat" :disabled="!canReviewSettings" @click="reviewSettings">
+            <v-btn color="primary" variant="flat" :disabled="!canReviewSettings" @click="step = 3">
               {{ t('siteOnboarding.next') }}
             </v-btn>
           </div>
@@ -218,7 +218,9 @@
             :model-value="selectedModels"
             :items="reviewModelOptions"
             :label="t('siteOnboarding.targetModels')"
-            :hint="t('siteOnboarding.reviewModelHint')"
+            :hint="
+              t(defaultTargetModels.length ? 'siteOnboarding.defaultTargetModels' : 'siteOnboarding.reviewModelHint')
+            "
             persistent-hint
             multiple
             chips
@@ -229,19 +231,19 @@
             @update:model-value="updateSelectedModels"
           />
           <v-alert
-            v-if="!selectedModels.length || !selectedGroups.length"
+            v-if="!targetModels.length || !selectedGroups.length"
             variant="tonal"
             type="warning"
             density="compact"
           >
-            {{ t(selectedModels.length ? 'siteOnboarding.noMatchingGroups' : 'siteOnboarding.chooseTargetModel') }}
+            {{ t(targetModels.length ? 'siteOnboarding.noMatchingGroups' : 'siteOnboarding.chooseTargetModel') }}
           </v-alert>
           <div class="wizard-form">
             <v-switch
-              v-if="agent !== 'custom' && selectedModels.length > 1"
+              v-if="agent !== 'custom' && targetModels.length > 1"
               v-model="allowModelFallback"
               :label="t('siteOnboarding.allowFallback')"
-              :hint="t('siteOnboarding.reviewFallbackOrder', { models: selectedModels.join(' → ') })"
+              :hint="t('siteOnboarding.reviewFallbackOrder', { models: targetModels.join(' → ') })"
               persistent-hint
               color="primary"
               density="compact"
@@ -293,7 +295,7 @@
                 />
                 <v-select
                   v-model="row.to"
-                  :items="selectedModels"
+                  :items="targetModels"
                   :label="t('siteOnboarding.mappingTo')"
                   variant="outlined"
                   density="compact"
@@ -579,11 +581,11 @@ const hasInvalidMapping = computed(() => {
   const sources = activeMappings.value.map(row => row.from.trim())
   return (
     new Set(sources).size !== sources.length ||
-    activeMappings.value.some(row => !row.from.trim() || !selectedModels.value.includes(row.to))
+    activeMappings.value.some(row => !row.from.trim() || !targetModels.value.includes(row.to))
   )
 })
 const useFallback = computed(
-  () => agent.value !== 'custom' && allowModelFallback.value && selectedModels.value.length > 1
+  () => agent.value !== 'custom' && allowModelFallback.value && targetModels.value.length > 1
 )
 const hasRetryRules = computed(
   () =>
@@ -601,8 +603,8 @@ const invalidRetryBudget = computed(
       maxWaitSeconds.value > 300)
 )
 const groupSelectionHint = computed(() => {
-  if (defaultTargetModel.value) {
-    return t('siteOnboarding.defaultTargetModel', { model: defaultTargetModel.value })
+  if (defaultTargetModels.value.length && !selectedModels.value.length) {
+    return t('siteOnboarding.defaultTargetModels')
   }
   if (form.value.credentialMode === 'key') {
     return selectedModels.value.length ? '' : t('siteOnboarding.chooseTargetModel')
@@ -619,7 +621,7 @@ const previewing = ref(false)
 const preview = ref<SiteProvisionPreview | null>(null)
 const validProvision = computed(
   () =>
-    selectedModels.value.length > 0 &&
+    targetModels.value.length > 0 &&
     selectedGroups.value.length > 0 &&
     !hasInvalidMapping.value &&
     !invalidRetryBudget.value
@@ -630,7 +632,7 @@ const connectedModels = computed(() => {
   const groups = connectedGroups.value.map(group => preview.value?.groups.find(item => item.group === group.group))
   return groups.every(group => group?.models)
     ? [...new Set(groups.flatMap(group => group?.models ?? []))]
-    : selectedModels.value
+    : targetModels.value
 })
 const verifyingGroup = ref('')
 const realVerifyMessage = ref('')
@@ -738,20 +740,14 @@ const reviewModelOptions = computed(() =>
     manualGroups.value.length ? manualGroups.value : selectedGroups.value.length ? selectedGroups.value : undefined
   )
 )
-const defaultTargetModel = computed(() => {
-  if (selectedModels.value.length || !selectedGroups.value.length) return undefined
-  const models = modelsForGroups(selectedGroups.value)
-  return models.length === 1 ? models[0] : undefined
+const defaultTargetModels = computed(() => {
+  const groups = groupsPreview.value.filter(group => selectedGroups.value.includes(group.name))
+  return groups.every(group => !group.error && !group.modelsUnknown && group.models?.length)
+    ? modelsForGroups(selectedGroups.value)
+    : []
 })
-const canReviewSettings = computed(
-  () => selectedGroups.value.length > 0 && (selectedModels.value.length > 0 || !!defaultTargetModel.value)
-)
-
-function reviewSettings() {
-  if (!canReviewSettings.value) return
-  if (defaultTargetModel.value) updateSelectedModels([defaultTargetModel.value])
-  step.value = 3
-}
+const targetModels = computed(() => (selectedModels.value.length ? selectedModels.value : defaultTargetModels.value))
+const canReviewSettings = computed(() => selectedGroups.value.length > 0 && targetModels.value.length > 0)
 
 async function verifyAndContinue() {
   if (verifying.value) return
@@ -803,13 +799,16 @@ function provisionRequest(): SiteProvisionRequest {
     agent: agent.value,
     allowModelFallback: useFallback.value,
     autoSyncGroups: form.value.credentialMode === 'management' && autoSyncGroups.value,
-    excludeGroups: excludedGroups.value,
+    excludeGroups:
+      form.value.credentialMode === 'management' && !selectedModels.value.length
+        ? groupsPreview.value.filter(group => !manualGroups.value.includes(group.name)).map(group => group.name)
+        : excludedGroups.value,
     maxAttempts: maxAttempts.value,
     maxWaitSeconds: maxWaitSeconds.value,
     existingTokenIds: existingTokenIds.value,
     groups: selectedGroups.value,
     maxMultiplier: maxMultiplier.value,
-    models: selectedModels.value,
+    models: targetModels.value,
     modelMapping: Object.keys(modelMapping).length ? modelMapping : undefined
   }
 }
@@ -898,7 +897,7 @@ function verificationModel(group: string) {
   const confirmed = preview.value?.groups.find(item => item.group === group)?.models
   if (confirmed) return confirmed[0]
   const inspected = groupsPreview.value.find(item => item.name === group)
-  return selectedModels.value.find(
+  return targetModels.value.find(
     item => form.value.credentialMode === 'key' || inspected?.modelsUnknown || inspected?.models?.includes(item)
   )
 }

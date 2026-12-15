@@ -1018,7 +1018,7 @@
   "siteOnboarding.reviewModelHint": "Select one or more models. Model names are unchanged unless you add a mapping.",
   "siteOnboarding.chooseGroupHint": "Select a group, or choose models to match groups automatically.",
   "siteOnboarding.chooseTargetModel": "Choose at least one target model. If the list is unavailable, enter a model manually.",
-  "siteOnboarding.defaultTargetModel": "Continuing will use the only available model: {model}.",
+  "siteOnboarding.defaultTargetModels": "Leave blank to use all available models in the selected groups, or select models to narrow the channel scope.",
   "siteOnboarding.groupsSelected": "Groups to connect: {count}.",
   "siteOnboarding.noMatchingGroups": "No selected group supports these models. Choose other models or go back to change groups.",
   "siteOnboarding.reviewFallbackOrder": "Fallback order: {models}",

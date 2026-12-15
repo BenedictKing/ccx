@@ -58,7 +58,7 @@ class Fixture(BaseHTTPRequestHandler):
         if path == "/v1/responses" and method == "POST":
             model = self.read_json()["model"]
             match = next((key for key in state["keys"].values() if "sk-" + key["key"] == token), None)
-            if token != INFERENCE_KEY and (match is None or model not in match["model_limits"].split(",")):
+            if token != INFERENCE_KEY and (match is None or (match["model_limits_enabled"] and model not in match["model_limits"].split(","))):
                 return self.send_json({"error": "model not allowed by inference key"}, 403)
             state["probes"].append({"group": match["group"] if match else "imported", "model": model})
             return self.send_json({"status": "completed", "output": [{"type": "message", "role": "assistant",

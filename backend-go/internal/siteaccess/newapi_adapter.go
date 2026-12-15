@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -421,7 +420,7 @@ func (a *NewApiAdapter) FindTokenByName(ctx context.Context, baseURL, accessToke
 type NewApiProvisionOptions struct {
 	Name   string   // 空则用 DefaultNewApiProvisionKeyName
 	Group  string   // 空=默认分组
-	Models []string // model_limits 白名单，空=不限制
+	Models []string // 校验已有 Key 能否覆盖渠道目标模型，不用于创建白名单
 }
 
 // normalizeNewApiPlaintextKey 把 new-api 返回的令牌明文规范为可直接调用的 API Key。
@@ -507,7 +506,7 @@ func (a *NewApiAdapter) findProvisionKey(ctx context.Context, account SiteAccoun
 			if existing.Status != 0 && existing.Status != 1 {
 				return name, existing, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 已被站点停用，请先在站点后台检查", name)}
 			}
-			if !sameProvisionedModels(*existing, opts.Models) {
+			if (len(opts.Models) == 0 && existing.ModelLimitsEnabled) || !newApiTokenSupportsModels(*existing, opts.Models) {
 				return name, existing, &NewApiProvisionKeyConflictError{err: fmt.Errorf("[NewApiAdapter-ProvisionKey] 同名 key=%s 的模型限制与当前选择不一致，请先在站点后台检查", name)}
 			}
 			return name, existing, nil
@@ -531,21 +530,13 @@ func (a *NewApiAdapter) createProvisionKey(ctx context.Context, account SiteAcco
 func (a *NewApiAdapter) createToken(ctx context.Context, baseURL, accessToken, userID, authTokenMode string, opts NewApiProvisionOptions) (int, string, error) {
 	name := opts.Name
 	// 2. 新建。
-	modelLimits := ""
-	modelLimitsEnabled := false
-	if len(opts.Models) > 0 {
-		modelLimits = strings.Join(opts.Models, ",")
-		modelLimitsEnabled = true
-	}
 	createReq := NewApiCreateTokenRequest{
-		Name:               name,
-		RemainQuota:        0,
-		ExpiredTime:        -1,
-		UnlimitedQuota:     true,
-		ModelLimitsEnabled: modelLimitsEnabled,
-		ModelLimits:        modelLimits,
-		AllowIPs:           "",
-		Group:              opts.Group,
+		Name:           name,
+		RemainQuota:    0,
+		ExpiredTime:    -1,
+		UnlimitedQuota: true,
+		AllowIPs:       "",
+		Group:          opts.Group,
 	}
 
 	var created NewApiToken
@@ -581,31 +572,6 @@ func (a *NewApiAdapter) createToken(ctx context.Context, baseURL, accessToken, u
 		return created.ID, "", fmt.Errorf("[NewApiAdapter-ProvisionKey] 创建成功但无法取回 key 明文，请到站点后台手动核对 name=%s", name)
 	}
 	return fresh.ID, fresh.Key, nil
-}
-
-func sameProvisionedModels(token NewApiToken, requested []string) bool {
-	if len(requested) == 0 {
-		return !token.ModelLimitsEnabled
-	}
-	if !token.ModelLimitsEnabled {
-		return false
-	}
-	existing := strings.Split(token.ModelLimits, ",")
-	want := append([]string(nil), requested...)
-	for i := range existing {
-		existing[i] = strings.TrimSpace(existing[i])
-	}
-	sort.Strings(existing)
-	sort.Strings(want)
-	if len(existing) != len(want) {
-		return false
-	}
-	for i := range existing {
-		if existing[i] != want[i] {
-			return false
-		}
-	}
-	return true
 }
 
 // DeleteToken 删除本次 provision 新建但尚未绑定到渠道的远端 Key，用于失败补偿。
