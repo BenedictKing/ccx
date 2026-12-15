@@ -987,6 +987,13 @@ export class ApiService {
     return this.request(`/siteaccess/accounts/${uid}/balance`)
   }
 
+  async runSiteUsageAudit(
+    uid: string,
+    hours = 24
+  ): Promise<{ report?: import('./api-types').SiteUsageAuditReport; error?: string }> {
+    return this.request(`/siteaccess/accounts/${uid}/usage-audit?hours=${hours}`, { method: 'POST' })
+  }
+
   async bindSiteKey(
     protocol: string,
     index: number,

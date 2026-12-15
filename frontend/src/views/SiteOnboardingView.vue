@@ -101,6 +101,15 @@
                     >{{ t('siteOnboarding.balance') }}</v-btn
                   >
                   <v-btn
+                    v-if="account.siteType !== 'sub2api'"
+                    size="small"
+                    variant="text"
+                    :loading="active[account.uid] === 'audit'"
+                    :disabled="!!active[account.uid]"
+                    @click="runUsageAudit(account)"
+                    >{{ t('siteOnboarding.audit.run') }}</v-btn
+                  >
+                  <v-btn
                     size="small"
                     variant="text"
                     :loading="active[account.uid] === 'verify'"
@@ -171,6 +180,7 @@ import {
   formatSiteAccountIdentity,
   formatSiteSyncResult,
   siteBalanceSummary,
+  usageAuditIssueTotal,
   siteErrorMessage,
   siteSyncError
 } from '../utils/siteAccess'
@@ -232,7 +242,11 @@ function finishWizard() {
   void refresh()
 }
 
-async function runAction(account: SiteAccount, action: 'verify' | 'sync' | 'balance', run: () => Promise<Result>) {
+async function runAction(
+  account: SiteAccount,
+  action: 'verify' | 'sync' | 'balance' | 'audit',
+  run: () => Promise<Result>
+) {
   if (active.value[account.uid]) return
   active.value[account.uid] = action
   delete messages.value[account.uid]
@@ -266,6 +280,17 @@ function showBalance(account: SiteAccount) {
     return result.identified && result.balance
       ? { type: 'success', text: siteBalanceSummary(result.balance, t) }
       : { type: 'warning', text: result.error || t('siteOnboarding.balanceUnavailable') }
+  })
+}
+
+function runUsageAudit(account: SiteAccount) {
+  return runAction(account, 'audit', async () => {
+    const result = await api.runSiteUsageAudit(account.uid)
+    if (!result.report) return { type: 'warning', text: result.error || t('siteOnboarding.audit.unavailable') }
+    const issues = usageAuditIssueTotal(result.report)
+    return issues
+      ? { type: 'warning', text: t('siteOnboarding.audit.doneWithIssues', { count: issues }) }
+      : { type: 'success', text: t('siteOnboarding.audit.doneClean') }
   })
 }
 

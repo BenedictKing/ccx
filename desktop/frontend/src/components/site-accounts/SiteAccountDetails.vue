@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import SiteAccountSync from './SiteAccountSync.vue'
+import SiteUsageAuditSummary from './SiteUsageAuditSummary.vue'
 import type { SiteAccountSyncResult } from '@/composables/useSiteAccounts'
 import type { SiteAccount, SiteBalance, SiteBalanceResponse } from '../../../../../frontend/src/services/api-types'
 
@@ -86,6 +87,11 @@ async function readBalance() {
       :disabled="disabled"
       :result="syncResult"
       @sync="emit('sync', $event)"
+    />
+    <SiteUsageAuditSummary
+      v-if="account.credentialMode !== 'key' && account.siteType !== 'sub2api'"
+      :account="account"
+      :disabled="disabled"
     />
     <div class="space-y-2">
       <h5 class="text-sm font-medium">{{ t('siteOnboarding.linkedChannels') }}</h5>

@@ -62,6 +62,12 @@
         </li>
       </ul>
     </div>
+    <SiteUsageAuditSummary
+      v-if="account.lastUsageAudit || account.lastUsageAuditError"
+      class="audit-row"
+      :report="account.lastUsageAudit"
+      :error="account.lastUsageAuditError"
+    />
   </div>
 </template>
 
@@ -69,6 +75,7 @@
 import { useI18n } from '../i18n'
 import type { SiteAccount, SiteLinkedChannel } from '../services/api-types'
 import { formatGroupMultiplier } from '../utils/groupMultiplier'
+import SiteUsageAuditSummary from './SiteUsageAuditSummary.vue'
 import { formatSiteSyncAction, siteBalanceSummary, siteLastSync, siteSyncCadence } from '../utils/siteAccess'
 
 const { account } = defineProps<{ account: SiteAccount }>()
@@ -115,6 +122,9 @@ function evidenceLabel(channel: SiteLinkedChannel) {
 }
 summary {
   cursor: pointer;
+}
+.audit-row {
+  grid-column: 1 / -1;
 }
 @media (max-width: 599px) {
   .account-overview {

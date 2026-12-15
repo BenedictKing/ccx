@@ -1,5 +1,12 @@
 import { ApiError } from '../services/api-helpers'
-import type { APIKeyConfig, SiteAccount, SiteBalance, SiteGroupPreview, SiteReconcileAction } from '../services/api-types'
+import type {
+  APIKeyConfig,
+  SiteAccount,
+  SiteBalance,
+  SiteGroupPreview,
+  SiteReconcileAction,
+  SiteUsageAuditReport
+} from '../services/api-types'
 import { formatGroupMultiplier } from './groupMultiplier'
 
 type Translate = (_key: string, _params?: Record<string, string | number>) => string
@@ -64,7 +71,9 @@ export function siteLastSync(account: SiteAccount, t: Translate): string {
 export function formatSiteBalance(balance: SiteBalance, t: Translate): string {
   if (balance.currency === 'TOKENS' || balance.currency === 'quota') {
     const amount = balance.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })
-    return t(balance.currency === 'TOKENS' ? 'siteOnboarding.balanceTokens' : 'siteOnboarding.balanceRawQuota', { amount })
+    return t(balance.currency === 'TOKENS' ? 'siteOnboarding.balanceTokens' : 'siteOnboarding.balanceRawQuota', {
+      amount
+    })
   }
   const amount = balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
   return `${balance.symbol ?? ''}${amount}`
@@ -75,4 +84,43 @@ export function siteBalanceSummary(balance: SiteBalance, t: Translate): string {
     amount: formatSiteBalance(balance, t),
     time: new Date(balance.fetchedAt).toLocaleString()
   })
+}
+
+/** 用量校准差异类别，按展示顺序排列；unverified_billing 只是提示，不算差异。 */
+export const USAGE_AUDIT_CATEGORIES = [
+  'site_only',
+  'charged_failure',
+  'charged_cancel',
+  'charged_retry',
+  'token_mismatch',
+  'formula_mismatch',
+  'group_ratio_mismatch',
+  'model_ratio_mismatch',
+  'cache_not_discounted',
+  'model_mapped',
+  'ccx_only',
+  'unverified_billing'
+] as const
+
+/** 仅作提示、不计入差异数的类别。 */
+const USAGE_AUDIT_NOTICE_CATEGORIES = new Set<string>(['unverified_billing'])
+
+export function usageAuditCategoryCounts(report: SiteUsageAuditReport): { category: string; count: number }[] {
+  return USAGE_AUDIT_CATEGORIES.filter(category => (report.counts?.[category] ?? 0) > 0).map(category => ({
+    category,
+    count: report.counts[category]
+  }))
+}
+
+/** 差异总数（不含仅提示类别）。 */
+export function usageAuditIssueTotal(report: SiteUsageAuditReport): number {
+  return Object.entries(report.counts ?? {})
+    .filter(([category]) => !USAGE_AUDIT_NOTICE_CATEGORIES.has(category))
+    .reduce((sum, [, count]) => sum + count, 0)
+}
+
+/** CCX 估算相对站点实扣的偏差百分比；站点实扣为 0 时无法计算。 */
+export function usageAuditDeviationPercent(report: SiteUsageAuditReport): number | null {
+  if (!report.siteCostUSD) return null
+  return ((report.ccxCostUSD - report.siteCostUSD) / report.siteCostUSD) * 100
 }

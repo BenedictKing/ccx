@@ -898,6 +898,9 @@ export interface SiteAccount {
   siteRechargePriceAt?: string
   /** 最近一次成功读取的余额，读取失败保留旧值 */
   lastBalance?: SiteBalance
+  /** 最近一次成功生成的用量校准报告 */
+  lastUsageAudit?: SiteUsageAuditReport
+  lastUsageAuditError?: string
   linkedChannels?: SiteLinkedChannel[]
   syncIntervalSeconds?: number
   lastMultiplierChanges?: SiteReconcileAction[]
@@ -1051,6 +1054,35 @@ export interface SiteBalance {
   /** new-api 原始额度 */
   quota?: number
   fetchedAt: string
+}
+
+/** 用量校准差异明细 */
+export interface SiteUsageAuditIssue {
+  category: string
+  time: string
+  model?: string
+  requestId?: string
+  channel?: string
+  keyMask?: string
+  detail: string
+  siteQuota?: number
+  expectedQuota?: number
+}
+
+/** 站点消费日志与 CCX 上游尝试的对照报告（只读，不回写请求记录） */
+export interface SiteUsageAuditReport {
+  windowStart: string
+  windowEnd: string
+  generatedAt: string
+  complete: boolean
+  siteLogs: number
+  matched: number
+  beforeCapture: number
+  ccxAttempts: number
+  counts: Record<string, number>
+  siteCostUSD: number
+  ccxCostUSD: number
+  issues: SiteUsageAuditIssue[]
 }
 
 export interface SiteBalanceResponse {
