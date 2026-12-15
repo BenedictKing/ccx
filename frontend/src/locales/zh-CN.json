@@ -1055,7 +1055,7 @@
   "siteOnboarding.verify": "验证",
   "siteOnboarding.delete": "删除",
   "siteOnboarding.noAccounts": "还没有接入中转站账号",
-  "siteOnboarding.noAccountsHint": "支持 new-api / sub2api 站点。连接账号后，CCX 会按所选模型和倍率上限创建 Key 与渠道，并定时同步分组倍率。",
+  "siteOnboarding.noAccountsHint": "支持 new-api / sub2api 站点。连接账号后，CCX 会按所选分组和倍率上限创建 Key 与渠道，并定时同步分组倍率。",
   "siteOnboarding.verifyOk": "{url} 信息验证通过",
   "siteOnboarding.autoGroups": "自动补接符合条件的新分组",
   "siteOnboarding.autoGroupsHint": "沿用本次模型和倍率上限；不会重建人工删除的渠道或已删除的远端 Key。",

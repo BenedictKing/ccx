@@ -92,7 +92,8 @@ func doMinimalInferenceRequest(ctx context.Context, channel config.UpstreamConfi
 		return fmt.Errorf("真实请求 HTTP %d: %s", resp.StatusCode, truncateForError(respBody))
 	}
 	var payload map[string]json.RawMessage
-	if json.Unmarshal(respBody, &payload) != nil || payload["error"] != nil {
+	// Responses 标准响应体总带 "error": null，只有非 null 的 error 才是失败。
+	if json.Unmarshal(respBody, &payload) != nil || (payload["error"] != nil && string(bytes.TrimSpace(payload["error"])) != "null") {
 		return fmt.Errorf("上游未返回有效推理结果")
 	}
 	for _, field := range []string{"content", "choices", "output", "candidates"} {

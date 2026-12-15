@@ -1055,7 +1055,7 @@
   "siteOnboarding.verify": "Verify",
   "siteOnboarding.delete": "Delete",
   "siteOnboarding.noAccounts": "No relay accounts yet",
-  "siteOnboarding.noAccountsHint": "Supports new-api and sub2api sites. After you connect an account, CCX creates keys and channels for the chosen models within your rate limit, and keeps group rates in sync.",
+  "siteOnboarding.noAccountsHint": "Supports new-api and sub2api sites. After you connect an account, CCX creates keys and channels for the chosen groups within your rate limit, and keeps group rates in sync.",
   "siteOnboarding.verifyOk": "{url} verified",
   "siteOnboarding.autoGroups": "Automatically connect new eligible groups",
   "siteOnboarding.autoGroupsHint": "Uses these models and multiplier limit; does not recreate manually deleted channels or remote keys.",

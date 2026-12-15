@@ -1055,7 +1055,7 @@
   "siteOnboarding.verify": "Verify",
   "siteOnboarding.delete": "Delete",
   "siteOnboarding.noAccounts": "Belum ada akun relay",
-  "siteOnboarding.noAccountsHint": "Mendukung situs new-api dan sub2api. Setelah akun tersambung, CCX membuat key dan kanal untuk model yang dipilih sesuai batas pengali, serta menyinkronkan pengali grup secara berkala.",
+  "siteOnboarding.noAccountsHint": "Mendukung situs new-api dan sub2api. Setelah akun tersambung, CCX membuat key dan kanal untuk grup yang dipilih sesuai batas pengali, serta menyinkronkan pengali grup secara berkala.",
   "siteOnboarding.verifyOk": "{url} verified",
   "siteOnboarding.autoGroups": "Hubungkan grup baru yang memenuhi syarat secara otomatis",
   "siteOnboarding.autoGroupsHint": "Menggunakan model dan batas pengali ini; tidak membuat ulang saluran atau key yang dihapus.",

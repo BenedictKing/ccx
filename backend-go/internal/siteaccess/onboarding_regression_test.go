@@ -147,6 +147,32 @@ func TestResponsesVerificationUsesConfiguredEndpoint(t *testing.T) {
 	}
 }
 
+func TestMinimalInferenceRequestTreatsNullErrorAsSuccess(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		// OpenAI Responses 标准响应体总是带 "error": null，不能视为失败。
+		{"responses null error", `{"object":"response","status":"completed","error":null,"output":[{"type":"message"}]}`, false},
+		{"responses error object", `{"object":"response","status":"failed","error":{"message":"boom"},"output":[]}`, true},
+		{"chat without error", `{"choices":[{"message":{"content":"ok"}}]}`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, tt.body)
+			}))
+			defer srv.Close()
+			err := doMinimalInferenceRequest(context.Background(), config.UpstreamConfig{BaseURL: srv.URL, ServiceType: "responses", APIKeys: []string{"key"}}, "responses", "test-model")
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestAutoGroupCatchUpRespectsModelExclusionsAndRemoteDeletion(t *testing.T) {
 	site, uid, store, cm, adapter := newProvisionTestDeps(t)
 	req := ProvisionRequest{AccountUID: uid, Protocol: "chat", Groups: []string{"default"}, ExcludeGroups: []string{"ignored"}, Models: []string{"gpt-4o"}, AutoSyncGroups: true}
