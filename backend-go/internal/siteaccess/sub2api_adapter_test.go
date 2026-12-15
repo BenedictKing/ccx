@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,7 +88,7 @@ func TestSub2APIProvisionSyncAndImportContract(t *testing.T) {
 		t.Fatalf("重复创建 Key: %d", created)
 	}
 	ch := cm.GetConfig().ResponsesUpstream[0]
-	if ch.ServiceType != "responses" || ch.ModelMapping["sol"] != "gpt-test" || ch.BillingMultiplier() != 0 {
+	if ch.ServiceType != "responses" || len(ch.ModelMapping) != 0 || !slices.Contains(ch.SupportedModels, "gpt-test") || ch.BillingMultiplier() != 0 {
 		t.Fatalf("默认 Agent 配置或零倍率丢失: %+v", ch)
 	}
 	ratio = 2
@@ -116,7 +117,7 @@ func TestInferenceKeyImportNeedsNoManagementAPI(t *testing.T) {
 		t.Fatalf("导入失败: %+v %v", result, err)
 	}
 	ch := cm.GetConfig().Upstream[0]
-	if ch.APIKeys[0] != "sk-inference" || ch.ModelMapping["claude"] != "chosen-model" || ch.GroupMultiplier != nil {
+	if ch.APIKeys[0] != "sk-inference" || len(ch.ModelMapping) != 0 || !slices.Contains(ch.SupportedModels, "chosen-model") || ch.GroupMultiplier != nil {
 		t.Fatal("推理 Key 或模型配置不符，未知倍率不得当作 0")
 	}
 }

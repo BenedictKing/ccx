@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -124,10 +125,10 @@ func prepareProvision(ctx context.Context, cm *config.ConfigManager, adapter *Ne
 }
 
 func previewAgentRouting(cfg config.Config, req ProvisionRequest) *provisionRoutingPreview {
-	after := agentRoutingPolicies(req)
-	if len(after) == 0 {
+	if req.Agent == "" || req.Agent == "custom" {
 		return nil
 	}
+	after := agentRoutingPolicies(req)
 	keys := make(map[string]bool, len(after))
 	for _, p := range after {
 		keys[p.Protocol+":"+p.RequestModel] = true
@@ -139,6 +140,10 @@ func previewAgentRouting(cfg config.Config, req ProvisionRequest) *provisionRout
 		}
 	}
 	sort.Slice(before, func(i, j int) bool { return before[i].RequestModel < before[j].RequestModel })
+	// 新计划无规则但旧规则仍在时也要预览，确认后清理同 Agent 的遗留规则。
+	if len(after) == 0 && len(before) == 0 {
+		return nil
+	}
 	return &provisionRoutingPreview{Agent: req.Agent, Protocol: req.Protocol, Before: before, After: after}
 }
 
@@ -252,5 +257,5 @@ func groupSupportedModels(models []string, mapping map[string]string) []string {
 		supported = append(supported, alias)
 	}
 	sort.Strings(supported)
-	return supported
+	return slices.Compact(supported)
 }

@@ -152,7 +152,7 @@ func TestSiteProvisionPreviewAndConfirmation(t *testing.T) {
 		}
 	}
 	seed("codex", "old-codex", "legacy")
-	seed("other-agent", "sol", "existing-primary")
+	seed("other-agent", "gpt-4o", "existing-primary")
 	seed("unaffected-agent", "independent", "kept")
 	var preview provisionPreview
 	req := ProvisionRequest{Agent: "codex", Protocol: "responses", Groups: []string{"default", "empty"}, Models: []string{"gpt-4o", "claude-sonnet-4"}, AllowModelFallback: true}
@@ -167,7 +167,7 @@ func TestSiteProvisionPreviewAndConfirmation(t *testing.T) {
 	if len(preview.Groups) != 2 || preview.Groups[0].KeyAction != "create" || preview.Groups[0].ChannelAction != "create" || preview.Groups[1].KeyAction != "skip" || preview.Groups[1].ChannelAction != "skip" {
 		t.Fatalf("incorrect preview groups: %+v", preview.Groups)
 	}
-	if preview.Routing == nil || len(preview.Routing.Before) != 2 || preview.Routing.Before[0].RequestModel != "old-codex" || preview.Routing.Before[1].Agent != "other-agent" {
+	if preview.Routing == nil || len(preview.Routing.Before) != 2 || preview.Routing.Before[0].Agent != "other-agent" || preview.Routing.Before[1].RequestModel != "old-codex" {
 		t.Fatalf("routing impact omits a removal or cross-agent overwrite: %+v", preview.Routing)
 	}
 	if store.saveCount != preAccounts || len(cm.GetConfig().ResponsesUpstream) != 0 || site.nextID != 1 {
@@ -180,7 +180,7 @@ func TestSiteProvisionPreviewAndConfirmation(t *testing.T) {
 			Expected provisionPreview `json:"expectedPreview"`
 		}{req, preview}, status, dest)
 	}
-	seed("other-agent", "sol", "changed-after-preview")
+	seed("other-agent", "gpt-4o", "changed-after-preview")
 	body := confirm(409, nil)
 	if !strings.Contains(body, `"code":"SITE_PROVISION_PREVIEW_CHANGED"`) || len(cm.GetConfig().ResponsesUpstream) != 0 || site.nextID != 1 || store.saveCount != preAccounts {
 		t.Fatalf("stale routing confirmation was not rejected before writing: %s", body)
@@ -215,7 +215,7 @@ func TestSiteProvisionPreviewAndConfirmation(t *testing.T) {
 	if len(result.Groups) != 2 || !result.Groups[0].Reused || result.Groups[0].ChannelName != choice.ChannelName || site.nextID != 1 {
 		t.Fatalf("confirmed impact differs from preview: %+v", result.Groups)
 	}
-	if rules := cm.GetConfig().ModelFallbackPolicies; rules["responses:sol"].Agent != "codex" || rules["responses:independent"].Agent != "unaffected-agent" || rules["responses:old-codex"].RequestModel != "" {
+	if rules := cm.GetConfig().ModelFallbackPolicies; rules["responses:gpt-4o"].Agent != "codex" || rules["responses:independent"].Agent != "unaffected-agent" || rules["responses:old-codex"].RequestModel != "" {
 		t.Fatalf("affected routing was not applied correctly: %+v", rules)
 	}
 	confirm(409, nil)

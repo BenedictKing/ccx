@@ -201,12 +201,7 @@
           <div class="wizard-actions">
             <v-btn variant="text" class="me-auto" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
             <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
-            <v-btn
-              color="primary"
-              variant="flat"
-              :disabled="selectedGroups.length === 0 || selectedModels.length === 0"
-              @click="step = 3"
-            >
+            <v-btn color="primary" variant="flat" :disabled="selectedGroups.length === 0" @click="step = 3">
               {{ t('siteOnboarding.next') }}
             </v-btn>
           </div>
@@ -215,8 +210,23 @@
 
       <template #[`item.3`]>
         <div v-if="!preview" class="wizard-step">
-          <v-alert variant="tonal" type="info" density="compact">{{
-            t('siteOnboarding.mappingHint', { agent, model: selectedModels[0] || '' })
+          <v-combobox
+            v-if="!selectedModels.length"
+            :model-value="selectedModels"
+            :items="availableModels"
+            :label="t('siteOnboarding.targetModels')"
+            :hint="t('siteOnboarding.modelFirstHint')"
+            persistent-hint
+            multiple
+            chips
+            closable-chips
+            variant="outlined"
+            density="compact"
+            class="mb-4"
+            @update:model-value="updateSelectedModels"
+          />
+          <v-alert v-if="selectedModels.length" variant="tonal" type="info" density="compact">{{
+            t('siteOnboarding.mappingHint')
           }}</v-alert>
           <div class="wizard-form">
             <v-switch
@@ -419,6 +429,7 @@ import type {
   SiteRemoteKey
 } from '../services/api-types'
 import { parseQuickInput } from '../utils/quickInputParser'
+import { sortModelNamesDesc } from '../utils/modelPriority'
 import { formatGroupMultiplier } from '../utils/groupMultiplier'
 import {
   formatSiteAccountIdentity,
@@ -644,7 +655,7 @@ const availableModels = computed(() => {
     if (picked && !picked.includes(group.name)) continue
     for (const model of group.models ?? []) models.add(model)
   }
-  return [...models].sort()
+  return sortModelNamesDesc([...models])
 })
 
 async function verifyAndContinue() {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -13,7 +14,7 @@ import (
 	"github.com/BenedictKing/ccx/internal/config"
 )
 
-// applyAgentDefaults 只生成客户端别名映射，实际目标模型始终由用户指定。
+// applyAgentDefaults 只确定协议；目标模型按原名透传，映射只保留用户显式填写的跨模型改写。
 func applyAgentDefaults(req *ProvisionRequest) error {
 	if req.MaxAttempts < 0 || req.MaxAttempts > 30 || req.MaxWaitSeconds < 0 || req.MaxWaitSeconds > 300 {
 		return fmt.Errorf("重试次数须为 1–30，重试窗口须为 1–300 秒")
@@ -31,13 +32,12 @@ func applyAgentDefaults(req *ProvisionRequest) error {
 	if len(models) == 0 {
 		return fmt.Errorf("请至少选择一个目标模型")
 	}
-	var alias string
 	switch req.Agent {
 	case "", "custom":
 	case "claude":
-		req.Protocol, alias = "messages", "claude"
+		req.Protocol = "messages"
 	case "codex":
-		req.Protocol, alias = "responses", "sol"
+		req.Protocol = "responses"
 	case "opencode":
 		if req.Protocol == "" {
 			req.Protocol = "chat"
@@ -45,39 +45,20 @@ func applyAgentDefaults(req *ProvisionRequest) error {
 	default:
 		return fmt.Errorf("不支持的 Agent")
 	}
-	if alias != "" {
-		mapping := make(map[string]string, len(req.ModelMapping)+1)
-		mapping[alias] = models[0]
-		for k, v := range req.ModelMapping {
-			mapping[k] = v
-		}
-		req.ModelMapping = mapping
-	}
-	if req.ModelMapping == nil {
-		req.ModelMapping = map[string]string{}
-	}
-	for _, model := range models {
-		if _, exists := req.ModelMapping[model]; !exists {
-			req.ModelMapping[model] = model
+	mapping := make(map[string]string, len(req.ModelMapping))
+	for from, to := range req.ModelMapping {
+		// 同名映射等同于透传，旧计划遗留的 A → A 一并清理。
+		if from != to {
+			mapping[from] = to
 		}
 	}
+	req.ModelMapping = mapping
 	return nil
 }
 
 func agentRoutingPolicies(req ProvisionRequest) []config.ModelFallbackPolicy {
 	if req.Agent == "" || req.Agent == "custom" {
 		return nil
-	}
-	pattern := req.Models[0]
-	if req.Agent == "claude" {
-		pattern = "claude"
-	}
-	if req.Agent == "codex" {
-		pattern = "sol"
-	}
-	models := req.Models[:1]
-	if req.AllowModelFallback {
-		models = req.Models
 	}
 	attempts, wait := req.MaxAttempts, req.MaxWaitSeconds
 	if attempts == 0 {
@@ -86,22 +67,28 @@ func agentRoutingPolicies(req ProvisionRequest) []config.ModelFallbackPolicy {
 	if wait == 0 {
 		wait = 90
 	}
-	patterns := map[string]string{pattern: models[0]}
-	for from, to := range req.ModelMapping {
-		patterns[from] = to
-	}
-	policies := make([]config.ModelFallbackPolicy, 0, len(patterns))
-	for from, target := range patterns {
-		order := []string{target}
+	fallbackOrder := func(target string) []string {
 		if req.AllowModelFallback {
-			for i, model := range req.Models {
-				if model == target {
-					order = append([]string(nil), req.Models[i:]...)
-					break
-				}
+			if i := slices.Index(req.Models, target); i >= 0 {
+				return append([]string(nil), req.Models[i:]...)
 			}
 		}
+		return []string{target}
+	}
+	policies := make([]config.ModelFallbackPolicy, 0, len(req.ModelMapping)+len(req.Models))
+	add := func(from string, order []string) {
 		policies = append(policies, config.ModelFallbackPolicy{Agent: req.Agent, Protocol: req.Protocol, RequestModel: from, Models: order, MaxAttempts: attempts, MaxWaitSeconds: wait})
+	}
+	for from, target := range req.ModelMapping {
+		add(from, fallbackOrder(target))
+	}
+	// 直连模型默认透传，不生成规则；仅在用户开启备用模型且后面还有可回退模型时，才需要规则承载回退顺序。
+	if req.AllowModelFallback {
+		for _, model := range req.Models[:len(req.Models)-1] {
+			if _, mapped := req.ModelMapping[model]; !mapped {
+				add(model, fallbackOrder(model))
+			}
+		}
 	}
 	sort.Slice(policies, func(i, j int) bool { return policies[i].RequestModel < policies[j].RequestModel })
 	return policies

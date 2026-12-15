@@ -102,7 +102,27 @@ const preview: SiteProvisionPreview = {
       { protocol: 'responses', requestModel: 'sol', models: ['previous-model'], maxAttempts: 2, maxWaitSeconds: 30 }
     ],
     after: [
-      { protocol: 'responses', requestModel: 'sol', models: ['model-a', 'model-b'], maxAttempts: 6, maxWaitSeconds: 90 }
+      {
+        protocol: 'responses',
+        requestModel: 'sol',
+        models: ['model-a', 'model-b'],
+        maxAttempts: 6,
+        maxWaitSeconds: 90
+      },
+      {
+        protocol: 'responses',
+        requestModel: 'direct-model',
+        models: ['direct-model'],
+        maxAttempts: 6,
+        maxWaitSeconds: 90
+      },
+      {
+        protocol: 'responses',
+        requestModel: 'fb-model',
+        models: ['fb-model', 'fb-next'],
+        maxAttempts: 6,
+        maxWaitSeconds: 90
+      }
     ]
   }
 }
@@ -146,6 +166,10 @@ describe('站点接入向导', () => {
     expect(wrapper.text()).toContain('responses-cheap')
     expect(wrapper.text()).toContain('previous-model')
     expect(wrapper.text()).toContain('model-a → model-b')
+    expect(wrapper.text()).toContain('siteOnboarding.routing.direct')
+    expect(wrapper.text()).not.toContain('direct-model → direct-model')
+    expect(wrapper.text()).toContain('siteOnboarding.routing.fallback')
+    expect(wrapper.text()).not.toContain('fb-model → fb-model')
     await click(wrapper, 'siteOnboarding.startProvision')
     expect(api.upsertSiteAccount).toHaveBeenCalledOnce()
     expect(api.provisionSiteAccount).toHaveBeenCalledWith(
@@ -189,13 +213,13 @@ describe('站点接入向导', () => {
     wrapper.unmount()
   })
 
-  it('未选模型时可直接勾选分组，之后选模型只保留已勾选分组', async () => {
+  it('未选模型时可勾选分组进入下一步，再按新模型优先顺序补选模型', async () => {
     vi.mocked(api.inspectSiteAccount).mockResolvedValue({
       account,
       verified: true,
       keys: [],
       groups: [
-        { name: 'cheap', ratio: 0.5, models: ['model-a', 'model-b'] },
+        { name: 'cheap', ratio: 0.5, models: ['model-a', 'model-b', 'gpt-5.2', 'gpt-6.3-astra'] },
         { name: 'other', ratio: 0.8, models: ['model-a', 'model-c'] },
         { name: 'expensive', ratio: 2, models: ['model-a'] }
       ]
@@ -208,16 +232,23 @@ describe('站点接入向导', () => {
 
     const checkbox = (group: string) => wrapper.findAllComponents(field).find(c => c.attributes('value') === group)!
     const models = () => wrapper.findAllComponents(field).find(c => c.props('label') === 'siteOnboarding.targetModels')!
+    const action = (label: string) =>
+      wrapper.findAll('button').find(item => item.text() === label)!.element as HTMLButtonElement
     expect(checkbox('cheap').attributes('disabled')).toBe('false')
     expect(checkbox('expensive').attributes('disabled')).toBe('true')
 
     checkbox('cheap').vm.$emit('update:modelValue', ['cheap'])
     await nextTick()
-    expect(models().props('items')).toEqual(['model-a', 'model-b'])
+    expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
+    expect(checkbox('cheap').props('modelValue')).toEqual(['cheap'])
+
+    expect(action('siteOnboarding.next').disabled).toBe(false)
+    await click(wrapper, 'siteOnboarding.next')
+    expect(action('siteOnboarding.reviewChanges').disabled).toBe(true)
+    expect(api.previewSiteProvision).not.toHaveBeenCalled()
 
     await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
-    expect(checkbox('cheap').props('modelValue')).toEqual(['cheap'])
-    await click(wrapper, 'siteOnboarding.next')
+    expect(action('siteOnboarding.reviewChanges').disabled).toBe(false)
     await click(wrapper, 'siteOnboarding.reviewChanges')
     expect(api.previewSiteProvision).toHaveBeenCalledWith(
       expect.anything(),

@@ -536,14 +536,24 @@ func rememberBoundKey(store *AccountStore, accountUID string, meta ProvisionedKe
 	})
 }
 
+// channelRemoteModels 返回渠道实际会发往上游的模型：映射目标 + 未被映射改写的透传模型。
 func channelRemoteModels(channel config.UpstreamConfig) []string {
 	seen := map[string]bool{}
-	models := make([]string, 0, len(channel.ModelMapping))
-	for _, model := range channel.ModelMapping {
+	models := make([]string, 0, len(channel.ModelMapping)+len(channel.SupportedModels))
+	add := func(model string) {
 		model = strings.TrimSpace(model)
 		if model != "" && !seen[model] {
 			seen[model] = true
 			models = append(models, model)
+		}
+	}
+	for _, model := range channel.ModelMapping {
+		add(model)
+	}
+	includes, _ := config.SplitSupportedModelRules(channel.SupportedModels)
+	for _, model := range includes {
+		if _, aliased := channel.ModelMapping[model]; !aliased && !strings.Contains(model, "*") {
+			add(model)
 		}
 	}
 	sort.Strings(models)

@@ -45,7 +45,14 @@
           <ul v-else class="review-list">
             <li v-for="rule in preview.routing[side]" :key="rule.requestModel" class="py-2 text-body-2">
               <div>
-                <code>{{ rule.requestModel }}</code> → {{ rule.models.join(' → ') }}
+                <code>{{ rule.requestModel }}</code>
+                <template v-if="rule.models[0] === rule.requestModel">
+                  <span class="text-medium-emphasis"> · {{ t('siteOnboarding.routing.direct') }}</span>
+                  <template v-if="rule.models.length > 1">
+                    · {{ t('siteOnboarding.routing.fallback', { models: rule.models.slice(1).join(' → ') }) }}
+                  </template>
+                </template>
+                <template v-else> → {{ rule.models.join(' → ') }}</template>
               </div>
               <div class="text-medium-emphasis">
                 {{ t('siteOnboarding.routing.budget', { attempts: rule.maxAttempts, seconds: rule.maxWaitSeconds }) }}
