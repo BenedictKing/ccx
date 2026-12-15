@@ -86,12 +86,14 @@ func (a *sub2APIAdapter) VerifyWithFallback(ctx context.Context, baseURL, jwt, u
 	return &NewApiUserSelf{ID: user.ID, Username: user.Username}, strconv.Itoa(user.ID), nil
 }
 
-func (a *sub2APIAdapter) FetchBalance(ctx context.Context, baseURL, jwt, userID, mode string) (float64, string, error) {
+func (a *sub2APIAdapter) FetchBalance(ctx context.Context, baseURL, jwt, userID, mode string) (SiteBalance, error) {
 	var user struct {
 		Balance float64 `json:"balance"`
 	}
-	err := a.request(ctx, http.MethodGet, baseURL, "/auth/me", jwt, nil, &user)
-	return user.Balance, "USD", err
+	if err := a.request(ctx, http.MethodGet, baseURL, "/auth/me", jwt, nil, &user); err != nil {
+		return SiteBalance{}, err
+	}
+	return SiteBalance{Amount: user.Balance, Currency: "USD", Symbol: "$", FetchedAt: time.Now()}, nil
 }
 
 func (a *sub2APIAdapter) FetchGroups(ctx context.Context, baseURL, jwt, userID, mode string) (map[string]float64, error) {

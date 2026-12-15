@@ -43,8 +43,9 @@ type accountResponse struct {
 	SyncIntervalSeconds   int                  `json:"syncIntervalSeconds,omitempty"`
 	LastMultiplierChanges []ReconcileAction    `json:"lastMultiplierChanges,omitempty"`
 	// SiteRechargePrice 是站点公示充值价格（¥/$），仅供参考。
-	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
-	SiteRechargePriceAt *time.Time `json:"siteRechargePriceAt,omitempty"`
+	SiteRechargePrice   *float64     `json:"siteRechargePrice,omitempty"`
+	SiteRechargePriceAt *time.Time   `json:"siteRechargePriceAt,omitempty"`
+	LastBalance         *SiteBalance `json:"lastBalance,omitempty"`
 }
 
 func toAccountResponse(a SiteAccount) accountResponse {
@@ -67,6 +68,7 @@ func toAccountResponse(a SiteAccount) accountResponse {
 
 		SiteRechargePrice:   a.SiteRechargePrice,
 		SiteRechargePriceAt: a.SiteRechargePriceAt,
+		LastBalance:         a.LastBalance,
 	}
 	if a.CredentialMode != "key" {
 		response.SyncIntervalSeconds = int(DefaultReconcileInterval / time.Second)
@@ -405,17 +407,12 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "账号不存在"})
 			return
 		}
-		token, err := account.plaintextAccessToken()
-		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
-		balance, currency, err := adapterForAccount(account, adapter).FetchBalance(c.Request.Context(), account.BaseURL, token, account.UserID, account.AuthTokenMode)
-		if err != nil {
+		balance, err := refreshAccountBalance(c.Request.Context(), deps.Store, adapter, account)
+		if err != nil && balance.FetchedAt.IsZero() {
 			c.JSON(http.StatusOK, gin.H{"identified": false, "error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"identified": true, "balance": balance, "currency": currency})
+		c.JSON(http.StatusOK, gin.H{"identified": true, "balance": balance})
 	})
 
 	// 渠道 Key 级余额探测（只读展示）：auto 识别 newapi_token/sub2api/newapi_billing

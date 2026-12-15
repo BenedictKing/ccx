@@ -7,6 +7,7 @@
       <div v-if="account.syncIntervalSeconds && account.lastSyncError" class="text-error mt-1">
         {{ account.lastSyncError }}
       </div>
+      <div v-if="account.lastBalance" class="mt-1">{{ siteBalanceSummary(account.lastBalance, t) }}</div>
       <div v-if="account.siteRechargePrice != null" class="text-medium-emphasis mt-1">
         {{ t('channelEditor.group.siteRechargePrice', { price: account.siteRechargePrice }) }}
       </div>
@@ -68,7 +69,7 @@
 import { useI18n } from '../i18n'
 import type { SiteAccount, SiteLinkedChannel } from '../services/api-types'
 import { formatGroupMultiplier } from '../utils/groupMultiplier'
-import { formatSiteSyncAction, siteLastSync, siteSyncCadence } from '../utils/siteAccess'
+import { formatSiteSyncAction, siteBalanceSummary, siteLastSync, siteSyncCadence } from '../utils/siteAccess'
 
 const { account } = defineProps<{ account: SiteAccount }>()
 const { t } = useI18n()

@@ -305,17 +305,6 @@ func isNewApiUserIDMismatch(err error) bool {
 	return strings.Contains(message, "user id mismatch") || strings.Contains(message, "用户 id 不匹配")
 }
 
-// FetchBalance 查询余额（复用 Verify，返回 quota 原值 + 固定 currency="quota"）。
-// 满足 SubscriptionBalanceFetcher 风格，但 new-api 需要 userID，因此不直接实现该接口，
-// 由订阅 handler 层组合调用。
-func (a *NewApiAdapter) FetchBalance(ctx context.Context, baseURL, accessToken, userID, authTokenMode string) (balance float64, currency string, err error) {
-	self, err := a.Verify(ctx, baseURL, accessToken, userID, authTokenMode)
-	if err != nil {
-		return 0, "quota", err
-	}
-	return float64(self.Quota), "quota", nil
-}
-
 // FetchGroups 拉取分组倍率。对应 GET /api/user/self/groups。
 // 返回 {分组名: 倍率} 供 SubscriptionProfile.GroupMultipliers 使用；desc 信息不保留（倍率是唯一强需求）。
 func (a *NewApiAdapter) FetchGroups(ctx context.Context, baseURL, accessToken, userID, authTokenMode string) (map[string]float64, error) {

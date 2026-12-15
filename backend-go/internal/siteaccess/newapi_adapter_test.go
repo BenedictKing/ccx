@@ -3,6 +3,7 @@ package siteaccess
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -167,20 +168,48 @@ func TestNewApiAdapter_Verify_MalformedEnvelope(t *testing.T) {
 // ── FetchBalance ──
 
 func TestNewApiAdapter_FetchBalance(t *testing.T) {
-	srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
-		writeEnvelope(w, true, NewApiUserSelf{ID: 1, Quota: 250000}, "")
-	})
-
-	adapter := &NewApiAdapter{HTTPClient: srv.Client()}
-	balance, currency, err := adapter.FetchBalance(context.Background(), srv.URL, "token", "1", "")
-	if err != nil {
-		t.Fatalf("FetchBalance 失败: %v", err)
+	zeroCatStatus := map[string]any{"quota_per_unit": 500000, "quota_display_type": "CNY", "usd_exchange_rate": 1}
+	tests := []struct {
+		name     string
+		status   map[string]any // nil 表示 /api/status 不可用
+		amount   float64
+		currency string
+		symbol   string
+	}{
+		{"站点按人民币展示", zeroCatStatus, 0.747422, "CNY", "¥"},
+		{"人民币按站点汇率换算", map[string]any{"quota_per_unit": 500000, "quota_display_type": "CNY", "usd_exchange_rate": 7}, 5.231954, "CNY", "¥"},
+		{"美元展示", map[string]any{"quota_per_unit": 500000, "quota_display_type": "USD"}, 0.747422, "USD", "$"},
+		{"自定义货币", map[string]any{"quota_per_unit": 500000, "quota_display_type": "CUSTOM", "custom_currency_symbol": "€", "custom_currency_exchange_rate": 0.5}, 0.373711, "CUSTOM", "€"},
+		{"按额度展示", map[string]any{"quota_per_unit": 500000, "quota_display_type": "TOKENS"}, 373711, "TOKENS", ""},
+		{"旧版只有 display_in_currency", map[string]any{"quota_per_unit": 500000, "display_in_currency": false}, 373711, "TOKENS", ""},
+		{"汇率无效时退回美元", map[string]any{"quota_per_unit": 500000, "quota_display_type": "CNY", "usd_exchange_rate": 0}, 0.747422, "USD", "$"},
+		{"展示配置不可读时返回原始额度", nil, 373711, "quota", ""},
 	}
-	if balance != 250000 {
-		t.Fatalf("balance 不符: got=%v", balance)
-	}
-	if currency != "quota" {
-		t.Fatalf("currency 不符: got=%s", currency)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newMockNewApiServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/status" {
+					if tt.status == nil {
+						w.WriteHeader(http.StatusNotFound)
+						return
+					}
+					writeEnvelope(w, true, tt.status, "")
+					return
+				}
+				writeEnvelope(w, true, NewApiUserSelf{ID: 1, Quota: 373711}, "")
+			})
+			adapter := &NewApiAdapter{HTTPClient: srv.Client()}
+			balance, err := adapter.FetchBalance(context.Background(), srv.URL, "token", "1", "")
+			if err != nil {
+				t.Fatalf("FetchBalance 失败: %v", err)
+			}
+			if math.Abs(balance.Amount-tt.amount) > 1e-6 || balance.Currency != tt.currency || balance.Symbol != tt.symbol {
+				t.Fatalf("余额不符: got=%+v", balance)
+			}
+			if balance.Quota == nil || *balance.Quota != 373711 || balance.FetchedAt.IsZero() {
+				t.Fatalf("应保留原始额度与读取时间: got=%+v", balance)
+			}
+		})
 	}
 }
 

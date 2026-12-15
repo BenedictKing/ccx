@@ -156,3 +156,45 @@ func TestProvisionAndReconcileResponsesMatchWebContract(t *testing.T) {
 		t.Fatalf("对账响应混入大写字段: %s", reconcile.Body.String())
 	}
 }
+
+// 余额查询结果写入账号快照，刷新页面后账号列表仍能展示最近余额。
+func TestBalanceEndpointPersistsSnapshot(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/status" {
+			writeEnvelope(w, true, map[string]any{"quota_per_unit": 500000, "quota_display_type": "CNY", "usd_exchange_rate": 1}, "")
+			return
+		}
+		writeEnvelope(w, true, NewApiUserSelf{ID: 1, Quota: 373711}, "")
+	}))
+	t.Cleanup(site.Close)
+	store := NewAccountStore(filepath.Join(t.TempDir(), "accounts.json"))
+	uid, err := store.Upsert(SiteAccount{SiteType: "newapi", BaseURL: site.URL, UserID: "1", AccessToken: "token"})
+	if err != nil {
+		t.Fatalf("Upsert: %v", err)
+	}
+	cfgManager, err := config.NewConfigManager(filepath.Join(t.TempDir(), "config.json"), "")
+	if err != nil {
+		t.Fatalf("NewConfigManager: %v", err)
+	}
+	router := gin.New()
+	RegisterRoutes(router.Group("/api"), &Deps{Store: store, CfgManager: cfgManager, Adapter: &NewApiAdapter{HTTPClient: site.Client()}})
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/siteaccess/accounts/"+uid+"/balance", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"currency":"CNY"`) {
+		t.Fatalf("余额端点: %d %s", w.Code, w.Body.String())
+	}
+	list := httptest.NewRecorder()
+	router.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/siteaccess/accounts", nil))
+	var payload struct {
+		Accounts []accountResponse `json:"accounts"`
+	}
+	if err := json.Unmarshal(list.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("响应解析: %v", err)
+	}
+	balance := payload.Accounts[0].LastBalance
+	if balance == nil || balance.Symbol != "¥" || balance.Amount < 0.7474 || balance.Amount > 0.7475 {
+		t.Fatalf("账号列表应带最近余额快照: %+v", balance)
+	}
+}

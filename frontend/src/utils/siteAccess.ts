@@ -1,5 +1,5 @@
 import { ApiError } from '../services/api-helpers'
-import type { APIKeyConfig, SiteAccount, SiteGroupPreview, SiteReconcileAction } from '../services/api-types'
+import type { APIKeyConfig, SiteAccount, SiteBalance, SiteGroupPreview, SiteReconcileAction } from '../services/api-types'
 import { formatGroupMultiplier } from './groupMultiplier'
 
 type Translate = (_key: string, _params?: Record<string, string | number>) => string
@@ -58,4 +58,21 @@ export function siteLastSync(account: SiteAccount, t: Translate): string {
   return account.lastSyncAt
     ? t('siteOnboarding.lastSync', { time: new Date(account.lastSyncAt).toLocaleString() })
     : t('siteOnboarding.notSynced')
+}
+
+/** 按站点自身的展示口径格式化余额，与用户在站点上看到的数值一致。 */
+export function formatSiteBalance(balance: SiteBalance, t: Translate): string {
+  if (balance.currency === 'TOKENS' || balance.currency === 'quota') {
+    const amount = balance.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })
+    return t(balance.currency === 'TOKENS' ? 'siteOnboarding.balanceTokens' : 'siteOnboarding.balanceRawQuota', { amount })
+  }
+  const amount = balance.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+  return `${balance.symbol ?? ''}${amount}`
+}
+
+export function siteBalanceSummary(balance: SiteBalance, t: Translate): string {
+  return t('siteOnboarding.balanceSnapshot', {
+    amount: formatSiteBalance(balance, t),
+    time: new Date(balance.fetchedAt).toLocaleString()
+  })
 }

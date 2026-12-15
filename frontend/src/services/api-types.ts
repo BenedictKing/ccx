@@ -896,6 +896,8 @@ export interface SiteAccount {
   /** 站点公示充值价格（¥/$），仅供参考 */
   siteRechargePrice?: number
   siteRechargePriceAt?: string
+  /** 最近一次成功读取的余额，读取失败保留旧值 */
+  lastBalance?: SiteBalance
   linkedChannels?: SiteLinkedChannel[]
   syncIntervalSeconds?: number
   lastMultiplierChanges?: SiteReconcileAction[]
@@ -1040,10 +1042,20 @@ export interface SiteReconcileAction {
   channelUid?: string
 }
 
+/** 按站点展示口径换算后的余额快照 */
+export interface SiteBalance {
+  amount: number
+  /** USD / CNY / CUSTOM / TOKENS；站点展示配置不可读时为 quota（原始额度） */
+  currency: string
+  symbol?: string
+  /** new-api 原始额度 */
+  quota?: number
+  fetchedAt: string
+}
+
 export interface SiteBalanceResponse {
   identified: boolean
-  balance?: number
-  currency?: string
+  balance?: SiteBalance
   error?: string
 }
 

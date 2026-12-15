@@ -92,6 +92,10 @@ func ReconcileAccount(ctx context.Context, store *AccountStore, cfgManager *conf
 			}
 		}
 	}
+	// 余额快照随周期同步刷新，失败保留旧值且不产生诊断。
+	if account.CredentialMode != "key" {
+		_, _ = refreshAccountBalance(ctx, store, adapter, account)
+	}
 	managed := false
 	for _, meta := range account.ProvisionedKeys {
 		if meta.TokenID > 0 {

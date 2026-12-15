@@ -167,7 +167,13 @@ import { useI18n } from '../i18n'
 import api from '../services/api'
 import type { SiteAccount } from '../services/api-types'
 import { useAuthStore } from '../stores/auth'
-import { formatSiteAccountIdentity, formatSiteSyncResult, siteErrorMessage, siteSyncError } from '../utils/siteAccess'
+import {
+  formatSiteAccountIdentity,
+  formatSiteSyncResult,
+  siteBalanceSummary,
+  siteErrorMessage,
+  siteSyncError
+} from '../utils/siteAccess'
 import SiteAccountOverview from '../components/SiteAccountOverview.vue'
 import SiteOnboardingWizard from '../components/SiteOnboardingWizard.vue'
 
@@ -240,7 +246,7 @@ async function runAction(account: SiteAccount, action: 'verify' | 'sync' | 'bala
       }
     }
   } finally {
-    if (action !== 'balance') await refresh()
+    await refresh()
     delete active.value[account.uid]
   }
 }
@@ -257,8 +263,8 @@ function verify(account: SiteAccount) {
 function showBalance(account: SiteAccount) {
   return runAction(account, 'balance', async () => {
     const result = await api.getSiteAccountBalance(account.uid)
-    return result.identified
-      ? { type: 'success', text: `${t('siteOnboarding.balance')}: ${result.balance} ${result.currency}` }
+    return result.identified && result.balance
+      ? { type: 'success', text: siteBalanceSummary(result.balance, t) }
       : { type: 'warning', text: result.error || t('siteOnboarding.balanceUnavailable') }
   })
 }

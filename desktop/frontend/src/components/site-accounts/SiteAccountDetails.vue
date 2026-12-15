@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useAdminApi } from '@/composables/useAdminApi'
 import { useLanguage } from '@/composables/useLanguage'
 import SiteAccountSync from './SiteAccountSync.vue'
 import type { SiteAccountSyncResult } from '@/composables/useSiteAccounts'
-import type { SiteAccount, SiteBalanceResponse } from '../../../../../frontend/src/services/api-types'
+import type { SiteAccount, SiteBalance, SiteBalanceResponse } from '../../../../../frontend/src/services/api-types'
 
 const props = defineProps<{
   account: SiteAccount
@@ -16,28 +16,40 @@ const props = defineProps<{
 const emit = defineEmits<{ sync: [uid: string] }>()
 const { t, tf } = useLanguage()
 const api = useAdminApi()
-const balance = ref('')
+const freshBalance = ref<SiteBalance>()
 const balanceError = ref('')
 const readingBalance = ref(false)
 watch(
   () => props.account.uid,
   () => {
-    balance.value = ''
+    freshBalance.value = undefined
     balanceError.value = ''
   }
 )
+
+// 与 Web 端 formatSiteBalance 保持一致：按站点自身展示口径输出。
+const balance = computed(() => {
+  const value = freshBalance.value ?? props.account.lastBalance
+  if (!value) return ''
+  const amount =
+    value.currency === 'TOKENS' || value.currency === 'quota'
+      ? t(value.currency === 'TOKENS' ? 'siteOnboarding.balanceTokens' : 'siteOnboarding.balanceRawQuota', {
+          amount: value.amount.toLocaleString(undefined, { maximumFractionDigits: 0 })
+        })
+      : `${value.symbol ?? ''}${value.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
+  return t('siteOnboarding.balanceSnapshot', { amount, time: new Date(value.fetchedAt).toLocaleString() })
+})
 
 async function readBalance() {
   if (readingBalance.value) return
   const uid = props.account.uid
   readingBalance.value = true
-  balance.value = ''
   balanceError.value = ''
   try {
     const response = await api.get<SiteBalanceResponse>(`/api/siteaccess/accounts/${encodeURIComponent(uid)}/balance`)
     if (props.account.uid !== uid) return
-    if (response.identified && response.balance != null) {
-      balance.value = [response.balance, response.currency].filter(value => value != null && value !== '').join(' ')
+    if (response.identified && response.balance) {
+      freshBalance.value = response.balance
     } else {
       balanceError.value = response.error || t('siteOnboarding.balanceUnavailable')
     }

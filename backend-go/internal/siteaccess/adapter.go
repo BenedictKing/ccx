@@ -10,7 +10,7 @@ var ErrGroupModelsUnknown = errors.New("尚无可查询该分组的推理 Key，
 type siteAdapter interface {
 	FetchGroups(context.Context, string, string, string, string) (map[string]float64, error)
 	FetchGroupModels(context.Context, string, string, string, string, string) ([]string, error)
-	FetchBalance(context.Context, string, string, string, string) (float64, string, error)
+	FetchBalance(context.Context, string, string, string, string) (SiteBalance, error)
 	VerifyWithFallback(context.Context, string, string, string, string) (*NewApiUserSelf, string, error)
 	ListTokens(context.Context, string, string, string, string, int, int) ([]NewApiToken, error)
 	ListAllTokens(context.Context, SiteAccount, string) ([]NewApiToken, error)

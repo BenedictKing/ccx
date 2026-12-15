@@ -59,6 +59,9 @@ type SiteAccount struct {
 	// SiteRechargePrice 是站点 /api/status 公示的充值价格（¥/$），仅供参考，不写入渠道。
 	SiteRechargePrice   *float64   `json:"siteRechargePrice,omitempty"`
 	SiteRechargePriceAt *time.Time `json:"siteRechargePriceAt,omitempty"`
+
+	// LastBalance 是最近一次成功读取的余额快照，读取失败时保留旧值。
+	LastBalance *SiteBalance `json:"lastBalance,omitempty"`
 }
 
 // DeriveAccountUID 优先使用站点用户身份；尚未识别用户时才以令牌指纹兜底。
