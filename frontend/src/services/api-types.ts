@@ -982,6 +982,7 @@ export interface SiteProvisionPreview {
   groups: {
     group: string
     ratio?: number
+    models?: string[]
     keyName: string
     remoteTokenId?: number
     channelName: string

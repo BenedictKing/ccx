@@ -164,6 +164,7 @@
                   <v-checkbox-btn
                     v-model="selectedGroups"
                     :value="group.name"
+                    :aria-label="group.displayName || group.name"
                     :disabled="!groupEligible(group)"
                     density="compact"
                   />
@@ -198,6 +199,9 @@
           <p v-if="form.credentialMode !== 'key' && !groupsPreview.length" class="text-body-2 text-medium-emphasis">
             {{ t('siteOnboarding.noGroups') }}
           </p>
+          <p v-if="form.credentialMode !== 'key' && groupsPreview.length" class="text-body-2 text-medium-emphasis">
+            {{ groupSelectionHint }}
+          </p>
           <div class="wizard-actions">
             <v-btn variant="text" class="me-auto" @click="cancel">{{ t('siteOnboarding.cancelDraft') }}</v-btn>
             <v-btn variant="text" @click="step = 1">{{ t('siteOnboarding.back') }}</v-btn>
@@ -211,11 +215,10 @@
       <template #[`item.3`]>
         <div v-if="!preview" class="wizard-step">
           <v-combobox
-            v-if="!selectedModels.length"
             :model-value="selectedModels"
-            :items="availableModels"
+            :items="reviewModelOptions"
             :label="t('siteOnboarding.targetModels')"
-            :hint="t('siteOnboarding.modelFirstHint')"
+            :hint="t('siteOnboarding.reviewModelHint')"
             persistent-hint
             multiple
             chips
@@ -225,15 +228,20 @@
             class="mb-4"
             @update:model-value="updateSelectedModels"
           />
-          <v-alert v-if="selectedModels.length" variant="tonal" type="info" density="compact">{{
-            t('siteOnboarding.mappingHint')
-          }}</v-alert>
+          <v-alert
+            v-if="selectedModels.length && !selectedGroups.length"
+            variant="tonal"
+            type="warning"
+            density="compact"
+          >
+            {{ t('siteOnboarding.noMatchingGroups') }}
+          </v-alert>
           <div class="wizard-form">
             <v-switch
+              v-if="agent !== 'custom' && selectedModels.length > 1"
               v-model="allowModelFallback"
-              :disabled="selectedModels.length < 2"
               :label="t('siteOnboarding.allowFallback')"
-              :hint="t('siteOnboarding.fallbackOrder', { models: selectedModels.join(' → ') })"
+              :hint="t('siteOnboarding.reviewFallbackOrder', { models: selectedModels.join(' → ') })"
               persistent-hint
               color="primary"
               density="compact"
@@ -247,7 +255,7 @@
               color="primary"
               density="compact"
             />
-            <div class="wizard-form__row">
+            <div v-if="hasRetryRules" class="wizard-form__row">
               <v-text-field
                 v-model.number="maxAttempts"
                 type="number"
@@ -269,8 +277,12 @@
                 hide-details
               />
             </div>
+            <p v-if="invalidRetryBudget" class="text-body-2 text-error" role="alert">
+              {{ t('siteOnboarding.invalidRetryBudget') }}
+            </p>
             <div>
               <div class="text-subtitle-2 mb-2">{{ t('siteOnboarding.modelMapping') }}</div>
+              <p class="text-body-2 text-medium-emphasis mb-2">{{ t('siteOnboarding.mappingHint') }}</p>
               <div v-for="(row, idx) in mappingRows" :key="idx" class="d-flex align-center ga-2 mb-2">
                 <v-text-field
                   v-model="row.from"
@@ -279,14 +291,21 @@
                   density="compact"
                   hide-details
                 />
-                <v-text-field
+                <v-select
                   v-model="row.to"
-                  :placeholder="t('siteOnboarding.mappingTo')"
+                  :items="selectedModels"
+                  :label="t('siteOnboarding.mappingTo')"
                   variant="outlined"
                   density="compact"
                   hide-details
                 />
-                <v-btn icon="mdi-close" variant="text" size="small" @click="mappingRows.splice(idx, 1)" />
+                <v-btn
+                  icon="mdi-close"
+                  variant="text"
+                  size="small"
+                  :aria-label="t('siteOnboarding.removeMapping')"
+                  @click="mappingRows.splice(idx, 1)"
+                />
               </div>
               <v-btn
                 size="small"
@@ -296,6 +315,9 @@
               >
                 {{ t('siteOnboarding.addMapping') }}
               </v-btn>
+              <div v-if="hasInvalidMapping" class="text-body-2 text-error" role="alert">
+                {{ t('siteOnboarding.invalidMapping') }}
+              </div>
             </div>
           </div>
           <div class="wizard-actions">
@@ -338,55 +360,44 @@
 
       <template #[`item.4`]>
         <div class="wizard-step">
-          <v-alert v-if="provisionResult?.groups.some(group => !group.skipped)" type="info" variant="tonal">
+          <v-alert v-if="connectedGroups.length" type="info" variant="tonal">
             {{ t('siteOnboarding.connectionReady') }}
             <div class="mt-2">
               <code>{{ connectionUrl }}</code>
             </div>
-            <div>{{ t('siteOnboarding.targetModels') }}: {{ selectedModels.join(', ') }}</div>
+            <div>{{ t('siteOnboarding.targetModels') }}: {{ connectedModels.join(', ') }}</div>
           </v-alert>
-          <v-table v-if="provisionResult" density="compact" class="wizard-table">
-            <thead>
-              <tr>
-                <th>{{ t('siteOnboarding.group') }}</th>
-                <th>{{ t('siteOnboarding.result') }}</th>
-                <th>{{ t('siteOnboarding.evidence') }}</th>
-                <th>{{ t('siteOnboarding.actions') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="group in provisionResult.groups" :key="group.group">
-                <td>{{ group.group }}</td>
-                <td class="py-2">
-                  <template v-if="!group.skipped">
-                    <div>{{ group.channelName }}</div>
-                    <div class="text-caption text-medium-emphasis">
-                      {{ t(group.reused ? 'siteOnboarding.reusedKey' : 'siteOnboarding.provisioned') }} ·
-                      {{ group.keyName }}
-                    </div>
-                  </template>
-                  <span v-else class="text-warning">{{ group.skipped }}</span>
-                </td>
-                <td>
-                  <v-chip v-if="!group.skipped" size="small" variant="outlined">{{
-                    evidenceLabel(group.group)
-                  }}</v-chip>
-                </td>
-                <td>
-                  <template v-if="!group.skipped">
-                    <v-btn
-                      size="small"
-                      variant="text"
-                      :loading="verifyingGroup === group.group"
-                      @click="verifyReal(group.group)"
-                    >
-                      {{ t('siteOnboarding.verifyReal') }}
-                    </v-btn>
-                  </template>
-                </td>
-              </tr>
-            </tbody>
-          </v-table>
+          <v-alert v-else-if="provisionResult" type="warning" variant="tonal">
+            {{ t('siteOnboarding.noGroupsConnected') }}
+          </v-alert>
+          <ul v-if="provisionResult" class="wizard-results">
+            <li v-for="group in provisionResult.groups" :key="group.group">
+              <div class="font-weight-medium">
+                {{ form.credentialMode === 'key' ? t('siteOnboarding.inferenceKey') : group.group }}
+              </div>
+              <p v-if="group.skipped" class="text-body-2 text-medium-emphasis mt-1">{{ group.skipped }}</p>
+              <template v-else>
+                <div class="text-body-2 mt-1">{{ group.channelName }}</div>
+                <div v-if="form.credentialMode === 'management'" class="text-body-2 text-medium-emphasis">
+                  {{ t(group.reused ? 'siteOnboarding.reusedKey' : 'siteOnboarding.provisioned') }} ·
+                  {{ group.keyName }}
+                </div>
+                <div class="d-flex flex-wrap align-center ga-2 mt-2">
+                  <v-chip size="small" variant="outlined">{{ evidenceLabel(group.group) }}</v-chip>
+                  <v-btn
+                    v-if="verificationModel(group.group)"
+                    size="small"
+                    variant="text"
+                    class="verify-model"
+                    :loading="verifyingGroup === group.group"
+                    :disabled="reconciling || (!!verifyingGroup && verifyingGroup !== group.group)"
+                    @click="verifyReal(group.group)"
+                    >{{ t('siteOnboarding.verifyThisModel', { model: verificationModel(group.group) || '' }) }}</v-btn
+                  >
+                </div>
+              </template>
+            </li>
+          </ul>
           <v-alert
             v-if="realVerifyMessage"
             :type="realVerifySuccess ? 'success' : 'warning'"
@@ -400,7 +411,15 @@
           </v-alert>
           <div class="wizard-actions">
             <v-btn
-              v-if="form.credentialMode !== 'key'"
+              v-if="provisionResult?.groups.some(group => group.skipped)"
+              variant="text"
+              :disabled="!!verifyingGroup || reconciling"
+              @click="editFailedGroups"
+            >
+              {{ t('siteOnboarding.editDraft') }}
+            </v-btn>
+            <v-btn
+              v-if="form.credentialMode !== 'key' && connectedGroups.length"
               variant="text"
               class="me-auto"
               :loading="reconciling"
@@ -538,6 +557,9 @@ const selectedGroups = computed({
       manualGroups.value = groups
       return
     }
+    if (manualGroups.value.length) {
+      manualGroups.value = [...manualGroups.value.filter(name => !eligibleGroups.value.includes(name)), ...groups]
+    }
     excludedGroups.value = [
       ...excludedGroups.value.filter(name => !eligibleGroups.value.includes(name)),
       ...eligibleGroups.value.filter(name => !groups.includes(name))
@@ -552,12 +574,56 @@ const autoSyncGroups = ref(false)
 const maxAttempts = ref(6)
 const maxWaitSeconds = ref(90)
 const mappingRows = ref<{ from: string; to: string }[]>([])
+const activeMappings = computed(() => mappingRows.value.filter(row => row.from.trim() || row.to))
+const hasInvalidMapping = computed(() => {
+  const sources = activeMappings.value.map(row => row.from.trim())
+  return (
+    new Set(sources).size !== sources.length ||
+    activeMappings.value.some(row => !row.from.trim() || !selectedModels.value.includes(row.to))
+  )
+})
+const useFallback = computed(
+  () => agent.value !== 'custom' && allowModelFallback.value && selectedModels.value.length > 1
+)
+const hasRetryRules = computed(
+  () =>
+    agent.value !== 'custom' &&
+    (useFallback.value || activeMappings.value.some(row => row.to && row.from.trim() !== row.to))
+)
+const invalidRetryBudget = computed(
+  () =>
+    hasRetryRules.value &&
+    (!Number.isInteger(maxAttempts.value) ||
+      maxAttempts.value < 1 ||
+      maxAttempts.value > 30 ||
+      !Number.isInteger(maxWaitSeconds.value) ||
+      maxWaitSeconds.value < 1 ||
+      maxWaitSeconds.value > 300)
+)
+const groupSelectionHint = computed(() => {
+  const count = selectedGroups.value.length
+  if (!count) return t('siteOnboarding.chooseGroupHint')
+  return t(selectedModels.value.length ? 'siteOnboarding.groupsSelected' : 'siteOnboarding.groupsNeedModels', { count })
+})
 
 const provisioning = ref(false)
 const previewing = ref(false)
 const preview = ref<SiteProvisionPreview | null>(null)
-const validProvision = computed(() => selectedModels.value.length > 0 && selectedGroups.value.length > 0)
+const validProvision = computed(
+  () =>
+    selectedModels.value.length > 0 &&
+    selectedGroups.value.length > 0 &&
+    !hasInvalidMapping.value &&
+    !invalidRetryBudget.value
+)
 const provisionResult = ref<SiteProvisionResult | null>(null)
+const connectedGroups = computed(() => provisionResult.value?.groups.filter(group => !group.skipped) ?? [])
+const connectedModels = computed(() => {
+  const groups = connectedGroups.value.map(group => preview.value?.groups.find(item => item.group === group.group))
+  return groups.every(group => group?.models)
+    ? [...new Set(groups.flatMap(group => group?.models ?? []))]
+    : selectedModels.value
+})
 const verifyingGroup = ref('')
 const realVerifyMessage = ref('')
 const realVerifySuccess = ref(false)
@@ -597,7 +663,7 @@ function restorePlan(selected?: SiteAccount) {
   excludedGroups.value = [...(plan?.excludeGroups ?? [])]
   manualGroups.value = []
   mappingRows.value = Object.entries(plan?.modelMapping || {})
-    .filter(([from, to]) => from !== to && !(['claude', 'sol'].includes(from) && to === plan?.models?.[0]))
+    .filter(([from, to]) => from !== to)
     .map(([from, to]) => ({ from, to }))
 }
 function selectAgent() {
@@ -648,15 +714,22 @@ function keyOptions(group: string) {
 watch(protocol, () => restorePlan(account.value ?? undefined), { flush: 'sync' })
 
 // 先勾选分组时，模型列表只列出已勾选分组的模型。
-const availableModels = computed(() => {
-  const picked = !selectedModels.value.length && manualGroups.value.length ? selectedGroups.value : null
+function modelsForGroups(picked?: string[]) {
   const models = new Set<string>()
   for (const group of groupsPreview.value) {
     if (picked && !picked.includes(group.name)) continue
     for (const model of group.models ?? []) models.add(model)
   }
   return sortModelNamesDesc([...models])
-})
+}
+const availableModels = computed(() =>
+  modelsForGroups(!selectedModels.value.length && manualGroups.value.length ? selectedGroups.value : undefined)
+)
+const reviewModelOptions = computed(() =>
+  modelsForGroups(
+    manualGroups.value.length ? manualGroups.value : selectedGroups.value.length ? selectedGroups.value : undefined
+  )
+)
 
 async function verifyAndContinue() {
   if (verifying.value) return
@@ -670,12 +743,17 @@ async function verifyAndContinue() {
       userId: form.value.userId || undefined
     }
     const inspected = await api.inspectSiteAccount(request)
+    if (request.credentialMode === 'management' && inspected.groupsError && !inspected.groups.length) {
+      verifyError.value = inspected.groupsError
+      return
+    }
     const previous = draftAccount.value
+    const accountBefore = account.value
     draftAccount.value = { ...request, baseUrl: inspected.account.baseUrl, userId: inspected.account.userId }
     account.value = inspected.account
     if (JSON.stringify(previous) !== JSON.stringify(draftAccount.value)) {
       credentialsSaved.value = false
-      restorePlan(inspected.account)
+      if (!accountBefore || accountBefore.uid !== inspected.account.uid) restorePlan(inspected.account)
     }
     groupsPreview.value = sortSiteGroups(inspected.groups)
     remoteKeys.value = inspected.keys ?? []
@@ -701,7 +779,7 @@ function provisionRequest(): SiteProvisionRequest {
   return {
     protocol: protocol.value,
     agent: agent.value,
-    allowModelFallback: allowModelFallback.value,
+    allowModelFallback: useFallback.value,
     autoSyncGroups: form.value.credentialMode === 'management' && autoSyncGroups.value,
     excludeGroups: excludedGroups.value,
     maxAttempts: maxAttempts.value,
@@ -786,16 +864,26 @@ function evidenceLabel(group: string): string {
   return t(labels[evidence?.level as keyof typeof labels] || labels.configured)
 }
 
-async function verifyReal(group: string) {
-  if (!account.value || verifyingGroup.value || reconciling.value) return
-  const groupModels = groupsPreview.value.find(item => item.name === group)?.models ?? []
-  const model = selectedModels.value.find(
-    item =>
-      form.value.credentialMode === 'key' ||
-      groupsPreview.value.find(g => g.name === group)?.modelsUnknown ||
-      groupModels.includes(item)
+function editFailedGroups() {
+  if (verifyingGroup.value || reconciling.value) return
+  preview.value = null
+  verifyError.value = ''
+  realVerifyMessage.value = ''
+  step.value = 3
+}
+
+function verificationModel(group: string) {
+  const confirmed = preview.value?.groups.find(item => item.group === group)?.models
+  if (confirmed) return confirmed[0]
+  const inspected = groupsPreview.value.find(item => item.name === group)
+  return selectedModels.value.find(
+    item => form.value.credentialMode === 'key' || inspected?.modelsUnknown || inspected?.models?.includes(item)
   )
-  if (!model) return
+}
+
+async function verifyReal(group: string) {
+  const model = verificationModel(group)
+  if (!model || !account.value || verifyingGroup.value || reconciling.value) return
   verifyingGroup.value = group
   resultIsProbe.value = true
   try {
@@ -903,6 +991,21 @@ async function reconcile() {
 }
 .wizard-table__row--muted td:not(:last-child) {
   color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.wizard-results {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.wizard-results > li {
+  padding: 12px 0;
+}
+.wizard-results > li + li {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.verify-model {
+  text-transform: none;
 }
 
 .wizard-actions {

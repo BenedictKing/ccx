@@ -18,17 +18,23 @@
           {{ group.group }}<template v-if="group.ratio != null"> · {{ formatGroupMultiplier(group.ratio) }}</template>
         </div>
         <p v-if="group.skipped" class="text-body-2 text-warning">{{ group.skipped }}</p>
-        <div v-else class="review-pair text-body-2 mt-1">
-          <div>
-            <div class="text-medium-emphasis">{{ t(`siteOnboarding.keyAction.${group.keyAction}`) }}</div>
-            <code>{{ group.keyName }}</code>
-            <span v-if="group.remoteTokenId" class="text-medium-emphasis"> · #{{ group.remoteTokenId }}</span>
+        <template v-else>
+          <p v-if="group.models?.length" class="text-body-2 mt-1">
+            <span class="text-medium-emphasis">{{ t('siteOnboarding.targetModels') }}</span> ·
+            <code>{{ group.models.join(', ') }}</code>
+          </p>
+          <div class="review-pair text-body-2 mt-2">
+            <div>
+              <div class="text-medium-emphasis">{{ t(`siteOnboarding.keyAction.${group.keyAction}`) }}</div>
+              <code>{{ group.keyName }}</code>
+              <span v-if="group.remoteTokenId" class="text-medium-emphasis"> · #{{ group.remoteTokenId }}</span>
+            </div>
+            <div>
+              <div class="text-medium-emphasis">{{ t(`siteOnboarding.channelAction.${group.channelAction}`) }}</div>
+              <span>{{ group.channelName }}</span>
+            </div>
           </div>
-          <div>
-            <div class="text-medium-emphasis">{{ t(`siteOnboarding.channelAction.${group.channelAction}`) }}</div>
-            <span>{{ group.channelName }}</span>
-          </div>
-        </div>
+        </template>
       </li>
     </ul>
     <div v-if="preview.routing" class="mt-4">

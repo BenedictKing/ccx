@@ -232,8 +232,7 @@ describe('站点接入向导', () => {
 
     const checkbox = (group: string) => wrapper.findAllComponents(field).find(c => c.attributes('value') === group)!
     const models = () => wrapper.findAllComponents(field).find(c => c.props('label') === 'siteOnboarding.targetModels')!
-    const action = (label: string) =>
-      wrapper.findAll('button').find(item => item.text() === label)!.element as HTMLButtonElement
+    const action = (label: string) => wrapper.findAll('button').find(item => item.text() === label)!.element
     expect(checkbox('cheap').attributes('disabled')).toBe('false')
     expect(checkbox('expensive').attributes('disabled')).toBe('true')
 
@@ -248,12 +247,42 @@ describe('站点接入向导', () => {
     expect(api.previewSiteProvision).not.toHaveBeenCalled()
 
     await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
+    expect(models().props('items')).toEqual(['gpt-6.3-astra', 'gpt-5.2', 'model-b', 'model-a'])
+    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a', 'model-b'])
     expect(action('siteOnboarding.reviewChanges').disabled).toBe(false)
     await click(wrapper, 'siteOnboarding.reviewChanges')
     expect(api.previewSiteProvision).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ groups: ['cheap'], models: ['model-a'], excludeGroups: ['other', 'expensive'] })
+      expect.objectContaining({
+        groups: ['cheap'],
+        models: ['model-a', 'model-b'],
+        excludeGroups: ['other', 'expensive']
+      })
     )
+    wrapper.unmount()
+  })
+
+  it('管理令牌无法查询分组时留在凭据步骤', async () => {
+    vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+      account,
+      verified: false,
+      keys: [],
+      groups: [],
+      groupsError: '令牌无效'
+    })
+    const wrapper = renderWizard()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+    await setField(wrapper, 'siteOnboarding.accessToken', 'bad-token')
+    await click(wrapper, 'siteOnboarding.verifyAndContinue')
+    expect(wrapper.text()).toContain('令牌无效')
+    expect(
+      wrapper
+        .findAllComponents(field)
+        .find(item => item.props('label') === 'siteOnboarding.accessToken')
+        ?.props('modelValue')
+    ).toBe('bad-token')
+    expect(api.upsertSiteAccount).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

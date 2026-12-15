@@ -23,6 +23,7 @@ type provisionPreview struct {
 type provisionGroupPreview struct {
 	Group         string   `json:"group"`
 	Ratio         *float64 `json:"ratio,omitempty"`
+	Models        []string `json:"models,omitempty"`
 	KeyName       string   `json:"keyName"`
 	RemoteTokenID int      `json:"remoteTokenId,omitempty"`
 	ChannelName   string   `json:"channelName"`
@@ -97,7 +98,7 @@ func prepareProvision(ctx context.Context, cm *config.ConfigManager, adapter *Ne
 	if account.CredentialMode == "key" {
 		plan.groups = append(plan.groups, preparedProvisionGroup{
 			group: newApiResolvedGroup{Name: "imported"}, previousFingerprint: keyFingerprint(token),
-			preview: provisionGroupPreview{Group: "imported", KeyName: "imported", KeyAction: "import"},
+			preview: provisionGroupPreview{Group: "imported", KeyName: "imported", KeyAction: "import", Models: req.Models},
 			mapping: req.ModelMapping, supportedModels: groupSupportedModels(req.Models, req.ModelMapping),
 		})
 	} else {
@@ -217,6 +218,7 @@ func prepareManagedGroup(ctx context.Context, site siteAdapter, account SiteAcco
 	if len(groupModels) == 0 {
 		return skip("分组不含任何目标模型")
 	}
+	prepared.preview.Models = groupModels
 	prepared.mapping = make(map[string]string)
 	for alias, target := range req.ModelMapping {
 		if available[target] {

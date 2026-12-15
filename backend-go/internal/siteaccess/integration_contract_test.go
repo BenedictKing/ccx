@@ -167,6 +167,9 @@ func TestSiteProvisionPreviewAndConfirmation(t *testing.T) {
 	if len(preview.Groups) != 2 || preview.Groups[0].KeyAction != "create" || preview.Groups[0].ChannelAction != "create" || preview.Groups[1].KeyAction != "skip" || preview.Groups[1].ChannelAction != "skip" {
 		t.Fatalf("incorrect preview groups: %+v", preview.Groups)
 	}
+	if got := preview.Groups[0].Models; len(got) != 2 || got[0] != "gpt-4o" || got[1] != "claude-sonnet-4" || len(preview.Groups[1].Models) != 0 {
+		t.Fatalf("preview must show the actual model subset for each group: %+v", preview.Groups)
+	}
 	if preview.Routing == nil || len(preview.Routing.Before) != 2 || preview.Routing.Before[0].Agent != "other-agent" || preview.Routing.Before[1].RequestModel != "old-codex" {
 		t.Fatalf("routing impact omits a removal or cross-agent overwrite: %+v", preview.Routing)
 	}

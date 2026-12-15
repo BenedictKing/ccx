@@ -144,7 +144,7 @@ function restorePlan(account?: SiteAccount) {
   excludedGroups.value = [...(plan?.excludeGroups || [])]
   existingTokenIds.value = { ...plan?.existingTokenIds }
   mappings.value = Object.entries(plan?.modelMapping || {})
-    .filter(([from, to]) => from !== to && !(['claude', 'sol'].includes(from) && to === plan?.models?.[0]))
+    .filter(([from, to]) => from !== to)
     .map(([from, to]) => ({ id: ++mappingId, from, to }))
 }
 
