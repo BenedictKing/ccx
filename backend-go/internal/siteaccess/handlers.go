@@ -1,7 +1,9 @@
 package siteaccess
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -72,6 +74,16 @@ func toAccountResponse(a SiteAccount) accountResponse {
 	return response
 }
 
+// syncAfterChange 在接入或绑定成功后立即对账一次，写入同步时间与站点价格；
+// 失败只记录到账号同步错误，不改变本次操作结果。
+func syncAfterChange(ctx context.Context, deps *Deps, adapter *NewApiAdapter, uid string) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if _, err := ReconcileAccount(ctx, deps.Store, deps.CfgManager, adapter, uid); err != nil {
+		log.Printf("[SiteAccess-Reconcile] 接入后同步账号 %s 失败: %v", uid, err)
+	}
+}
+
 // RegisterRoutes 注册站点接入管理端点（统一在 /api/siteaccess 下）。
 func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 	if deps == nil || deps.Store == nil || deps.CfgManager == nil {
@@ -131,7 +143,7 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "请求体解析失败"})
 			return
 		}
-		result, err := inspectAccount(c.Request.Context(), deps.Store, adapter, req)
+		result, err := inspectAccount(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req)
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
@@ -201,6 +213,12 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
+		for _, group := range result.Groups {
+			if group.Skipped == "" {
+				syncAfterChange(c.Request.Context(), deps, adapter, req.AccountUID)
+				break
+			}
+		}
 		c.JSON(http.StatusOK, result)
 	})
 
@@ -251,7 +269,8 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 		req.ChannelIndex = index
 		req.ExpectedUID = channeladmin.ExpectedChannelUID(c)
 		var err error
-		if strings.TrimSpace(req.AccountUID) == "" {
+		bind := strings.TrimSpace(req.AccountUID) != ""
+		if !bind {
 			err = UnbindExistingChannel(deps.CfgManager, req)
 		} else {
 			err = BindExistingChannel(c.Request.Context(), deps.Store, deps.CfgManager, adapter, req)
@@ -262,6 +281,9 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
+		}
+		if bind {
+			syncAfterChange(c.Request.Context(), deps, adapter, req.AccountUID)
 		}
 		c.JSON(http.StatusOK, gin.H{"success": true})
 	})
@@ -287,6 +309,7 @@ func RegisterRoutes(apiGroup *gin.RouterGroup, deps *Deps) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
+		syncAfterChange(c.Request.Context(), deps, adapter, req.AccountUID)
 		c.JSON(http.StatusOK, gin.H{"success": true})
 	})
 

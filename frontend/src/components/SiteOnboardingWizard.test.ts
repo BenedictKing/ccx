@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file, vue/require-prop-types */
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h, nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SiteOnboardingWizard from './SiteOnboardingWizard.vue'
@@ -129,6 +130,8 @@ const preview: SiteProvisionPreview = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
+  setActivePinia(createPinia())
   vi.mocked(api.listSiteAccounts).mockResolvedValue({ accounts: [] })
   vi.mocked(api.upsertSiteAccount).mockResolvedValue({ account })
   vi.mocked(api.inspectSiteAccount).mockResolvedValue({
@@ -158,6 +161,43 @@ async function reachReview() {
 }
 
 describe('站点接入向导', () => {
+  it('分组 Key 被本地渠道在用时默认绑定该渠道，并按开关决定新渠道位置', async () => {
+    vi.mocked(api.inspectSiteAccount).mockResolvedValue({
+      account,
+      verified: true,
+      keys: [
+        {
+          id: 7,
+          name: 'manual',
+          group: 'cheap',
+          status: 1,
+          model_limits_enabled: false,
+          model_limits: '',
+          localUses: [{ protocol: 'responses', channelUid: 'uid-1', channelName: 'zero-pro', enabled: true }]
+        }
+      ],
+      groups: [{ name: 'cheap', ratio: 0.5, models: ['model-a'] }]
+    })
+    const wrapper = renderWizard()
+    await flushPromises()
+    await setField(wrapper, 'siteOnboarding.baseUrl', 'https://relay.example')
+    await setField(wrapper, 'siteOnboarding.accessToken', 'management-token')
+    await click(wrapper, 'siteOnboarding.verifyAndContinue')
+    await setField(wrapper, 'siteOnboarding.targetModels', ['model-a'])
+    expect(wrapper.text()).toContain('siteOnboarding.bindExistingChannel')
+    await click(wrapper, 'siteOnboarding.next')
+    await setField(wrapper, 'addChannel.newChannelPlacementLabel', true)
+    await click(wrapper, 'siteOnboarding.reviewChanges')
+    expect(api.previewSiteProvision).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        existingTokenIds: { cheap: 7 },
+        bindChannelUids: { cheap: 'uid-1' },
+        placement: 'bottom'
+      })
+    )
+  })
+
   it('确认前展示复用、渠道变更、覆盖的路由与重试，确认后才保存', async () => {
     const wrapper = await reachReview()
     expect(api.upsertSiteAccount).not.toHaveBeenCalled()

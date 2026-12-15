@@ -192,6 +192,9 @@
                     style="min-width: 160px"
                     @update:model-value="existingTokenIds[group.name] = $event"
                   />
+                  <div v-if="boundChannelName(group.name)" class="text-caption text-medium-emphasis mt-1">
+                    {{ t('siteOnboarding.bindExistingChannel', { name: boundChannelName(group.name) }) }}
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -244,6 +247,14 @@
               v-model="allowModelFallback"
               :label="t('siteOnboarding.allowFallback')"
               :hint="t('siteOnboarding.reviewFallbackOrder', { models: targetModels.join(' → ') })"
+              persistent-hint
+              color="primary"
+              density="compact"
+            />
+            <v-switch
+              v-model="placeAtBottom"
+              :label="t('addChannel.newChannelPlacementLabel')"
+              :hint="t(placeAtBottom ? 'siteOnboarding.placementBottomHint' : 'siteOnboarding.placementTopHint')"
               persistent-hint
               color="primary"
               density="compact"
@@ -447,6 +458,7 @@ import type {
   SiteProvisionPreview,
   SiteProvisionRequest,
   SiteProvisionResult,
+  SiteLocalKeyUse,
   SiteRemoteKey
 } from '../services/api-types'
 import { parseQuickInput } from '../utils/quickInputParser'
@@ -460,6 +472,7 @@ import {
   sortSiteGroups
 } from '../utils/siteAccess'
 import SiteProvisionReview from './SiteProvisionReview.vue'
+import { usePreferencesStore } from '../stores/preferences'
 
 const props = defineProps<{ accounts?: SiteAccount[]; initialAccountUid?: string }>()
 const emit = defineEmits<{ provisioned: []; changed: []; cancel: [] }>()
@@ -509,6 +522,34 @@ const accountOptions = computed(() =>
 const existingAccountUid = ref<string | null>(null)
 const remoteKeys = ref<SiteRemoteKey[]>([])
 const existingTokenIds = ref<Record<string, number>>({})
+// 新建渠道位置沿用添加渠道的偏好，两处切换互相同步。
+const preferencesStore = usePreferencesStore()
+const placeAtBottom = computed({
+  get: () => preferencesStore.newChannelPlacement === 'bottom',
+  set: (value: boolean) => preferencesStore.setNewChannelPlacement(value ? 'bottom' : 'top')
+})
+// 当前协议下本地渠道已在用的远端 Key，按分组取一把，优先取在渠道中启用的。
+const inUseKeys = computed(() => {
+  const byGroup: Record<string, { id: number; use: SiteLocalKeyUse }> = {}
+  for (const key of remoteKeys.value) {
+    if (key.status !== 0 && key.status !== 1) continue
+    const uses = (key.localUses ?? []).filter(use => use.protocol === protocol.value)
+    const use = uses.find(item => item.enabled) ?? uses[0]
+    const current = byGroup[key.group]
+    if (use && (!current || (use.enabled && !current.use.enabled))) byGroup[key.group] = { id: key.id, use }
+  }
+  return byGroup
+})
+// 未显式选择 Key 的分组默认选中本地已在用的 Key；用户选过“自动”（0）的不覆盖。
+function applyInUseKeyDefaults() {
+  for (const [group, { id }] of Object.entries(inUseKeys.value)) {
+    if (existingTokenIds.value[group] === undefined) existingTokenIds.value[group] = id
+  }
+}
+function boundChannelName(group: string) {
+  const inUse = inUseKeys.value[group]
+  return inUse && existingTokenIds.value[group] === inUse.id ? inUse.use.channelName : ''
+}
 onMounted(async () => {
   try {
     if (!props.accounts) loadedAccounts.value = (await api.listSiteAccounts()).accounts
@@ -718,10 +759,22 @@ function keyOptions(group: string) {
     { title: t('siteOnboarding.chooseKeyAutomatically'), value: 0 },
     ...remoteKeys.value
       .filter(key => key.group === group && (key.status === 0 || key.status === 1))
-      .map(key => ({ title: key.name, value: key.id }))
+      .map(key => ({
+        title: key.localUses?.some(use => use.protocol === protocol.value)
+          ? `${key.name} · ${t('siteOnboarding.keyInUse')}`
+          : key.name,
+        value: key.id
+      }))
   ]
 }
-watch(protocol, () => restorePlan(account.value ?? undefined), { flush: 'sync' })
+watch(
+  protocol,
+  () => {
+    restorePlan(account.value ?? undefined)
+    applyInUseKeyDefaults()
+  },
+  { flush: 'sync' }
+)
 
 // 先勾选分组时，模型列表只列出已勾选分组的模型。
 function modelsForGroups(picked?: string[]) {
@@ -775,6 +828,7 @@ async function verifyAndContinue() {
     }
     groupsPreview.value = sortSiteGroups(inspected.groups)
     remoteKeys.value = inspected.keys ?? []
+    applyInUseKeyDefaults()
     verifyError.value = [
       !inspected.verified && (inspected.error || t('siteOnboarding.inspectionNotVerified')),
       inspected.groupsError,
@@ -806,11 +860,22 @@ function provisionRequest(): SiteProvisionRequest {
     maxAttempts: maxAttempts.value,
     maxWaitSeconds: maxWaitSeconds.value,
     existingTokenIds: existingTokenIds.value,
+    bindChannelUids: bindChannelUids(),
+    placement: placeAtBottom.value ? 'bottom' : 'top',
     groups: selectedGroups.value,
     maxMultiplier: maxMultiplier.value,
     models: targetModels.value,
     modelMapping: Object.keys(modelMapping).length ? modelMapping : undefined
   }
+}
+
+// 所选 Key 正是本地渠道在用的那把时，绑定该渠道而不是新建。
+function bindChannelUids() {
+  const entries = selectedGroups.value.flatMap(group => {
+    const inUse = inUseKeys.value[group]
+    return inUse && existingTokenIds.value[group] === inUse.id ? [[group, inUse.use.channelUid] as const] : []
+  })
+  return entries.length ? Object.fromEntries(entries) : undefined
 }
 
 async function loadPreview() {

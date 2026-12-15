@@ -26,6 +26,9 @@ type fakeNewApiSite struct {
 	// pricing 是 /api/pricing 的 data 数组；pricingFails 模拟 fork 不支持该端点。
 	pricing      []map[string]any
 	pricingFails bool
+	// masked 模拟新版 new-api 列表只回掩码 Key；reveals 统计揭示接口调用次数。
+	masked  bool
+	reveals int
 }
 
 func newFakeNewApiSite() *fakeNewApiSite {
@@ -69,7 +72,11 @@ func (f *fakeNewApiSite) handler(w http.ResponseWriter, r *http.Request) {
 	case path == "/api/token/" && r.Method == http.MethodGet:
 		items := []NewApiToken{}
 		for _, t := range f.tokens {
-			items = append(items, *t)
+			item := *t
+			if f.masked && len(item.Key) > 8 {
+				item.Key = item.Key[:4] + "**********" + item.Key[len(item.Key)-4:]
+			}
+			items = append(items, item)
 		}
 		writeEnvelope(w, true, map[string]interface{}{"items": items}, "")
 	case path == "/api/token/" && r.Method == http.MethodPost:
@@ -82,6 +89,14 @@ func (f *fakeNewApiSite) handler(w http.ResponseWriter, r *http.Request) {
 		f.tokens[f.nextID] = token
 		f.nextID++
 		writeEnvelope(w, true, token, "")
+	case strings.HasPrefix(path, "/api/token/") && strings.HasSuffix(path, "/key") && r.Method == http.MethodPost:
+		id, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(path, "/api/token/"), "/key"))
+		f.reveals++
+		if token := f.tokens[id]; token != nil {
+			writeEnvelope(w, true, map[string]string{"key": token.Key}, "")
+			return
+		}
+		writeEnvelope(w, false, nil, "token not found")
 	case strings.HasPrefix(path, "/api/token/") && r.Method == http.MethodDelete:
 		idStr := strings.TrimPrefix(path, "/api/token/")
 		id, _ := strconv.Atoi(idStr)

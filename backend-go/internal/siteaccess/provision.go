@@ -17,19 +17,23 @@ import (
 // 与 3.0 的「账号有任意模型即自动建 Key」不同：目标模型由用户显式指定，
 // 分组中没有任何目标模型时跳过该分组，不创建可用渠道。
 type ProvisionRequest struct {
-	AccountUID         string            `json:"-"`
-	Agent              string            `json:"agent,omitempty"`
-	AllowModelFallback bool              `json:"allowModelFallback"`
-	AutoSyncGroups     bool              `json:"autoSyncGroups"`
-	MaxAttempts        int               `json:"maxAttempts"`
-	MaxWaitSeconds     int               `json:"maxWaitSeconds"`
-	ExistingTokenIDs   map[string]int    `json:"existingTokenIds,omitempty"`
-	Protocol           string            `json:"protocol"`
-	Groups             []string          `json:"groups"`
-	ExcludeGroups      []string          `json:"excludeGroups,omitempty"`
-	MaxMultiplier      *float64          `json:"maxMultiplier,omitempty"`
-	Models             []string          `json:"models"`
-	ModelMapping       map[string]string `json:"modelMapping,omitempty"`
+	AccountUID         string         `json:"-"`
+	Agent              string         `json:"agent,omitempty"`
+	AllowModelFallback bool           `json:"allowModelFallback"`
+	AutoSyncGroups     bool           `json:"autoSyncGroups"`
+	MaxAttempts        int            `json:"maxAttempts"`
+	MaxWaitSeconds     int            `json:"maxWaitSeconds"`
+	ExistingTokenIDs   map[string]int `json:"existingTokenIds,omitempty"`
+	// BindChannelUIDs 按分组指定要绑定的已有本地渠道，须同时选择该渠道使用的远端 Key；只用于本次接入。
+	BindChannelUIDs map[string]string `json:"bindChannelUids,omitempty"`
+	// Placement 决定新建渠道排在队列最前（top）或末尾（bottom）；为空时沿用旧行为放在最前。
+	Placement     string            `json:"placement,omitempty"`
+	Protocol      string            `json:"protocol"`
+	Groups        []string          `json:"groups"`
+	ExcludeGroups []string          `json:"excludeGroups,omitempty"`
+	MaxMultiplier *float64          `json:"maxMultiplier,omitempty"`
+	Models        []string          `json:"models"`
+	ModelMapping  map[string]string `json:"modelMapping,omitempty"`
 }
 
 // ProvisionGroupResult 单个分组的接入结果。
@@ -116,19 +120,28 @@ func provisionProtocol(ctx context.Context, store *AccountStore, cm *config.Conf
 
 	result := &ProvisionResult{AccountUID: account.UID, Protocol: plan.request.Protocol, Groups: make([]ProvisionGroupResult, 0, len(plan.groups))}
 	configured := false
+	var created []string
 	site := adapterForAccount(account, adapter)
 	for _, group := range plan.groups {
 		groupResult := executeProvisionGroup(ctx, store, cm, site, account, plan.apiType, plan.serviceType, plan.request, group)
 		result.Groups = append(result.Groups, groupResult)
 		configured = configured || groupResult.Skipped == ""
+		if groupResult.Skipped == "" && group.preview.ChannelAction == "create" {
+			created = append(created, groupResult.ChannelName)
+		}
 	}
 	if configured {
+		if err := placeCreatedChannels(cm, plan.apiType, created, plan.request.Placement); err != nil {
+			return result, fmt.Errorf("渠道已写入，但调整队列位置失败: %w", err)
+		}
 		if plan.preview.Routing != nil {
 			if err := cm.ReplaceAgentModelFallbackPolicies(plan.request.Agent, plan.request.Protocol, plan.preview.Routing.After); err != nil {
 				return result, err
 			}
 		}
-		if err := rememberPlan(store, account.UID, plan.request); err != nil {
+		remembered := plan.request
+		remembered.BindChannelUIDs = nil
+		if err := rememberPlan(store, account.UID, remembered); err != nil {
 			return result, err
 		}
 	}
@@ -204,7 +217,13 @@ func provisionMaxMultiplier(requested *float64) float64 {
 func aProvisionGroup(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter siteAdapter, account SiteAccount, apiType, serviceType string, req ProvisionRequest, group newApiResolvedGroup) ProvisionGroupResult {
 	prepared := prepareManagedGroup(ctx, adapter, account, req, group)
 	prepared.locateChannel(protocolChannels(cm, apiType), account, req.Protocol)
-	return executeProvisionGroup(ctx, store, cm, adapter, account, apiType, serviceType, req, prepared)
+	result := executeProvisionGroup(ctx, store, cm, adapter, account, apiType, serviceType, req, prepared)
+	if result.Skipped == "" && prepared.preview.ChannelAction == "create" {
+		if err := placeCreatedChannels(cm, apiType, []string{result.ChannelName}, req.Placement); err != nil {
+			result.Skipped = fmt.Sprintf("渠道已写入，但调整队列位置失败: %v", err)
+		}
+	}
+	return result
 }
 
 func executeProvisionGroup(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter siteAdapter, account SiteAccount, apiType, serviceType string, req ProvisionRequest, prepared preparedProvisionGroup) ProvisionGroupResult {
@@ -227,7 +246,14 @@ func executeProvisionGroup(ctx context.Context, store *AccountStore, cm *config.
 			return result
 		}
 	}
-	if err := writeProvisionedChannel(cm, apiType, serviceType, account, prepared, tokenID, key); err != nil {
+	if prepared.bind {
+		local, err := bindProvisionedChannel(cm, apiType, account, req.Protocol, prepared, tokenID, result.KeyName, key)
+		if err != nil {
+			result.Skipped = fmt.Sprintf("绑定已有渠道失败: %v", err)
+			return result
+		}
+		key = local
+	} else if err := writeProvisionedChannel(cm, apiType, serviceType, account, prepared, tokenID, key); err != nil {
 		result.Skipped = fmt.Sprintf("写入渠道失败: %v", err)
 		if !result.Reused {
 			if deleteErr := adapter.DeleteToken(ctx, account.BaseURL, token, account.UserID, account.AuthTokenMode, tokenID); deleteErr != nil {
@@ -302,6 +328,42 @@ func writeProvisionedChannel(cm *config.ConfigManager, apiType, serviceType stri
 		SupportedModels: plan.supportedModels,
 	}
 	return addProtocolChannel(cm, apiType, channel)
+}
+
+// bindProvisionedChannel 把所选远端 Key 对应的已有渠道归属到账号分组：只写归属、分组、可信倍率与 Key 来源，
+// 不改渠道模型、映射、其他 Key 或启用状态。返回渠道中实际保存的 Key 原文，供记录指纹。
+func bindProvisionedChannel(cm *config.ConfigManager, apiType string, account SiteAccount, protocol string, plan preparedProvisionGroup, tokenID int, keyName, apiKey string) (string, error) {
+	channel := plan.target.channel
+	local := ""
+	for _, key := range channel.APIKeys {
+		if bareKey(key) == bareKey(apiKey) {
+			local = key
+			break
+		}
+	}
+	if local == "" {
+		for _, disabled := range channel.DisabledAPIKeys {
+			if bareKey(disabled.Key) == bareKey(apiKey) {
+				return "", fmt.Errorf("所选远端 Key 在渠道 %s 中已被拉黑，请先恢复后再绑定", channel.Name)
+			}
+		}
+		return "", fmt.Errorf("所选远端 Key 不在渠道 %s 中", channel.Name)
+	}
+	meta := ProvisionedKeyMeta{Name: keyName, Group: plan.group.Name, TokenID: tokenID, Protocol: protocol, KeyFingerprint: keyFingerprint(local), Imported: true}
+	ratio := plan.group.Ratio
+	updates := config.UpstreamUpdate{
+		APIKeyConfigs:        upsertBoundKeyConfig(append([]config.APIKeyConfig(nil), channel.APIKeyConfigs...), local, account, meta),
+		ExpectedSiteSnapshot: &channel,
+		SiteAccountUID:       &account.UID,
+		SiteGroup:            &plan.group.Name,
+	}
+	if account.CredentialMode != "key" {
+		updates.GroupMultiplier = config.OptionalMultiplier{Present: true, Value: &ratio}
+	}
+	if _, err := updateProtocolChannel(cm, apiType, plan.target.index, updates, channel.ChannelUID); err != nil {
+		return "", err
+	}
+	return local, nil
 }
 
 // recordProvisionedKey 把远端 Key 元数据（含明文指纹，不含明文）记回账号。

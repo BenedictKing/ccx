@@ -32,11 +32,17 @@
             <div>
               <div class="text-medium-emphasis">{{ t(`siteOnboarding.channelAction.${group.channelAction}`) }}</div>
               <span>{{ group.channelName }}</span>
+              <div v-if="group.channelAction === 'bind'" class="text-caption text-medium-emphasis">
+                {{ t('siteOnboarding.bindKeepsChannel') }}
+              </div>
             </div>
           </div>
         </template>
       </li>
     </ul>
+    <p v-if="preview.placement" class="text-body-2 text-medium-emphasis">
+      {{ t(`siteOnboarding.placement.${preview.placement}`) }}
+    </p>
     <div v-if="preview.routing" class="mt-4">
       <h4 class="text-subtitle-1 font-weight-medium">{{ t('siteOnboarding.routingChanges') }}</h4>
       <p class="text-body-2 text-medium-emphasis mt-1">

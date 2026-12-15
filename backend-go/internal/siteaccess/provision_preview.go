@@ -18,6 +18,8 @@ type provisionPreview struct {
 	Protocol string                   `json:"protocol"`
 	Groups   []provisionGroupPreview  `json:"groups"`
 	Routing  *provisionRoutingPreview `json:"routing,omitempty"`
+	// Placement 仅在有新建渠道且请求指定位置时返回，供预览说明排队位置。
+	Placement string `json:"placement,omitempty"`
 }
 
 type provisionGroupPreview struct {
@@ -59,6 +61,7 @@ type preparedProvisionGroup struct {
 	supportedModels     []string
 	previousFingerprint string
 	target              *provisionChannelTarget
+	bind                bool
 	preview             provisionGroupPreview
 }
 
@@ -72,6 +75,9 @@ func prepareProvision(ctx context.Context, cm *config.ConfigManager, adapter *Ne
 		return provisionPlan{}, err
 	}
 	req.Protocol = strings.ToLower(strings.TrimSpace(req.Protocol))
+	if req.Placement != "" && req.Placement != "top" && req.Placement != "bottom" {
+		return provisionPlan{}, fmt.Errorf("[SiteAccess-Provision] 不支持的渠道位置: %q", req.Placement)
+	}
 	apiType, serviceType, err := provisionProtocolInfo(req.Protocol)
 	if err != nil {
 		return provisionPlan{}, err
@@ -117,6 +123,10 @@ func prepareProvision(ctx context.Context, cm *config.ConfigManager, adapter *Ne
 	for i := range plan.groups {
 		group := &plan.groups[i]
 		group.locateChannel(channels, account, req.Protocol)
+		group.applyChannelBinding(channels, account, req.BindChannelUIDs[group.group.Name])
+		if group.preview.ChannelAction == "create" {
+			plan.preview.Placement = req.Placement
+		}
 		plan.preview.Groups = append(plan.preview.Groups, group.preview)
 		if group.preview.Skipped == "" && plan.preview.Routing == nil {
 			plan.preview.Routing = previewAgentRouting(cfg, req)
@@ -183,6 +193,44 @@ func (prepared *preparedProvisionGroup) locateChannel(channels []config.Upstream
 		}
 	}
 	prepared.preview.ChannelName = name
+}
+
+// applyChannelBinding 把选择了已有远端 Key 的分组改为绑定指定的本地渠道，不新建渠道。
+// 明文要到确认时才揭示，届时再核对 Key 属于该渠道；这里只校验渠道归属。
+func (prepared *preparedProvisionGroup) applyChannelBinding(channels []config.UpstreamConfig, account SiteAccount, uid string) {
+	if uid == "" || prepared.preview.Skipped != "" {
+		return
+	}
+	skip := func(message string) {
+		prepared.target, prepared.bind = nil, false
+		prepared.preview.KeyAction, prepared.preview.ChannelAction, prepared.preview.Skipped = "skip", "skip", message
+	}
+	if !prepared.key.selected {
+		skip("绑定已有渠道时需要选择该渠道正在使用的远端 Key")
+		return
+	}
+	if prepared.target != nil && prepared.target.channel.ChannelUID != uid {
+		skip(fmt.Sprintf("该分组已有托管渠道 %s，不能再绑定其他渠道", prepared.target.channel.Name))
+		return
+	}
+	for i, channel := range channels {
+		if channel.ChannelUID != uid {
+			continue
+		}
+		switch {
+		case NormalizeSiteURL(channel.BaseURL) != account.BaseURL:
+			skip("要绑定的渠道站点地址与账号不一致")
+		case channel.SiteAccountUID != "" && channel.SiteAccountUID != account.UID:
+			skip("要绑定的渠道已归属其他账号，请先解绑")
+		case channel.SiteGroup != "" && channel.SiteGroup != prepared.group.Name:
+			skip("要绑定的渠道已归属其他分组，请建立独立渠道")
+		default:
+			prepared.target, prepared.bind = &provisionChannelTarget{index: i, channel: channel}, true
+			prepared.preview.ChannelAction, prepared.preview.ChannelName, prepared.preview.ChannelUID = "bind", channel.Name, channel.ChannelUID
+		}
+		return
+	}
+	skip("要绑定的渠道已不存在，请重新验证站点")
 }
 
 func prepareManagedGroup(ctx context.Context, site siteAdapter, account SiteAccount, req ProvisionRequest, group newApiResolvedGroup) preparedProvisionGroup {

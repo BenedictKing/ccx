@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/BenedictKing/ccx/internal/config"
 )
 
 // accountInput 不接收托管元数据；账号匹配由存储与草稿共用。
@@ -76,17 +78,23 @@ type accountInspection struct {
 	Error       string          `json:"error,omitempty"`
 	Groups      []groupPreview  `json:"groups"`
 	GroupsError string          `json:"groupsError,omitempty"`
-	Keys        []NewApiToken   `json:"keys"`
+	Keys        []remoteKeyView `json:"keys"`
 	KeysError   string          `json:"keysError,omitempty"`
 }
 
-func inspectAccount(ctx context.Context, store *AccountStore, adapter *NewApiAdapter, in accountInput) (accountInspection, error) {
+func inspectAccount(ctx context.Context, store *AccountStore, cm *config.ConfigManager, adapter *NewApiAdapter, in accountInput) (accountInspection, error) {
 	account, verificationErr, err := prepareAccount(ctx, store, adapter, in)
 	if err != nil {
 		return accountInspection{}, err
 	}
 	groups, groupsErr, _ := listAccountGroups(ctx, adapter, account)
-	keys, keysErr, _ := listAccountKeys(ctx, adapter, account)
+	keys := []remoteKeyView{}
+	remote, keysErr, _ := fetchRemoteKeys(ctx, adapter, account)
+	if keysErr == nil && len(remote) > 0 {
+		// fetchRemoteKeys 已校验凭据可解密，这里不会失败。
+		token, _ := account.plaintextAccessToken()
+		keys = annotateLocalKeyUses(ctx, cm.GetConfig(), adapterForAccount(account, adapter), account, token, remote)
+	}
 	if account.CredentialMode == "key" {
 		verificationErr = groupsErr
 	}
@@ -97,23 +105,29 @@ func inspectAccount(ctx context.Context, store *AccountStore, adapter *NewApiAda
 }
 
 func listAccountKeys(ctx context.Context, adapter *NewApiAdapter, account SiteAccount) ([]NewApiToken, error, int) {
-	items := []NewApiToken{}
-	if account.CredentialMode == "key" {
-		return items, nil, http.StatusOK
-	}
-	token, err := account.plaintextAccessToken()
-	if err != nil {
-		return items, err, http.StatusInternalServerError
-	}
-	remote, err := adapterForAccount(account, adapter).ListAllTokens(ctx, account, token)
-	if err != nil {
-		return items, err, http.StatusBadGateway
-	}
+	remote, err, status := fetchRemoteKeys(ctx, adapter, account)
+	items := make([]NewApiToken, 0, len(remote))
 	for _, item := range remote {
 		item.Key = ""
 		items = append(items, item)
 	}
-	return items, nil, http.StatusOK
+	return items, err, status
+}
+
+// fetchRemoteKeys 返回站点原始 Key 列表（可能含掩码），调用方负责在响应前清除 Key 字段。
+func fetchRemoteKeys(ctx context.Context, adapter *NewApiAdapter, account SiteAccount) ([]NewApiToken, error, int) {
+	if account.CredentialMode == "key" {
+		return nil, nil, http.StatusOK
+	}
+	token, err := account.plaintextAccessToken()
+	if err != nil {
+		return nil, err, http.StatusInternalServerError
+	}
+	remote, err := adapterForAccount(account, adapter).ListAllTokens(ctx, account, token)
+	if err != nil {
+		return nil, err, http.StatusBadGateway
+	}
+	return remote, nil, http.StatusOK
 }
 
 type groupPreview struct {

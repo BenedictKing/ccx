@@ -946,6 +946,10 @@ export interface SiteProvisionRequest {
   maxWaitSeconds?: number
   agent?: string
   existingTokenIds?: Record<string, number>
+  /** 按分组绑定已有本地渠道（须同时选择该渠道正在使用的远端 Key） */
+  bindChannelUids?: Record<string, string>
+  /** 新建渠道排在队列最前或末尾 */
+  placement?: 'top' | 'bottom'
   protocol: string
   groups?: string[]
   excludeGroups?: string[]
@@ -988,15 +992,23 @@ export interface SiteProvisionPreview {
     channelName: string
     channelUid?: string
     keyAction: 'create' | 'reuse' | 'selected' | 'import' | 'skip'
-    channelAction: 'create' | 'update' | 'skip'
+    channelAction: 'create' | 'update' | 'bind' | 'skip'
     skipped?: string
   }[]
+  placement?: 'top' | 'bottom'
   routing?: {
     agent: string
     protocol: string
     before: SiteRoutingRule[]
     after: SiteRoutingRule[]
   }
+}
+
+export interface SiteLocalKeyUse {
+  protocol: string
+  channelUid: string
+  channelName: string
+  enabled: boolean
 }
 
 export interface SiteRemoteKey {
@@ -1006,6 +1018,8 @@ export interface SiteRemoteKey {
   status: number
   model_limits_enabled: boolean
   model_limits: string
+  /** 已使用这把 Key 的同站点本地渠道（仅接入向导的站点验证返回） */
+  localUses?: SiteLocalKeyUse[]
 }
 
 export interface SiteVerifyRequestResponse {
