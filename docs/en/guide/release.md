@@ -136,7 +136,7 @@ After pushing the tag, CI automatically:
 2. `finalize` checks the tag against `VERSION` and verifies the 6 macOS, 6 Windows and 4 Linux files against their sidecars. Linux includes the backend and AppImage for both amd64 and arm64.
 3. It signs the three platform manifests and `checksums.txt` with Sigstore before uploading the complete set to a draft. Tags with a prerelease suffix are marked as prereleases.
 
-Before pushing a candidate, have the Apple Developer account holder confirm the team agreements are current. If notarization reports `A required agreement is missing or has expired`, resolve the agreement before rerunning notarization and downstream jobs. For a stable release, confirm and switch to the production SignPath policy. A test certificate is insufficient.
+Before pushing a candidate, have the Apple Developer account holder confirm the team agreements are current. If notarization reports `A required agreement is missing or has expired`, resolve the agreement before rerunning notarization and downstream jobs. The workflow already uses the production SignPath policy; Windows signature verification must return `Valid` for both candidates and stable releases. A test certificate is insufficient.
 
 After publishing, verify these signature assets exist in the Release:
 
@@ -155,9 +155,9 @@ The Windows SignPath integration requires these GitHub settings:
 | Secret   | `SIGNPATH_API_TOKEN`                   | SignPath API token with submitter permissions for the target project/policy |
 | Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | Optional; empty uses the project's default artifact configuration           |
 
-The workflow currently uses SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`, project `ccx`, and signing policy `test-signing`.
+The workflow currently uses SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`, project `ccx`, and signing policy `release_certificate_2026` (production certificate).
 
-The `test-signing` policy can use a test certificate chain that GitHub runners do not trust. CI prints Authenticode certificate details and accepts `UnknownError`/`NotTrusted` only when a signer certificate is present. After switching to the production signing policy, signature verification must return `Valid`.
+The `release_certificate_2026` policy uses the production certificate chain. CI prints Authenticode certificate details and requires signature verification to return `Valid`; any non-`Valid` status fails the release.
 
 Keep the SignPath artifact configuration scoped to single Windows executable/installer signing. If it is generated from sample artifacts, review it so third-party components are not signed with the project certificate.
 

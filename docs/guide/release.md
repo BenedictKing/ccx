@@ -136,7 +136,7 @@ git push origin vX.Y.Z
 2. `finalize` 检查 tag 和 `VERSION` 一致，并核对 macOS 6 件、Windows 6 件、Linux 4 件及其摘要。Linux 包括 amd64 和 arm64 的后端与 AppImage。
 3. 生成三份平台清单和 `checksums.txt`，分别用 Sigstore 签名。所有步骤成功后一次性上传至草稿，带预发布后缀的 tag 标记为预发布。
 
-推送候选版前，请 Apple Developer 账号持有人先确认团队协议有效。公证若返回 `A required agreement is missing or has expired`，先在账号侧处理协议，再重跑公证和后续任务。正式版还需确认生产 SignPath 策略并切换工作流，不能用测试证书作为正式签名验收依据。
+推送候选版前，请 Apple Developer 账号持有人先确认团队协议有效。公证若返回 `A required agreement is missing or has expired`，先在账号侧处理协议，再重跑公证和后续任务。工作流已切换到正式 SignPath 策略，候选版与正式版的 Windows 签名校验都必须返回 `Valid`，不能用测试证书作为正式签名验收依据。
 
 发布后请确认 Release assets 中存在以下签名文件：
 
@@ -155,9 +155,9 @@ Windows SignPath 集成依赖以下 GitHub 配置：
 | Secret   | `SIGNPATH_API_TOKEN`                   | SignPath API token，需具备对应项目/策略的 submitter 权限 |
 | Variable | `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | 可选；为空时使用项目默认 artifact configuration          |
 
-当前 workflow 固定使用 SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`、project `ccx`、signing policy `test-signing`。
+当前 workflow 固定使用 SignPath organization `4ffeb1d3-df31-4323-a3e9-15fecdcbaad2`、project `ccx`、signing policy `release_certificate_2026`（正式证书）。
 
-`test-signing` 策略可能使用 GitHub runner 不信任的测试证书链；CI 会打印 Authenticode 证书详情，并在存在 signer certificate 时接受 `UnknownError`/`NotTrusted`。切换到正式 signing policy 后，签名校验必须返回 `Valid`。
+`release_certificate_2026` 策略使用正式证书链，CI 会打印 Authenticode 证书详情，并强制要求签名校验返回 `Valid`；任何非 `Valid` 状态都会使发布失败。
 
 SignPath artifact configuration 建议保持为单文件 Windows 可执行文件/安装器签名配置；如从样例自动生成配置，需要确认没有把第三方组件纳入本项目证书签名范围。
 
