@@ -354,3 +354,31 @@ func TestOpenAIProvider_ConvertToClaudeResponse_CacheFieldInJSON(t *testing.T) {
 		t.Fatalf("cache_read_input_tokens in JSON = %v, want 400", cacheRead)
 	}
 }
+
+// 无参工具（如 list_files）：部分 OpenAI 兼容上游只发 name 且 arguments 为空串，
+// 累加器永远凑不齐"完整 JSON"，流结束时必须补发 tool_use 块，否则客户端只看到 stop_reason=tool_use 而没有工具调用
+func TestOpenAIProvider_HandleStreamResponse_FlushesToolCallWithEmptyArguments(t *testing.T) {
+	body := strings.Join([]string{
+		`data: {"id":"chatcmpl-4","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_9","type":"function","function":{"name":"list_files","arguments":""}}]},"finish_reason":null}],"model":"qwen-plus"}`,
+		`data: {"id":"chatcmpl-4","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}],"model":"qwen-plus"}`,
+		`data: [DONE]`,
+		"",
+	}, "\n")
+
+	provider := &OpenAIProvider{}
+	eventChan, _, err := provider.HandleStreamResponse(io.NopCloser(strings.NewReader(body)))
+	if err != nil {
+		t.Fatalf("HandleStreamResponse returned error: %v", err)
+	}
+
+	events := strings.Join(collectStreamEvents(eventChan), "")
+	if !strings.Contains(events, `"type":"tool_use"`) || !strings.Contains(events, `"name":"list_files"`) {
+		t.Fatalf("tool_use block missing from stream:\n%s", events)
+	}
+	if !strings.Contains(events, `"partial_json":"{}"`) {
+		t.Fatalf("expected empty-object input_json_delta:\n%s", events)
+	}
+	if strings.Index(events, "content_block_stop") > strings.Index(events, "message_delta") {
+		t.Fatalf("tool_use block must close before message_delta:\n%s", events)
+	}
+}

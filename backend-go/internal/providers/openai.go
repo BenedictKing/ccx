@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -594,6 +595,39 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 			eventChan <- fmt.Sprintf("event: content_block_delta\ndata: %s\n\n", deltaJSON)
 		}
 
+		// 流结束时补发仍未凑成合法 JSON 的工具调用：无参工具常只给空 arguments，
+		// 或上游从不重复 id；与非流式路径一致，解析失败则保留原始字符串
+		flushPendingToolCalls := func() {
+			indexes := make([]int, 0, len(toolCallAccumulator))
+			for i := range toolCallAccumulator {
+				indexes = append(indexes, i)
+			}
+			sort.Ints(indexes)
+			for _, i := range indexes {
+				acc := toolCallAccumulator[i]
+				delete(toolCallAccumulator, i)
+				if acc.Name == "" {
+					continue
+				}
+				id := acc.ID
+				if id == "" {
+					id = generateID()
+				}
+				var args interface{} = map[string]interface{}{}
+				if acc.Arguments != "" {
+					if err := converters.UnmarshalJSONPreserveNumbers([]byte(acc.Arguments), &args); err != nil {
+						args = acc.Arguments
+					}
+				}
+				args = sanitizeClaudeToolInput(acc.Name, args)
+				toolUseBlockIndex := nextBlockIndex
+				nextBlockIndex++
+				for _, event := range processToolUsePart(id, acc.Name, args, toolUseBlockIndex) {
+					eventChan <- event
+				}
+			}
+		}
+
 		flushThinkTagDrain := func(model string) {
 			remaining, toReasoning := thinkTag.Drain()
 			if remaining == "" {
@@ -764,6 +798,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 					emitContentBlockStop(textBlockIndex)
 					textBlockStarted = false
 				}
+				flushPendingToolCalls()
 
 				if finishReason == "tool_calls" || finishReason == "function_call" || (finishReason == "stop" && hasToolCalls) {
 					stopReason = "tool_use"
