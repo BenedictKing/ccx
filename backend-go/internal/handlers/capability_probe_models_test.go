@@ -54,7 +54,7 @@ func TestGetCapabilityProbeModels_DefaultGPTModels(t *testing.T) {
 }
 
 func TestGetCapabilityProbeModels_DefaultGeminiModels(t *testing.T) {
-	want := []string{"gemini-helium", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3-pro-preview", "gemini-3-flash-preview", "gemini-3.1-flash-lite"}
+	want := []string{"gemini-helium", "gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-3.1-flash-lite"}
 	models, err := getCapabilityProbeModels("gemini")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
