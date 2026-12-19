@@ -302,7 +302,7 @@ func probeBaseURLCandidateWithModel(channel *config.UpstreamConfig, channelKind,
 	protocol := compatProbeProtocol(channel, channelKind)
 	switch protocol {
 	case "gemini":
-		model := compatProbeModel("gemini-3.5-flash", probeModel)
+		model := compatProbeModel(capabilityProbeModelGeminiDefault, probeModel)
 		req, err = buildGeminiCompatRequest(baseURL, "/v1beta/models/"+model+":streamGenerateContent?alt=sse", buildGeminiCompatProbeBody(), &candidate, apiKey)
 	case "chat":
 		req, err = buildOpenAIChatCompatRequest(baseURL, buildOpenAIChatCompatProbeBody(probeModel), &candidate, apiKey)
@@ -575,7 +575,7 @@ func diagnoseGeminiChannelWithModel(channel *config.UpstreamConfig, apiKey, base
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	probeModel = compatProbeModel("gemini-3.5-flash", probeModel)
+	probeModel = compatProbeModel(capabilityProbeModelGeminiDefault, probeModel)
 	body := buildGeminiCompatProbeBody()
 	endpoint := "/v1beta/models/" + probeModel + ":streamGenerateContent?alt=sse"
 

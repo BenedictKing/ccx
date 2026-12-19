@@ -17,6 +17,9 @@ const (
 	capabilityProbeModelResponses    = capabilityProbeModelChat
 )
 
+// capabilityProbeModelGeminiDefault 是 Gemini 单模型探测（兼容诊断、发现流程的工具/视觉探测）未指定模型时的默认值
+const capabilityProbeModelGeminiDefault = "gemini-3.6-flash"
+
 var capabilityProbeModels = map[string]string{
 	"messages":  capabilityProbeModelMessages,
 	"chat":      capabilityProbeModelChat,
