@@ -72,6 +72,7 @@ export function useCapabilityTestManager(
       'codex-auto-review'
     ],
     gemini: [
+      'gemini-helium',
       'gemini-4-hydrogen',
       'gemini-4-argon',
       'gemini-4-carbon',

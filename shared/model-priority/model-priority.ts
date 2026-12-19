@@ -54,6 +54,7 @@ const modelPriorityPatterns: RegExp[] = [
   // Google Gemini
   /gemini-4-carbon/i,
   /gemini-4-argon/i,
+  /gemini-helium/i,
   /gemini-4-hydrogen/i,
   /gemini-4/i,
   /gemini-3\.8-flash/i,

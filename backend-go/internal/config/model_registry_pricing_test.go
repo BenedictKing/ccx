@@ -10,6 +10,7 @@ func TestBuiltinOfficialPricing(t *testing.T) {
 		{model: "glm-5.4", display: "GLM-5.4", input: 8, hit: 2, output: 28},
 		{model: "glm-5.4[1m]", display: "GLM-5.4", input: 8, hit: 2, output: 28},
 		{model: "DeepSeek-V4.1-Flash-1214", display: "DeepSeek V4.1 Flash", input: 1, hit: 0.02, output: 4},
+		{model: "gemini-helium", display: "Gemini Helium", currency: "USD", input: 1.5, hit: 0.075, output: 7.5},
 		{model: "kimi-k3.1-pro", display: "Kimi K3.1 Pro", input: 13, hit: 1.3, output: 68, write5m: 13, write1h: 26},
 		{model: "kimi-k3.1-pro-highspeed", display: "Kimi K3.1 Pro Highspeed", input: 26, hit: 1.3, output: 136, write5m: 26, write1h: 52},
 		{model: "kimi-k3", display: "Kimi K3 (1M)", input: 20, hit: 2, output: 100, write5m: 20, write1h: 40},

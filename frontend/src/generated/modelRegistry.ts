@@ -4095,6 +4095,46 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json"
     ]
   },
+  "(?:^|[-/])gemini-(?:4-)?helium(?=$|@)": {
+    "provider": "google",
+    "displayName": "Gemini Helium",
+    "description": "Fast, efficient general-purpose Gemini 4 model that succeeds Gemini 4 Hydrogen for high-volume workloads, parallel subagents, coding and complex everyday tasks. Unified 1M context with 64K default synchronous output and up to 1M long decode.",
+    "contextWindowTokens": 1048576,
+    "maxOutputTokens": 1048576,
+    "thinkingMode": "adaptive",
+    "reasoningEfforts": [
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "capabilities": {
+      "document": true,
+      "reasoning": true,
+      "vision": true,
+      "audioInput": true,
+      "videoInput": true,
+      "toolCalls": true,
+      "parallelFunctionCalling": true,
+      "webSearch": true,
+      "codeExecution": true,
+      "structuredOutput": true,
+      "contextCaching": true
+    },
+    "pricing": {
+      "unit": "per_1m_tokens_usd",
+      "currency": "USD",
+      "inputCacheMissPrice": 1.5,
+      "outputPrice": 7.5,
+      "inputCacheHitPrice": 0.075
+    },
+    "sources": [
+      "https://aistudio.google.com/docs/models/gemini-helium",
+      "https://aistudio.google.com/docs/thinking",
+      "https://aistudio.google.com/docs/pricing"
+    ]
+  },
   "(?:^|[-/])gemini-4-hydrogen(?=$|@)": {
     "provider": "google",
     "displayName": "Gemini 4 Hydrogen",
