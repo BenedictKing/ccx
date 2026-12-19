@@ -86,6 +86,8 @@ DeepSeek V4.1 Flash 的内置能力先验覆盖 `deepseek-v4.1-flash` 及日期�
 
 Gemini Helium 的内置能力先验覆盖官方模型 ID `gemini-helium` 及带 `[-/]` 前缀、`@` 后缀的形式，匹配不区分大小写。官方模型 ID 不带代际号；`gemini-4-helium` 是官方文档与 LiteLLM 登记的别名写法，归入同一条目，`-eap`、`-latest` 等变体不匹配。官方于 2026-12-18 正式发布，定位为接替 Gemini 4 Hydrogen 的通用模型：上下文窗口 1048576 tokens（输入、思考与输出共享），最大输出按 long decode 口径记为 1048576，默认同步输出上限为 65536。思考默认开启（`high`）并通过 `thinking_level` 调节，`thinkingMode` 与同族 Gemini 4 条目一致记为 `adaptive`；推理档位按官方思考指南登记为 `minimal`/`low`/`medium`/`high`/`xhigh`，其中 `minimal` 是 Helium 相对 Hydrogen 新增的近关闭档位。能力登记与 Hydrogen 一致：文档、视觉、音频与视频输入、工具调用、联网搜索、代码执行、结构化输出与上下文缓存；官方注明仅支持隐式缓存，不支持显式缓存。定价取官方美元单价（每百万 tokens）：输入 1.50 / 缓存命中 0.075 / 输出 7.50（含思考 tokens），不设阶梯；隐式缓存无写入价，不登记缓存写入单价。共享优先级排在 Gemini 4 Argon 之后、Gemini 4 Hydrogen 之前；Gemini 协议默认探测候选新增 `gemini-helium` 并置于首位，其余候选顺序不变。Gemini 模型沿用既有约定不单独登记 Agent profile。该条目仅提供能力先验，未完成真实上游验收。
 
+Gemini 4 Neon 的内置能力先验覆盖官方模型 ID `gemini-4-neon` 及带 `[-/]` 前缀、`@` 后缀的形式，匹配不区分大小写；`-cyber-permissive` 等变体不匹配。官方于 2026-11-18 正式发布，仅付费档可用，定位为介于 Carbon 深度推理与 Hydrogen 快速执行之间的前沿推理模型：上下文窗口 1048576 tokens（输入、思考与输出共享），最大输出按 long decode 口径记为 1048576，默认同步输出上限为 65536。思考默认开启（`high`）并通过 `thinking_level` 调节，`thinkingMode` 记为 `adaptive`；推理档位按官方思考指南登记为 `low`/`medium`/`high`/`xhigh`，不支持 `minimal`。能力登记与 Hydrogen、Helium 一致。定价取官方美元单价（每百万 tokens）：输入 3 / 缓存命中 0.15 / 输出 15（含思考 tokens），不设阶梯，不登记缓存写入单价。共享优先级排在 Gemini 4 Carbon 之后、Gemini 4 Argon 之前，与官方模型页的排序一致；Gemini 协议默认探测候选在 Gemini 4 组末尾（`gemini-4-carbon` 之后）新增 `gemini-4-neon`，首选候选不变。该条目仅提供能力先验，未完成真实上游验收。
+
 ## 4. 渠道发现与连通性测试
 
 ### 瞬态渠道发现

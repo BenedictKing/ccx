@@ -60,6 +60,7 @@ func TestResolveUpstreamCapabilityMergedFamiliesAndLegacyAliases(t *testing.T) {
 		{"claude-haiku-5", 1000000, 128000},
 		{"gemini-helium", 1048576, 1048576},
 		{"gemini-4-helium", 1048576, 1048576},
+		{"gemini-4-neon", 1048576, 1048576},
 		{"gemini-4-hydrogen", 1048576, 1048576},
 		{"gemini-4-argon", 1048576, 1048576},
 		{"gemini-4-carbon", 1048576, 1048576},

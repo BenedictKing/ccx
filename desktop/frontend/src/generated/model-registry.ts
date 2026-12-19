@@ -4135,6 +4135,45 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "https://aistudio.google.com/docs/pricing"
     ]
   },
+  "(?:^|[-/])gemini-4-neon(?=$|@)": {
+    "provider": "google",
+    "displayName": "Gemini 4 Neon",
+    "description": "Frontier Gemini 4 reasoning model with fast end-to-end task completion for complex software engineering, knowledge work and science. Unified 1M context with 64K default synchronous output and up to 1M long decode.",
+    "contextWindowTokens": 1048576,
+    "maxOutputTokens": 1048576,
+    "thinkingMode": "adaptive",
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "capabilities": {
+      "document": true,
+      "reasoning": true,
+      "vision": true,
+      "audioInput": true,
+      "videoInput": true,
+      "toolCalls": true,
+      "parallelFunctionCalling": true,
+      "webSearch": true,
+      "codeExecution": true,
+      "structuredOutput": true,
+      "contextCaching": true
+    },
+    "pricing": {
+      "unit": "per_1m_tokens_usd",
+      "currency": "USD",
+      "inputCacheMissPrice": 3,
+      "outputPrice": 15,
+      "inputCacheHitPrice": 0.15
+    },
+    "sources": [
+      "https://aistudio.google.com/docs/models/gemini-4-neon",
+      "https://aistudio.google.com/docs/thinking",
+      "https://aistudio.google.com/docs/pricing"
+    ]
+  },
   "(?:^|[-/])gemini-4-hydrogen(?=$|@)": {
     "provider": "google",
     "displayName": "Gemini 4 Hydrogen",

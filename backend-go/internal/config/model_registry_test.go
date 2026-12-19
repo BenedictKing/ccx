@@ -184,6 +184,69 @@ func TestResolveUpstreamCapability_AstraAliasFollowsLatest(t *testing.T) {
 	}
 }
 
+// assertGemini4BuiltinVariant 校验 Gemini 4 条目的通用形态：统一 1M 上下文、long decode 最高 1M 输出、
+// adaptive 思考、与官方能力表一致的能力集合，以及不含缓存写入价的单档官方美元定价。
+func assertGemini4BuiltinVariant(t *testing.T, variant, wantPattern, displayName string, wantEfforts []string, input, hit, output float64) {
+	t.Helper()
+
+	resolved := ResolveUpstreamCapability(variant, nil, nil)
+	capability := resolved.Capability
+	if !resolved.Known || resolved.Source != "builtin" || resolved.MatchedPattern != wantPattern {
+		t.Fatalf("resolved = %+v, want builtin match %q", resolved, wantPattern)
+	}
+	if capability.Provider != "google" || capability.DisplayName != displayName {
+		t.Fatalf("unexpected identity: %s/%q, want google/%s", capability.Provider, capability.DisplayName, displayName)
+	}
+	if capability.ContextWindowTokens != 1048576 || capability.MaxOutputTokens != 1048576 {
+		t.Fatalf("unexpected token limits: %+v", capability)
+	}
+	if capability.ThinkingMode != "adaptive" {
+		t.Fatalf("ThinkingMode = %q, want adaptive", capability.ThinkingMode)
+	}
+	if len(capability.ReasoningEfforts) != len(wantEfforts) {
+		t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
+	}
+	for i, effort := range wantEfforts {
+		if capability.ReasoningEfforts[i] != effort {
+			t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
+		}
+	}
+	for _, key := range []string{"document", "vision", "audioInput", "videoInput", "toolCalls", "webSearch", "codeExecution", "structuredOutput", "contextCaching"} {
+		if !capability.Capabilities[key] {
+			t.Errorf("Capabilities[%s] = false, want true", key)
+		}
+	}
+
+	pricing := capability.Pricing
+	if pricing == nil {
+		t.Fatal("missing registered pricing")
+	}
+	if pricing.Unit != "per_1m_tokens_usd" || pricing.Currency != "USD" {
+		t.Fatalf("unit/currency = %s/%s, want per_1m_tokens_usd/USD", pricing.Unit, pricing.Currency)
+	}
+	assertFloatPointerValue(t, pricing.InputCacheMissPrice, input, "input price")
+	assertFloatPointerValue(t, pricing.InputCacheHitPrice, hit, "cache hit price")
+	assertFloatPointerValue(t, pricing.OutputPrice, output, "output price")
+	// 官方只公布隐式缓存读取价，未公布缓存写入价，也不设阶梯。
+	if len(pricing.Tiers) != 0 {
+		t.Errorf("tiers = %+v, want single tier", pricing.Tiers)
+	}
+	if pricing.CacheCreation5mPrice != nil || pricing.CacheCreation1hPrice != nil {
+		t.Errorf("unexpected cache write pricing: %v/%v", pricing.CacheCreation5mPrice, pricing.CacheCreation1hPrice)
+	}
+}
+
+// assertNoGeminiPartialMatch 确保带额外后缀的变体不会被同族模式误吃。
+func assertNoGeminiPartialMatch(t *testing.T, displayName string, variants ...string) {
+	t.Helper()
+
+	for _, variant := range variants {
+		if resolved := ResolveUpstreamCapability(variant, nil, nil); resolved.Known && resolved.Capability.DisplayName == displayName {
+			t.Errorf("unexpected partial match for %q: %s", variant, resolved.MatchedPattern)
+		}
+	}
+}
+
 // Gemini Helium 的官方模型 ID 不带代际号（gemini-helium），带 4- 的写法是生态别名，两者归入同一条目；
 // EAP、latest 等变体不得被该模式误吃。
 func TestResolveUpstreamCapability_GeminiHeliumBuiltin(t *testing.T) {
@@ -191,65 +254,29 @@ func TestResolveUpstreamCapability_GeminiHeliumBuiltin(t *testing.T) {
 
 	for _, variant := range []string{"gemini-helium", "Gemini-4-Helium", "google/gemini-helium", "models/gemini-helium", "gemini-helium@custom"} {
 		t.Run(variant, func(t *testing.T) {
-			resolved := ResolveUpstreamCapability(variant, nil, nil)
-			capability := resolved.Capability
-			if !resolved.Known || resolved.Source != "builtin" || resolved.MatchedPattern != wantPattern {
-				t.Fatalf("resolved = %+v, want builtin match %q", resolved, wantPattern)
-			}
-			if capability.Provider != "google" || capability.DisplayName != "Gemini Helium" {
-				t.Fatalf("unexpected identity: %s/%q", capability.Provider, capability.DisplayName)
-			}
-			if capability.ContextWindowTokens != 1048576 || capability.MaxOutputTokens != 1048576 {
-				t.Fatalf("unexpected token limits: %+v", capability)
-			}
-			if capability.ThinkingMode != "adaptive" {
-				t.Fatalf("ThinkingMode = %q, want adaptive", capability.ThinkingMode)
-			}
-			wantEfforts := []string{"minimal", "low", "medium", "high", "xhigh"}
-			if len(capability.ReasoningEfforts) != len(wantEfforts) {
-				t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
-			}
-			for i, effort := range wantEfforts {
-				if capability.ReasoningEfforts[i] != effort {
-					t.Fatalf("ReasoningEfforts = %v, want %v", capability.ReasoningEfforts, wantEfforts)
-				}
-			}
-			for _, key := range []string{"document", "vision", "audioInput", "videoInput", "toolCalls", "webSearch", "codeExecution", "structuredOutput", "contextCaching"} {
-				if !capability.Capabilities[key] {
-					t.Errorf("Capabilities[%s] = false, want true", key)
-				}
-			}
-
-			pricing := capability.Pricing
-			if pricing == nil {
-				t.Fatal("missing registered pricing")
-			}
-			if pricing.Unit != "per_1m_tokens_usd" || pricing.Currency != "USD" {
-				t.Fatalf("unit/currency = %s/%s, want per_1m_tokens_usd/USD", pricing.Unit, pricing.Currency)
-			}
-			assertFloatPointerValue(t, pricing.InputCacheMissPrice, 1.5, "input price")
-			assertFloatPointerValue(t, pricing.InputCacheHitPrice, 0.075, "cache hit price")
-			assertFloatPointerValue(t, pricing.OutputPrice, 7.5, "output price")
-			// 官方只公布隐式缓存读取价，未公布缓存写入价，也不设阶梯。
-			if len(pricing.Tiers) != 0 {
-				t.Errorf("tiers = %+v, want single tier", pricing.Tiers)
-			}
-			if pricing.CacheCreation5mPrice != nil || pricing.CacheCreation1hPrice != nil {
-				t.Errorf("unexpected cache write pricing: %v/%v", pricing.CacheCreation5mPrice, pricing.CacheCreation1hPrice)
-			}
+			assertGemini4BuiltinVariant(t, variant, wantPattern, "Gemini Helium", []string{"minimal", "low", "medium", "high", "xhigh"}, 1.5, 0.075, 7.5)
 		})
 	}
 
-	for _, variant := range []string{"gemini-4-helium-eap", "gemini-helium-latest", "gemini-helium-pro"} {
-		if resolved := ResolveUpstreamCapability(variant, nil, nil); resolved.Known && resolved.Capability.DisplayName == "Gemini Helium" {
-			t.Errorf("unexpected partial match for %q: %s", variant, resolved.MatchedPattern)
-		}
-	}
+	assertNoGeminiPartialMatch(t, "Gemini Helium", "gemini-4-helium-eap", "gemini-helium-latest", "gemini-helium-pro")
 
 	// 前代 Hydrogen 保持独立条目。
 	if resolved := ResolveUpstreamCapability("gemini-4-hydrogen", nil, nil); !resolved.Known || resolved.Capability.DisplayName != "Gemini 4 Hydrogen" {
 		t.Fatalf("gemini-4-hydrogen resolved = %+v, want Gemini 4 Hydrogen", resolved)
 	}
+}
+
+// Gemini 4 Neon 的官方模型 ID 带代际号：思考档位为 low~xhigh 且不含 minimal，cyber-permissive 等变体不得被误吃。
+func TestResolveUpstreamCapability_Gemini4NeonBuiltin(t *testing.T) {
+	const wantPattern = `(?:^|[-/])gemini-4-neon(?=$|@)`
+
+	for _, variant := range []string{"gemini-4-neon", "GEMINI-4-NEON", "google/gemini-4-neon", "models/gemini-4-neon", "gemini-4-neon@custom"} {
+		t.Run(variant, func(t *testing.T) {
+			assertGemini4BuiltinVariant(t, variant, wantPattern, "Gemini 4 Neon", []string{"low", "medium", "high", "xhigh"}, 3, 0.15, 15)
+		})
+	}
+
+	assertNoGeminiPartialMatch(t, "Gemini 4 Neon", "gemini-4-neon-cyber-permissive", "gemini-4-neon-latest", "gemini-neon")
 }
 
 func TestResolveAgentModelProfile_ClaudeBuiltins(t *testing.T) {
