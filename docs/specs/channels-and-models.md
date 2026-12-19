@@ -88,6 +88,8 @@ Gemini Helium 的内置能力先验覆盖官方模型 ID `gemini-helium` 及带 
 
 Gemini 4 Neon 的内置能力先验覆盖官方模型 ID `gemini-4-neon` 及带 `[-/]` 前缀、`@` 后缀的形式，匹配不区分大小写；`-cyber-permissive` 等变体不匹配。官方于 2026-11-18 正式发布，仅付费档可用，定位为介于 Carbon 深度推理与 Hydrogen 快速执行之间的前沿推理模型：上下文窗口 1048576 tokens（输入、思考与输出共享），最大输出按 long decode 口径记为 1048576，默认同步输出上限为 65536。思考默认开启（`high`）并通过 `thinking_level` 调节，`thinkingMode` 记为 `adaptive`；推理档位按官方思考指南登记为 `low`/`medium`/`high`/`xhigh`，不支持 `minimal`。能力登记与 Hydrogen、Helium 一致。定价取官方美元单价（每百万 tokens）：输入 3 / 缓存命中 0.15 / 输出 15（含思考 tokens），不设阶梯，不登记缓存写入单价。共享优先级排在 Gemini 4 Carbon 之后、Gemini 4 Argon 之前，与官方模型页的排序一致；Gemini 协议默认探测候选在 Gemini 4 组末尾（`gemini-4-carbon` 之后）新增 `gemini-4-neon`，首选候选不变。该条目仅提供能力先验，未完成真实上游验收。
 
+Gemini 4 Argon 自 2026-12-15 起被官方弃用，请求改由 Gemini 4 Carbon 承接并按 Carbon 价格计费，新项目无法调用。因此 `gemini-4-argon` 已从 Gemini 协议默认探测候选（后端常量与 Web/Desktop 占位列表）移除，避免对已弃用模型发起探测请求；注册表条目、能力先验、定价与共享优先级保持不变，已配置该模型名的渠道仍按原条目解析。Gemini 4 Hydrogen 的缓存命中单价按官方模型页与定价页更正为 0.075 美元/百万 tokens（仅隐式缓存），输入 1.50 / 输出 7.50 不变。
+
 ## 4. 渠道发现与连通性测试
 
 ### 瞬态渠道发现

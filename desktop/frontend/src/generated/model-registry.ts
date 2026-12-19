@@ -4205,7 +4205,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "currency": "USD",
       "inputCacheMissPrice": 1.5,
       "outputPrice": 7.5,
-      "inputCacheHitPrice": 0.15
+      "inputCacheHitPrice": 0.075
     },
     "sources": [
       "https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen",
