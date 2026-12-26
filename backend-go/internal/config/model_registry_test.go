@@ -678,6 +678,19 @@ func TestResolveUpstreamCapability_MiniMaxM4AndM31FlashBuiltin(t *testing.T) {
 	}
 }
 
+func TestResolveUpstreamCapability_ClaudeSonnet55SupportsBetweenToolsMode(t *testing.T) {
+	resolved := ResolveUpstreamCapability("claude-sonnet-5-5", nil, nil)
+	if !resolved.Known || resolved.Source != "builtin" {
+		t.Fatalf("source = %q known=%v, want builtin known", resolved.Source, resolved.Known)
+	}
+	if resolved.Capability.ThinkingMode != "adaptive_between_tools" {
+		t.Fatalf("ThinkingMode = %q, want adaptive_between_tools", resolved.Capability.ThinkingMode)
+	}
+	if !containsString(resolved.Capability.ReasoningEfforts, "low") || !containsString(resolved.Capability.ReasoningEfforts, "high") {
+		t.Fatalf("ReasoningEfforts = %v, want low and high", resolved.Capability.ReasoningEfforts)
+	}
+}
+
 // DeepSeek-V4.1-Flash-1214 是 deepseek-flash 的当前快照：日期后缀、厂商前缀与别名
 // 解析到同一条目，窗口、档位与价格沿用官方口径。
 func TestResolveUpstreamCapability_DeepSeekV41Flash1214(t *testing.T) {

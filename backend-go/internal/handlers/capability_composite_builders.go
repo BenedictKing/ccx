@@ -60,13 +60,9 @@ func buildMessagesProbeBody(probeModel string, global map[string]config.Upstream
 		"messages":   []map[string]string{{"role": "user", "content": "What are you best at: code generation, creative writing, or math problem solving?"}},
 		"max_tokens": capabilityProbeMaxTokens,
 		"stream":     true,
-		"thinking": map[string]interface{}{
-			"type": "disabled",
-		},
 	}
-
-	if effort := capabilityProbeRequiredThinkingEffort(probeModel, firstCapabilityProbeChannel(channel), global); effort != "" {
-		body["thinking"] = map[string]interface{}{"type": "enabled", "effort": effort}
+	for key, value := range capabilityProbeThinkingFields(probeModel, firstCapabilityProbeChannel(channel), global, "") {
+		body[key] = value
 	}
 
 	if probeModel == capabilityProbeModelClaudeOpus48 || probeModel == capabilityProbeModelClaudeFable5 {

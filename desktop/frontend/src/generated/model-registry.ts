@@ -382,7 +382,7 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
     "displayName": "Claude Sonnet 5.5",
     "contextWindowTokens": 1000000,
     "maxOutputTokens": 128000,
-    "thinkingMode": "adaptive_always_on",
+    "thinkingMode": "adaptive_between_tools",
     "reasoningEfforts": [
       "low",
       "medium",
@@ -403,7 +403,12 @@ export const builtinUpstreamModelCapabilities: Record<string, UpstreamModelCapab
       "inputCacheMissPrice": 2,
       "outputPrice": 10,
       "inputCacheHitPrice": 0.1
-    }
+    },
+    "sources": [
+      "https://platform.claude.com/docs/en/release-notes/overview",
+      "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+      "https://platform.claude.com/docs/en/build-with-claude/effort"
+    ]
   },
   "(?:^|[-/])claude-fable-5[.-]2(?:-\\d{4}-\\d{2}-\\d{2}|-\\d{4,8})?(?=$|@)": {
     "provider": "anthropic",

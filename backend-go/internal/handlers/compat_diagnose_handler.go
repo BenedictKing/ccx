@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -453,7 +454,7 @@ func diagnoseClaudeChannelWithModel(channel *config.UpstreamConfig, apiKey, base
 	ctx1, cancel1 := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel1()
 
-	thinkingBody := buildClaudeThinkingProbeBody(probeModel)
+	thinkingBody := buildClaudeThinkingProbeBody(probeModel, channel)
 	req, err := buildClaudeCompatRequest(baseURL, thinkingBody, channel, apiKey)
 	if err != nil {
 		log.Printf("[CompatDiagnose] build thinking probe: %v", err)
@@ -537,7 +538,7 @@ func diagnoseClaudeThinkingBlockPassback(channel *config.UpstreamConfig, apiKey,
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	req, err := buildClaudeCompatRequest(baseURL, buildClaudeHistoricalThinkingBlockProbeBody(probeModel), channel, apiKey)
+	req, err := buildClaudeCompatRequest(baseURL, buildClaudeHistoricalThinkingBlockProbeBody(probeModel, channel), channel, apiKey)
 	if err != nil {
 		log.Printf("[CompatDiagnose] build historical thinking probe: %v", err)
 		recs["passbackThinkingBlocks"] = defaultEnabled
@@ -676,24 +677,42 @@ func compatProbeModel(defaultModel string, candidates ...string) string {
 	return defaultModel
 }
 
-// buildClaudeThinkingProbeBody 带 thinking enabled 的最小探测，nonce 防止上游缓存命中
-func buildClaudeThinkingProbeBody(model string) []byte {
+func claudeThinkingProbeFields(model string, channel *config.UpstreamConfig) map[string]interface{} {
+	capability := config.ResolveUpstreamCapability(model, channel, nil).Capability
+	if !isAdaptiveThinkingMode(capability.ThinkingMode) {
+		return map[string]interface{}{"thinking": map[string]interface{}{"type": "enabled", "budget_tokens": 512}}
+	}
+
+	effort := ""
+	if slices.Contains(capability.ReasoningEfforts, "high") {
+		effort = "high"
+	} else if slices.Contains(capability.ReasoningEfforts, "low") {
+		effort = "low"
+	}
+	return capabilityProbeThinkingFields(model, channel, nil, effort)
+}
+
+// buildClaudeThinkingProbeBody 探测上游是否返回 thinking block；nonce 防止上游缓存命中。
+func buildClaudeThinkingProbeBody(model string, channel *config.UpstreamConfig) []byte {
 	nonce := fmt.Sprintf("%d", time.Now().UnixNano())
-	body, _ := json.Marshal(map[string]interface{}{
+	body := map[string]interface{}{
 		"model":      model,
 		"system":     []map[string]interface{}{{"type": "text", "text": "You are a helpful assistant. Nonce: " + nonce}},
 		"messages":   []map[string]string{{"role": "user", "content": "Reply with one word."}},
 		"max_tokens": 300,
 		"stream":     true,
-		"thinking":   map[string]interface{}{"type": "enabled", "budget_tokens": 512},
-	})
-	return body
+	}
+	for key, value := range claudeThinkingProbeFields(model, channel) {
+		body[key] = value
+	}
+	encoded, _ := json.Marshal(body)
+	return encoded
 }
 
 // buildClaudeHistoricalThinkingBlockProbeBody 检测上游是否接受历史 assistant content[].thinking。
-func buildClaudeHistoricalThinkingBlockProbeBody(model string) []byte {
+func buildClaudeHistoricalThinkingBlockProbeBody(model string, channel *config.UpstreamConfig) []byte {
 	nonce := fmt.Sprintf("%d", time.Now().UnixNano())
-	body, _ := json.Marshal(map[string]interface{}{
+	body := map[string]interface{}{
 		"model": model,
 		"system": []map[string]interface{}{
 			{"type": "text", "text": "You are a helpful assistant. Nonce: " + nonce},
@@ -711,9 +730,12 @@ func buildClaudeHistoricalThinkingBlockProbeBody(model string) []byte {
 		},
 		"max_tokens": 50,
 		"stream":     true,
-		"thinking":   map[string]interface{}{"type": "enabled", "budget_tokens": 512},
-	})
-	return body
+	}
+	for key, value := range claudeThinkingProbeFields(model, channel) {
+		body[key] = value
+	}
+	encoded, _ := json.Marshal(body)
+	return encoded
 }
 
 // buildSystemRoleInMessagesProbeBody system role 在 messages 数组中，用于检测 normalizeSystemRoleToTopLevel

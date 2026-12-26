@@ -73,7 +73,8 @@ func applyClaudeReasoningEffort(bodyBytes []byte, upstream *config.UpstreamConfi
 		return bodyBytes
 	}
 
-	applyClaudeThinkingEffort(data, effort)
+	capability := config.ResolveUpstreamCapability(model, upstream, nil).Capability
+	applyClaudeThinkingEffort(data, effort, capability)
 
 	newBytes, err := utils.MarshalJSONNoEscape(data)
 	if err != nil {
@@ -82,10 +83,45 @@ func applyClaudeReasoningEffort(bodyBytes []byte, upstream *config.UpstreamConfi
 	return newBytes
 }
 
-func applyClaudeThinkingEffort(data map[string]interface{}, effort string) {
+func applyClaudeThinkingEffort(data map[string]interface{}, effort string, capability config.UpstreamModelCapability) {
 	delete(data, "reasoning")
 	delete(data, "reasoning_effort")
 	stripClaudeOutputConfigEffort(data)
+
+	if isAdaptiveClaudeThinkingMode(capability.ThinkingMode) {
+		if effort == "off" || effort == "none" {
+			if capability.ThinkingMode == "adaptive_between_tools" && containsClaudeReasoningEffort(capability.ReasoningEfforts, "low") {
+				data["thinking"] = map[string]interface{}{"type": "between_tools"}
+				setClaudeOutputConfigEffort(data, "low")
+				return
+			}
+			if capability.ThinkingMode == "adaptive_always_on" {
+				data["thinking"] = map[string]interface{}{"type": "adaptive"}
+				if containsClaudeReasoningEffort(capability.ReasoningEfforts, "low") {
+					setClaudeOutputConfigEffort(data, "low")
+				}
+				return
+			}
+			if !containsClaudeReasoningEffort(capability.ReasoningEfforts, "low") {
+				data["thinking"] = map[string]interface{}{"type": "adaptive"}
+				return
+			}
+			data["thinking"] = map[string]interface{}{"type": "disabled"}
+			setClaudeOutputConfigEffort(data, "low")
+			return
+		}
+
+		thinking, _ := data["thinking"].(map[string]interface{})
+		if thinking == nil {
+			thinking = make(map[string]interface{})
+		}
+		delete(thinking, "budget_tokens")
+		delete(thinking, "effort")
+		thinking["type"] = "adaptive"
+		data["thinking"] = thinking
+		setClaudeOutputConfigEffort(data, effort)
+		return
+	}
 
 	if effort == "off" || effort == "none" {
 		data["thinking"] = map[string]interface{}{"type": "disabled"}
@@ -100,6 +136,33 @@ func applyClaudeThinkingEffort(data map[string]interface{}, effort string) {
 	thinking["effort"] = effort
 	delete(thinking, "budget_tokens")
 	data["thinking"] = thinking
+}
+
+func isAdaptiveClaudeThinkingMode(mode string) bool {
+	switch mode {
+	case "adaptive", "adaptive_only", "adaptive_always_on", "adaptive_between_tools":
+		return true
+	default:
+		return false
+	}
+}
+
+func containsClaudeReasoningEffort(efforts []string, want string) bool {
+	for _, effort := range efforts {
+		if effort == want {
+			return true
+		}
+	}
+	return false
+}
+
+func setClaudeOutputConfigEffort(data map[string]interface{}, effort string) {
+	outputConfig, _ := data["output_config"].(map[string]interface{})
+	if outputConfig == nil {
+		outputConfig = make(map[string]interface{})
+	}
+	outputConfig["effort"] = effort
+	data["output_config"] = outputConfig
 }
 
 func stripClaudeOutputConfigEffort(data map[string]interface{}) {

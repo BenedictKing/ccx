@@ -96,6 +96,8 @@ Gemini 协议默认探测候选按官方弃用页（2026-12-19 核对）同步�
 
 Claude Opus 5.6 与 Claude Sonnet 5.6 的内置能力先验分别覆盖 `claude-opus-5-6`、`claude-sonnet-5-6` 及点号写法（`claude-opus-5.6`）、日期形式后缀（`-YYYYMMDD`、`-YYYY-MM-DD`）和带 `[-/]` 前缀、`@` 后缀的形式，匹配不区分大小写；`-thinking` 等其他后缀不匹配。两者由官方于 2026-12-21 正式发布：上下文窗口 1000000 tokens，最大输出 128000；思考始终开启且不可关闭（仅接受 `adaptive`；Sonnet 5.6 的 `disabled` 与 `between_tools` 在任意档位均返回 400），因此 `thinkingMode` 记为 `adaptive_always_on`；推理档位为 `low`/`medium`/`high`/`xhigh`/`max`，官方默认 `medium`（Sonnet 5.5 的默认为 `high`）。能力登记与 5.5 系列一致：文档、推理、视觉、工具调用与联网搜索。定价取 Anthropic 官方美元单价（每百万 tokens）：Opus 5.6 输入 4 / 缓存命中 0.20 / 输出 20，Sonnet 5.6 输入 2 / 缓存命中 0.10 / 输出 10，不设阶梯；缓存写入价沿用 Claude 条目的约定不单独登记，费用估算按输入价的通用倍率推导（5 分钟 1.25 倍、1 小时 2 倍，与官方 5 / 8 及 2.50 / 4 一致）。Agent profile 窗口 1000000、最大输出 128000，推理档位同上。共享优先级中两条精确模式分别排在各自家族通用模式（`opus-5`、`sonnet-5`）之前，仍遵循 Fable > Mythos > Opus > Sonnet > Haiku 的家族顺序。无版本号的短别名默认指向同系列最新版本：`opus` 别名的窗口与输出上限不变，`sonnet` 别名的最大输出由 64000 更正为 128000；`haiku` 别名此前遗留 Haiku 4.5 的 200000 / 64000，一并按 Haiku 5.5 更正为窗口 1000000、最大输出 128000（该别名只存在于 Agent profile，上游能力表不含裸 `haiku` 模式）。Messages 协议默认探测候选（后端常量与 Web/Desktop 占位列表）同步加入两款新模型，各自排在同家族 5.5 之前：`claude-fable-5-2`、`claude-opus-5-6`、`claude-opus-5-5`、`claude-sonnet-5-6`、`claude-sonnet-5-5`、`claude-haiku-5-5`；5.5 候选保留，以兼容尚未上架 5.6 的中转渠道。该条目仅提供能力先验，未完成真实上游验收。
 
+Claude Sonnet 5.5 对 `thinking.type=disabled` 返回 400；官方允许通过 `thinking.type=between_tools` 关闭前置思考，且 effort 不高于 `high`。因此注册表将其 `thinkingMode` 记为 `adaptive_between_tools`：常规探测与 effort 映射仍用 adaptive，显式 `off/none` 映射用 `between_tools` + `low`。此模式用于请求构造，不表示可完全关闭工具调用后的思考。
+
 ## 4. 渠道发现与连通性测试
 
 ### 瞬态渠道发现
@@ -114,6 +116,8 @@ Claude Opus 5.6 与 Claude Sonnet 5.6 的内置能力先验分别覆盖 `claude-
 
 - 管理端点为 `capability-snapshot`、`capability-test`、任务查询/取消和单模型重试；只适用于四类文本渠道。
 - 可测目标协议、自定义模型、超时和 RPM；默认单模型超时 30 秒，默认 RPM 30、上限 60。未指定协议时覆盖四文本协议。
+- Messages 探测按实际模型的 `thinkingMode` 决定思考参数：`adaptive`、`adaptive_only`、`adaptive_always_on`、`adaptive_between_tools` 默认发送 `thinking: {"type":"adaptive"}`，并在能力登记支持时通过 `output_config.effort` 指定档位；默认优先 `low`，未登记 `low` 时省略 effort、使用模型默认值。探测固定验证 adaptive 请求形状，不以 `enabled` + `thinking.effort` 代替；其余 `thinking` 模式沿用启用 thinking 的既有规则，未知和非 adaptive 模型保持原行为。显式 `reasoningEffort=off/none` 时，`adaptive_between_tools` 使用 `thinking: {"type":"between_tools"}` + `output_config.effort=low`；其他非 always-on adaptive 模式在登记支持 `low` 时用 `disabled` + `low`；`adaptive_always_on` 不发送不支持的 `disabled`，而保留 `adaptive`。原生 `messages`、`messages->messages` 与 Copilot 的 Messages 入口共用同一构造；Chat/Responses/Gemini 探测体不变。
+- Claude 代理路径的渠道 `ReasoningMapping` 对 adaptive 模型使用 `thinking: {"type":"adaptive"}` + `output_config.effort`，保留 `output_config` 的其他字段；非 adaptive 模型维持原映射格式。映射到 `off/none` 时，`adaptive_between_tools` 用 `between_tools` + `low`，其他可关闭的 adaptive 模型用 `disabled` + `low`；`adaptive_always_on` 保留 `adaptive`，并在能力登记支持时把 effort 降到 `low`，避免将不可关闭误作高档位默认思考。兼容诊断的 thinking 与历史 thinking-block 探测也按模型能力生成 adaptive 请求；未知模型继续使用既有 enabled + budget_tokens 探测。
 - 任务状态为 queued/running/completed/failed/cancelled；模型另有 idle/queued/running/success/failed/skipped，整体 outcome 区分 success/partial/failed/cancelled。
 - 支持缓存命中、复用运行中任务、恢复已取消任务和复用上次成功结果；`force` 跳过缓存。测试记录实际映射模型、延迟、流式支持和真实错误。
 - 任务绑定创建时的渠道 UID；已有渠道接替原下标时不能查询、取消或重测旧任务。单模型重测原子地认领终态任务及执行上下文，同时发起的第二次重测返回 409；取消会停止实际执行的主任务或单模型重测，已取消的执行不能回写成功或被重复认领。
@@ -136,22 +140,24 @@ Claude Opus 5.6 与 Claude Sonnet 5.6 的内置能力先验分别覆盖 `claude-
 
 ## 6. 验收标准
 
-| 场景                         | 必须结果                                                                                                                                |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 精确、包含、同名和未命中映射 | 精确优先；最长包含及字典序稳定；单次不递归，结果与实际出站模型一致。                                                                    |
-| 白名单包含/排除              | 空列表放行，排除优先，分隔输入和通配符按校验规则执行。                                                                                  |
-| 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；上下文不足时无候选；输出上限超出的渠道排在最后并在发送前下调。                                 |
-| 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。                                                                    |
-| 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。                     |
-| 写接口渠道身份               | 更新、状态、促销、恢复、Key 增删/暂停/恢复、映射与排序携带身份；下标位置 UID 不符时返回 409 且不写配置。                                |
-| 编辑保留默认能力             | 不改 `defaultCapability`/`allowUnknownContext` 直接保存，原值保留；新建仍写表单默认值。                                                 |
-| 编辑 Key 列表三方合并        | 打开后被自动拉黑的 Key 保存后仍留在禁用列表；用户新增的 Key 可用、删除的 Key 移除；不带基线的旧调用保持整表提交。                       |
-| Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。                                              |
-| 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。                                                            |
-| 非标准 `/models` 响应        | Codex `models[].slug` 与 Gemini `models[].name` 转换为 `data[].id`；2xx 错误体返回 502 并携带上游错误文本，前端显示该文本而非脚本异常。 |
-| 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。                                                                    |
-| 连通性任务                   | 自定义/配置模型、取消、重试、缓存和复用状态正确；日志与默认业务统计隔离。                                                               |
-| Images/Vectors 边界          | 不出现文本渠道的模型连通性测试入口；Embedding 元数据非法时拒绝保存。                                                                    |
+| 场景                         | 必须结果                                                                                                                                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 精确、包含、同名和未命中映射 | 精确优先；最长包含及字典序稳定；单次不递归，结果与实际出站模型一致。                                                                                                                                |
+| 白名单包含/排除              | 空列表放行，排除优先，分隔输入和通配符按校验规则执行。                                                                                                                                              |
+| 能力覆盖与未知模型           | 渠道/全局/内置/default/unknown 顺序正确；上下文不足时无候选；输出上限超出的渠道排在最后并在发送前下调。                                                                                             |
+| 渠道 UID 生命周期            | 新建/复制分配新 UID；改名、重排、换 Key 不变；删除后历史身份仍可读。                                                                                                                                |
+| 删除写盘失败与重试           | 六协议写盘失败后仍可读取原渠道及其状态；恢复写入后用相同 UID 删除成功，重放返回 409，接替原索引的渠道及其状态保留。                                                                                 |
+| 写接口渠道身份               | 更新、状态、促销、恢复、Key 增删/暂停/恢复、映射与排序携带身份；下标位置 UID 不符时返回 409 且不写配置。                                                                                            |
+| 编辑保留默认能力             | 不改 `defaultCapability`/`allowUnknownContext` 直接保存，原值保留；新建仍写表单默认值。                                                                                                             |
+| 编辑 Key 列表三方合并        | 打开后被自动拉黑的 Key 保存后仍留在禁用列表；用户新增的 Key 可用、删除的 Key 移除；不带基线的旧调用保持整表提交。                                                                                   |
+| Key 配置重放                 | 含多个非活跃 Key 时，重复提交相同配置或仅重发活跃 Key 列表，配置文件和备份列表均保持不变。                                                                                                          |
+| 发现不持久化                 | `/models` 失败可降级；推荐只用成功模型；不写配置、不生成白名单、不改变熔断。                                                                                                                        |
+| 非标准 `/models` 响应        | Codex `models[].slug` 与 Gemini `models[].name` 转换为 `data[].id`；2xx 错误体返回 502 并携带上游错误文本，前端显示该文本而非脚本异常。                                                             |
+| 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。                                                                                                                                |
+| 连通性任务                   | 自定义/配置模型、取消、重试、缓存和复用状态正确；日志与默认业务统计隔离。                                                                                                                           |
+| 连通性测试思考参数           | adaptive 系模型的默认 Messages 探测为 `thinking.type=adaptive` + 登记支持时的 effort；显式 `off/none` 按模型可关闭性处理；`thinking` 模式与其余模型行为不变。                                       |
+| Claude adaptive 代理请求     | 渠道 effort 映射落到 `output_config.effort`；`adaptive_between_tools` 的 off 映射用 `between_tools`，`adaptive_always_on` 的 off 映射保持 adaptive 并尽量降到 low；兼容诊断探测使用 adaptive 格式。 |
+| Images/Vectors 边界          | 不出现文本渠道的模型连通性测试入口；Embedding 元数据非法时拒绝保存。                                                                                                                                |
 
 Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key、保存冲突和窄屏操作； mock 探测通过不等于真实上游验收，真实账号结果应单独记录。
 
@@ -166,7 +172,8 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。
 - 渠道发现：`channel_discovery.go`、`channel_discovery_test.go`。
 - `/models` 响应归一化：`internal/handlers/common/models_list.go` 及其测试，由六协议的 `GetChannelModels`、`messages/models.go` 的 `parseModelsResponseForKind` 和 `channel_discovery.go` 的 `parseDiscoveryModels` 复用；Web 兜底位于 `useTargetModelFetch.ts`。
-- 连通性测试：`capability_test_handler.go`、`capability_test_jobs.go`、`capability_test_http_test.go`。
+- 连通性测试与 Claude 兼容性诊断：`capability_test_request.go` 的 `capabilityProbeThinkingFields` 按模型 `thinkingMode` 生成探测参数，回归见 `capability_probe_thinking_test.go`；兼容性诊断请求构造见 `compat_diagnose_handler.go` 与 `compat_diagnose_handler_test.go`。adaptive 思考格式仅做本地自动化验证（含 mock 上游），未对 Anthropic 真实上游验收；MiniMax M4 / M3.1 Flash 的 Anthropic 兼容端点是否接受 `output_config.effort` 同样未验证。
+- Claude 代理请求的 thinking / output_config 映射见 `providers/claude.go`，入口回归见 `providers/request_context_test.go`；非 adaptive 模型与历史调用格式保持原行为。
 - Web 表单与结果：`EditChannelModal.vue`、`CapabilityTestDialog.vue`及组件测试。
 - 分组与倍率界面：Web `edit-channel/GroupMultiplierField.vue`、`channel-orchestration/ChannelGroupMultiplierChip.vue`、`utils/groupMultiplier.ts`，按分组建渠道见 `SiteAccountBindingSection.vue` 的 `copy` 模式及其测试；旧版限制列表见 Web `edit-channel/LegacyGroupModelRestrictions.vue`、Desktop `channel-edit/LegacyGroupModelRestrictions.vue`，重新接入保留排除规则见 `siteaccess/provision.go` 的 `withLocalExclusionRules` 及 `TestProvisionProtocol_ReprovisionKeepsLocalExclusionRules`；Desktop `channel-edit/GroupMultiplierField.vue`、`console/ChannelCard.vue`、`utils/group-multiplier.ts`。充值汇率输入与站点参考价同在两端的 `GroupMultiplierField.vue`，Web 回归见 `GroupMultiplierField.test.ts` 与 `channelPayload.test.ts`；两端均未在真实界面目测。Web 编辑弹窗已在本地开发服务器目测基础信息与支持的模型提示，Desktop 仅做类型检查与单元测试，未在桌面壳中目测。
 - Desktop 对应实现：`desktop/frontend/src/components/`中的渠道编辑、发现和连通性组件。

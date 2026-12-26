@@ -220,6 +220,148 @@ func TestClaudeProvider_InjectsReasoningEffortForRedirectedModel(t *testing.T) {
 	}
 }
 
+func TestClaudeProvider_AdaptiveThinkingUsesOutputConfigEffort(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{
+		"model": "claude-opus-4",
+		"messages": [{"role": "user", "content": "hi"}],
+		"thinking": {"type": "enabled", "budget_tokens": 32000},
+		"output_config": {"effort": "low", "foo": "bar"}
+	}`)
+	c := newGinContext(http.MethodPost, "/v1/messages", body, context.Background())
+	upstream := &config.UpstreamConfig{
+		BaseURL: "https://api.example.com",
+		ModelMapping: map[string]string{
+			"claude-opus-4": "claude-opus-5-5",
+		},
+		ReasoningMapping: map[string]string{
+			"claude-opus-4": "high",
+		},
+	}
+
+	p := &ClaudeProvider{}
+	_, reqBody, err := p.ConvertToProviderRequest(c, upstream, "sk-ant-test")
+	if err != nil {
+		t.Fatalf("ConvertToProviderRequest() err = %v", err)
+	}
+
+	var got map[string]interface{}
+	if err := json.Unmarshal(reqBody, &got); err != nil {
+		t.Fatalf("decode request body: %v", err)
+	}
+	if got["model"] != "claude-opus-5-5" {
+		t.Fatalf("model = %v, want claude-opus-5-5; body=%s", got["model"], string(reqBody))
+	}
+	thinking, ok := got["thinking"].(map[string]interface{})
+	if !ok || thinking["type"] != "adaptive" || len(thinking) != 1 {
+		t.Fatalf("thinking = %#v, want only type=adaptive; body=%s", got["thinking"], string(reqBody))
+	}
+	outputConfig, ok := got["output_config"].(map[string]interface{})
+	if !ok || outputConfig["effort"] != "high" || outputConfig["foo"] != "bar" {
+		t.Fatalf("output_config = %#v, want effort=high and preserve foo; body=%s", got["output_config"], string(reqBody))
+	}
+}
+
+func TestClaudeProvider_AdaptiveAlwaysOnDoesNotSendDisabledThinking(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"claude-opus-5-5","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"high","foo":"bar"}}`)
+	c := newGinContext(http.MethodPost, "/v1/messages", body, context.Background())
+	upstream := &config.UpstreamConfig{
+		BaseURL: "https://api.example.com",
+		ReasoningMapping: map[string]string{
+			"claude-opus-5-5": "off",
+		},
+	}
+
+	p := &ClaudeProvider{}
+	_, reqBody, err := p.ConvertToProviderRequest(c, upstream, "sk-ant-test")
+	if err != nil {
+		t.Fatalf("ConvertToProviderRequest() err = %v", err)
+	}
+
+	var got map[string]interface{}
+	if err := json.Unmarshal(reqBody, &got); err != nil {
+		t.Fatalf("decode request body: %v", err)
+	}
+	thinking, ok := got["thinking"].(map[string]interface{})
+	if !ok || thinking["type"] != "adaptive" {
+		t.Fatalf("thinking = %#v, want adaptive; body=%s", got["thinking"], string(reqBody))
+	}
+	outputConfig, ok := got["output_config"].(map[string]interface{})
+	if !ok || outputConfig["effort"] != "low" || outputConfig["foo"] != "bar" {
+		t.Fatalf("output_config = %#v, want effort=low and preserve unrelated fields; body=%s", got["output_config"], string(reqBody))
+	}
+}
+
+func TestClaudeProvider_Sonnet55OffUsesBetweenTools(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"claude-sonnet-5-5","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"high","foo":"bar"}}`)
+	c := newGinContext(http.MethodPost, "/v1/messages", body, context.Background())
+	upstream := &config.UpstreamConfig{
+		BaseURL: "https://api.example.com",
+		ReasoningMapping: map[string]string{
+			"claude-sonnet-5-5": "off",
+		},
+	}
+
+	p := &ClaudeProvider{}
+	_, reqBody, err := p.ConvertToProviderRequest(c, upstream, "sk-ant-test")
+	if err != nil {
+		t.Fatalf("ConvertToProviderRequest() err = %v", err)
+	}
+
+	var got map[string]interface{}
+	if err := json.Unmarshal(reqBody, &got); err != nil {
+		t.Fatalf("decode request body: %v", err)
+	}
+	thinking, ok := got["thinking"].(map[string]interface{})
+	if !ok || thinking["type"] != "between_tools" || len(thinking) != 1 {
+		t.Fatalf("thinking = %#v, want only type=between_tools; body=%s", got["thinking"], string(reqBody))
+	}
+	outputConfig, ok := got["output_config"].(map[string]interface{})
+	if !ok || outputConfig["effort"] != "low" || outputConfig["foo"] != "bar" {
+		t.Fatalf("output_config = %#v, want effort=low and preserve foo; body=%s", got["output_config"], string(reqBody))
+	}
+}
+
+func TestClaudeProvider_AdaptiveThinkingDisablesAtLowEffort(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	body := []byte(`{"model":"custom-adaptive","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"high","foo":"bar"}}`)
+	c := newGinContext(http.MethodPost, "/v1/messages", body, context.Background())
+	upstream := &config.UpstreamConfig{
+		BaseURL: "https://api.example.com",
+		ModelCapabilities: map[string]config.UpstreamModelCapability{
+			"custom-adaptive": {ThinkingMode: "adaptive", ReasoningEfforts: []string{"low", "high"}},
+		},
+		ReasoningMapping: map[string]string{
+			"custom-adaptive": "off",
+		},
+	}
+
+	p := &ClaudeProvider{}
+	_, reqBody, err := p.ConvertToProviderRequest(c, upstream, "sk-ant-test")
+	if err != nil {
+		t.Fatalf("ConvertToProviderRequest() err = %v", err)
+	}
+
+	var got map[string]interface{}
+	if err := json.Unmarshal(reqBody, &got); err != nil {
+		t.Fatalf("decode request body: %v", err)
+	}
+	thinking, ok := got["thinking"].(map[string]interface{})
+	if !ok || thinking["type"] != "disabled" || len(thinking) != 1 {
+		t.Fatalf("thinking = %#v, want only type=disabled; body=%s", got["thinking"], string(reqBody))
+	}
+	outputConfig, ok := got["output_config"].(map[string]interface{})
+	if !ok || outputConfig["effort"] != "low" || outputConfig["foo"] != "bar" {
+		t.Fatalf("output_config = %#v, want effort=low and preserve foo; body=%s", got["output_config"], string(reqBody))
+	}
+}
+
 func TestClaudeProvider_DisablesThinkingForNoneReasoningEffort(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

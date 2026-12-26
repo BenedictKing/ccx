@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -395,19 +396,88 @@ func capabilityProbeReasoningEffort(model string, channel *config.UpstreamConfig
 	return "low"
 }
 
-func applyRequiredThinkingToCapabilityProbeBody(body []byte, model string, channel *config.UpstreamConfig, global map[string]config.UpstreamModelCapability, reasoningEfforts ...string) []byte {
-	effort := capabilityProbeRequiredThinkingEffort(model, channel, global)
-	if len(reasoningEfforts) > 0 && strings.TrimSpace(reasoningEfforts[0]) != "" {
-		effort = strings.TrimSpace(reasoningEfforts[0])
+// capabilityProbeThinkingFields 按模型 thinkingMode 生成 Messages 探测的 thinking / output_config 字段。
+// adaptive 系模型的探测统一采用 adaptive 请求形状，档位通过 output_config.effort 指定。
+// effort 为空时使用模型默认探测档位。
+func capabilityProbeThinkingFields(model string, channel *config.UpstreamConfig, global map[string]config.UpstreamModelCapability, effort string) map[string]interface{} {
+	resolved := config.ResolveUpstreamCapability(model, channel, global)
+	if isAdaptiveThinkingMode(resolved.Capability.ThinkingMode) {
+		if effort == "off" || effort == "none" {
+			if resolved.Capability.ThinkingMode == "adaptive_between_tools" && slices.Contains(resolved.Capability.ReasoningEfforts, "low") {
+				return map[string]interface{}{
+					"thinking":      map[string]interface{}{"type": "between_tools"},
+					"output_config": map[string]interface{}{"effort": "low"},
+				}
+			}
+			if resolved.Capability.ThinkingMode == "adaptive_always_on" {
+				if slices.Contains(resolved.Capability.ReasoningEfforts, "low") {
+					return map[string]interface{}{
+						"thinking":      map[string]interface{}{"type": "adaptive"},
+						"output_config": map[string]interface{}{"effort": "low"},
+					}
+				}
+				return map[string]interface{}{"thinking": map[string]interface{}{"type": "adaptive"}}
+			}
+			if slices.Contains(resolved.Capability.ReasoningEfforts, "low") {
+				return map[string]interface{}{
+					"thinking":      map[string]interface{}{"type": "disabled"},
+					"output_config": map[string]interface{}{"effort": "low"},
+				}
+			}
+			return map[string]interface{}{"thinking": map[string]interface{}{"type": "adaptive"}}
+		}
+		if effort == "" && slices.Contains(resolved.Capability.ReasoningEfforts, "low") {
+			effort = "low"
+		}
+		fields := map[string]interface{}{
+			"thinking": map[string]interface{}{"type": "adaptive"},
+		}
+		if effort != "" {
+			fields["output_config"] = map[string]interface{}{"effort": effort}
+		}
+		return fields
+	}
+
+	if effort == "" {
+		effort = capabilityProbeRequiredThinkingEffort(model, channel, global)
 	}
 	if effort == "" {
+		return map[string]interface{}{"thinking": map[string]interface{}{"type": "disabled"}}
+	}
+	return map[string]interface{}{"thinking": map[string]interface{}{"type": "enabled", "effort": effort}}
+}
+
+func isAdaptiveThinkingMode(mode string) bool {
+	switch mode {
+	case "adaptive", "adaptive_only", "adaptive_always_on", "adaptive_between_tools":
+		return true
+	default:
+		return false
+	}
+}
+
+// applyRequiredThinkingToCapabilityProbeBody 把显式传入的推理档位按模型 thinkingMode 写回探测请求体；
+// 未传时保留 buildMessagesProbeBody 已生成的默认思考参数。
+func applyRequiredThinkingToCapabilityProbeBody(body []byte, model string, channel *config.UpstreamConfig, global map[string]config.UpstreamModelCapability, reasoningEfforts ...string) []byte {
+	if len(reasoningEfforts) == 0 || strings.TrimSpace(reasoningEfforts[0]) == "" {
 		return body
 	}
 	var req map[string]interface{}
 	if err := json.Unmarshal(body, &req); err != nil {
 		return body
 	}
-	req["thinking"] = map[string]interface{}{"type": "enabled", "effort": effort}
+	fields := capabilityProbeThinkingFields(model, channel, global, strings.TrimSpace(reasoningEfforts[0]))
+	for key, value := range fields {
+		req[key] = value
+	}
+	if _, hasOutputConfig := fields["output_config"]; !hasOutputConfig {
+		if outputConfig, ok := req["output_config"].(map[string]interface{}); ok {
+			delete(outputConfig, "effort")
+			if len(outputConfig) == 0 {
+				delete(req, "output_config")
+			}
+		}
+	}
 	updated, err := json.Marshal(req)
 	if err != nil {
 		return body

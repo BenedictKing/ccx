@@ -29,7 +29,7 @@ const emit = defineEmits<{
 const { t } = useLanguage()
 const newModel = ref('')
 const activeModelInputId = ref('')
-const thinkingModeOptions = ['thinking', 'extended', 'adaptive', 'adaptive_only', 'adaptive_always_on']
+const thinkingModeOptions = ['thinking', 'extended', 'adaptive', 'adaptive_only', 'adaptive_always_on', 'adaptive_between_tools']
 const reasoningEffortOptions = ['none', 'low', 'medium', 'high', 'xhigh', 'max']
 const newModelName = computed(() => newModel.value.trim())
 const thinkingDatalistId = `model-capability-thinking-${Math.random().toString(36).slice(2)}`

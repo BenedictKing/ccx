@@ -17,6 +17,7 @@ func TestCopilotDiscoveryAndCapabilityUseModelEndpoint(t *testing.T) {
 	for _, tc := range []struct{ model, endpoint, stream string }{
 		{"native", "/responses", "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"r1\",\"status\":\"completed\",\"output\":[]}}\n\n"},
 		{"chat", "/chat/completions", "data: {\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hello\"},\"finish_reason\":null}]}\n\ndata: {\"id\":\"c1\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"},
+		{"claude-opus-5-5", "/v1/messages", "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"hello\"}}\n\n"},
 	} {
 		t.Run(tc.model, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +32,9 @@ func TestCopilotDiscoveryAndCapabilityUseModelEndpoint(t *testing.T) {
 				if r.URL.Path != tc.endpoint || gjson.GetBytes(body, "model").String() != tc.model {
 					t.Errorf("探测与运行时路径不一致: %s %s", r.URL, body)
 				}
+				if tc.model == "claude-opus-5-5" && (gjson.GetBytes(body, "thinking.type").String() != "adaptive" || gjson.GetBytes(body, "output_config.effort").String() != "high") {
+					t.Errorf("adaptive Copilot 探测参数不正确: %s", body)
+				}
 				w.Header().Set("Content-Type", "text/event-stream")
 				_, _ = io.WriteString(w, tc.stream)
 			}))
@@ -42,8 +46,16 @@ func TestCopilotDiscoveryAndCapabilityUseModelEndpoint(t *testing.T) {
 			if len(discovery.Details) != 1 || discovery.Details[0].SupportedEndpoints[0] != tc.endpoint {
 				t.Fatalf("发现结果丢失 endpoint: %+v", discovery)
 			}
-			for _, protocol := range []string{"chat", "responses->responses", "responses->chat"} {
-				req, err := buildTestRequestWithContext(ctx, protocol, channel, "alias", "")
+			protocols := []string{"chat", "responses->responses", "responses->chat"}
+			if tc.endpoint == "/v1/messages" {
+				protocols = []string{"messages"}
+			}
+			for _, protocol := range protocols {
+				effort := ""
+				if protocol == "messages" {
+					effort = "high"
+				}
+				req, err := buildTestRequestWithContext(ctx, protocol, channel, "alias", effort)
 				if err != nil {
 					t.Fatal(err)
 				}

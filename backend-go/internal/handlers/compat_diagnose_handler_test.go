@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -218,7 +219,7 @@ func TestDiagnoseClaudeChannelDisablesThinkingBlocksWhenProbeRejected(t *testing
 		case strings.Contains(string(body), `"type":"thinking"`):
 			historicalThinkingProbeSeen = true
 			http.Error(w, `{"error":{"message":"Unexpected item type in content."}}`, http.StatusBadRequest)
-		case strings.Contains(string(body), `"thinking":{"budget_tokens":512,"type":"enabled"}`):
+		case strings.Contains(string(body), `"thinking":{"type":"adaptive"}`) && strings.Contains(string(body), `"output_config":{"effort":"high"}`):
 			_, _ = w.Write([]byte(`data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}` + "\n\n"))
 			_, _ = w.Write([]byte(`data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"thinking"}}` + "\n\n"))
 		default:
@@ -260,7 +261,7 @@ func TestDiagnoseClaudeChannelEnablesThinkingBlocksWhenProbeAccepted(t *testing.
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		switch {
-		case strings.Contains(string(body), `"thinking":{"budget_tokens":512,"type":"enabled"}`) && !strings.Contains(string(body), `"type":"thinking"`):
+		case strings.Contains(string(body), `"thinking":{"type":"adaptive"}`) && strings.Contains(string(body), `"output_config":{"effort":"high"}`) && !strings.Contains(string(body), `"type":"thinking"`):
 			_, _ = w.Write([]byte(`data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}` + "\n\n"))
 			_, _ = w.Write([]byte(`data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"thinking"}}` + "\n\n"))
 		default:
@@ -295,7 +296,7 @@ func TestDiagnoseClaudeChannelDeepSeekRecommendsCacheCompatibleState(t *testing.
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		switch {
-		case strings.Contains(string(body), `"thinking":{"budget_tokens":512,"type":"enabled"}`) && !strings.Contains(string(body), `"type":"thinking"`):
+		case strings.Contains(string(body), `"thinking":{"type":"adaptive"}`) && strings.Contains(string(body), `"output_config":{"effort":"high"}`) && !strings.Contains(string(body), `"type":"thinking"`):
 			_, _ = w.Write([]byte(`data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}` + "\n\n"))
 			_, _ = w.Write([]byte(`data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"thinking"}}` + "\n\n"))
 		default:
@@ -696,5 +697,48 @@ func TestCompatProbeProtocolMessagesServiceTypeRouting(t *testing.T) {
 					tt.serviceType, tt.channelKind, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestClaudeThinkingProbeBodiesUseAdaptiveFormatForAdaptiveModels(t *testing.T) {
+	channel := &config.UpstreamConfig{ServiceType: "claude"}
+	bodies := []struct {
+		name string
+		body []byte
+	}{
+		{name: "thinking", body: buildClaudeThinkingProbeBody("claude-fable-5", channel)},
+		{name: "historical thinking blocks", body: buildClaudeHistoricalThinkingBlockProbeBody("claude-fable-5", channel)},
+	}
+
+	for _, tt := range bodies {
+		t.Run(tt.name, func(t *testing.T) {
+			var request map[string]interface{}
+			if err := json.Unmarshal(tt.body, &request); err != nil {
+				t.Fatalf("decode probe body: %v", err)
+			}
+			thinking, ok := request["thinking"].(map[string]interface{})
+			if !ok || thinking["type"] != "adaptive" {
+				t.Fatalf("thinking = %#v, want adaptive; body=%s", request["thinking"], string(tt.body))
+			}
+			outputConfig, ok := request["output_config"].(map[string]interface{})
+			if !ok || outputConfig["effort"] != "high" {
+				t.Fatalf("output_config = %#v, want effort=high; body=%s", request["output_config"], string(tt.body))
+			}
+		})
+	}
+}
+
+func TestClaudeThinkingProbeKeepsLegacyFormatForUnknownModels(t *testing.T) {
+	body := buildClaudeThinkingProbeBody("relay-custom-model", &config.UpstreamConfig{ServiceType: "claude"})
+	var request map[string]interface{}
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatalf("decode probe body: %v", err)
+	}
+	thinking, ok := request["thinking"].(map[string]interface{})
+	if !ok || thinking["type"] != "enabled" || thinking["budget_tokens"] != float64(512) {
+		t.Fatalf("thinking = %#v, want enabled with budget_tokens=512; body=%s", request["thinking"], string(body))
+	}
+	if _, exists := request["output_config"]; exists {
+		t.Fatalf("output_config should be absent for unknown model; body=%s", string(body))
 	}
 }
