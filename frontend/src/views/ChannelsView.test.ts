@@ -38,16 +38,16 @@ beforeEach(() => {
 })
 afterEach(() => vi.restoreAllMocks())
 
-async function mountView() {
+async function mountView(navigated = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/channels/:type', component: ChannelsView }]
   })
-  await router.push('/channels/images')
+  if (navigated) await router.push('/channels/images')
   const wrapper = mount(ChannelsView, {
-    props: { type: 'images' },
+    props: { type: navigated ? 'images' : 'messages' },
     global: {
       plugins: [pinia, router],
       stubs: {
@@ -66,10 +66,32 @@ async function mountView() {
       }
     }
   })
-  return { wrapper, store: useChannelStore(pinia) }
+  return { wrapper, router, store: useChannelStore(pinia) }
 }
 
 describe('ChannelsView 渠道加载状态', () => {
+  // 路由就绪前 params.type 为空，activeTab 已回落到 messages：协议不变，只有页面版本变化。
+  it.each(['成功', '失败'] as const)('首次路由就绪前的读取%s返回后立即补读，不等下一轮轮询', async outcome => {
+    let settle!: () => void
+    const early = new Promise<ReturnType<typeof dashboard>>((resolve, reject) => {
+      settle = () => (outcome === '成功' ? resolve(dashboard([channel('early')])) : reject(new Error('early')))
+    })
+    const read = vi
+      .mocked(api.getChannelDashboard)
+      .mockReturnValueOnce(early)
+      .mockResolvedValueOnce(dashboard([channel('current')]))
+    const { wrapper, router, store } = await mountView(false)
+    const refresh = store.refreshChannels()
+    await router.push('/channels/messages')
+    settle()
+    await refresh
+    await flushPromises()
+
+    expect(read.mock.calls).toEqual([['messages'], ['messages']])
+    expect(store.currentLoadState).toBe('ready')
+    expect(wrapper.find('.channel-list').text()).toBe('current')
+  })
+
   it('首次加载失败显示错误与重试而非空态，重试成功后显示列表', async () => {
     const read = vi.mocked(api.getChannelDashboard).mockRejectedValueOnce(new Error('network down'))
     const { wrapper, store } = await mountView()

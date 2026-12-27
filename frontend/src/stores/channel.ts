@@ -117,11 +117,18 @@ export const useChannelStore = defineStore('channel', () => {
 
     const doRefresh = async (tab: ChannelKind) => {
       const page = channelPageVersion.value
+      // 读取途中页面版本变化（首次路由就绪、切换协议、离开再返回）时旧结果作废，并立即为当前页面补读。
+      // 协议未变时没有其他触发源，不补读就要等下一轮轮询；注销会更换队列，旧队列不再续读。
+      const isStale = () => {
+        if (page === channelPageVersion.value) return false
+        if (queue === refreshQueue) queue.requested = true
+        return true
+      }
       if (!dashboards.value[tab]) pendingLoads.value[tab] = 'loading'
       try {
         // 统一使用 dashboard 接口
         const dashboard = await api.getChannelDashboard(tab)
-        if (page !== channelPageVersion.value) return
+        if (isStale()) return
 
         dashboards.value[tab] = {
           ...dashboard,
@@ -131,7 +138,7 @@ export const useChannelStore = defineStore('channel', () => {
         delete loadErrors.value[tab]
         lastRefreshSuccess.value = true
       } catch (error) {
-        if (page !== channelPageVersion.value) return
+        if (isStale()) return
         if (!dashboards.value[tab]) {
           pendingLoads.value[tab] = 'error'
           loadErrors.value[tab] = error instanceof Error ? error.message : String(error)
