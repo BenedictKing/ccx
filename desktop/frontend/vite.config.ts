@@ -15,16 +15,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       '@bindings': path.resolve(__dirname, './bindings')
     }
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('apexcharts') || id.includes('vue3-apexcharts')) return 'charts'
-          if (id.includes('vuetify')) return 'vuetify'
-          if (id.includes('vue') || id.includes('pinia')) return 'vue-vendor'
-        }
-      }
-    }
   }
+  // 不配置 manualChunks：资源由本地二进制提供，拆 vendor 无缓存收益；
+  // 为 apexcharts 分组还会把浏览器用不到的 SSR 副本并入启动加载。
 })
