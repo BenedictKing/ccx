@@ -73,10 +73,15 @@ export default defineConfig(({ mode }) => {
       // 优化代码分割
       rollupOptions: {
         output: {
+          // 只按 node_modules 包名匹配：裸匹配 'vue' 会把所有 .vue 业务组件并入 vendor，使懒加载失效。
+          // 不为 apexcharts 单独分组：手动分组会连带吸入 Vue 运行时，导致图表库被首屏预加载。
           manualChunks(id) {
-            if (id.includes('apexcharts') || id.includes('vue3-apexcharts')) return 'charts'
-            if (id.includes('vuetify')) return 'vuetify'
-            if (id.includes('vue') || id.includes('pinia')) return 'vue-vendor'
+            if (/\/node_modules\/vuetify\//.test(id)) return 'vuetify'
+            if (
+              /\/node_modules\/(vue|@vue|vue-router|vue-i18n|@intlify|pinia|pinia-plugin-persistedstate)\//.test(id)
+            ) {
+              return 'vue-vendor'
+            }
           }
         }
       }
