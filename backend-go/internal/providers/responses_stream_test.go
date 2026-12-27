@@ -271,7 +271,7 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
 	}
 
 	usage := extractMessageDeltaUsage(t, events)
-	if int(usage["input_tokens"].(float64)) != 10 || int(usage["output_tokens"].(float64)) != 5 {
+	if int(usage["input_tokens"].(float64)) != 3 || int(usage["output_tokens"].(float64)) != 5 {
 		t.Fatalf("basic usage mismatch: %#v", usage)
 	}
 	if int(usage["cache_read_input_tokens"].(float64)) != 7 {
@@ -285,7 +285,7 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
 	}
 }
 
-func TestResponsesProvider_HandleStreamResponse_LeavesResponsesTotalPromptTokensInUsage(t *testing.T) {
+func TestResponsesProvider_HandleStreamResponse_ExcludesCacheReadFromInputTokens(t *testing.T) {
 	body := `event: response.output_text.delta
 data: {"type":"response.output_text.delta","delta":"hello"}
 
@@ -315,8 +315,8 @@ data: {"type":"response.completed","response":{"status":"completed","usage":{"in
 	}
 
 	usage := extractMessageDeltaUsage(t, events)
-	if int(usage["input_tokens"].(float64)) != 114931 {
-		t.Fatalf("input_tokens = %v, want 114931", usage["input_tokens"])
+	if int(usage["input_tokens"].(float64)) != 2675 {
+		t.Fatalf("input_tokens = %v, want 2675 (114931 - 112256)", usage["input_tokens"])
 	}
 	if int(usage["cache_read_input_tokens"].(float64)) != 112256 {
 		t.Fatalf("cache_read_input_tokens = %v, want 112256", usage["cache_read_input_tokens"])

@@ -132,7 +132,7 @@ func TestCrossProtocolResponsesPreserveLargeToolIntegerAndUsage(t *testing.T) {
 			convert: func(resp *types.ProviderResponse) (*types.ClaudeResponse, error) {
 				return (&ResponsesProvider{}).ConvertToClaudeResponse(resp)
 			},
-			wantInput: 100, wantOutput: 5, wantCacheRead: 80,
+			wantInput: 20, wantOutput: 5, wantCacheRead: 80,
 		},
 	}
 

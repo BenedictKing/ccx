@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
 	"github.com/tidwall/gjson"
@@ -71,4 +72,53 @@ func TestMessagesChatUpstreamStreamUsage(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Chat 与 Responses 上游的输入总量包含缓存；Claude 客户端和内部统计都只能扣除一次。
+func TestMessagesInputTokensExcludeCacheRead(t *testing.T) {
+	bodies := map[string]string{
+		"openai/false":    `{"choices":[{"message":{"role":"assistant","content":"hello"},"finish_reason":"stop"}],"usage":{"prompt_tokens":64256,"completion_tokens":100,"prompt_tokens_details":{"cached_tokens":46000}}}`,
+		"openai/true":     "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":64256,\"completion_tokens\":100,\"prompt_tokens_details\":{\"cached_tokens\":46000}}}\n\ndata: [DONE]\n\n",
+		"responses/false": `{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],"usage":{"input_tokens":64256,"output_tokens":100,"input_tokens_details":{"cached_tokens":46000}}}`,
+		"responses/true":  "data: {\"type\":\"response.output_text.delta\",\"delta\":\"hello\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"usage\":{\"input_tokens\":64256,\"output_tokens\":100,\"input_tokens_details\":{\"cached_tokens\":46000}}}}\n\n",
+	}
+	for _, service := range []string{"openai", "responses"} {
+		for _, stream := range []bool{false, true} {
+			name := fmt.Sprintf("%s/%t", service, stream)
+			t.Run(name, func(t *testing.T) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					if stream {
+						w.Header().Set("Content-Type", "text/event-stream")
+					}
+					fmt.Fprint(w, bodies[name])
+				}))
+				defer server.Close()
+				router, _, sch := newMessagesStreamErrorRouter(t, config.UpstreamConfig{Name: "usage", ServiceType: service, BaseURL: server.URL, Status: "active", APIKeys: []string{"sk-a"}})
+				w := performMessagesHandlerRequest(t, router, fmt.Sprintf(`{"model":"gpt-test","stream":%t,"max_tokens":100,"messages":[{"role":"user","content":"hi"}]}`, stream))
+				if w.Code != http.StatusOK {
+					t.Fatalf("status=%d body=%s", w.Code, w.Body)
+				}
+				usage := gjson.Get(w.Body.String(), "usage")
+				if stream {
+					for _, line := range strings.Split(w.Body.String(), "\n") {
+						if event := gjson.Parse(strings.TrimPrefix(line, "data: ")); event.Get("type").String() == "message_delta" {
+							usage = event.Get("usage")
+						}
+					}
+				}
+				if usage.Get("input_tokens").Int() != 18256 || usage.Get("cache_read_input_tokens").Int() != 46000 || usage.Get("output_tokens").Int() != 100 {
+					t.Fatalf("client usage = %s", usage.Raw)
+				}
+				var input, cacheRead int64
+				for _, point := range sch.GetMessagesMetricsManager().GetKeyHistoricalStats(server.URL, "sk-a", service, time.Hour, time.Hour) {
+					input += point.InputTokens
+					cacheRead += point.CacheReadInputTokens
+				}
+				if input != 18256 || cacheRead != 46000 {
+					t.Fatalf("metrics input=%d cacheRead=%d", input, cacheRead)
+				}
+			})
+		}
+	}
 }

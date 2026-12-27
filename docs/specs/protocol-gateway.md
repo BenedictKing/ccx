@@ -56,7 +56,7 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 - 客户端明确发送单一 `Accept-Encoding: identity` 时，HTTP 上游请求保留该禁用响应压缩意图；其他编码协商头仍移除，非流式由 Go transport 协商和解压 gzip，流式保持 transport 禁用自动压缩的原有行为。渠道自定义头继续按显式配置覆盖，客户端请求头不被原地修改。
 - 上游 HTTP 错误响应（非 2xx）写回客户端时区分原生与跨协议。原生路径（Messages↔`claude`、Chat↔`openai`、Responses↔`responses`/`copilot`、Gemini↔`gemini`，以及未填 serviceType 的渠道）保持既有透传，错误体字节不变。跨协议路径按入口协议的错误结构重新包装，保留上游状态码与原始 `message`：Messages 为 `{"type":"error","error":{"type","message"}}`，type 按状态码取 Claude 错误类型（400 `invalid_request_error`、401 `authentication_error`、403 `permission_error`、404 `not_found_error`、413 `request_too_large`、429 `rate_limit_error`、529 `overloaded_error`，其余 5xx 为 `api_error`）；Chat 与 Responses 为 OpenAI 风格 `{"error":{"message","type","param","code"}}`，上游给出 type 时保留，否则按状态码补，code 取上游字符串 code 或 Gemini `status`；Gemini 为 `{"error":{"code","message","status"}}`，status 按状态码取 Google 规范状态名。上游错误体没有可识别的 message 时，以原始正文（截断到 4KB）作为 message。该规则覆盖终态错误（不可 failover 的 4xx）与全部候选失败后返回的最后一个上游错误，两处使用同一函数；模糊模式下的通用 503 与模型路由错误归一仍按既有逻辑。Images、Vectors 以及 Responses 本地 compact 的错误体不在此规则内。
 - 转换后的 Responses 客户端出口 `input_tokens` 包含缓存，`total_tokens = input_tokens + output_tokens`；内部指标仍使用不含缓存的输入计数。低质量模式不覆盖有缓存信号的输入计数，本地估算不等同于上游模型 tokenizer 或 llama.cpp 的 `n_tokens`。
-- Messages 入口经 Chat 上游返回的用量使用 Claude 口径：`input_tokens` 不含 `cache_read_input_tokens`，流式与非流式一致；Chat 上游的输入总量包含缓存，转换时扣除一次。缓存读取大于输入时视为上游已按不含缓存返回，不再扣除。内部指标的输入与缓存计数与客户端一致。
+- Messages 入口经 Chat 或 Responses 上游（含 Copilot）返回的用量使用 Claude 口径：`input_tokens` 不含 `cache_read_input_tokens`，流式与非流式一致；这些上游的输入总量包含缓存，转换时扣除一次。缓存读取大于输入时视为上游已按不含缓存返回，不再扣除。内部指标的输入与缓存计数与客户端一致。
 - 原生 OpenAI Responses 的低质量 usage 修补保留包含缓存的输入口径，重新计算 `total_tokens` 时不得重复加缓存；转换路径在完成内部修补后仅在出口加回一次缓存。
 
 Responses 特殊流程：

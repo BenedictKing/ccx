@@ -5,23 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/BenedictKing/ccx/internal/providers"
 	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/BenedictKing/ccx/internal/utils"
 )
-
-func annotatePromptTokensTotalForProvider(provider providers.Provider, usage *types.Usage) *types.Usage {
-	if usage == nil {
-		return nil
-	}
-	switch provider.(type) {
-	case *providers.ResponsesProvider:
-		if usage.InputTokens > 0 {
-			usage.PromptTokensTotal = usage.InputTokens
-		}
-	}
-	return usage
-}
 
 // ========== Token 检测和修补相关函数 ==========
 

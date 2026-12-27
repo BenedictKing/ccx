@@ -1123,7 +1123,7 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 	return result
 }
 
-// uncachedInputTokens 将 Chat 上游含缓存的输入总量转为 Claude 口径（不含缓存读取）。
+// uncachedInputTokens 将 Chat/Responses 上游含缓存的输入总量转为 Claude 口径（不含缓存读取）。
 // 缓存读取大于输入时，说明上游已按不含缓存返回，不再扣除。
 func uncachedInputTokens(input, cacheRead int) int {
 	if cacheRead > input {

@@ -438,7 +438,7 @@ func TestResponsesProvider_ConvertToClaudeResponse(t *testing.T) {
 		t.Fatalf("content[1] = %#v, want tool_use weather", claudeResp.Content[1])
 	}
 	if claudeResp.Usage == nil ||
-		claudeResp.Usage.InputTokens != 12 ||
+		claudeResp.Usage.InputTokens != 5 ||
 		claudeResp.Usage.OutputTokens != 34 ||
 		claudeResp.Usage.CacheCreationInputTokens != 5 ||
 		claudeResp.Usage.CacheReadInputTokens != 7 ||
@@ -475,17 +475,16 @@ func TestResponsesProvider_ConvertToClaudeResponse_UsesInputTokensDetailsCachedT
 		t.Fatalf("ConvertToClaudeResponse() err = %v", err)
 	}
 	if claudeResp.Usage == nil ||
-		claudeResp.Usage.InputTokens != 12 ||
+		claudeResp.Usage.InputTokens != 5 ||
 		claudeResp.Usage.OutputTokens != 34 ||
 		claudeResp.Usage.CacheReadInputTokens != 7 ||
-		claudeResp.Usage.PromptTokensTotal != 12 ||
 		claudeResp.Usage.CacheCreation5mInputTokens != 3 ||
 		claudeResp.Usage.CacheTTL != "5m" {
 		t.Fatalf("usage = %#v, want cached_tokens mapped to cache_read_input_tokens", claudeResp.Usage)
 	}
 }
 
-func TestResponsesProvider_ConvertToClaudeResponse_RecordsPromptTokensTotalForResponsesUsage(t *testing.T) {
+func TestResponsesProvider_ConvertToClaudeResponse_ExcludesCacheReadFromInputTokens(t *testing.T) {
 	provider := &ResponsesProvider{}
 	providerResp := &types.ProviderResponse{
 		StatusCode: http.StatusOK,
@@ -511,11 +510,8 @@ func TestResponsesProvider_ConvertToClaudeResponse_RecordsPromptTokensTotalForRe
 	if claudeResp.Usage == nil {
 		t.Fatal("usage is nil")
 	}
-	if claudeResp.Usage.InputTokens != 114931 || claudeResp.Usage.CacheReadInputTokens != 112256 {
-		t.Fatalf("usage = %#v, want input/cache read preserved", claudeResp.Usage)
-	}
-	if claudeResp.Usage.PromptTokensTotal != 114931 {
-		t.Fatalf("PromptTokensTotal = %d, want 114931", claudeResp.Usage.PromptTokensTotal)
+	if claudeResp.Usage.InputTokens != 2675 || claudeResp.Usage.CacheReadInputTokens != 112256 {
+		t.Fatalf("usage = %#v, want input 2675 (114931 - 112256) and cache read 112256", claudeResp.Usage)
 	}
 }
 

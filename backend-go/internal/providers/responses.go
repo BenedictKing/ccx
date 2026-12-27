@@ -675,7 +675,6 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 		claudeResp.Usage = &types.Usage{}
 		if v, ok := converters.JSONInt(usageRaw["input_tokens"]); ok {
 			claudeResp.Usage.InputTokens = v
-			claudeResp.Usage.PromptTokensTotal = v
 		}
 		if v, ok := converters.JSONInt(usageRaw["output_tokens"]); ok {
 			claudeResp.Usage.OutputTokens = v
@@ -688,6 +687,7 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 		} else {
 			claudeResp.Usage.CacheReadInputTokens = extractResponsesCacheReadTokens(usageRaw)
 		}
+		claudeResp.Usage.InputTokens = uncachedInputTokens(claudeResp.Usage.InputTokens, claudeResp.Usage.CacheReadInputTokens)
 		if cacheCreation5m, ok := converters.JSONInt(usageRaw["cache_creation_5m_input_tokens"]); ok {
 			claudeResp.Usage.CacheCreation5mInputTokens = cacheCreation5m
 		}
@@ -1201,7 +1201,7 @@ func (p *ResponsesProvider) HandleStreamResponse(body io.ReadCloser) (<-chan str
 				closeOpenContentBlocks()
 				ensureMessageStart()
 				usagePayload := map[string]interface{}{
-					"input_tokens":  latestInputTokens,
+					"input_tokens":  uncachedInputTokens(latestInputTokens, latestCacheReadTokens),
 					"output_tokens": latestOutputTokens,
 				}
 				if latestCacheCreationTokens > 0 {

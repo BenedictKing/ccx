@@ -11,9 +11,6 @@ import (
 	"testing"
 
 	"github.com/BenedictKing/ccx/internal/config"
-	"github.com/BenedictKing/ccx/internal/metrics"
-	"github.com/BenedictKing/ccx/internal/providers"
-	"github.com/BenedictKing/ccx/internal/types"
 	"github.com/tidwall/gjson"
 )
 
@@ -86,13 +83,5 @@ func TestSendRequestStreamUsageFallback(t *testing.T) {
 				t.Fatalf("stream_options per call = %v, want %v", sent, tc.wantSent)
 			}
 		})
-	}
-}
-
-// 客户端口径改为不含缓存后，内部统计的输入与缓存计数保持不变，不得重复扣除。
-func TestOpenAIProviderUsageMetricsExcludeCacheOnce(t *testing.T) {
-	usage := annotatePromptTokensTotalForProvider(&providers.OpenAIProvider{}, &types.Usage{InputTokens: 18256, OutputTokens: 100, CacheReadInputTokens: 46000})
-	if got := metrics.ExtractUsageTokens(usage); got.Input != 18256 || got.CacheRead != 46000 || got.Output != 100 {
-		t.Fatalf("usage tokens = %+v", got)
 	}
 }

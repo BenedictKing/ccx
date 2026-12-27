@@ -1382,5 +1382,5 @@ func HandleStreamResponse(
 	if err != nil {
 		return nil, err
 	}
-	return annotatePromptTokensTotalForProvider(provider, usage), nil
+	return usage, nil
 }
