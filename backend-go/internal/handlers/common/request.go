@@ -241,7 +241,7 @@ func LogUpstreamResponse(c *gin.Context, resp *http.Response, bodyBytes []byte, 
 // isStream: 是否为流式请求（流式请求使用无超时客户端）
 // apiType: 接口类型（Messages/Responses/Gemini），用于日志标签前缀
 func SendRequest(req *http.Request, upstream *config.UpstreamConfig, envCfg *config.EnvConfig, isStream bool, apiType string) (*http.Response, error) {
-	return SendRequestWithLifecycleTrace(req, upstream, envCfg, isStream, apiType, nil)
+	return sendWithStreamUsageFallback(req, upstream, envCfg, isStream, apiType, nil)
 }
 
 // SendRequestWithLifecycleTrace 发送 HTTP 请求到上游，并可记录连接取得与首个响应字节时间。

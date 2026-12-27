@@ -66,6 +66,10 @@
 
 2026-11-24 本地核查：三轮高缓存、Chat 转 Responses / 原生 Responses、HTTP / SSE、低质量开 / 关共 24 次假上游请求验证了出口用量和重复 developer 消息的保留。发现并修复原生 Responses 流低质量修补重复累加缓存的问题；该问题不等同于 #263 的 llama.cpp 低报。
 
+2026-12-27 定位到很可能的原因并修复：转换到 Chat 的流式请求没有带 `stream_options.include_usage`，llama-server 因此不返回流式用量，网关只能本地估算，表现为用量偏低、缓存恒为 0。现在 Messages、Responses、Gemini 三个入口转换到 Chat 上游时都会带上；上游明确拒绝该参数时去掉后重发一次并记住。同时修正 Messages 客户端经 Chat 上游时 `input_tokens` 重复包含缓存读取的问题。本地假上游已验证，真实 llama-server 未验证。
+
+待评估：Messages 客户端经 Responses 上游时，`input_tokens` 同样包含缓存读取，与 Claude 口径不一致，本次未改。
+
 仍需真实验收：同一轮的原始 Responses 请求、转换后 Chat 请求、上游完整 usage、llama.cpp `n_tokens` 和 Codex App 显示值；目前 issue 没有这些脱敏样本，本地估算不保证等于上游 tokenizer 计数。
 
 **关键提交：**

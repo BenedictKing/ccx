@@ -116,7 +116,7 @@ func TestCrossProtocolResponsesPreserveLargeToolIntegerAndUsage(t *testing.T) {
 			convert: func(resp *types.ProviderResponse) (*types.ClaudeResponse, error) {
 				return (&OpenAIProvider{}).ConvertToClaudeResponse(resp)
 			},
-			wantInput: 100, wantOutput: 5, wantCacheRead: 80,
+			wantInput: 20, wantOutput: 5, wantCacheRead: 80,
 		},
 		{
 			name: "gemini",
@@ -181,7 +181,7 @@ func TestCrossProtocolStreamPreservesLargeToolIntegerAndUsage(t *testing.T) {
 			events: func(body string) (<-chan string, <-chan error, error) {
 				return (&OpenAIProvider{}).HandleStreamResponse(io.NopCloser(strings.NewReader(body)))
 			},
-			wantInput: 100, wantOutput: 5,
+			wantInput: 20, wantOutput: 5,
 		},
 		{
 			name: "gemini",

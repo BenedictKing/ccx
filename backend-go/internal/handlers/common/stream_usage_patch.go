@@ -15,7 +15,7 @@ func annotatePromptTokensTotalForProvider(provider providers.Provider, usage *ty
 		return nil
 	}
 	switch provider.(type) {
-	case *providers.ResponsesProvider, *providers.OpenAIProvider:
+	case *providers.ResponsesProvider:
 		if usage.InputTokens > 0 {
 			usage.PromptTokensTotal = usage.InputTokens
 		}

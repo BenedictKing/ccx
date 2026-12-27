@@ -499,6 +499,9 @@ func buildProviderRequest(
 			return nil, err
 		}
 		openaiReq["stream"] = isStream
+		if isStream {
+			converters.RequestStreamUsage(openaiReq)
+		}
 		requestBody, err = json.Marshal(openaiReq)
 		if err != nil {
 			return nil, err

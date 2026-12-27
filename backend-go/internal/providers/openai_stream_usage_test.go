@@ -44,8 +44,8 @@ func TestOpenAIProvider_HandleStreamResponse_DeepSeekCacheUsage(t *testing.T) {
 	outputTokens, _ := usage["output_tokens"].(float64)
 	cacheRead, _ := usage["cache_read_input_tokens"].(float64)
 
-	if int(inputTokens) != 100 {
-		t.Fatalf("input_tokens = %v, want 100", inputTokens)
+	if int(inputTokens) != 20 {
+		t.Fatalf("input_tokens = %v, want 20 (excluding cache read)", inputTokens)
 	}
 	if int(outputTokens) != 5 {
 		t.Fatalf("output_tokens = %v, want 5", outputTokens)
@@ -166,8 +166,8 @@ func TestOpenAIProvider_HandleStreamResponse_MultipleUsageChunksMerge(t *testing
 
 	inputTokens, _ := usage["input_tokens"].(float64)
 	cacheRead, _ := usage["cache_read_input_tokens"].(float64)
-	if int(inputTokens) != 100 {
-		t.Fatalf("input_tokens = %v, want 100 (merged from first chunk)", inputTokens)
+	if int(inputTokens) != 40 {
+		t.Fatalf("input_tokens = %v, want 40 (first chunk total minus second chunk cache read)", inputTokens)
 	}
 	if int(cacheRead) != 60 {
 		t.Fatalf("cache_read_input_tokens = %v, want 60 (merged from second chunk)", cacheRead)
@@ -189,17 +189,14 @@ func TestOpenAIProvider_ConvertToClaudeResponse_DeepSeekCache(t *testing.T) {
 	if claudeResp.Usage == nil {
 		t.Fatal("usage is nil")
 	}
-	if claudeResp.Usage.InputTokens != 200 {
-		t.Fatalf("InputTokens = %d, want 200", claudeResp.Usage.InputTokens)
+	if claudeResp.Usage.InputTokens != 50 {
+		t.Fatalf("InputTokens = %d, want 50 (excluding cache read)", claudeResp.Usage.InputTokens)
 	}
 	if claudeResp.Usage.OutputTokens != 10 {
 		t.Fatalf("OutputTokens = %d, want 10", claudeResp.Usage.OutputTokens)
 	}
 	if claudeResp.Usage.CacheReadInputTokens != 150 {
 		t.Fatalf("CacheReadInputTokens = %d, want 150", claudeResp.Usage.CacheReadInputTokens)
-	}
-	if claudeResp.Usage.PromptTokensTotal != 200 {
-		t.Fatalf("PromptTokensTotal = %d, want 200", claudeResp.Usage.PromptTokensTotal)
 	}
 }
 
@@ -220,6 +217,19 @@ func TestOpenAIProvider_ConvertToClaudeResponse_OpenAINestedCache(t *testing.T) 
 	}
 	if claudeResp.Usage.CacheReadInputTokens != 250 {
 		t.Fatalf("CacheReadInputTokens = %d, want 250", claudeResp.Usage.CacheReadInputTokens)
+	}
+}
+
+func TestUncachedInputTokens(t *testing.T) {
+	for _, tt := range []struct{ input, cacheRead, want int }{
+		{64256, 46000, 18256},
+		{100, 100, 0},
+		{100, 0, 100},
+		{100, 5000, 100}, // 上游已按不含缓存返回
+	} {
+		if got := uncachedInputTokens(tt.input, tt.cacheRead); got != tt.want {
+			t.Errorf("uncachedInputTokens(%d, %d) = %d, want %d", tt.input, tt.cacheRead, got, tt.want)
+		}
 	}
 }
 

@@ -50,6 +50,9 @@ func (c *OpenAIChatConverter) ToProviderRequest(sess *session.Session, req *type
 	if req.StreamOptions != nil {
 		openaiReq["stream_options"] = req.StreamOptions
 	}
+	if req.Stream {
+		RequestStreamUsage(openaiReq)
+	}
 
 	// Tools conversion with Codex custom tool support.
 	codexEnabled := false

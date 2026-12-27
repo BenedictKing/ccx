@@ -62,6 +62,9 @@ func (p *OpenAIProvider) ConvertToProviderRequest(c *gin.Context, upstream *conf
 		"stream":                openaiReq.Stream,
 		"max_completion_tokens": openaiReq.MaxCompletionTokens,
 	}
+	if openaiReq.Stream {
+		converters.RequestStreamUsage(requestMap)
+	}
 	// 未指定温度时使用上游默认值，避免给始终思考模型注入零值。
 	var rawRequest map[string]json.RawMessage
 	if converters.UnmarshalJSONPreserveNumbers(originalBodyBytes, &rawRequest) == nil && rawRequest["temperature"] != nil {
@@ -453,10 +456,7 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 		if converters.UnmarshalJSONPreserveNumbers(providerResp.Body, &raw) == nil && raw.Usage != nil {
 			extractOpenAICacheToUsage(raw.Usage, claudeResp.Usage)
 		}
-		// 保留总 prompt token 口径给 metrics 层
-		if claudeResp.Usage.InputTokens > 0 {
-			claudeResp.Usage.PromptTokensTotal = claudeResp.Usage.InputTokens
-		}
+		claudeResp.Usage.InputTokens = uncachedInputTokens(claudeResp.Usage.InputTokens, claudeResp.Usage.CacheReadInputTokens)
 	}
 
 	return claudeResp, nil
@@ -847,6 +847,12 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				},
 			}
 			if streamUsage != nil {
+				// 输入与缓存可能分属不同分片，合并完成后再扣除
+				input, hasInput := streamUsage["input_tokens"].(int)
+				cacheRead, hasCacheRead := streamUsage["cache_read_input_tokens"].(int)
+				if hasInput && hasCacheRead {
+					streamUsage["input_tokens"] = uncachedInputTokens(input, cacheRead)
+				}
 				deltaEvent["usage"] = streamUsage
 			}
 			deltaJSON, _ := json.Marshal(deltaEvent)
@@ -1115,6 +1121,15 @@ func normalizeOpenAIUsage(u map[string]interface{}) map[string]interface{} {
 		return nil
 	}
 	return result
+}
+
+// uncachedInputTokens 将 Chat 上游含缓存的输入总量转为 Claude 口径（不含缓存读取）。
+// 缓存读取大于输入时，说明上游已按不含缓存返回，不再扣除。
+func uncachedInputTokens(input, cacheRead int) int {
+	if cacheRead > input {
+		return input
+	}
+	return input - cacheRead
 }
 
 // mergeUsageMaps 将 src 中的字段按 last-write-wins 合并到 dst。
