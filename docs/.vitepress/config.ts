@@ -13,7 +13,8 @@ export default defineConfig({
   title: 'CCX',
   description: 'AI API Proxy & Protocol Translation Gateway',
   base: '/ccx/',
-  srcExclude: ['superpowers/**', 'design/**', 'reviews/**'],
+  // 内部设计与治理文档只在仓库内维护，不发布到站点
+  srcExclude: ['specs/**', 'architecture-governance/**', 'superpowers/**', 'design/**', 'reviews/**'],
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/ccx/logo.svg' }],
     ['meta', { name: 'author', content: 'BenedictKing' }],

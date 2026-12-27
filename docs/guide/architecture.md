@@ -247,8 +247,8 @@ Images 请求会在渠道日志中记录具体端点类型：
 
 ## 相关文档
 
-- [现行特性规格](../specs/README.md)：需求边界、页面契约、运行逻辑、异常与验收的单一事实源
-- [架构治理工作台](../architecture-governance/README.md)：模块、状态所有权、依赖图、决策和治理进度
+- [现行特性规格](https://github.com/BenedictKing/ccx/blob/main/docs/specs/README.md)：需求边界、页面契约、运行逻辑、异常与验收的单一事实源
+- [架构治理工作台](https://github.com/BenedictKing/ccx/blob/main/docs/architecture-governance/README.md)：模块、状态所有权、依赖图、决策和治理进度
 - 入口说明：`README.md`
 - 后端专项：`backend-go/README.md`
 - 开发流程：`development.md`

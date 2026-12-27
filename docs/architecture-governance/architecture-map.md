@@ -10,7 +10,7 @@
 | Web 管理端     | `frontend/` 中 Vue 3、Vuetify、Pinia、Vite；通过 `services/api.ts` 访问管理 API                        | 页面状态在 Web stores；API 行为以 Go 路由和规格为准                                                 |
 | Desktop        | `desktop/` 独立 Go module 与 Wails 3；`desktop/frontend/` 使用 Vue 3、Tailwind、Reka UI                | Wails Go 服务产生 bindings；桌面 Agent 配置和本地应用状态由 Desktop 专属模块持有                    |
 | 跨端数据与逻辑 | `shared/` 保存渠道预设、模型注册表，以及模型映射和优先级逻辑                                           | JSON 数据经 `scripts/generate-*.mjs` 生成 Go 与两端 TypeScript 产物；映射和优先级逻辑由两端直接导入 |
-| 文档站         | `docs/` 使用 VitePress，含教程和现行特性规格                                                           | `docs/specs/README.md` 声明业务规格为当前产品行为事实源                                             |
+| 文档站         | `docs/` 使用 VitePress，只发布教程；规格与治理文档不发布                                               | `docs/specs/README.md` 声明业务规格为当前产品行为事实源                                             |
 
 ## Go 依赖方向
 
