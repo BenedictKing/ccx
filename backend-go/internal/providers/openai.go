@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -421,19 +422,11 @@ func (p *OpenAIProvider) ConvertToClaudeResponse(providerResp *types.ProviderRes
 
 		// 添加工具调用
 		for _, toolCall := range msg.ToolCalls {
-			// 工具入参解析失败时降级保留原始字符串，避免静默丢失，
-			// 便于下游客户端或日志看到上游返回的原文以便排查。
-			var input interface{}
-			if err := converters.UnmarshalJSONPreserveNumbers([]byte(toolCall.Function.Arguments), &input); err != nil {
-				input = toolCall.Function.Arguments
-			}
-			input = sanitizeClaudeToolInput(toolCall.Function.Name, input)
-
 			claudeResp.Content = append(claudeResp.Content, types.ClaudeContent{
 				Type:  "tool_use",
 				ID:    toolCall.ID,
 				Name:  toolCall.Function.Name,
-				Input: input,
+				Input: parseClaudeToolInput(toolCall.Function.Name, toolCall.Function.Arguments),
 			})
 		}
 
@@ -594,6 +587,36 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 			eventChan <- fmt.Sprintf("event: content_block_delta\ndata: %s\n\n", deltaJSON)
 		}
 
+		// 补发确认以工具调用结束时仍在缓冲的调用：无参工具的 arguments 可能始终为空，部分上游也不返回 id。
+		// 不合法的参数原样下发，由预检识别为畸形工具调用。
+		flushPendingToolCalls := func() {
+			indexes := make([]int, 0, len(toolCallAccumulator))
+			for index := range toolCallAccumulator {
+				indexes = append(indexes, index)
+			}
+			sort.Ints(indexes)
+			for _, index := range indexes {
+				acc := toolCallAccumulator[index]
+				delete(toolCallAccumulator, index)
+				if acc.Name == "" {
+					continue
+				}
+				id := acc.ID
+				if id == "" {
+					id = fmt.Sprintf("toolu_%d_%d", time.Now().UnixNano(), index)
+				}
+				argsJSON := acc.Arguments
+				if strings.TrimSpace(argsJSON) == "" {
+					argsJSON = "{}"
+				}
+				argsJSON = sanitizeClaudeToolArgsJSON(acc.Name, argsJSON)
+				for _, event := range buildToolUseEvents(id, acc.Name, argsJSON, nextBlockIndex) {
+					eventChan <- event
+				}
+				nextBlockIndex++
+			}
+		}
+
 		flushThinkTagDrain := func(model string) {
 			remaining, toReasoning := thinkTag.Drain()
 			if remaining == "" {
@@ -738,6 +761,9 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 					if acc.ID != "" && acc.Name != "" && acc.Arguments != "" {
 						var args interface{}
 						if err := converters.UnmarshalJSONPreserveNumbers([]byte(acc.Arguments), &args); err == nil {
+							if args == nil {
+								args = map[string]interface{}{}
+							}
 							args = sanitizeClaudeToolInput(acc.Name, args)
 							toolUseBlockIndex := nextBlockIndex
 							nextBlockIndex++
@@ -766,6 +792,7 @@ func (p *OpenAIProvider) HandleStreamResponse(body io.ReadCloser) (<-chan string
 				}
 
 				if finishReason == "tool_calls" || finishReason == "function_call" || (finishReason == "stop" && hasToolCalls) {
+					flushPendingToolCalls()
 					stopReason = "tool_use"
 					toolUseStopEmitted = true
 				} else if finishReason != "" {
@@ -868,6 +895,12 @@ func buildMessageStartEvent(model string) string {
 
 // processToolUsePart 处理工具使用部分
 func processToolUsePart(id, name string, input interface{}, index int) []string {
+	inputJSON, _ := json.Marshal(input)
+	return buildToolUseEvents(id, name, string(inputJSON), index)
+}
+
+// buildToolUseEvents 构建完整 tool_use 块的 SSE 事件，argsJSON 原样写入 partial_json
+func buildToolUseEvents(id, name, argsJSON string, index int) []string {
 	events := []string{}
 
 	// content_block_start
@@ -884,13 +917,12 @@ func processToolUsePart(id, name string, input interface{}, index int) []string 
 	events = append(events, fmt.Sprintf("event: content_block_start\ndata: %s\n\n", startJSON))
 
 	// content_block_delta
-	inputJSON, _ := json.Marshal(input)
 	deltaEvent := map[string]interface{}{
 		"type":  "content_block_delta",
 		"index": index,
 		"delta": map[string]string{
 			"type":         "input_json_delta",
-			"partial_json": string(inputJSON),
+			"partial_json": argsJSON,
 		},
 	}
 	deltaJSON, _ := json.Marshal(deltaEvent)

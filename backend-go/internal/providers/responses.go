@@ -660,16 +660,12 @@ func (p *ResponsesProvider) ConvertToClaudeResponse(providerResp *types.Provider
 					}
 				}
 			case "function_call":
-				var input interface{}
-				if args, ok := item["arguments"].(string); ok && args != "" {
-					_ = converters.UnmarshalJSONPreserveNumbers([]byte(args), &input)
-				}
-				input = sanitizeClaudeToolInput(toString(item["name"]), input)
+				args, _ := item["arguments"].(string)
 				claudeResp.Content = append(claudeResp.Content, types.ClaudeContent{
 					Type:  "tool_use",
 					ID:    toString(item["call_id"]),
 					Name:  toString(item["name"]),
-					Input: input,
+					Input: parseClaudeToolInput(toString(item["name"]), args),
 				})
 			}
 		}
