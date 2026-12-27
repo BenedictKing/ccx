@@ -5,8 +5,7 @@ cask "ccx-desktop" do
   sha256 arm:   "SHA_ARM_PLACEHOLDER",
          intel: "SHA_INTEL_PLACEHOLDER"
 
-  url "https://github.com/BenedictKing/ccx/releases/download/v#{version}/CCX-Desktop-#{version}-darwin-#{arch}.dmg",
-      verified: "github.com/BenedictKing/ccx/"
+  url "https://github.com/BenedictKing/ccx/releases/download/v#{version}/CCX-Desktop-#{version}-darwin-#{arch}.dmg"
   name "CCX Desktop"
   desc "Multi-upstream AI API proxy and protocol conversion gateway"
   homepage "https://github.com/BenedictKing/ccx"
@@ -16,7 +15,7 @@ cask "ccx-desktop" do
     strategy :github_latest
   end
 
-  depends_on macos: :catalina
+  depends_on macos: :ventura
 
   app "CCX Desktop.app"
 end

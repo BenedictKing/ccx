@@ -24,6 +24,7 @@ jobs:
           cat > Casks/ccx-desktop.rb << 'RUBY_HEAD'
           cask "ccx-desktop" do
             arch arm: "arm64", intel: "amd64"
+
           RUBY_HEAD
 
           cat >> Casks/ccx-desktop.rb << RUBY_BODY
@@ -31,8 +32,7 @@ jobs:
             sha256 arm:   "${SHA_ARM}",
                    intel: "${SHA_INTEL}"
 
-            url "https://github.com/BenedictKing/ccx/releases/download/v#{version}/CCX-Desktop-#{version}-darwin-#{arch}.dmg",
-                verified: "github.com/BenedictKing/ccx/"
+            url "https://github.com/BenedictKing/ccx/releases/download/v#{version}/CCX-Desktop-#{version}-darwin-#{arch}.dmg"
             name "CCX Desktop"
             desc "Multi-upstream AI API proxy and protocol conversion gateway"
             homepage "https://github.com/BenedictKing/ccx"
@@ -42,7 +42,7 @@ jobs:
               strategy :github_latest
             end
 
-            depends_on macos: :catalina
+            depends_on macos: :ventura
 
             app "CCX Desktop.app"
           end
