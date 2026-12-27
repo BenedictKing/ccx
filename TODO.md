@@ -198,4 +198,29 @@ v2.1.347–v2.1.354（本地 2.1.346）中与网关相关的变更：
 
 来源：[v2.1.347](https://github.com/anthropics/claude-code/releases/tag/v2.1.347)、[v2.1.348](https://github.com/anthropics/claude-code/releases/tag/v2.1.348)、[v2.1.349](https://github.com/anthropics/claude-code/releases/tag/v2.1.349)、[v2.1.352](https://github.com/anthropics/claude-code/releases/tag/v2.1.352)、[v2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)、[v2.1.354](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)。
 
+## [ ] Desktop 升级 Wails v3.2.0（已评估，暂缓）
+
+2026-12-27 在 `710db5c2` 上评估，决定暂不升级，Desktop 保持 Wails v3.1.0。当日最新正式版为 v3.2.0（2026-12-23）；changelog 顶部的 3.3.0 只有预览版 `v3.3.0-nightly.20261226`，改动以 CCX 未使用的 FluidUI 为主，不跟进。
+
+v3.2.0 中与 CCX 相关的修复：
+
+- macOS 26+ 页面加载未完成时 WebView 不绘制，窗口可能空白或停在旧内容（[#6758](https://github.com/wailsapp/wails/pull/6758)）。v3.1.0 写死 `suppressesIncrementalRendering = true`，应用侧没有配置项。仓库记录和 GitHub Issue 中未找到 CCX 桌面窗口因此白屏的报告。
+- `app.Quit()` 不会真正销毁窗口，Windows 上 WebView2 会在窗口未关闭时结束（[#6615](https://github.com/wailsapp/wails/pull/6615)）。CCX 托盘“退出”走这条路径。
+- Windows 上 WebView2 启动过程中退出会报致命错误并以退出码 1 结束（[#6767](https://github.com/wailsapp/wails/pull/6767)）。
+
+已核对不受影响：updater 重定向泄露凭据的安全修复（[#6715](https://github.com/wailsapp/wails/pull/6715)）只涉及带凭据的请求，CCX 的 GitHub provider 未配置 token；大事件丢失修复（[#6766](https://github.com/wailsapp/wails/pull/6766)）针对超过 8 KB 的事件，CCX 只发送短字符串和布尔值；Linux 托盘左键修复（[#6687](https://github.com/wailsapp/wails/pull/6687)）针对未设置 `OnClick` 的托盘，CCX 已设置。升级也不能解决 Windows 上窗口高于屏幕时标题栏超出顶部的问题（[#6805](https://github.com/wailsapp/wails/issues/6805)，评估时未修复），3.1.0 与 3.2.0 的居中计算相同。
+
+临时副本试升级结果（未改动仓库）：
+
+- Go 业务代码无需修改，`go vet .`、`go test ./...`、macOS arm64 构建和 Windows amd64/arm64 交叉编译通过；间接依赖仅 `purego` 由 v0.11.1 升至 v0.11.3。
+- 用 3.2.0 CLI 重新生成的绑定与仓库一致。
+- 前端 `vue-tsc`、275 项 vitest 和生产构建通过。
+- 图标与 Windows syso 无变化；`wails3 update build-assets` 只改动 iOS 模板和 `nfpm.yaml` 的空行，当前发布流程不使用这些文件。
+
+未验证：真实窗口中的托盘、退出和应用内更新，Linux 构建，签名安装包。
+
+重新评估时机：出现 macOS 26+ 窗口空白或 Windows 退出异常的反馈，或 v3.3.0 正式版发布。升级时修改 `desktop/go.mod`、`desktop/go.sum`、`desktop/frontend/package.json`、`bun.lock` 和 `pnpm-lock.yaml`；CI 通过 `scripts/install-wails3.sh` 从 `go.mod` 读取 CLI 版本，无需另改。发布前在 macOS 和 Windows 上实测“托盘退出 → 重新打开”，确认窗口位置恢复且后端进程正常结束。
+
+来源：[Wails changelog](https://wails.io/changelog/)、[v3.2.0 发布说明](https://github.com/wailsapp/wails/releases/tag/v3.2.0)。
+
 ---
