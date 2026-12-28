@@ -36,6 +36,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
   - half-open 探测中、仅部分模型被限制（Key×模型、quota group×模型）的 Key 仍计入可调度数，只在主徽标提示中列出。
   - 提示只在悬停或聚焦时挂载，避免大量渠道常驻浮层。
   - Web 与 Desktop 编排使用同一套判定：主徽标、暂停、受限、拉黑的计数规则和逐把原因文案由两端共用的模块提供。Desktop 渠道卡片的主徽标沿用原位置并保留 `keys` 后缀。没有运行态数据（旧网关或尚未取到指标）、没有拉黑且没有暂停 Key 时只显示 Key 数量；标题徽标区空间不足时允许换行，不得覆盖后续指标与操作列。
+- Web 与 Desktop 编排的缓存写入偏高提醒并入缓存率标签：在百分比后显示橙色感叹号，不另占一个标签；缓存率标签自身的颜色仍只由命中率决定。原因说明在悬停提示中给出，图标带“缓存写偏高”的无障碍名称。触发条件为 15 分钟窗口内请求数不少于 5、缓存写入不少于 100,000 tokens，且缓存写入 /（未命中输入 + 缓存读取）不低于 20%。
 - Web 渠道编辑弹窗的 Key 列表可逐把设置 RPM 与最大并发。这是 Key 的全局限速（见调度规格），所有协议、所有渠道读取同一份：弹窗按渠道视图的 `keyRateLimits` 显示全局当前值，已设置的值以标签显示在该 Key 行；该 Key 也用于其他渠道时，编辑区列出共用的协议与渠道名。修改随渠道保存，通过 `keyRateLimits` 只提交与打开时不同的 Key 与字段，避免旧草稿覆盖别处刚做的修改；清空或填入非正整数即清除该字段。新建渠道时不显示该入口，保存后再设置。本次编辑新加入、且已在其他渠道设置过限速的 Key，打开时不显示其全局值，保存后重新打开才可见。Key 级窗口只能通过配置文件或管理 API（`keyRateLimits[].windowSeconds`）设置，响应头调速只能改配置文件；Desktop 暂不提供该入口，但运行时同样遵守全局限速。
 - 未认证只显示认证入口；管理请求 401 不清空现有草稿。切换协议应取消或忽略旧请求，避免旧响应覆盖新页面。
 - 编排写操作绑定点击时的协议和渠道。切换协议后，已启动的恢复、启用及促销仍按顺序写入原渠道；快速添加在创建协议读回渠道索引，按提交时的偏好置顶并促销 300 秒，或仅置底。
@@ -160,6 +161,7 @@ Web 与 Desktop 刷新同一协议的渠道列表时，通过 `channelUid` 识�
 - Web 编辑未保存与冲突重定位：未保存确认在 `frontend/src/composables/useEditChannelModal.ts` 的 `hasUnsavedChanges`/`handleCancel` 和路由守卫，回归见 `useEditChannelDraft.test.ts`；编辑 409 重定位与删除提示在 `useAppController.ts` 的 `saveChannel`，回归见 `useChannelDialogIdentity.test.ts`。
 - Web 浏览器验收（新构建的网关、隔离数据目录）：观察首次读取失败与恢复后的空列表；有渠道时刷新失败仍保留列表；取消放弃保留草稿；并发插入渠道导致旧下标返回 409 后，保留草稿并重试写入原 UID，新渠道保持不变。
 - Web 其他 409：子代理冲突识别在 `SubagentRoutingPanel.vue`，模型连通性测试取消与重测映射在 `useCapabilityTestManager.ts`；回归见 `SubagentRoutingPanel.test.ts` 与 `useChannelDialogIdentity.test.ts`。
+- 缓存写入偏高提醒：Web 为 `ChannelOrchestration.vue` 的 `shouldShowCacheWriteWarning`，Desktop 为 `ChannelCard.vue` 的 `cacheWriteWarning`；回归见 `ChannelOrchestration.test.ts` 与 `ChannelCard.test.ts`。
 - Web 熔断探测中徽标：`ChannelStatusBadge.vue`，回归见 `ChannelStatusBadge.test.ts`。
 - Web 趋势时区：`frontend/src/services/api.ts` 的 `browserTimeZone`/`historyQuery`，六协议全局统计、渠道与 Key 历史请求回归见 `api-history-timezone.test.ts`。趋势时区尚未在真实浏览器中验证。
 - Web 编排并发：`frontend/src/components/ChannelOrchestration.vue`、`frontend/src/stores/channel.ts`；切换协议的回归用例见 `frontend/src/components/ChannelOrchestration.test.ts`。

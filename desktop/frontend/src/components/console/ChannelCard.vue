@@ -19,6 +19,7 @@ import {
   ArrowDown,
   ArrowUp,
   Ban,
+  CircleAlert,
   Copy,
   Database,
   Edit3,
@@ -216,7 +217,8 @@ const cacheHitRateDisplay = computed(() => {
 const cacheHitRateTitle = computed(() => {
   const stats = currentStats.value
   if (!stats) return ''
-  return `${t('orchestration.cache')} ${cacheHitRateDisplay.value} · R ${formatTokenCount(stats.cacheReadTokens ?? 0)} · W ${formatTokenCount(stats.cacheCreationTokens ?? 0)}`
+  const summary = `${t('orchestration.cache')} ${cacheHitRateDisplay.value} · R ${formatTokenCount(stats.cacheReadTokens ?? 0)} · W ${formatTokenCount(stats.cacheCreationTokens ?? 0)}`
+  return cacheWriteWarning.value ? `${summary}\n${t('orchestration.cacheWriteHighHint')}` : summary
 })
 
 const CACHE_WRITE_WARNING_MIN_REQUESTS = 5
@@ -379,20 +381,20 @@ function handleCardClick(event: MouseEvent) {
         </span>
         <span
           v-if="cacheHitRate !== null"
+          data-testid="cache-hit-badge"
           class="inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold"
           :class="cacheHitRateClass"
           :title="cacheHitRateTitle"
         >
           <Database class="h-3 w-3" />
           {{ t('orchestration.cache') }} {{ cacheHitRateDisplay }}
-        </span>
-        <span
-          v-if="cacheWriteWarning"
-          class="inline-flex shrink-0 items-center gap-1 border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300"
-          :title="t('orchestration.cacheWriteHighHint')"
-        >
-          <AlertTriangle class="h-3 w-3" />
-          {{ t('orchestration.cacheWriteHigh') }}
+          <CircleAlert
+            v-if="cacheWriteWarning"
+            data-testid="cache-write-warning"
+            class="h-3 w-3 text-orange-500"
+            role="img"
+            :aria-label="t('orchestration.cacheWriteHigh')"
+          />
         </span>
       </div>
       <div class="truncate font-mono text-[11px] text-muted-foreground" :title="baseUrlText">

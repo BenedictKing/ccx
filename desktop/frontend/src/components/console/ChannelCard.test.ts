@@ -66,6 +66,44 @@ async function render(metrics?: Partial<ChannelMetrics>, status: Channel['status
 const badge = (root: HTMLElement) => root.querySelector('[data-testid="circuit-badge"]')
 const statusDotTitle = (root: HTMLElement) => root.querySelector('span[title^="status."]')?.getAttribute('title')
 
+describe('ChannelCard 缓存写入偏高提醒', () => {
+  const windowStats = (cacheCreationTokens: number, requestCount = 5) => ({
+    timeWindows: {
+      '15m': {
+        requestCount,
+        successCount: requestCount,
+        failureCount: 0,
+        successRate: 100,
+        inputTokens: 0,
+        cacheReadTokens: 500_000,
+        cacheCreationTokens,
+        cacheHitRate: 100
+      }
+    }
+  })
+  const cacheBadge = (root: HTMLElement) => root.querySelector('[data-testid="cache-hit-badge"]')
+
+  it('达到阈值时在缓存率标签内显示橙色感叹号，说明并入标签提示', async () => {
+    const root = await render(windowStats(100_000) as Partial<ChannelMetrics>)
+    const icon = cacheBadge(root)?.querySelector('[data-testid="cache-write-warning"]')
+    expect(icon?.getAttribute('aria-label')).toBe('orchestration.cacheWriteHigh')
+    expect(icon?.getAttribute('class')).toContain('text-orange-500')
+    expect(cacheBadge(root)?.className).toContain('emerald')
+    expect(cacheBadge(root)?.getAttribute('title')).toContain('orchestration.cacheWriteHighHint')
+    expect(root.textContent).not.toContain('orchestration.cacheWriteHigh')
+  })
+
+  it.each([
+    ['写入量不足', windowStats(99_999)],
+    ['请求数不足', windowStats(100_000, 4)]
+  ])('%s时只显示缓存率', async (_name, metrics) => {
+    const root = await render(metrics as Partial<ChannelMetrics>)
+    expect(cacheBadge(root)?.textContent).toContain('100%')
+    expect(root.querySelector('[data-testid="cache-write-warning"]')).toBeNull()
+    expect(cacheBadge(root)?.getAttribute('title')).not.toContain('orchestration.cacheWriteHighHint')
+  })
+})
+
 describe('ChannelCard 熔断状态', () => {
   it('half_open 渲染“探测中”，颜色区别于熔断与正常，不提供熔断恢复入口', async () => {
     const root = await render({ circuitState: 'half_open' })

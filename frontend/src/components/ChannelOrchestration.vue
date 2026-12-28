@@ -157,15 +157,17 @@
                           class="ml-1 metrics-chip cache-chip"
                         >
                           {{ t('orchestration.cache') }} {{ get15mStats(element.index)?.cacheHitRate?.toFixed(0) }}%
-                        </v-chip>
-                        <v-chip
-                          v-if="shouldShowCacheWriteWarning(get15mStats(element.index))"
-                          size="x-small"
-                          color="warning"
-                          variant="tonal"
-                          class="ml-1 metrics-chip cache-chip"
-                        >
-                          {{ t('orchestration.cacheWriteHigh') }}
+                          <v-icon
+                            v-if="shouldShowCacheWriteWarning(get15mStats(element.index))"
+                            size="14"
+                            color="warning"
+                            class="ml-1"
+                            role="img"
+                            aria-hidden="false"
+                            :aria-label="t('orchestration.cacheWriteHigh')"
+                            data-testid="cache-write-warning"
+                            >mdi-alert-circle</v-icon
+                          >
                         </v-chip>
                       </template>
                       <span v-else class="text-caption text-medium-emphasis">--</span>
@@ -248,6 +250,13 @@
                           <div class="metrics-tooltip-row">
                             <span>{{ t('orchestration.hours24') }}:</span>
                             <span>{{ formatCacheStats(get24hStats(element.index)) }}</span>
+                          </div>
+                          <div
+                            v-if="shouldShowCacheWriteWarning(get15mStats(element.index))"
+                            class="metrics-tooltip-warning"
+                          >
+                            <v-icon size="14" color="warning">mdi-alert-circle</v-icon>
+                            <span>{{ t('orchestration.cacheWriteHighHint') }}</span>
                           </div>
                         </div>
                       </v-tooltip>

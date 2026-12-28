@@ -220,6 +220,44 @@ describe('切换协议时的渠道编排', () => {
     expect(component.emitted('success')).toBeUndefined()
   })
 
+  it.each([
+    ['达到阈值', 5, 100_000, true],
+    ['写入量不足', 5, 99_999, false],
+    ['请求数不足', 4, 100_000, false]
+  ])('缓存写入%s时，感叹号在缓存率标签内的显示符合预期', async (_name, requestCount, cacheCreationTokens, shown) => {
+    const { wrapper, store } = await openChannels()
+    vi.mocked(api.getChannelDashboard).mockResolvedValueOnce({
+      ...dashboard(),
+      channels: [{ ...channel('images'), status: 'active' }],
+      metrics: [
+        {
+          ...metric(requestCount),
+          timeWindows: {
+            '15m': {
+              requestCount,
+              successCount: requestCount,
+              failureCount: 0,
+              successRate: 100,
+              inputTokens: 0,
+              cacheReadTokens: 500_000,
+              cacheCreationTokens,
+              cacheHitRate: 100
+            }
+          } as ChannelMetrics['timeWindows']
+        }
+      ]
+    })
+    await store.refreshChannels()
+    await flushPromises()
+    const chips = wrapper.findAll('.cache-chip')
+    expect(chips).toHaveLength(1)
+    expect(chips[0].text()).toContain('100%')
+    const icon = chips[0].find('[data-testid="cache-write-warning"]')
+    expect(icon.exists()).toBe(shown)
+    if (shown) expect(icon.attributes('aria-label')).toBe('orchestration.cacheWriteHigh')
+    expect(wrapper.text()).not.toContain('orchestration.cacheWriteHigh')
+  })
+
   it('熔断未 open 的 active 渠道点促销直接设置，不先恢复', async () => {
     const resume = vi.spyOn(api, 'resumeChannel').mockResolvedValue({ success: true, message: 'ok', restoredKeys: 0 })
     const promotion = vi.spyOn(api, 'setChannelPromotion').mockResolvedValue()
