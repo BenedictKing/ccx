@@ -634,6 +634,28 @@ describe('其他管理页面的 409', () => {
     expect(app.capabilityTestJob.value?.lifecycle).toBe('done')
   })
 
+  it('同一模型的重测请求在前一次返回前只发送一次', async () => {
+    const { app } = await openCapabilityDialog()
+    const job = prepareJob(app, false)
+    const model = job.tests.find(item => item.protocol === 'messages')!.modelResults![0].model
+    let release!: () => void
+    vi.spyOn(api, 'retryCapabilityTestModel').mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          release = resolve
+        })
+    )
+
+    const first = app.handleRetryCapabilityModel('messages', model)
+    await nextTick()
+    await app.handleRetryCapabilityModel('messages', model)
+
+    expect(api.retryCapabilityTestModel).toHaveBeenCalledTimes(1)
+    release()
+    await first
+    app.stopAllCapabilityPolling()
+  })
+
   it('单模型重测遇到未知错误码的 409 时走通用失败且不刷新', async () => {
     const { app, setError } = await openCapabilityDialog()
     const job = prepareJob(app, false)

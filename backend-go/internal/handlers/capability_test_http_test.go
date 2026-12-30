@@ -561,7 +561,7 @@ func TestExecuteModelTest_SuccessfulStreamDoesNotLogRawResponseBody(t *testing.T
 	}
 }
 
-func TestExecuteModelTest_NativeProtocolDoesNotExposeActualModel(t *testing.T) {
+func TestExecuteModelTest_NativeProtocolUsesMappedActualModel(t *testing.T) {
 	resetCapabilityTestState(t)
 	gin.SetMode(gin.TestMode)
 
@@ -581,7 +581,15 @@ func TestExecuteModelTest_NativeProtocolDoesNotExposeActualModel(t *testing.T) {
 		}]
 	}`
 
+	var upstreamModel string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model string `json:"model"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		upstreamModel = body.Model
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"delta\":{\"text\":\"hello\"}}\n\n"))
@@ -604,16 +612,19 @@ func TestExecuteModelTest_NativeProtocolDoesNotExposeActualModel(t *testing.T) {
 	if !result.Success {
 		t.Fatalf("result.Success=false, want true")
 	}
-	if result.ActualModel != "" {
-		t.Fatalf("result.ActualModel=%q, want empty for native protocol", result.ActualModel)
+	if upstreamModel != "claude-redirected" {
+		t.Fatalf("upstream model=%q, want claude-redirected", upstreamModel)
+	}
+	if result.ActualModel != "claude-redirected" {
+		t.Fatalf("result.ActualModel=%q, want claude-redirected", result.ActualModel)
 	}
 
 	stored, ok := capabilityJobs.get(job.JobID)
 	if !ok {
 		t.Fatal("job not found")
 	}
-	if got := stored.Tests[0].ModelResults[0].ActualModel; got != "" {
-		t.Fatalf("job model ActualModel=%q, want empty for native protocol", got)
+	if got := stored.Tests[0].ModelResults[0].ActualModel; got != "claude-redirected" {
+		t.Fatalf("job model ActualModel=%q, want claude-redirected", got)
 	}
 }
 

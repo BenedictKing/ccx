@@ -23,6 +23,7 @@ func TestStartCapabilityTest_UsesCustomModelOutsideDefaults(t *testing.T) {
 		mapped      bool
 	}{
 		{name: "native", channelKind: "chat", protocol: "chat"},
+		{name: "native mapping", channelKind: "chat", protocol: "chat", mapped: true},
 		{name: "same protocol mapping", channelKind: "chat", protocol: "chat->chat", mapped: true},
 		{name: "cross protocol", channelKind: "responses", protocol: "responses->chat"},
 		{name: "cross protocol mapping", channelKind: "responses", protocol: "responses->chat", mapped: true},

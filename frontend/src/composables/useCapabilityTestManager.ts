@@ -237,6 +237,17 @@ export function useCapabilityTestManager(
     )
   }
 
+  const isBusyCapabilityModel = (test: CapabilityProtocolJobResult, model: string): boolean => {
+    const modelResult = test.modelResults?.find(result => result.model === model)
+    if (!modelResult) return false
+    return (
+      modelResult.lifecycle === 'pending' ||
+      modelResult.lifecycle === 'active' ||
+      modelResult.status === 'queued' ||
+      modelResult.status === 'running'
+    )
+  }
+
   const isPendingCapabilityTest = (test: CapabilityProtocolJobResult): boolean => {
     return (
       !isIdleCapabilityTest(test) &&
@@ -683,6 +694,10 @@ export function useCapabilityTestManager(
     }
     if (capabilityTestChannelId.value === null) return
 
+    const existingTest = capabilityTestJob.value?.tests.find(test => test.protocol === protocol)
+    // force 只跳过缓存，不能绕过同一协议正在执行的任务；避免快速重复点击产生竞态。
+    if (existingTest && isBusyCapabilityTest(existingTest)) return
+
     const channelType = capabilityTestChannelType.value
     const channelId = capabilityTestChannelId.value
     const previousJobId = options?.force ? undefined : getCapabilityPreviousJobId(protocol)
@@ -833,6 +848,7 @@ export function useCapabilityTestManager(
     const protocolTest = job.tests.find(t => t.protocol === protocol)
     if (!protocolTest) return
     if (isBusyCapabilityTest(protocolTest)) return
+    if (isBusyCapabilityModel(protocolTest, model)) return
     const retryJobId = job.protocolJobRefs?.[protocol]?.jobId || job.protocolJobIds?.[protocol]
     if (!retryJobId) {
       // 没有 jobId（虚拟协议未测试过），启动单模型测试

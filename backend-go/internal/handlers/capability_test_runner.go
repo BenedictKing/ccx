@@ -649,22 +649,26 @@ func isCapabilityJobCancelled(jobID string) bool {
 }
 
 // executeModelTest 单模型测试（不调用 AcquireSendSlot，由编排器负责限流）
-// 原生协议测试直接用原始模型名发请求，不走 ModelMapping 重定向
+// 原生协议测试保留用户选择的模型名，但请求上游时必须使用 ModelMapping 后的实际模型名。
 func executeModelTest(ctx context.Context, channel *config.UpstreamConfig, protocol, model string, timeout time.Duration, jobID string, cfgManager *config.ConfigManager, channelID int, channelKind, apiKey string, channelLogStore *metrics.ChannelLogStore) ModelTestResult {
 	return executeModelTestWithReasoningEffort(ctx, channel, protocol, model, timeout, jobID, cfgManager, channelID, channelKind, apiKey, channelLogStore, "")
 }
 
 func executeModelTestWithReasoningEffort(ctx context.Context, channel *config.UpstreamConfig, protocol, model string, timeout time.Duration, jobID string, cfgManager *config.ConfigManager, channelID int, channelKind, apiKey string, channelLogStore *metrics.ChannelLogStore, reasoningEffort string) ModelTestResult {
 	startedAt := time.Now()
+	actualModel := config.RedirectModel(model, channel)
 
 	modelResult := ModelTestResult{
 		Model:     model,
 		StartedAt: startedAt.Format(time.RFC3339Nano),
 	}
+	if actualModel != model {
+		modelResult.ActualModel = actualModel
+	}
 
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	req, err := buildTestRequestWithContext(reqCtx, protocol, channel, model, reasoningEffort, cfgManager)
+	req, err := buildTestRequestWithContext(reqCtx, protocol, channel, actualModel, reasoningEffort, cfgManager)
 	if err != nil {
 		errMsg := fmt.Sprintf("build_request_failed: %v", err)
 		modelResult.Error = &errMsg
@@ -702,8 +706,8 @@ func executeModelTestWithReasoningEffort(ctx context.Context, channel *config.Up
 			channelLogStore,
 			metricsKey,
 			channelID,
+			actualModel,
 			model,
-			"",
 			statusCode,
 			modelResult.Latency,
 			success,
