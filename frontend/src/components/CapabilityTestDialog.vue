@@ -686,10 +686,11 @@ const isProtocolBusy = (test: CapabilityProtocolJobResult): boolean => {
   if (displayState === 'pending' || displayState === 'running') return true
   return (test.modelResults ?? []).some(
     modelResult =>
-      modelResult.lifecycle === 'pending' ||
-      modelResult.lifecycle === 'active' ||
-      modelResult.status === 'queued' ||
-      modelResult.status === 'running'
+      modelResult.status !== 'idle' &&
+      (modelResult.lifecycle === 'pending' ||
+        modelResult.lifecycle === 'active' ||
+        modelResult.status === 'queued' ||
+        modelResult.status === 'running')
   )
 }
 

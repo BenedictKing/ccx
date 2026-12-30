@@ -239,7 +239,7 @@ export function useCapabilityTestManager(
 
   const isBusyCapabilityModel = (test: CapabilityProtocolJobResult, model: string): boolean => {
     const modelResult = test.modelResults?.find(result => result.model === model)
-    if (!modelResult) return false
+    if (!modelResult || modelResult.status === 'idle') return false
     return (
       modelResult.lifecycle === 'pending' ||
       modelResult.lifecycle === 'active' ||
@@ -687,7 +687,7 @@ export function useCapabilityTestManager(
   const handleTestCapabilityProtocol = async (
     protocol: string,
     models?: string[],
-    options?: { reasoningEffort?: string; force?: boolean }
+    options?: { reasoningEffort?: string; force?: boolean; allowBusy?: boolean }
   ) => {
     if (!isCapabilityChannelKind(channelStore.activeTab) || !isCapabilityProtocol(protocol)) {
       return
@@ -696,7 +696,7 @@ export function useCapabilityTestManager(
 
     const existingTest = capabilityTestJob.value?.tests.find(test => test.protocol === protocol)
     // force 只跳过缓存，不能绕过同一协议正在执行的任务；避免快速重复点击产生竞态。
-    if (existingTest && isBusyCapabilityTest(existingTest)) return
+    if (!options?.allowBusy && existingTest && isBusyCapabilityTest(existingTest)) return
 
     const channelType = capabilityTestChannelType.value
     const channelId = capabilityTestChannelId.value

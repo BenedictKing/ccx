@@ -199,6 +199,39 @@ describe('useCapabilityTests', () => {
     expect(retriedModel?.lifecycle).toBe('active')
   })
 
+  it('only sends one retry while the same model is already running', async () => {
+    const capability = useCapabilityTests()
+    capability.prepareChannelSession('messages', 1, 'channel')
+    capability.activeJob.value = buildJob('job-1', [
+      {
+        model: 'claude-a',
+        status: 'failed',
+        lifecycle: 'done',
+        outcome: 'failed',
+        success: false,
+        latency: 0,
+        streamingSupported: false
+      }
+    ])
+
+    let release!: () => void
+    apiPost.mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          release = resolve
+        })
+    )
+    apiGet.mockResolvedValueOnce(capability.activeJob.value)
+
+    const first = capability.retryModelForProtocol('messages', 1, 'messages', 'claude-a')
+    await nextTick()
+    await capability.retryModelForProtocol('messages', 1, 'messages', 'claude-a')
+
+    expect(apiPost).toHaveBeenCalledTimes(1)
+    release()
+    await first
+  })
+
   it('falls back with all source models mapped to the same actual model', async () => {
     const capability = useCapabilityTests()
     capability.prepareChannelSession('responses', 1, 'channel')

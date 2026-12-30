@@ -135,7 +135,15 @@ function getProtocolDisplayState(test: CapabilityProtocolJobResult): ProtocolDis
 
 function isProtocolBusy(test: CapabilityProtocolJobResult): boolean {
   const displayState = getProtocolDisplayState(test)
-  return displayState === 'pending' || displayState === 'running'
+  if (displayState === 'pending' || displayState === 'running') return true
+  return (test.modelResults ?? []).some(
+    modelResult =>
+      modelResult.status !== 'idle' &&
+      (modelResult.lifecycle === 'pending' ||
+        modelResult.lifecycle === 'active' ||
+        modelResult.status === 'queued' ||
+        modelResult.status === 'running')
+  )
 }
 
 function isProtocolFailed(test: CapabilityProtocolJobResult): boolean {

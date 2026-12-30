@@ -286,6 +286,35 @@ function markCapabilityModelRetrying(job: CapabilityTestJob, protocol: string, m
   }
 }
 
+function isCapabilityProtocolBusy(test: CapabilityProtocolJobResult): boolean {
+  if (test.status === 'idle') return false
+  return (
+    test.lifecycle === 'pending' ||
+    test.lifecycle === 'active' ||
+    test.status === 'queued' ||
+    test.status === 'running' ||
+    (test.modelResults ?? []).some(
+      modelResult =>
+        modelResult.status !== 'idle' &&
+        (modelResult.lifecycle === 'pending' ||
+          modelResult.lifecycle === 'active' ||
+          modelResult.status === 'queued' ||
+          modelResult.status === 'running')
+    )
+  )
+}
+
+function isCapabilityModelBusy(test: CapabilityProtocolJobResult, model: string): boolean {
+  const modelResult = (test.modelResults ?? []).find(result => result.model === model)
+  if (!modelResult || modelResult.status === 'idle') return false
+  return (
+    modelResult.lifecycle === 'pending' ||
+    modelResult.lifecycle === 'active' ||
+    modelResult.status === 'queued' ||
+    modelResult.status === 'running'
+  )
+}
+
 function applyCapabilityRetryPending(
   job: CapabilityTestJob,
   pendingMap: Record<string, number>,
@@ -727,9 +756,13 @@ export function useCapabilityTests() {
     channelId: number,
     protocol: string,
     models?: string[],
-    rpm?: number
+    rpm?: number,
+    options?: { allowBusy?: boolean }
   ) {
     const currentJob = activeJob.value ?? buildCapabilityIdleJob(channelType, channelId, '')
+    const existingTest = currentJob.tests.find(test => test.protocol === protocol)
+    // force 只跳过缓存，不能绕过同一协议正在执行的任务；避免快速重复点击产生竞态。
+    if (!options?.allowBusy && existingTest && isCapabilityProtocolBusy(existingTest)) return
     activeJob.value = mergeCapabilityJob(currentJob, {
       ...currentJob,
       jobId: '',
@@ -918,6 +951,8 @@ export function useCapabilityTests() {
 
   /** 指定协议+模型 retry（WebUI 的 retryCapabilityModel） */
   async function retryModelForProtocol(channelType: string, channelId: number, protocol: string, model: string) {
+    const protocolTest = activeJob.value?.tests.find(test => test.protocol === protocol)
+    if (protocolTest && (isCapabilityProtocolBusy(protocolTest) || isCapabilityModelBusy(protocolTest, model))) return
     const modelGroup = getRetryModelGroup(protocol, model)
     const jobId = activeJob.value?.protocolJobRefs?.[protocol]?.jobId || activeJob.value?.protocolJobIds?.[protocol]
     if (!jobId) {
@@ -939,7 +974,7 @@ export function useCapabilityTests() {
         delete retryPendingUntil.value[`${protocol}:${retryModel}`]
       }
       if (e instanceof AdminApiError && e.status === 404) {
-        return startProtocolTest(channelType, channelId, protocol, modelGroup)
+        return startProtocolTest(channelType, channelId, protocol, modelGroup, undefined, { allowBusy: true })
       }
       // 单模型重测的 409 覆盖「任务仍在运行」和「模型不可重测」：后端不带错误码，
       // 按状态码与操作给出提示并读回任务状态，不启动新的重测，也不伪装成功。
