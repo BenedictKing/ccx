@@ -140,6 +140,17 @@ func (l *ChannelLimiter) SetCooldown(until time.Time) {
 	l.lastActivity = time.Now()
 }
 
+// ClearCooldown 立即清除动态冷却，但保留 RPM 窗口、并发上限和在途请求。
+func (l *ChannelLimiter) ClearCooldown() {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.cooldownUntil = time.Time{}
+	l.lastActivity = time.Now()
+}
+
 // LastActivity 返回最后一次使用该限速器的时间。
 func (l *ChannelLimiter) LastActivity() time.Time {
 	if l == nil {

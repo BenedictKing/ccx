@@ -716,7 +716,10 @@ func ResumeChannel(sch *scheduler.ChannelScheduler, cfgManager *config.ConfigMan
 			func() (int, error) {
 				return cfgManager.ResumeChannelKeys(apiType, id, channeladmin.ExpectedChannelUID(c)...)
 			},
-			func() { sch.ResetChannelMetrics(id, kind) },
+			func() {
+				sch.ResetChannelMetrics(id, kind)
+				sch.ResetChannelRateLimitState(id, kind)
+			},
 		)
 		if channeladmin.RejectChannelUIDConflict(c, err) {
 			return

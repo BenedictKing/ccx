@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/BenedictKing/ccx/internal/config"
+	"github.com/BenedictKing/ccx/internal/keypool"
 	"github.com/BenedictKing/ccx/internal/metrics"
+	"github.com/BenedictKing/ccx/internal/ratelimit"
 	"github.com/BenedictKing/ccx/internal/scheduler"
 	"github.com/BenedictKing/ccx/internal/session"
 	"github.com/BenedictKing/ccx/internal/utils"
@@ -645,6 +647,63 @@ func TestResumeChannel_RestoresBlacklistedKeys(t *testing.T) {
 
 			tt.checkResult(t, sch, cfgManager.GetConfig())
 		})
+	}
+}
+
+func TestResumeChannel_ClearsRateLimitCooldown(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cfg := config.Config{Upstream: []config.UpstreamConfig{{
+		ChannelUID:  "uid-resume-cooldown",
+		Name:        "resume-cooldown",
+		ServiceType: "claude",
+		BaseURL:     "https://example.com",
+		Status:      "suspended",
+		APIKeys:     []string{"sk-active"},
+	}}}
+	configFile := filepath.Join(t.TempDir(), "config.json")
+	data, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatalf("marshal config: %v", err)
+	}
+	if err := os.WriteFile(configFile, data, 0644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	cfgManager, err := config.NewConfigManager(configFile, "")
+	if err != nil {
+		t.Fatalf("new config manager: %v", err)
+	}
+	defer cfgManager.Close()
+
+	metricsManagers := make([]*metrics.MetricsManager, 6)
+	for i := range metricsManagers {
+		metricsManagers[i] = metrics.NewMetricsManager()
+		defer metricsManagers[i].Stop()
+	}
+	traceAffinity := session.NewTraceAffinityManager()
+	defer traceAffinity.Stop()
+	urlManager := warmup.NewURLManager(30*time.Second, 3)
+	sch := scheduler.NewChannelScheduler(cfgManager, metricsManagers[0], metricsManagers[1], metricsManagers[2], metricsManagers[3], metricsManagers[4], traceAffinity, urlManager, metricsManagers[5])
+	rateLimitManager := ratelimit.NewManager()
+	defer rateLimitManager.Stop()
+	sch.SetRateLimitManager(rateLimitManager)
+	now := time.Now()
+	rateLimitManager.SetCooldownScoped("Messages", cfg.Upstream[0].ChannelUID, "", time.Minute, now)
+	rateLimitManager.SetCooldownScoped("", "", keypool.CredentialScope("sk-active"), time.Minute, now)
+
+	r := gin.New()
+	r.POST("/messages/channels/:id/resume", ResumeChannel(sch, cfgManager, scheduler.ChannelKindMessages))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/messages/channels/0/resume", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d, body=%s", w.Code, w.Body.String())
+	}
+
+	upstream := cfgManager.GetConfig().Upstream[0]
+	if _, cooling := sch.ChannelCooldownUntil(scheduler.ChannelKindMessages, upstream.ChannelUID, now); cooling {
+		t.Fatal("channel cooldown remained after manual resume")
+	}
+	if state := sch.KeyRuntimeStates(scheduler.ChannelKindMessages, upstream, now)[0]; state.CooldownUntil != "" {
+		t.Fatalf("key cooldown remained after manual resume: %+v", state)
 	}
 }
 

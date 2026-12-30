@@ -87,6 +87,29 @@ func TestManager_SetCooldownKeepsExistingConfig(t *testing.T) {
 	}
 }
 
+func TestManager_ClearChannelCooldownsAndCredentialCooldown(t *testing.T) {
+	m := NewManager()
+	now := time.Now()
+	channel := m.GetOrCreateScoped("Messages", "uid-2", "quota:shared", Config{RPM: 60})
+	credential := m.GetOrCreateScoped("", "", "credential:sk-key", Config{MaxConcurrent: 2})
+	m.SetCooldownScoped("Messages", "uid-2", "quota:shared", time.Minute, now)
+	m.SetCooldownScoped("Messages", "uid-2", "", time.Minute, now)
+	m.SetCooldownScoped("", "", "credential:sk-key", time.Minute, now)
+
+	m.ClearChannelCooldowns("Messages", "uid-2")
+	m.ClearCredentialCooldown("credential:sk-key")
+
+	if in, _ := channel.InCooldown(now); in {
+		t.Fatal("channel cooldown was not cleared")
+	}
+	if in, _ := m.Get("Messages", "uid-2").InCooldown(now); in {
+		t.Fatal("channel-level cooldown was not cleared")
+	}
+	if in, _ := credential.InCooldown(now); in {
+		t.Fatal("credential cooldown was not cleared")
+	}
+}
+
 func TestManager_Remove(t *testing.T) {
 	m := NewManager()
 	m.GetOrCreate("messages", "uid-0", Config{RPM: 60})

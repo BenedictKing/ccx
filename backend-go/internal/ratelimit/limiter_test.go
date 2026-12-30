@@ -491,6 +491,21 @@ func TestLimiter_SetCooldown(t *testing.T) {
 	}
 }
 
+func TestLimiter_ClearCooldownKeepsLimits(t *testing.T) {
+	base := time.Now()
+	l := NewChannelLimiter(Config{RPM: 60, MaxConcurrent: 2}, base)
+	l.SetCooldown(base.Add(30 * time.Second))
+	l.ClearCooldown()
+
+	if in, _ := l.InCooldown(base); in {
+		t.Fatal("expected cooldown to be cleared")
+	}
+	status := l.Status(base)
+	if status.MaxRequests != 60 || status.MaxConcurrent != 2 {
+		t.Fatalf("ClearCooldown changed limits: %+v", status)
+	}
+}
+
 // ── nil limiter safety ──
 
 func TestLimiter_NilSafety(t *testing.T) {

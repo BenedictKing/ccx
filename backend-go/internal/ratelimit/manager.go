@@ -131,6 +131,36 @@ func (m *Manager) SetCooldown(apiType, channelUID string, duration time.Duration
 	m.SetCooldownScoped(apiType, channelUID, "", duration, now)
 }
 
+// ClearChannelCooldowns 清除指定渠道及其所有 Key/quota group 限速器的动态冷却。
+// RPM 窗口、并发上限和在途请求保持不变。
+func (m *Manager) ClearChannelCooldowns(apiType, channelUID string) {
+	if m == nil {
+		return
+	}
+	m.mu.RLock()
+	snapshot := make(map[limiterKey]*ChannelLimiter)
+	for key, limiter := range m.limiters {
+		if key.apiType == apiType && key.channelUID == channelUID {
+			snapshot[key] = limiter
+		}
+	}
+	m.mu.RUnlock()
+	for _, limiter := range snapshot {
+		limiter.ClearCooldown()
+	}
+}
+
+// ClearCredentialCooldown 清除跨协议、跨渠道共享的单 Key 动态冷却。
+func (m *Manager) ClearCredentialCooldown(scope string) {
+	if m == nil {
+		return
+	}
+	m.mu.RLock()
+	limiter := m.limiters[limiterKey{scope: scope}]
+	m.mu.RUnlock()
+	limiter.ClearCooldown()
+}
+
 // Remove 移除该渠道及其 Key 和配额组限速器。
 func (m *Manager) Remove(apiType, channelUID string) {
 	m.mu.Lock()

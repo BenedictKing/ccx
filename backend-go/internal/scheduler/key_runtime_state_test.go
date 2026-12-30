@@ -58,6 +58,33 @@ func TestKeyRuntimeStatesReportsCooldownAndCircuit(t *testing.T) {
 	}
 }
 
+func TestResetChannelRateLimitStateClearsResumeCooldowns(t *testing.T) {
+	upstream := config.UpstreamConfig{
+		ChannelUID: "uid-resume", Name: "resume", BaseURL: "https://resume.example", ServiceType: "claude", Status: "active",
+		APIKeys:       []string{"sk-key", "sk-group"},
+		APIKeyConfigs: []config.APIKeyConfig{{Key: "sk-key"}, {Key: "sk-group", QuotaGroup: "shared"}},
+	}
+	sch, cleanup := createTestScheduler(t, config.Config{Upstream: []config.UpstreamConfig{upstream}})
+	defer cleanup()
+	now := time.Now()
+	manager := sch.GetRateLimitManager()
+	manager.SetCooldownScoped("Messages", upstream.ChannelUID, "", time.Minute, now)
+	manager.SetCooldownScoped("Messages", upstream.ChannelUID, keypool.LimiterScope("sk-group", "shared"), time.Minute, now)
+	manager.SetCooldownScoped("", "", keypool.CredentialScope("sk-key"), time.Minute, now)
+	manager.SetCooldownScoped("", "", keypool.CredentialScope("sk-group"), time.Minute, now)
+
+	sch.ResetChannelRateLimitState(0, ChannelKindMessages)
+
+	if _, cooling := sch.ChannelCooldownUntil(ChannelKindMessages, upstream.ChannelUID, now); cooling {
+		t.Fatal("channel cooldown was not cleared")
+	}
+	for i, state := range sch.KeyRuntimeStates(ChannelKindMessages, sch.ConfigSnapshot().Upstream[0], now) {
+		if state.CooldownUntil != "" {
+			t.Fatalf("key %d still has cooldown: %+v", i, state)
+		}
+	}
+}
+
 func TestRunDueUsageLimitRecoveries(t *testing.T) {
 	past := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
 	future := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)

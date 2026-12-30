@@ -27,6 +27,28 @@ func (s *ChannelScheduler) ChannelCooldownUntil(kind ChannelKind, channelUID str
 	return until, cooling
 }
 
+// ResetChannelRateLimitState 清除手动 Resume 范围内的运行限流冷却。
+// Key 限速器跨协议、跨渠道共享，因此相关凭证的全局冷却也必须同步清除，
+// 否则渠道虽然已 Resume，dashboard 仍会把这些 Key 显示为不可调度。
+func (s *ChannelScheduler) ResetChannelRateLimitState(channelIndex int, kind ChannelKind) {
+	if s == nil || s.rateLimitManager == nil {
+		return
+	}
+	upstream := s.getUpstreamByIndex(channelIndex, kind)
+	if upstream == nil {
+		return
+	}
+	apiType := kindAPIType(kind)
+	s.rateLimitManager.ClearChannelCooldowns(apiType, upstream.ChannelUID)
+	for _, key := range upstream.APIKeys {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			continue
+		}
+		s.rateLimitManager.ClearCredentialCooldown(keypool.CredentialScope(key))
+	}
+}
+
 // KeyRuntimeStates 按 upstream.APIKeys 顺序返回每把现用 Key 的运行态限制。
 // 熔断状态在多 BaseURL 下取最宽松者：任一地址 closed 即视为 closed，与渠道聚合口径一致。
 func (s *ChannelScheduler) KeyRuntimeStates(kind ChannelKind, upstream config.UpstreamConfig, now time.Time) []KeyRuntimeState {
