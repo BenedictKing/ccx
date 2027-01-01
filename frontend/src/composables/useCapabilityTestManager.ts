@@ -875,7 +875,7 @@ export function useCapabilityTestManager(
         return
       }
       if (error instanceof ApiError && error.status === 404) {
-        await handleTestCapabilityProtocolWithModels(protocol, [model])
+        await handleTestCapabilityProtocolWithModels(protocol, [model], { allowBusy: true })
         return
       }
       console.error('Failed to retry capability test model:', error)
