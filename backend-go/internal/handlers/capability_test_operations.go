@@ -189,12 +189,12 @@ func claimCapabilityModelRetry(job *CapabilityTestJob, channel *config.UpstreamC
 		if test.Protocol != protocol {
 			continue
 		}
-		found := false
-		for _, result := range test.ModelResults {
+		target := -1
+		for j, result := range test.ModelResults {
 			if result.Model != model {
 				continue
 			}
-			found = true
+			target = j
 			if result.Status != CapabilityModelStatusFailed && result.Status != CapabilityModelStatusSkipped &&
 				result.Status != CapabilityModelStatusIdle && result.Outcome != CapabilityOutcomeCancelled &&
 				result.Lifecycle != CapabilityLifecycleCancelled {
@@ -202,12 +202,18 @@ func claimCapabilityModelRetry(job *CapabilityTestJob, channel *config.UpstreamC
 			}
 			break
 		}
-		if !found {
-			if !strings.Contains(protocol, "->") {
+		isVirtual := strings.Contains(protocol, "->")
+		if target < 0 {
+			if !isVirtual {
 				break
 			}
 			// 新出现在虚拟协议快照中的探测模型可以单独测试。
 			test.ModelResults = append(test.ModelResults, CapabilityModelJobResult{Model: model})
+			target = len(test.ModelResults) - 1
+		}
+		if isVirtual {
+			// 虚拟协议按实际模型分组回写结果，须先记录当前映射，否则本条目匹配不到分组而停留在空状态。
+			test.ModelResults[target].ActualModel = config.RedirectModel(model, channel)
 		}
 		test.Lifecycle = CapabilityLifecycleActive
 		test.Outcome = CapabilityOutcomeUnknown

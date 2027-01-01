@@ -122,7 +122,7 @@ Claude Sonnet 5.5 对 `thinking.type=disabled` 返回 400；官方允许通过 `
 - Claude 代理路径的渠道 `ReasoningMapping` 对 adaptive 模型使用 `thinking: {"type":"adaptive"}` + `output_config.effort`，保留 `output_config` 的其他字段；非 adaptive 模型维持原映射格式。渠道能力条目未声明 `thinkingMode`（含只填模型名的空条目）时，非 `off/none` 映射的思考模式依次按实际模型、请求模型从内置注册表继承，与没有该条目时一致，避免空条目使 adaptive 请求被改写成缺少 `budget_tokens` 的 `enabled`；该继承只影响思考参数形状，不改变条目的上下文、输出上限与定价解析，实际模型已在注册表登记时不再回退到请求模型。映射到 `off/none` 时，未声明模式的条目仍发送 `disabled`；`adaptive_between_tools` 用 `between_tools` + `low`，其他可关闭的 adaptive 模型用 `disabled` + `low`；`adaptive_always_on` 保留 `adaptive`，并在能力登记支持时把 effort 降到 `low`，避免将不可关闭误作高档位默认思考。兼容诊断的 thinking 与历史 thinking-block 探测也按模型能力生成 adaptive 请求；未知模型继续使用既有 enabled + budget_tokens 探测。
 - 任务状态为 queued/running/completed/failed/cancelled；模型另有 idle/queued/running/success/failed/skipped，整体 outcome 区分 success/partial/failed/cancelled。
 - 支持缓存命中、复用运行中任务、恢复已取消任务和复用上次成功结果；`force` 跳过缓存。测试记录实际映射模型、延迟、流式支持和真实错误。
-- 原生协议测试也必须先按渠道 `ModelMapping` 将用户选择的模型解析为实际上游模型再发送请求；结果保留用户选择的模型名，并在发生映射时填写 `actualModel`。同一实际模型的不同源别名仍分别回报各自结果。
+- 原生协议测试也必须先按渠道 `ModelMapping` 将用户选择的模型解析为实际上游模型再发送请求；结果保留用户选择的模型名，并在发生映射时填写 `actualModel`。同一实际模型的不同源别名仍分别回报各自结果；在已结束的虚拟协议任务上单独测试尚未包含的源别名时，该别名同样写入 `actualModel` 与最终状态。
 - 任务绑定创建时的渠道 UID；已有渠道接替原下标时不能查询、取消或重测旧任务。单模型重测原子地认领终态任务及执行上下文，同时发起的第二次重测返回 409；取消会停止实际执行的主任务或单模型重测，已取消的执行不能回写成功或被重复认领。
 - Job 与快照是进程内状态，重启后不得宣称仍保留完整任务；测试日志标记 `capability_test`，不进入默认业务模型分布。
 
