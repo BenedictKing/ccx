@@ -46,7 +46,14 @@ export function useCapabilityTestManager(
   const capabilityPlaceholderModels: Record<string, string[]> = {
     // ⚠️ 修改此处时必须同步修改后端 backend-go/internal/handlers/capability_probe_models.go
     // 用于开始接口返回前的首屏占位
-    messages: ['claude-fable-5-2', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+    messages: [
+      'claude-fable-5-2',
+      'claude-opus-5-6',
+      'claude-opus-5-5',
+      'claude-sonnet-5-6',
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5'
+    ],
     chat: [
       'gpt-6.3-astra',
       'gpt-6.2-astra',

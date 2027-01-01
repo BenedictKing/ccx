@@ -41,7 +41,14 @@ function translate(key: string, fallback: string): string {
 }
 const PLACEHOLDER_MODELS: Record<string, string[]> = {
   // 修改此处时需要同步后端 backend-go/internal/handlers/capability_probe_models.go
-  messages: ['claude-fable-5-2', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+  messages: [
+    'claude-fable-5-2',
+    'claude-opus-5-6',
+    'claude-opus-5-5',
+    'claude-sonnet-5-6',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5'
+  ],
   chat: [
     'gpt-6.3-astra',
     'gpt-6.2-astra',
