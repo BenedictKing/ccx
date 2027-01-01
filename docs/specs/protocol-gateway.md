@@ -41,7 +41,7 @@ CCX 在同一监听端口提供六类代理入口，将客户端协议适配到�
 ## 3. 请求与响应运行逻辑
 
 1. 中间件完成请求日志、CORS、压缩和 Web 访问控制；代理 handler 再执行代理密钥认证。
-2. handler 在配置的上限内读取原始请求体，解析模型、流式标记、会话和 Agent 上下文；请求体解析失败在进入调度前返回 400，错误体沿用入口自身协议格式（Messages 为 Claude 风格 `invalid_request_error`，Chat/Responses 为 OpenAI 风格，Gemini 为 `INVALID_ARGUMENT`），空请求体保持既有处理。带 `Content-Encoding` 的压缩请求体按“请求体上限 + 1 字节”受限解压，解压结果超过上限返回 413；上游响应解压不受此限制。
+2. handler 在配置的上限内读取原始请求体，解析模型、流式标记、会话和 Agent 上下文；请求体解析失败在进入调度前返回 400，错误体沿用入口自身协议格式（Messages 为 Claude 风格 `invalid_request_error`，Chat/Responses 为 OpenAI 风格，Gemini 为 `INVALID_ARGUMENT`），空请求体保持既有处理。带 `Content-Encoding` 的压缩请求体按“请求体上限 + 1 字节”受限解压，解压结果超过上限返回 413；上游响应解压不受此限制。zstd 数据的解码窗口上限为 8 MiB（RFC 9659），请求体与上游响应均适用；请求体声明的窗口超限时按解压失败返回 400。
 3. 调度器按当前配置快照选择渠道；每次渠道、URL、Key 尝试独立构造出站请求，不能复用上一次已改写的正文。
 4. 原生路径默认使用原始字节。需要模型映射或兼容处理时使用请求副本；JSON 重写保留大整数精度，查询参数保留重复值和编码，CCX 的 `key` 鉴权参数不转发。
 5. 上游请求清除 CCX 专用及转发头，设置上游认证，再应用渠道自定义头。Base URL 末尾 `#` 表示跳过自动 `/v1` 拼接的当前约定，具体端点构造由各 provider 负责。
@@ -105,7 +105,8 @@ Responses 特殊流程：
 - 自定义头可以按渠道覆盖上游请求头，属于显式受信配置；管理 API、日志和观测响应不得因此泄露完整 Key 或 Authorization。
 - 请求正文不写入观测记录；开发环境的详细请求/响应日志可能包含敏感内容，生产环境默认保持响应日志关闭。
 - `insecureSkipVerify`、图片远程下载和自定义 Base URL 都是显式网络边界；图片下载只允许 HTTP/HTTPS 或受支持的 data URL，并限制大小、超时、状态和内容类型。
-- 请求体解压受请求体上限约束，防止压缩炸弹无上限占用内存；上游响应解压保持既有行为。
+- 请求体解压受请求体上限约束，防止压缩炸弹无上限占用内存；上游响应的解压结果大小不设上限。
+- zstd 解码器会按帧头声明的窗口预先分配内存，因此请求体与上游响应统一限制窗口不超过 8 MiB，超限时在分配前返回解压错误；单段帧以内容长度作为窗口，同样受限。
 - 代理转发本身不持久化提示词和响应。会话、thinking、路由观测和聚合指标分别使用各自最小数据集与保留期。
 - 新增协议字段时，原生路径默认保留；转换路径必须补字段级矩阵和流式/非流式测试，不能以“未知字段被丢弃”作为隐式兼容策略。
 - 配置热重载不得改变已固定请求快照的重试语义；协议升级不得把现有显式兼容开关自动改成开启。
@@ -132,6 +133,7 @@ Responses 特殊流程：
 | 提交后读错误与客户端断开         | Chat 不补 `[DONE]`、Responses 不合成 `response.completed` 并在已写出数据时补 `response.failed`，读错误和上游错误事件按失败记录；客户端断开按取消记录且不标记 Key 失败；转换路径正常 EOF 缺 `[DONE]` 仍补 `response.completed`。                                         |
 | 长思考首内容                     | Messages 原生与 Chat→Claude 上游只有 thinking 增量时不再触发首字超时；thinking-only 完整流在 Messages 入口仍按空响应处理。                                                                                                                                              |
 | 压缩请求体                       | gzip/deflate/zstd 请求体解压后超过请求体上限时返回 413，解压读取量不超过上限 + 1 字节。                                                                                                                                                                                 |
+| zstd 解码窗口                    | 8 MiB 窗口的 zstd 数据正常解压；声明窗口（或单段帧内容长度）超过 8 MiB 时，请求体返回 400，上游响应读取返回解压错误，且不按声明值预分配内存。                                                                                                                           |
 | 跨协议上游错误体                 | Messages 经 OpenAI 上游、Chat 经 Claude 上游、Responses 经 Claude 上游、Gemini 经 OpenAI 上游的 4xx 错误分别以 Claude、OpenAI、OpenAI、Gemini 错误结构返回，状态码与原始 message 不变；原生上游的错误体字节不变。                                                       |
 | Messages 流内错误（OpenAI 上游） | 200 + `data:{"error":…}` 的认证/余额错误触发 Key 拉黑，`invalid_request_error`/`context_length_exceeded` 终态返回 Claude 风格 400；其余错误 failover，全部失败时客户端收到含上游原始 message 的 Claude 风格错误体，而非“空响应”503。                                    |
 | Messages 流内错误（Gemini 上游） | 200 + `data:{"error":{"status":"UNAUTHENTICATED",…}}` 触发 Key 拉黑并 failover；`RESOURCE_EXHAUSTED` 的配额文案按余额类拉黑；`UNAVAILABLE` 等其余错误 failover，全部失败时客户端收到含上游原始 message 的 Claude 风格错误体；首块内容之后出现的错误不再被当作正常结束。 |
@@ -156,4 +158,5 @@ Responses 特殊流程：
 - Images/Vectors：`images/handler.go`、`vectors/handler.go`及各自 `native_passthrough_test.go`、`handler_test.go`；generations 的 OpenAI/原生 Schema 分流校验见 `images/native_schema_test.go` 与 `handlers/images_native_schema_integration_test.go`（假上游字节级透传）。真实 ZeroCat/通义千问上游尚未实测。
 - 响应与错误矩阵：`messages`、`chat`、`responses`、`gemini` 四个目录的 `handler_response_matrix_test.go`，公共 `upstream_rejected_response_test.go`、`stream_data_error_test.go`、`client_error_test.go`。
 - 跨协议上游错误体包装：`common/cross_protocol_error.go`（`UpstreamErrorBodyForClient` 判定原生/跨协议并按入口协议重建错误体，`WriteFailoverErrorBody` 供各入口的全部失败处理复用），接入 `common/upstream_failover.go` 的终态错误写回、`common/failover.go` 的 `HandleAllChannelsFailed`/`HandleAllKeysFailed`，以及 `chat/stream_tools.go`、`gemini/handler.go` 的全部失败处理；`FailoverError.ServiceType` 记录产生该错误的上游类型。回归 `common/cross_protocol_error_test.go`（三种目标结构、原生原样、无 message 回退）与四个入口的 `cross_protocol_error_test.go`（真 handler + 假上游，各一条跨协议错误与一条原生对照）。仅用本地假上游验证；Images、Vectors、Responses 本地 compact 的错误体未纳入。
+- 请求体与响应解压：`utils/compression.go`（大小上限与 `maxZstdWindowSize`）、`common/request.go` 的 `ReadRequestBody`；回归 `utils/compression_test.go`（含窗口边界、单段帧与内存分配量）、`common/request_test.go`。真实客户端与上游的 zstd 流量未验证。
 - 压缩协商：`utils/headers.go`、`utils/headers_test.go`、`messages/native_passthrough_test.go`；用量口径：`responses/stream.go`、`responses/usage.go`、`responses/usage_context_regression_test.go`。后者覆盖本地假上游的三轮高缓存 HTTP/SSE、低质量开关及重复 developer 消息；#263 的 llama.cpp 请求样本与 Codex App 实测仍待验证。

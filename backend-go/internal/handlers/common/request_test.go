@@ -90,6 +90,25 @@ func TestReadRequestBodyDecompressesZstd(t *testing.T) {
 	}
 }
 
+// zstd 帧头声明 512 MiB 窗口时按解压失败返回 400，不按声明值分配内存。
+func TestReadRequestBodyRejectsOversizedZstdWindow(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	frame := []byte{0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x98, 0x01, 0x00, 0x00}
+
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", bytes.NewReader(frame))
+	c.Request.Header.Set("Content-Encoding", "zstd")
+
+	_, err := ReadRequestBody(c, 1024*1024)
+	if !errors.Is(err, zstd.ErrWindowSizeExceeded) {
+		t.Fatalf("ReadRequestBody() err = %v, want %v", err, zstd.ErrWindowSizeExceeded)
+	}
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d, body=%s", w.Code, http.StatusBadRequest, w.Body.String())
+	}
+}
+
 // 压缩请求体解压后不得超过请求体上限：超限返回 413，而不是无上限读入内存后才发现超限。
 func TestReadRequestBodyRejectsDecompressedBodyOverLimit(t *testing.T) {
 	const maxBodySize = 1024

@@ -5,6 +5,10 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"errors"
+	"io"
+	"math/rand"
+	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -129,5 +133,92 @@ func TestDecompressBytesByEncodingWithLimit_IdentityPassthrough(t *testing.T) {
 	}
 	if !bytes.Equal(got, body) {
 		t.Fatalf("decompressed = %q, want %q", got, body)
+	}
+}
+
+// zstdEmptyFrame 构造内容为空的最小 zstd 帧，header 为 magic 之后的帧头（描述符 + 窗口描述符或内容长度）。
+func zstdEmptyFrame(header ...byte) []byte {
+	frame := append([]byte{0x28, 0xb5, 0x2f, 0xfd}, header...)
+	return append(frame, 0x01, 0x00, 0x00) // 末块、raw 类型、长度 0
+}
+
+// zstd 解码器按帧头声明的窗口预分配内存：超过 8 MiB 必须在分配前拒绝，否则 9 字节输入即可占用 512 MiB。
+func TestZstdDecodeRejectsOversizedWindowBeforeAllocation(t *testing.T) {
+	const maxAlloc = 32 << 20
+	tests := []struct {
+		name    string
+		frame   []byte
+		wantErr error
+	}{
+		{name: "窗口恰好 8 MiB 时放行", frame: zstdEmptyFrame(0x00, 0x68)},
+		{name: "窗口 9 MiB 时拒绝", frame: zstdEmptyFrame(0x00, 0x69), wantErr: zstd.ErrWindowSizeExceeded},
+		{name: "窗口 512 MiB 时拒绝", frame: zstdEmptyFrame(0x00, 0x98), wantErr: zstd.ErrWindowSizeExceeded},
+		{name: "单段帧内容长度 512 MiB 时拒绝", frame: zstdEmptyFrame(0xa0, 0x00, 0x00, 0x00, 0x20), wantErr: zstd.ErrDecoderSizeExceeded},
+	}
+	decoders := []struct {
+		name   string
+		decode func([]byte) error
+	}{
+		{name: "请求体", decode: func(frame []byte) error {
+			_, err := DecompressBytesByEncodingWithLimit(frame, "zstd", 1024*1024)
+			return err
+		}},
+		{name: "上游响应流", decode: func(frame []byte) error {
+			resp := &http.Response{
+				Header: http.Header{"Content-Encoding": {"zstd"}},
+				Body:   io.NopCloser(bytes.NewReader(frame)),
+			}
+			if err := DecompressResponseBodyIfNeeded(resp); err != nil {
+				return err
+			}
+			defer resp.Body.Close()
+			_, err := io.Copy(io.Discard, resp.Body)
+			return err
+		}},
+	}
+
+	for _, decoder := range decoders {
+		for _, tt := range tests {
+			t.Run(decoder.name+"/"+tt.name, func(t *testing.T) {
+				var before, after runtime.MemStats
+				runtime.ReadMemStats(&before)
+				err := decoder.decode(tt.frame)
+				runtime.ReadMemStats(&after)
+
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("err = %v, want %v", err, tt.wantErr)
+				}
+				if allocated := after.TotalAlloc - before.TotalAlloc; allocated > maxAlloc {
+					t.Errorf("解码 %d 字节输入分配了 %d MiB，上限 %d MiB", len(tt.frame), allocated>>20, maxAlloc>>20)
+				}
+			})
+		}
+	}
+}
+
+// 窗口上限约束的是回溯距离而非内容大小：大于 8 MiB 的正常内容仍须完整解压。
+func TestZstdDecodeAllowsContentLargerThanWindow(t *testing.T) {
+	payload := make([]byte, 20<<20)
+	rand.New(rand.NewSource(1)).Read(payload[:10<<20])
+	copy(payload[10<<20:], payload[4<<20:14<<20])
+
+	var compressed bytes.Buffer
+	w, err := zstd.NewWriter(&compressed, zstd.WithWindowSize(8<<20))
+	if err != nil {
+		t.Fatalf("zstd.NewWriter: %v", err)
+	}
+	if _, err := w.Write(payload); err != nil {
+		t.Fatalf("zstd write: %v", err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatalf("zstd close: %v", err)
+	}
+
+	got, err := DecompressBytesByEncodingWithLimit(compressed.Bytes(), "zstd", int64(len(payload)))
+	if err != nil {
+		t.Fatalf("err = %v, want nil", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("解压结果与原文不一致, got %d bytes, want %d", len(got), len(payload))
 	}
 }

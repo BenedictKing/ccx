@@ -14,6 +14,10 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
+// maxZstdWindowSize 是 zstd 解码窗口上限，取 RFC 9659 对 zstd 内容编码规定的 8 MiB。
+// 解码器会按帧头声明的窗口预分配内存，库默认上限为 512 MiB，几字节的恶意输入即可触发。
+const maxZstdWindowSize = 8 << 20
+
 // DecompressGzipIfNeeded 检测并解压缩压缩响应体。
 // 保留旧函数名兼容现有调用；实际支持 gzip / deflate / zstd。
 func DecompressGzipIfNeeded(resp *http.Response, bodyBytes []byte) []byte {
@@ -129,7 +133,7 @@ func NewDecompressedReaderByEncoding(encoding string, body io.ReadCloser) (io.Re
 			return err2
 		}}, nil
 	case "zstd":
-		reader, err := zstd.NewReader(body)
+		reader, err := zstd.NewReader(body, zstd.WithDecoderMaxWindow(maxZstdWindowSize))
 		if err != nil {
 			body.Close()
 			return nil, err
