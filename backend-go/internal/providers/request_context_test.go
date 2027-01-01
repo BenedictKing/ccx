@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -292,6 +293,118 @@ func TestClaudeProvider_AdaptiveAlwaysOnDoesNotSendDisabledThinking(t *testing.T
 	outputConfig, ok := got["output_config"].(map[string]interface{})
 	if !ok || outputConfig["effort"] != "low" || outputConfig["foo"] != "bar" {
 		t.Fatalf("output_config = %#v, want effort=low and preserve unrelated fields; body=%s", got["output_config"], string(reqBody))
+	}
+}
+
+func TestClaudeProvider_UndeclaredThinkingModeInheritsBuiltin(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const localModel = "local/qwen4-35b-a3b-q8"
+	tests := []struct {
+		name         string
+		requestModel string
+		actualModel  string
+		capability   config.UpstreamModelCapability
+		effort       string
+		thinking     string
+		wantThinking map[string]interface{}
+		wantEffort   interface{}
+	}{
+		{
+			name:         "空条目按请求模型继承 adaptive",
+			requestModel: "claude-opus-5-6",
+			actualModel:  localModel,
+			effort:       "xhigh",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "adaptive"},
+			wantEffort:   "xhigh",
+		},
+		{
+			name:         "客户端未携带 thinking",
+			requestModel: "claude-opus-5-6",
+			actualModel:  localModel,
+			effort:       "xhigh",
+			wantThinking: map[string]interface{}{"type": "adaptive"},
+			wantEffort:   "xhigh",
+		},
+		{
+			name:         "仅声明上下文窗口的条目同样继承",
+			requestModel: "claude-opus-5-6",
+			actualModel:  localModel,
+			capability:   config.UpstreamModelCapability{ContextWindowTokens: 1048576},
+			effort:       "high",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "adaptive"},
+			wantEffort:   "high",
+		},
+		{
+			name:         "条目显式声明的模式优先",
+			requestModel: "claude-opus-5-6",
+			actualModel:  localModel,
+			capability:   config.UpstreamModelCapability{ThinkingMode: "thinking"},
+			effort:       "high",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "enabled", "effort": "high"},
+		},
+		{
+			name:         "实际模型已登记时不回退到请求模型",
+			requestModel: "claude-opus-5-6",
+			actualModel:  "deepseek-flash",
+			effort:       "max",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "enabled", "effort": "max"},
+		},
+		{
+			name:         "实际模型已登记但无模式时保持原格式",
+			requestModel: "claude-opus-5-6",
+			actualModel:  "mimo-v2.6-pro",
+			effort:       "high",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "enabled", "effort": "high"},
+		},
+		{
+			name:         "off 映射仍可关闭思考",
+			requestModel: "claude-opus-5-6",
+			actualModel:  localModel,
+			effort:       "off",
+			thinking:     `"thinking":{"type":"adaptive"},`,
+			wantThinking: map[string]interface{}{"type": "disabled"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := []byte(`{"model":"` + tt.requestModel + `",` + tt.thinking +
+				`"output_config":{"effort":"medium","foo":"bar"},"messages":[{"role":"user","content":"hi"}]}`)
+			c := newGinContext(http.MethodPost, "/v1/messages", body, context.Background())
+			upstream := &config.UpstreamConfig{
+				BaseURL:           "http://127.0.0.1:8000",
+				ServiceType:       "claude",
+				ModelMapping:      map[string]string{"opus": tt.actualModel},
+				ModelCapabilities: map[string]config.UpstreamModelCapability{tt.actualModel: tt.capability},
+				ReasoningMapping:  map[string]string{"opus": tt.effort},
+			}
+
+			_, reqBody, err := (&ClaudeProvider{}).ConvertToProviderRequest(c, upstream, "sk-ant-test")
+			if err != nil {
+				t.Fatalf("ConvertToProviderRequest() err = %v", err)
+			}
+
+			var got map[string]interface{}
+			if err := json.Unmarshal(reqBody, &got); err != nil {
+				t.Fatalf("decode request body: %v", err)
+			}
+			if got["model"] != tt.actualModel {
+				t.Fatalf("model = %v, want %s", got["model"], tt.actualModel)
+			}
+			if !reflect.DeepEqual(got["thinking"], interface{}(tt.wantThinking)) {
+				t.Fatalf("thinking = %#v, want %#v; body=%s", got["thinking"], tt.wantThinking, reqBody)
+			}
+			outputConfig, _ := got["output_config"].(map[string]interface{})
+			if outputConfig["effort"] != tt.wantEffort || outputConfig["foo"] != "bar" {
+				t.Fatalf("output_config = %#v, want effort=%v and preserve foo; body=%s", outputConfig, tt.wantEffort, reqBody)
+			}
+		})
 	}
 }
 

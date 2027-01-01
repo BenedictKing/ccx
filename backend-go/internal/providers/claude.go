@@ -73,14 +73,32 @@ func applyClaudeReasoningEffort(bodyBytes []byte, upstream *config.UpstreamConfi
 		return bodyBytes
 	}
 
-	capability := config.ResolveUpstreamCapability(model, upstream, nil).Capability
-	applyClaudeThinkingEffort(data, effort, capability)
+	applyClaudeThinkingEffort(data, effort, resolveClaudeThinkingCapability(model, effort, upstream))
 
 	newBytes, err := utils.MarshalJSONNoEscape(data)
 	if err != nil {
 		return bodyBytes
 	}
 	return newBytes
+}
+
+// resolveClaudeThinkingCapability 解析用于构造思考参数的模型能力。
+// 渠道能力条目未声明 thinkingMode 时（如只填了模型名的空条目），依次按实际模型、请求模型继承内置注册表的模式，
+// 避免空条目遮蔽 adaptive 判定，向严格校验的上游发出缺少 budget_tokens 的 enabled 请求。
+// off/none 不继承：未声明模式的模型仍可直接用 disabled 关闭思考。
+func resolveClaudeThinkingCapability(model, effort string, upstream *config.UpstreamConfig) config.UpstreamModelCapability {
+	resolved := config.ResolveUpstreamCapability(model, upstream, nil)
+	capability := resolved.Capability
+	if capability.ThinkingMode != "" || effort == "off" || effort == "none" {
+		return capability
+	}
+
+	builtin := config.ResolveUpstreamCapability(resolved.ActualModel, nil, nil)
+	if !builtin.Known {
+		builtin = config.ResolveUpstreamCapability(model, nil, nil)
+	}
+	capability.ThinkingMode = builtin.Capability.ThinkingMode
+	return capability
 }
 
 func applyClaudeThinkingEffort(data map[string]interface{}, effort string, capability config.UpstreamModelCapability) {
