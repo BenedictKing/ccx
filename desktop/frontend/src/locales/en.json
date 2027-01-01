@@ -707,7 +707,7 @@
   "addChannel.modelMappingHintGemini": "Configure model name mapping to redirect the requested model to a target model. Example: redirect \"gemini-pro\" to \"gemini-3.6-flash\".",
   "addChannel.modelMappingHintResponses": "Configure model name mapping to redirect the requested model to a target model. Example: redirect \"opus\" to \"gpt-5.4\".",
   "addChannel.modelMappingHintVectors": "Configure Embeddings model name mapping to redirect the requested vector model to a target model. Example: redirect \"text-embedding-3-small\" to \"jina-embeddings-v2-base-zh\".",
-  "addChannel.modelMappingHintMessages": "Configure model name mapping to redirect the requested model to a target model. Example: redirect \"opus\" to \"claude-sonnet-4-5-20250929\".",
+  "addChannel.modelMappingHintMessages": "Configure model name mapping to redirect the requested model to a target model. Example: redirect \"opus\" to \"claude-sonnet-4-5-20250929\". \"claude-auto-review\" applies only to Claude Code auto mode safety checks, which CCX detects automatically.",
   "addChannel.targetModelPlaceholderChat": "e.g. gpt-5.4",
   "addChannel.targetModelPlaceholderResponses": "e.g. gpt-5.4",
   "addChannel.targetModelPlaceholderGemini": "e.g. gemini-3.6-flash",

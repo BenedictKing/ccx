@@ -64,6 +64,14 @@ Claude Code 可能会使用 Claude 模型名发起请求，例如：
 
 CCX 会按更长的匹配键优先匹配。模型名和映射值以你实际配置的上游为准。
 
+### 单独指定自动模式的安全检查
+
+Claude Code 的自动模式会在执行命令前发起安全检查，默认使用 Claude Sonnet 5，因此会跟随 `sonnet` 的映射。要让它使用别的模型，在 Messages 渠道的模型映射中添加 `claude-auto-review`，并按需设置思考强度。
+
+CCX 会自动识别这类请求，不需要修改 Claude Code 的配置。渠道没有添加 `claude-auto-review` 时，安全检查仍按原来的映射处理。
+
+安全检查要求模型严格按格式回答，首次判断的输出上限只有 64 token。建议选用稳定的轻量模型，思考强度设为 `low` 或 `none`。
+
 ## 常见问题
 
 ### Claude Code 返回 401 Unauthorized

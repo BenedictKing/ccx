@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { describe, expect, it } from 'vitest'
 
-import { codexSourceModelNames } from '../../../shared/model-mapping'
+import { claudeSourceModelNames, codexSourceModelNames } from '../../../shared/model-mapping'
 import { useEditChannelOptions } from './editChannelOptions'
 
 describe('useEditChannelOptions', () => {
@@ -33,5 +33,21 @@ describe('useEditChannelOptions', () => {
 
       expect(options.allSourceModelOptions.value.map(option => option.value)).toEqual(codexSourceModelNames)
     }
+  })
+
+  it('为 Messages 提供安全检查专用源名，配置后从候选中隐藏', () => {
+    const form = { modelMapping: {} as Record<string, string> }
+    const create = () =>
+      useEditChannelOptions(
+        computed(() => 'messages' as const),
+        form,
+        key => key
+      )
+
+    expect(create().allSourceModelOptions.value.map(option => option.value)).toEqual(claudeSourceModelNames)
+    expect(create().sourceModelOptions.value.map(option => option.value)).toContain('claude-auto-review')
+
+    form.modelMapping['claude-auto-review'] = 'glm-5.3-flash'
+    expect(create().sourceModelOptions.value.map(option => option.value)).not.toContain('claude-auto-review')
   })
 })

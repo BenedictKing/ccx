@@ -46,7 +46,7 @@
 识别优先级：系统提示文本（exact）→ Codex 元数据（exact）→ Claude Code 头（exact）。只做精确识别，不做启发式猜测。
 
 - **系统提示模式匹配**：从 `system` 字段（支持字符串或内容块数组）提取文本，精确识别：
-  - 包含 `"You are a security monitor"` → `security_monitor/exact`（auto 模式权限分类器）
+  - 包含 `"You are a security monitor"` → `security_monitor/exact`（auto 模式权限分类器）；Messages 渠道可用 `claude-auto-review` 单独指定其模型与思考强度，见[渠道与模型规格](channels-and-models.md)的“映射与白名单”
   - 包含 `"naming a coding session"` → `session_naming/exact`（会话命名助手）
   - 两者统称旁路工具角色（`types.IsAuxiliaryRole`），上下文独立于主对话：进入子代理渠道池；Trace 亲和与凭证亲和按各自角色独立隔离；不写入会话卡片（标题、最近消息、渠道、计数），避免与主对话共用 session 时污染卡片。
 

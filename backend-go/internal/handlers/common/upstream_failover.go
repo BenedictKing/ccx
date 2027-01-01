@@ -207,6 +207,9 @@ func TryUpstreamWithAllKeys(
 
 	// 计算重定向后的模型（用于日志记录）
 	redirectedModel, mappingSource, mappingMatch := config.RedirectModelWithRule(model, upstream)
+	if c.GetBool(autoReviewMappingKey) {
+		mappingSource = config.AutoReviewSourceModel
+	}
 	mappingDecision := RoutingMappingDecision{Model: redirectedModel, Source: mappingSource, Match: mappingMatch}
 	capabilityRequestModel := model
 	var originalModel string

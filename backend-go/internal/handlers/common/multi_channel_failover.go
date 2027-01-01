@@ -148,6 +148,14 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 		targets = policy.Models
 		c.Set(retryBudgetContextKey, NewRetryBudget(*policy))
 	}
+	// 安全检查的专用重定向先写入本次配置快照，让选渠的上下文与输出能力校验按实际模型判断；
+	// 走候选链时选渠须按候选目标判断，改为选中渠道后再套用。
+	if policy == nil && isAutoReviewRequest(c, kind) {
+		for i := range cfg.Upstream {
+			mapped, _ := cfg.Upstream[i].WithAutoReviewMapping(model)
+			cfg.Upstream[i] = *mapped
+		}
+	}
 	var baseRequirement scheduler.ContextRequirement
 	if contextRequirement != nil {
 		baseRequirement = *contextRequirement
@@ -227,6 +235,8 @@ func HandleMultiChannelFailoverWithSelectionFilter(
 					selection.Upstream.ModelMapping[model] = target
 					RequestLogf(c, "[%s-ModelFallback] 请求模型 %s -> 用户指定目标 %s", apiType, model, target)
 				}
+				selection.Upstream = ApplyAutoReviewMapping(c, kind, selection.Upstream, model)
+				c.Set("ccxRoutingPolicy", policy != nil && !c.GetBool(autoReviewMappingKey))
 				upstream := selection.Upstream
 				channelIndex := selection.ChannelIndex
 

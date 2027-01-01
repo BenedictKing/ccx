@@ -1,5 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
-import { codexSourceModelNames } from '../../../shared/model-mapping'
+import { claudeSourceModelNames, codexSourceModelNames } from '../../../shared/model-mapping'
 
 type ChannelType = 'messages' | 'chat' | 'responses' | 'gemini' | 'images' | 'vectors'
 type Translator = (key: string) => string
@@ -69,12 +69,7 @@ export function useEditChannelOptions(channelType: ComputedRef<ChannelType>, for
         { title: 'gemini-2', value: 'gemini-2' }
       ]
     }
-    return [
-      { title: 'fable', value: 'fable' },
-      { title: 'opus', value: 'opus' },
-      { title: 'sonnet', value: 'sonnet' },
-      { title: 'haiku', value: 'haiku' }
-    ]
+    return claudeSourceModelNames.map(value => ({ title: value, value }))
   })
 
   const sourceModelOptions = computed(() => {

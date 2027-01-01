@@ -58,6 +58,11 @@ Web/Desktop 的渠道列表按协议分组；新增、复制和编辑使用同�
 ### 映射与白名单
 
 - `modelMapping` 精确匹配优先；否则按源字符串 UTF-8 字节长度降序执行包含匹配，同长度按字典序升序。单次映射不递归，未命中保持原名。
+- `claude-auto-review` 是 Messages 渠道的专用源名，代表 Claude Code 自动模式的安全检查（`security_monitor/exact`，识别规则见[会话与子代理规格](sessions-and-subagents.md)）。客户端不发送这个名字；网关识别到安全检查后，用它在 `modelMapping` 和 `reasoningMapping` 中的精确条目覆盖请求模型在本渠道的映射：
+  - 两项各自独立：只配置了其中一项时，另一项沿用请求模型（通常是 `claude-sonnet-5`）原有规则；渠道没有该条目时，行为与未引入本功能前一致。
+  - 覆盖只作用于本次请求的渠道副本，不写回配置，不影响同名模型的普通请求；上下文与输出能力校验、协议转换、费用和日志均按覆盖后的实际模型处理，请求路由记录的映射来源显示为 `claude-auto-review`。
+  - 选渠仍按客户端请求模型判断 `supportedModels`；存在普通模型候选链时，候选链决定渠道，选中渠道的 `claude-auto-review` 决定实际模型。
+  - Web 与 Desktop 的 Messages 源模型候选包含该名称；内置模板与渠道发现不自动生成它。
 - 命中但目标与原名相同记为 `matched_unchanged`，不得误报为改名；观测同时保留请求模型、本轮有效模型、映射模型和最终出站模型。
 - `supportedModels` 为空表示全部允许；支持精确、`prefix*`、`*suffix`、`*contains*` 和 `!` 排除规则。排除优先；只有排除规则时其余模型允许。
 - 白名单匹配客户端/有效请求模型，能力和 Embedding 元数据主要匹配映射后的实际模型。UI 展示必须区分这两层。
@@ -159,6 +164,7 @@ Claude Sonnet 5.5 对 `thinking.type=disabled` 返回 400；官方允许通过 `
 | 表单应用推荐                 | 新建和编辑都使用当前草稿；应用后只更新草稿，保存失败不发布部分配置。                                                                                                                                |
 | 连通性任务                   | 自定义/配置模型、取消、重试、缓存和复用状态正确；日志与默认业务统计隔离。                                                                                                                           |
 | 连通性测试思考参数           | adaptive 系模型的默认 Messages 探测为 `thinking.type=adaptive` + 登记支持时的 effort；显式 `off/none` 按模型可关闭性处理；`thinking` 模式与其余模型行为不变。                                       |
+| 安全检查专用重定向           | 单渠道、多渠道和候选链下，安全检查均使用 `claude-auto-review` 的模型与思考强度；同模型普通请求、会话命名和未配置的渠道不变；配置文件不被改写。 |
 | Claude adaptive 代理请求     | 渠道 effort 映射落到 `output_config.effort`；`adaptive_between_tools` 的 off 映射用 `between_tools`，`adaptive_always_on` 的 off 映射保持 adaptive 并尽量降到 low；兼容诊断探测使用 adaptive 格式。渠道条目未声明 `thinkingMode` 时，非 off 映射与无条目时形状一致。 |
 | Images/Vectors 边界          | 不出现文本渠道的模型连通性测试入口；Embedding 元数据非法时拒绝保存。                                                                                                                                |
 
@@ -170,6 +176,7 @@ Web/Desktop 还需验证长模型名、加载、空态、部分失败、无 Key�
 - 删除身份校验见 `backend-go/internal/config/channel_uid.go` 和六协议的 `Remove*Upstream` 方法。候选渠道列表由 `config_utils.go` 的 `withClonedChannelLists` 隔离。写锁与旧 UID 保存回归见 `channel_uid_test.go`，六协议 HTTP 删除、写入失败和重试回归见 `internal/handlers/channel_delete_uid_test.go`。
 - 其余写接口的身份校验共用 `channel_identity.go` 的 `checkChannelIdentity`/`checkChannelIdentities`，HTTP 层由 `channeladmin/identity.go` 的 `RejectChannelUIDConflict` 统一转成 409；回归见 `channeladmin/identity_test.go`、`config_channel_orchestration_test.go` 与 `config_channel_update_test.go`。编辑提交语义见 Web `frontend/src/utils/channelPayload.ts` 与 Desktop `desktop/frontend/src/utils/channel-payload.ts`（默认能力只提交改动、携带 `baseApiKeys`），回归见两端的 `channelPayload.test.ts`/`channel-payload.test.ts`；Desktop 此前编辑保存始终提交空默认能力，会清掉渠道默认能力，已一并修正；Key 列表三方合并由 `config_utils.go` 的 `applyAPIKeysUpdate` 实现，六协议回归见 `config_channel_update_test.go` 的 `TestChannelUpdateAPIKeysMergeKeepsDisabled`。仅做自动化验证，未在真实界面目测。
 - 映射与白名单：`config_utils.go`及对应测试。
+- 安全检查专用重定向：`config/auto_review_mapping.go`、`handlers/common/auto_review_mapping.go`；回归见 `config/auto_review_mapping_test.go` 与 `handlers/messages/auto_review_mapping_test.go`；源模型候选见 `shared/model-mapping.ts`。已用独立实例加真实本地模型核对单渠道、多渠道的非流式与流式出站请求；未用真实 Claude Code 自动模式验收，两端界面未目测。
 - 输出上限：超限渠道降为低优先级候选见 `scheduler/select.go` 的 `appendCandidate(ch, outputOverflow)`；发送前下调见 `handlers/common/upstream_failover.go` 与 `clampMaxTokensInBody`，回归见 `body_clamp_test.go`。
 - Key 配置排序由 `config.go` 的 `normalizeAPIKeyConfigs` 统一处理，六协议保存与重放回归见 `config_channel_update_test.go`。
 - 能力与 Embedding：`model_registry.go`、`embedding_capability.go`。

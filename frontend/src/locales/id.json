@@ -477,7 +477,7 @@
   "addChannel.modelMappingHintGemini": "Atur pemetaan nama model untuk mengarahkan model yang diminta ke model target. Contoh: arahkan \"gemini-pro\" ke \"gemini-3.6-flash\".",
   "addChannel.modelMappingHintResponses": "Atur pemetaan nama model untuk mengarahkan model yang diminta ke model target. Contoh: arahkan \"opus\" ke \"gpt-5.4\".",
   "addChannel.modelMappingHintVectors": "Atur pemetaan nama model Embeddings untuk mengarahkan model vektor yang diminta ke model target. Contoh: arahkan \"text-embedding-3-small\" ke \"jina-embeddings-v2-base-zh\".",
-  "addChannel.modelMappingHintMessages": "Atur pemetaan nama model untuk mengarahkan model yang diminta ke model target. Contoh: arahkan \"opus\" ke \"claude-sonnet-4-5-20250929\".",
+  "addChannel.modelMappingHintMessages": "Atur pemetaan nama model untuk mengarahkan model yang diminta ke model target. Contoh: arahkan \"opus\" ke \"claude-sonnet-4-5-20250929\". \"claude-auto-review\" khusus untuk pemeriksaan keamanan mode otomatis Claude Code yang dideteksi otomatis oleh CCX.",
   "subagentRouting.regularTab": "Request reguler",
   "subagentRouting.subagentTab": "Subagent",
   "subagentRouting.title": "Perutean subagent default",

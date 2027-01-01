@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue'
-import { codexSourceModelNames } from '../../../../shared/model-mapping'
+import { claudeSourceModelNames, codexSourceModelNames } from '../../../../shared/model-mapping'
 import { AdminApiError } from '@/composables/useAdminApi'
 import type { Channel } from '@/services/admin-api'
 import { filterValidSupportedModelPatterns, parseSupportedModelInput } from '@/utils/channel-dialog-state'
@@ -83,7 +83,7 @@ export function useChannelTargetModels(options: ChannelTargetModelsOptions) {
         'gemini-2'
       ]
     }
-    return ['fable', 'opus', 'sonnet', 'haiku']
+    return [...claudeSourceModelNames]
   })
 
   const sourceModelOptions = computed(() => {

@@ -276,6 +276,7 @@ func handleSingleChannel(
 		})
 		return
 	}
+	upstream = common.ApplyAutoReviewMapping(c, scheduler.ChannelKindMessages, upstream, claudeReq.Model)
 
 	cfg := cfgManager.GetConfig()
 	contextRequirement := common.BuildMessagesContextRequirement(bodyBytes, cfg.ContextRouting)

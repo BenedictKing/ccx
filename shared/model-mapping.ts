@@ -19,6 +19,9 @@ export const codexSourceModelNames = [
   'gpt-5.6-luna'
 ] as const
 
+// claude-auto-review 由网关识别 Claude Code 自动模式的安全检查后使用，与 Go AutoReviewSourceModel 一致。
+export const claudeSourceModelNames = ['fable', 'opus', 'sonnet', 'haiku', 'claude-auto-review'] as const
+
 // 与 Go RedirectModelWithRule 一致：精确匹配优先，其次按 UTF-8 字节长度和字典序匹配。
 export function resolveMappedModel(model: string, mapping: Readonly<Record<string, string>> = {}): string {
   if (Object.prototype.hasOwnProperty.call(mapping, model)) return mapping[model]
